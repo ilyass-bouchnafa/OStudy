@@ -83,6 +83,10 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[B
     Recupere l'historique d'un thread, converti en objets langchain
     (HumanMessage/AIMessage), limite aux N derniers tours.
 
+    Ordre par id (ordre d'insertion), pas par created_at : sous Windows,
+    deux time.time() consecutifs (question puis reponse) peuvent etre egaux
+    et l'ordre devenait alors arbitraire.
+
     Le scoping par thread_id est la correction principale : deux threads
     differents ne peuvent jamais se melanger, contrairement a l'ancienne
     liste globale.
@@ -92,11 +96,11 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[B
         rows = conn.execute(
             """
             SELECT role, content FROM (
-                SELECT role, content, created_at FROM messages
+                SELECT id, role, content FROM messages
                 WHERE thread_id = ?
-                ORDER BY created_at DESC
+                ORDER BY id DESC
                 LIMIT ?
-            ) ORDER BY created_at ASC
+            ) ORDER BY id ASC
             """,
             (thread_id, limit),
         ).fetchall()
@@ -123,14 +127,20 @@ def list_threads() -> List[Dict]:
     utile pour un futur historique de conversations dans l'UI (a la
     NotebookLM : liste des conversations passees).
     """
+    # Premier message humain de chaque thread = plus petit id. (MIN(content)
+    # renvoyait le message le plus petit dans l'ordre ALPHABETIQUE.)
     with _connect() as conn:
         rows = conn.execute(
             """
-            SELECT thread_id, MIN(content) as first_message, MIN(created_at) as started_at
-            FROM messages
-            WHERE role = 'human'
-            GROUP BY thread_id
-            ORDER BY started_at DESC
+            SELECT m.thread_id, m.content, m.created_at
+            FROM messages m
+            JOIN (
+                SELECT thread_id, MIN(id) AS first_id
+                FROM messages
+                WHERE role = 'human'
+                GROUP BY thread_id
+            ) first ON m.id = first.first_id
+            ORDER BY m.created_at DESC
             """
         ).fetchall()
     return [

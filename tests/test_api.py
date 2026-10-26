@@ -80,6 +80,19 @@ def test_rerank_runs_outside_the_event_loop_thread(fake_rag):
     assert fake_rag["rerank_thread"] != threading.get_ident()
 
 
+def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag, monkeypatch):
+    async def no_candidates(question, k):
+        return []
+
+    monkeypatch.setattr(llm_chain, "advanced_retrieve_async", no_candidates)
+    monkeypatch.setattr(llm_chain, "ChatGroq", None)  # tout appel au LLM leverait TypeError
+
+    result = asyncio.run(llm_chain.ask_async("question", thread_id="t"))
+
+    assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language"}
+    assert result["sources"] == [] and result["raw_contexts"] == []
+
+
 def test_direct_mode_uses_the_async_llm_call(monkeypatch):
     monkeypatch.setattr(llm_direct, "ChatGroq", FakeLLM)
     monkeypatch.setattr(llm_direct, "get_history", lambda *args, **kwargs: [])

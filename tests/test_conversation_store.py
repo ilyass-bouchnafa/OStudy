@@ -31,8 +31,24 @@ def test_threads_are_isolated_and_cleared_independently():
     assert [m.content for m in store.get_history("t2")] == ["b"]
 
 
-@pytest.mark.xfail(reason="TODO 1.8 : MIN(content) renvoie le plus petit message, pas le premier", strict=True)
 def test_thread_preview_is_the_first_question():
     store.append_message("t1", "human", "Qu'est-ce que le filtre median ?")
+    store.append_message("t1", "ai", "Un filtre non lineaire.")
     store.append_message("t1", "human", "Bonjour")
     assert store.list_threads()[0]["preview"] == "Qu'est-ce que le filtre median ?"
+
+
+def test_threads_are_listed_most_recent_first(monkeypatch):
+    clock = iter([100.0, 200.0])
+    monkeypatch.setattr(store.time, "time", lambda: next(clock))
+    store.append_message("old", "human", "ancienne")
+    store.append_message("new", "human", "recente")
+    assert [t["thread_id"] for t in store.list_threads()] == ["new", "old"]
+
+
+def test_history_order_does_not_depend_on_identical_timestamps(monkeypatch):
+    # Sous Windows, question et reponse ecrites dans la meme milliseconde
+    monkeypatch.setattr(store.time, "time", lambda: 1000.0)
+    for i in range(6):
+        store.append_message("t1", "human" if i % 2 == 0 else "ai", f"m{i}")
+    assert [m.content for m in store.get_history("t1", max_turns=2)] == ["m2", "m3", "m4", "m5"]

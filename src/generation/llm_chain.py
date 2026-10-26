@@ -112,14 +112,25 @@ async def ask_async(question: str, thread_id: str) -> dict:
     ----------
     thread_id : identifiant de conversation, utilise pour scoper
         l'historique dans SQLite (corrige la fuite entre sessions).
+
+    Returns
+    -------
+    dict avec TOUJOURS les memes cles (y compris sans document trouve) :
+    answer, answer_for_eval, sources, raw_contexts, dominant_doc_language.
     """
     # ETAPE 1 : retrieval avance, parallele (multi-query + HyDE + hybrid search)
     candidates = await advanced_retrieve_async(question, k=TOP_K_RETRIEVAL)
 
     if not candidates:
+        # Index vide : pas d'appel LLM, et le meme format de resultat que le
+        # cas nominal (l'evaluation levait KeyError sur answer_for_eval).
+        message = "Aucun document indexe trouve. Lancez d'abord une synchronisation."
         return {
-            "answer": "Aucun document indexe trouve. Lancez d'abord une synchronisation.",
+            "answer": message,
+            "answer_for_eval": message,
             "sources": [],
+            "raw_contexts": [],
+            "dominant_doc_language": "unknown",
         }
 
     # ETAPE 2 : reranking a seuil relatif. Cross-encoder sur CPU (~0,5-3 s) :

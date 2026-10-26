@@ -23,10 +23,14 @@ a l'echelle du modele ET au niveau de difficulte de chaque question
 (si la meilleure correspondance est deja faible, on ne garde que ce qui
 est proche d'elle ; si elle est tres bonne, on garde plus de marge).
 
-On garde aussi un plancher minimal absolu (FLOOR_SCORE) pour ecarter le
-cas degenere ou MEME le meilleur chunk est clairement hors-sujet (toute
-la liste est mauvaise) -- dans ce cas, mieux vaut dire "je ne sais pas"
-que de forcer une reponse a partir de contexte non pertinent.
+Plancher absolu (FLOOR_SCORE) : si MEME le meilleur chunk est sous ce
+seuil (toute la liste est hors sujet), le seuil relatif n'a plus de sens.
+Comportement ACTUEL : on renvoie quand meme les top_k chunks et c'est le
+prompt qui demande au LLM de repondre "information non trouvee".
+Limite connue : le refus depend alors du LLM. La cible (TODO 3.6) est un
+refus decide par le code -- pas d'appel LLM, message localise -- avec un
+seuil calibre sur des questions sans reponse (le -8.0 actuel ne l'a
+jamais ete).
 """
 
 import logging
@@ -43,12 +47,11 @@ _lock = threading.Lock()
 # RELATIVE_MARGIN points du meilleur score de la requete courante.
 RELATIVE_MARGIN = 2.5
 
-# Plancher absolu de secours : si MEME le meilleur chunk est sous ce
-# seuil, aucun chunk n'est considere pertinent (corpus hors-sujet).
-# Calibre empiriquement sur cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 :
-# en dessous de -8, le modele indique typiquement une non-correspondance
-# nette. A re-valider avec evaluation/ragas_eval.py si tu changes de
-# modele de reranking.
+# Plancher absolu : si MEME le meilleur chunk est sous ce seuil, la liste
+# est consideree hors sujet (voir docstring du module). Valeur choisie a
+# vue pour cross-encoder/mmarco-mMiniLMv2-L12-H384-v1, NON calibree :
+# a mesurer sur les questions sans reponse du jeu d'evaluation (TODO 3.6),
+# et a refaire a chaque changement de modele de reranking.
 FLOOR_SCORE = -8.0
 
 
@@ -82,17 +85,12 @@ def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED) -> li
     best_score = sorted_chunks[0]["rerank_score"]
 
     if best_score < FLOOR_SCORE:
-        # Meme le meilleur chunk est mauvais : le corpus ne contient
-        # probablement pas de reponse pertinente a cette question.
-        # On retourne quand même le top_k pour laisser le LLM répondre
-        # "information non trouvée" en connaissance de cause plutôt que
-        # de planter sur une liste vide.
+        # Toute la liste est hors sujet : pas de filtre relatif, on renvoie
+        # les top_k et le prompt fait refuser le LLM (refus par le code :
+        # TODO 3.6).
         return sorted_chunks[:top_k]
 
+    # Jamais vide : le meilleur chunk passe toujours son propre seuil
     relative_threshold = best_score - RELATIVE_MARGIN
     good_chunks = [c for c in sorted_chunks if c["rerank_score"] >= relative_threshold]
-
-    if not good_chunks:
-        good_chunks = sorted_chunks[:top_k]
-
     return good_chunks[:top_k]
