@@ -1,0 +1,29 @@
+[project]
+name = "driverag"
+version = "2.0.0"
+description = "RAG multilingue sur un dossier Google Drive (FastAPI + Qdrant + React)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+xfail_strict = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["venv", "frontend", "graphify-out"]
+
+[tool.ruff.lint]
+# Erreurs réelles d'abord (défauts ruff + bugbear). Style (I, UP) : TODO 4.5.
+select = ["E4", "E7", "E9", "F", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Ces points d'entrée ajoutent la racine au sys.path / chargent .env avant les imports src.*
+"backend/main.py" = ["E402"]
+"evaluation/ragas_eval.py" = ["E402"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Idiome FastAPI : File(...) / Depends(...) en valeur par défaut
+extend-immutable-calls = ["fastapi.File", "fastapi.Depends", "fastapi.Query"]

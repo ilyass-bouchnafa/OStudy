@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest==9.1.1
+ruff==0.17.2
+pre-commit==4.7.0
+# pre-commit tire virtualenv, dont les versions >=21 exigent packaging>=26.3,
+# incompatible avec langchain-core 0.3.x (packaging<25)
+virtualenv<21

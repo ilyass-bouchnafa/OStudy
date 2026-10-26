@@ -1,0 +1,14 @@
+# Installer une fois : pip install -r requirements-dev.txt && pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+    hooks:
+      - id: ruff-check
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files   # évite de recommiter un PDF de 3 Mo comme test.pdf
+        args: ["--maxkb=1024"]
+      - id: detect-private-key        # credentials Google, clés
+      - id: check-merge-conflict
+      - id: check-yaml
