@@ -114,7 +114,16 @@ async def _hybrid_search_async(query: str, k: int) -> List[dict]:
     return await asyncio.to_thread(hybrid_search, query, k)
 
 
-async def advanced_retrieve_async(question: str, k: int = TOP_K_RETRIEVAL) -> List[dict]:
+async def _constant(value):
+    return value
+
+
+async def advanced_retrieve_async(
+    question: str,
+    k: int = TOP_K_RETRIEVAL,
+    use_multi_query: bool = True,
+    use_hyde: bool = True,
+) -> List[dict]:
     """
     Pipeline complet de retrieval avance, parallelise :
 
@@ -122,16 +131,22 @@ async def advanced_retrieve_async(question: str, k: int = TOP_K_RETRIEVAL) -> Li
       2. Recherche hybride EN PARALLELE pour chaque variante de requete
       3. Fusion RRF (niveau 2) de tous les resultats de toutes les
          variantes en une seule liste classee
+
+    use_multi_query / use_hyde : desactivables pour les ablations de
+    l'evaluation (sans les deux : une seule recherche, aucun appel LLM).
     """
-    llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7)
-    llm_hyde = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
+    multi_task = (
+        _generate_multi_queries_async(ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7), question)
+        if use_multi_query else _constant([question])
+    )
+    hyde_task = (
+        _generate_hyde_async(ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1), question)
+        if use_hyde else _constant(None)
+    )
 
     # ETAPE 1 : generation des variantes, en parallele
-    multi_queries, hyde_doc = await asyncio.gather(
-        _generate_multi_queries_async(llm, question),
-        _generate_hyde_async(llm_hyde, question),
-    )
-    all_variants = multi_queries + [hyde_doc]
+    multi_queries, hyde_doc = await asyncio.gather(multi_task, hyde_task)
+    all_variants = multi_queries + ([hyde_doc] if hyde_doc else [])
 
     # ETAPE 2 : recherche hybride pour chaque variante, en parallele
     search_tasks = [

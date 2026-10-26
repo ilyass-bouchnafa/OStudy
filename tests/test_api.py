@@ -36,7 +36,7 @@ def fake_rag(monkeypatch):
     """Pipeline RAG reel (ask_async) avec retrieval, reranker, LLM et historique factices."""
     calls = {"rerank_thread": None}
 
-    async def fake_retrieve(question, k):
+    async def fake_retrieve(question, k, **options):
         return [make_chunk("u1", "Le filtre median...", source="TI.pdf", page=12)]
 
     def slow_rerank(question, chunks, top_k):
@@ -81,7 +81,7 @@ def test_rerank_runs_outside_the_event_loop_thread(fake_rag):
 
 
 def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag, monkeypatch):
-    async def no_candidates(question, k):
+    async def no_candidates(question, k, **options):
         return []
 
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", no_candidates)
@@ -129,3 +129,29 @@ def test_sync_runs_in_background_and_reports_progress(monkeypatch):
         time.sleep(0.05)
     assert status["syncing"] is False
     assert status["last_result"]["new"] == 2
+
+
+def test_trace_exposes_ranked_candidates_final_chunks_and_timings(fake_rag):
+    result = asyncio.run(llm_chain.ask_async("question", thread_id="t", with_trace=True))
+
+    trace = result["trace"]
+    assert [c["chunk_uid"] for c in trace["candidates"]] == ["u1"]
+    assert trace["final_chunks"][0]["page"] == 12
+    assert trace["raw_answer"] == "Le filtre median supprime le bruit [C1]."
+    assert trace["context_ids"] == ["C1"]
+    assert {"retrieval_ms", "rerank_ms", "generation_ms", "total_ms"} <= set(trace["timings_ms"])
+    assert "trace" not in asyncio.run(llm_chain.ask_async("question", thread_id="t"))
+
+
+def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch):
+    from src.retrieval import query_processor
+
+    searched = []
+    monkeypatch.setattr(query_processor, "ChatGroq", None)  # tout appel LLM leverait TypeError
+    monkeypatch.setattr(query_processor, "hybrid_search",
+                        lambda query, k: searched.append(query) or [make_chunk("u1")])
+
+    fused = asyncio.run(query_processor.advanced_retrieve_async("q", k=5, use_multi_query=False, use_hyde=False))
+
+    assert searched == ["q"]
+    assert [c["metadata"]["chunk_uid"] for c in fused] == ["u1"]

@@ -16,6 +16,7 @@ Assemble toutes les corrections :
 
 import asyncio
 import logging
+import time
 
 from langchain_groq import ChatGroq
 from langchain.schema import SystemMessage, HumanMessage
@@ -103,7 +104,26 @@ def _build_messages(question: str, context_with_ids: str, history: list) -> list
 
 
 @traceable(run_type="chain", name="RAG Query")
-async def ask_async(question: str, thread_id: str) -> dict:
+def _chunk_ref(chunk: dict) -> dict:
+    """Reference compacte d'un chunk pour la trace d'evaluation (sans le texte)."""
+    meta = chunk["metadata"]
+    return {
+        "chunk_uid": meta.get("chunk_uid"),
+        "drive_id": meta.get("drive_id"),
+        "page": meta.get("page"),
+        "score": chunk.get("score"),
+        "rerank_score": chunk.get("rerank_score"),
+    }
+
+
+async def ask_async(
+    question: str,
+    thread_id: str,
+    *,
+    use_multi_query: bool = True,
+    use_hyde: bool = True,
+    with_trace: bool = False,
+) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
     qui est lui-meme async — pas de asyncio.run() imbrique necessaire).
@@ -112,31 +132,48 @@ async def ask_async(question: str, thread_id: str) -> dict:
     ----------
     thread_id : identifiant de conversation, utilise pour scoper
         l'historique dans SQLite (corrige la fuite entre sessions).
+    use_multi_query, use_hyde : etapes d'expansion de requete (ablations).
+    with_trace : ajoute une cle "trace" pour l'evaluation : candidats
+        classes, chunks retenus, reponse brute du LLM, duree de chaque
+        etape (ms) et tokens de l'appel de generation.
 
     Returns
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
-    answer, answer_for_eval, sources, raw_contexts, dominant_doc_language.
+    answer, answer_for_eval, sources, raw_contexts, dominant_doc_language
+    (+ trace si with_trace).
     """
+    timings = {}
+    start = time.perf_counter()
+
     # ETAPE 1 : retrieval avance, parallele (multi-query + HyDE + hybrid search)
-    candidates = await advanced_retrieve_async(question, k=TOP_K_RETRIEVAL)
+    candidates = await advanced_retrieve_async(
+        question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde
+    )
+    timings["retrieval_ms"] = _elapsed_ms(start)
 
     if not candidates:
         # Index vide : pas d'appel LLM, et le meme format de resultat que le
         # cas nominal (l'evaluation levait KeyError sur answer_for_eval).
         message = "Aucun document indexe trouve. Lancez d'abord une synchronisation."
-        return {
+        result = {
             "answer": message,
             "answer_for_eval": message,
             "sources": [],
             "raw_contexts": [],
             "dominant_doc_language": "unknown",
         }
+        if with_trace:
+            result["trace"] = {"candidates": [], "final_chunks": [], "raw_answer": None,
+                               "timings_ms": timings, "usage": None}
+        return result
 
     # ETAPE 2 : reranking a seuil relatif. Cross-encoder sur CPU (~0,5-3 s) :
     # dans un thread, sinon il gele la boucle d'evenements (toutes les
     # autres requetes du serveur attendent).
+    step = time.perf_counter()
     final_chunks = await asyncio.to_thread(rerank, question, candidates, TOP_K_RERANKED)
+    timings["rerank_ms"] = _elapsed_ms(step)
 
     # ETAPE 3 : construction du contexte avec IDs forces [C1], [C2], ...
     context_with_ids, id_to_chunk = build_context_with_ids(final_chunks)
@@ -147,7 +184,9 @@ async def ask_async(question: str, thread_id: str) -> dict:
     # ETAPE 5 : appel LLM
     llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
     messages = _build_messages(question, context_with_ids, history)
+    step = time.perf_counter()
     response = await llm.ainvoke(messages)
+    timings["generation_ms"] = _elapsed_ms(step)
 
     # ETAPE 6 : resolution des citations [Cx] -> [Fichier, Page] reels,
     # avec rejet silencieux des IDs hallucines (filet de securite)
@@ -160,13 +199,29 @@ async def ask_async(question: str, thread_id: str) -> dict:
     append_message(thread_id, "human", question)
     append_message(thread_id, "ai", clean_answer)
 
-    return {
+    result = {
         "answer": clean_answer,
         "answer_for_eval": answer_for_eval,
         "sources": cited_sources,
         "raw_contexts": [c["text"] for c in final_chunks],
         "dominant_doc_language": detect_dominant_language(final_chunks),
     }
+    if with_trace:
+        timings["total_ms"] = _elapsed_ms(start)
+        result["trace"] = {
+            "candidates": [_chunk_ref(c) for c in candidates],
+            "final_chunks": [_chunk_ref(c) for c in final_chunks],
+            "raw_answer": response.content,
+            "context_ids": list(id_to_chunk),
+            "timings_ms": timings,
+            # Tokens de l'appel de generation (multi-query / HyDE non comptes)
+            "usage": getattr(response, "usage_metadata", None),
+        }
+    return result
+
+
+def _elapsed_ms(since: float) -> int:
+    return round((time.perf_counter() - since) * 1000)
 
 
 def clear_memory(thread_id: str):

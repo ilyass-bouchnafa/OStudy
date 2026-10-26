@@ -26,6 +26,7 @@ outil de travail academique sur plusieurs semaines (cf. NotebookLM, qui
 garde l'historique des "notebooks").
 """
 
+import os
 import sqlite3
 import time
 from pathlib import Path
@@ -34,7 +35,9 @@ from contextlib import contextmanager
 
 from langchain.schema import HumanMessage, AIMessage, BaseMessage
 
-DB_PATH = Path(__file__).parent.parent.parent / "data" / "conversations.db"
+# Surchargeable (CONVERSATIONS_DB) : l'evaluation utilise sa propre base pour
+# ne jamais polluer ni lire les conversations reelles.
+DB_PATH = Path(os.getenv("CONVERSATIONS_DB") or Path(__file__).parent.parent.parent / "data" / "conversations.db")
 
 # Nombre de tours (paires question/reponse) gardes comme contexte envoye
 # au LLM. Une limite est necessaire : au-dela, le prompt devient trop
