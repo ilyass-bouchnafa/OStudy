@@ -113,7 +113,6 @@ try:
     from src.retrieval.reranker import rerank
     from src.generation.llm_chain import ask_async
     from src.config import TOP_K_RETRIEVAL, TOP_K_RERANKED
-    from src.ingestion.sync_manager import get_current_bm25_stats
 except ImportError as e:
     print(f"❌ Import error: {e}")
     sys.exit(1)
@@ -173,12 +172,6 @@ async def run_evaluation():
     print(f"\n📋 {len(TEST_QUESTIONS)} test questions")
     print("─" * 60)
 
-    # Preload BM25 stats once (shared across all questions)
-    print("\n   Loading BM25 stats...")
-    vocab, df, n_docs = get_current_bm25_stats()
-    print(f"   BM25: vocab={len(vocab.token_to_id)} terms, n_docs={n_docs}")
-
-
     answers, contexts, ground_truths = [], [], []
     errors = []
 
@@ -187,12 +180,12 @@ async def run_evaluation():
         print(f"   [{i+1}/{len(TEST_QUESTIONS)}] {question[:55]}...")
         eval_thread_id = f"eval_ragas_{i}"
         try:
-            result = await ask_async(question, vocab=vocab, df=df, n_docs=n_docs, thread_id=eval_thread_id)
+            result = await ask_async(question, thread_id=eval_thread_id)
             answers.append(result["answer_for_eval"])
 
             raw_ctx = result["raw_contexts"]
             if len(raw_ctx) < TOP_K_RERANKED:
-                candidates = await advanced_retrieve_async(question, vocab=vocab, df=df, n_docs=n_docs, k=TOP_K_RETRIEVAL)
+                candidates = await advanced_retrieve_async(question, k=TOP_K_RETRIEVAL)
                 full_chunks = rerank(question, candidates, top_k=TOP_K_RERANKED)
                 raw_ctx = [c["text"] for c in full_chunks]
 

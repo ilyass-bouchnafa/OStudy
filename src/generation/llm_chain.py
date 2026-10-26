@@ -102,27 +102,18 @@ def _build_messages(question: str, context_with_ids: str, history: list) -> list
 
 
 @traceable(run_type="chain", name="RAG Query")
-async def ask_async(
-    question: str,
-    vocab,
-    df: dict,
-    n_docs: int,
-    thread_id: str,
-) -> dict:
+async def ask_async(question: str, thread_id: str) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
     qui est lui-meme async — pas de asyncio.run() imbrique necessaire).
 
     Parameters
     ----------
-    vocab, df, n_docs : stats BM25 globales precalculees au sync (voir
-        src.retrieval.qdrant_store.rebuild_bm25_stats), partagees entre
-        toutes les requetes tant qu'un nouveau sync n'a pas eu lieu.
     thread_id : identifiant de conversation, utilise pour scoper
         l'historique dans SQLite (corrige la fuite entre sessions).
     """
     # ETAPE 1 : retrieval avance, parallele (multi-query + HyDE + hybrid search)
-    candidates = await advanced_retrieve_async(question, vocab, df, n_docs, k=TOP_K_RETRIEVAL)
+    candidates = await advanced_retrieve_async(question, k=TOP_K_RETRIEVAL)
 
     if not candidates:
         return {

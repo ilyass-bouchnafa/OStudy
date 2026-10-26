@@ -9,9 +9,6 @@ Corrections appliquees par rapport a l'original :
     langue auto-detectee avec biais FR/EN en cas d'ambiguite -- voir
     src/transcription/whisper_service.py).
   - /clear prend desormais un thread_id et n'efface QUE ce thread.
-  - Les stats BM25 globales (vocab/df/n_docs) sont chargees une fois au
-    demarrage et reutilisees par toutes les requetes /chat, rafraichies
-    uniquement apres un /sync (voir sync_manager.get_current_bm25_stats).
 """
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
@@ -38,7 +35,6 @@ from src.ingestion.sync_manager import (
     start_auto_sync,
     get_auto_sync_status,
     smart_sync,
-    get_current_bm25_stats,
 )
 from src.transcription.whisper_service import transcribe_audio
 from src.config import GOOGLE_DRIVE_FOLDER_ID
@@ -73,12 +69,9 @@ class SyncResponse(BaseModel):
 @app.on_event("startup")
 def startup_event():
     """
-    Au demarrage : lance l'auto-sync en arriere-plan ET pre-charge les
-    stats BM25 (vocab/df/n_docs) en memoire pour que la toute premiere
-    requete /chat n'ait pas a les recalculer a la volee.
+    Au demarrage : lance l'auto-sync en arriere-plan.
     """
     start_auto_sync(interval_seconds=1800)
-    get_current_bm25_stats()
 
 
 @app.get("/health")
@@ -115,14 +108,7 @@ async def chat(req: ChatRequest):
 
     try:
         if req.mode == "rag":
-            vocab, df, n_docs = get_current_bm25_stats()
-            result = await ask_async(
-                question=req.message,
-                vocab=vocab,
-                df=df,
-                n_docs=n_docs,
-                thread_id=thread_id,
-            )
+            result = await ask_async(question=req.message, thread_id=thread_id)
         else:
             result = ask_direct(req.message, thread_id=thread_id)
             # plus besoin de calculer has_rag_history ici, ask_direct() s'en occupe
@@ -145,9 +131,7 @@ def get_files():
 @app.post("/sync", response_model=SyncResponse)
 async def sync_drive():
     """
-    Sync manuel. Recalcule aussi les stats BM25 globales a la fin
-    (delegue a smart_sync -> refresh_bm25_stats), donc la prochaine
-    requete /chat utilisera des stats a jour automatiquement.
+    Sync manuel (delegue a smart_sync).
     """
     try:
         files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)

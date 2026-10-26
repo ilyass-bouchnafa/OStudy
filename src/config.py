@@ -16,6 +16,13 @@ DENSE_VECTOR_SIZE = int(os.getenv("DENSE_VECTOR_SIZE", "384"))
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 
+# ─── BM25 (sparse) ───────────────────────────────────────
+# Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.
+# Valeur fixe (mesuree : 64 tokens sur le corpus du 26/10/2026) : une petite
+# erreur ne casse rien, contrairement a un vocabulaire desynchronise.
+# A re-mesurer apres un changement de chunking (TODO 3.1).
+BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
+
 # ─── LLM ─────────────────────────────────────────────────
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 

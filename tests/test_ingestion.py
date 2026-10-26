@@ -3,8 +3,7 @@ from src.ingestion import sync_manager
 
 def test_ingest_drive_file_propagates_drive_metadata_to_chunks(monkeypatch):
     indexed = []
-    monkeypatch.setattr(sync_manager, "get_current_bm25_stats", lambda: (None, {}, 0))
-    monkeypatch.setattr(sync_manager, "index_chunks", lambda chunks, *args: indexed.extend(chunks))
+    monkeypatch.setattr(sync_manager, "index_chunks", indexed.extend)
 
     file_meta = {
         "id": "DRV42",

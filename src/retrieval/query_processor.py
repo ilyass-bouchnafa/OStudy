@@ -7,10 +7,8 @@ Corrige deux problemes lies a la latence :
    (question originale + 3 reformulations + HyDE = 5 appels l'un apres
    l'autre), et chacun recalculait BM25 depuis zero sur tout le corpus.
    -> Fix : les variantes de requete sont generees, PUIS toutes les
-   recherches hybrides sont lancees EN PARALLELE (asyncio.gather), ET
-   chaque recherche utilise les stats BM25 globales precalculees au sync
-   (vocab/df/avgdl, voir qdrant_store.rebuild_bm25_stats), plus de
-   reconstruction a la requete.
+   recherches hybrides sont lancees EN PARALLELE (asyncio.gather), sans
+   aucune reconstruction BM25 a la requete (sparse indexe au sync).
 
 2. La fusion des resultats entre variantes se faisait par un simple
    tri sur un score deja fusionne alpha -- maintenant on utilise RRF a
@@ -37,7 +35,6 @@ from langchain.schema import HumanMessage
 
 from src.config import GROQ_API_KEY, LLM_MODEL, MULTI_QUERY_COUNT, TOP_K_RETRIEVAL
 from src.retrieval.qdrant_store import hybrid_search
-from src.retrieval.sparse_encoder import Vocabulary
 from src.retrieval.rrf import reciprocal_rank_fusion
 
 
@@ -105,39 +102,23 @@ Document excerpt:"""
         return question
 
 
-async def _hybrid_search_async(
-    query: str, vocab: Vocabulary, df: dict, n_docs: int, k: int
-) -> List[dict]:
+async def _hybrid_search_async(query: str, k: int) -> List[dict]:
     """
     Wrap synchrone -> async via un thread pool : qdrant-client est
     synchrone, mais on veut lancer N recherches en parallele sans
     bloquer la boucle asyncio sur des appels reseau I/O-bound.
     """
-    return await asyncio.to_thread(hybrid_search, query, vocab, df, n_docs, k)
+    return await asyncio.to_thread(hybrid_search, query, k)
 
 
-async def advanced_retrieve_async(
-    question: str,
-    vocab: Vocabulary,
-    df: dict,
-    n_docs: int,
-    k: int = TOP_K_RETRIEVAL,
-) -> List[dict]:
+async def advanced_retrieve_async(question: str, k: int = TOP_K_RETRIEVAL) -> List[dict]:
     """
     Pipeline complet de retrieval avance, parallelise :
 
       1. Generation EN PARALLELE de : reformulations multi-query + HyDE
       2. Recherche hybride EN PARALLELE pour chaque variante de requete
-         (utilise les stats BM25 globales deja calculees, pas de
-         reconstruction a la requete)
       3. Fusion RRF (niveau 2) de tous les resultats de toutes les
          variantes en une seule liste classee
-
-    Parameters
-    ----------
-    vocab, df, n_docs : stats BM25 globales, calculees une fois par
-        sync (voir src.retrieval.qdrant_store.rebuild_bm25_stats),
-        PAS recalculees ici.
     """
     llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7)
     llm_hyde = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
@@ -151,7 +132,7 @@ async def advanced_retrieve_async(
 
     # ETAPE 2 : recherche hybride pour chaque variante, en parallele
     search_tasks = [
-        _hybrid_search_async(variant, vocab, df, n_docs, k)
+        _hybrid_search_async(variant, k)
         for variant in all_variants
     ]
     results_per_variant = await asyncio.gather(*search_tasks)

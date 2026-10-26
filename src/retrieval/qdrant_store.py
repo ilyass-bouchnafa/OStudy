@@ -18,7 +18,8 @@ de quelques milliers de chunks :
 Qdrant resout les deux :
   - Les sparse vectors BM25 sont indexes UNE FOIS au moment du sync (pas
     a chaque requete), Qdrant fait le produit scalaire sparse cote
-    serveur avec un index inverse -> O(log n) au lieu de O(corpus).
+    serveur avec un index inverse -> O(log n) au lieu de O(corpus), et
+    applique lui-meme l'IDF (Modifier.IDF), toujours a jour.
   - La fusion sparse+dense est native (qdrant Query API, mode RRF ou
     DBSF), plus de score alpha a regler a la main.
 
@@ -26,7 +27,7 @@ Une seule collection Qdrant par etudiant/corpus (mono-utilisateur local :
 voir QDRANT_COLLECTION dans la config, scope par dossier Drive racine).
 """
 
-from typing import List, Dict, Optional
+from typing import List, Optional
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -34,6 +35,7 @@ from qdrant_client.models import (
     VectorParams,
     SparseVectorParams,
     SparseVector,
+    Modifier,
     PointStruct,
     FieldCondition,
     MatchValue,
@@ -48,13 +50,7 @@ from src.config import (
     QDRANT_COLLECTION,
     DENSE_VECTOR_SIZE,
 )
-from src.retrieval.sparse_encoder import (
-    Vocabulary,
-    tokenize,
-    compute_corpus_stats,
-    encode_document_sparse,
-    encode_query_sparse,
-)
+from src.retrieval.sparse_encoder import encode_document_sparse, encode_query_sparse
 from src.retrieval.embedder import embed_query, embed_texts
 
 DENSE_VECTOR_NAME = "dense"
@@ -75,11 +71,23 @@ def ensure_collection():
     """
     Cree la collection Qdrant si elle n'existe pas, avec deux espaces
     vectoriels nommes : un dense (embeddings semantiques) et un sparse
-    (BM25). Idempotent : ne fait rien si la collection existe deja.
+    (BM25, IDF applique cote serveur). Idempotent : ne fait rien si la
+    collection existe deja au bon format.
+
+    Une collection creee par l'ancienne version (sparse sans Modifier.IDF,
+    index de vocabulaire incoherents) est refusee explicitement : la
+    rechercher donnerait des resultats faux en silence.
     """
     client = get_client()
     existing = [c.name for c in client.get_collections().collections]
     if QDRANT_COLLECTION in existing:
+        sparse_cfg = client.get_collection(QDRANT_COLLECTION).config.params.sparse_vectors or {}
+        params = sparse_cfg.get(SPARSE_VECTOR_NAME)
+        if params is None or params.modifier != Modifier.IDF:
+            raise RuntimeError(
+                f"La collection Qdrant '{QDRANT_COLLECTION}' utilise l'ancien format BM25 "
+                "(sans Modifier.IDF). Reindexer : python -m src.ingestion.reindex"
+            )
         return
 
     client.create_collection(
@@ -88,10 +96,16 @@ def ensure_collection():
             DENSE_VECTOR_NAME: VectorParams(size=DENSE_VECTOR_SIZE, distance=Distance.COSINE),
         },
         sparse_vectors_config={
-            SPARSE_VECTOR_NAME: SparseVectorParams(),
+            SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
         },
     )
     print(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
+
+
+def drop_collection():
+    """Supprime la collection (utilise par la reindexation complete)."""
+    get_client().delete_collection(QDRANT_COLLECTION)
+    print(f"qdrant: collection '{QDRANT_COLLECTION}' supprimee")
 
 
 def _stable_point_id(chunk_uid: str) -> str:
@@ -104,16 +118,14 @@ def _stable_point_id(chunk_uid: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_uid))
 
 
-def index_chunks(chunks: List[dict], vocab: Vocabulary, df: Dict[str, int], avgdl: float):
+def index_chunks(chunks: List[dict]):
     """
     Indexe une liste de chunks dans Qdrant (dense + sparse) en un seul
     batch upsert. A appeler depuis le pipeline de sync, PAS a la requete.
 
-    Parameters
-    ----------
-    chunks : chunks produits par chunker.py (avec metadata.chunk_uid)
-    vocab, df, avgdl : statistiques BM25 globales du corpus, calculees
-        une fois par sync_manager.py via rebuild_bm25_stats() ci-dessous.
+    Aucune statistique de corpus n'est necessaire : les index sparse sont
+    des hachages stables et l'IDF est calcule par Qdrant (voir
+    sparse_encoder.py).
     """
     ensure_collection()
     client = get_client()
@@ -123,10 +135,7 @@ def index_chunks(chunks: List[dict], vocab: Vocabulary, df: Dict[str, int], avgd
 
     points = []
     for chunk, dense_vec in zip(chunks, dense_vectors, strict=True):
-        tokens = tokenize(chunk["text"])
-        sp_indices, sp_values = encode_document_sparse(
-            tokens, vocab, df, max(len(chunks), 1), avgdl
-        )
+        sp_indices, sp_values = encode_document_sparse(chunk["text"])
 
         points.append(PointStruct(
             id=_stable_point_id(chunk["metadata"]["chunk_uid"]),
@@ -145,13 +154,7 @@ def index_chunks(chunks: List[dict], vocab: Vocabulary, df: Dict[str, int], avgd
     print(f"qdrant: {len(points)} chunks indexes")
 
 
-def hybrid_search(
-    query: str,
-    vocab: Vocabulary,
-    df: Dict[str, int],
-    n_docs: int,
-    k: int = 30,
-) -> List[dict]:
+def hybrid_search(query: str, k: int = 30) -> List[dict]:
     """
     Recherche hybride NATIVE Qdrant : sparse (BM25) + dense, fusionnes
     cote serveur par RRF. Remplace l'ancienne hybrid_search() qui
@@ -164,23 +167,18 @@ def hybrid_search(
     """
     client = get_client()
 
-    dense_vec = embed_query(query)
-    q_indices, q_values = encode_query_sparse(query, vocab, df, n_docs)
+    prefetch = [Prefetch(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2)]
+    q_indices, q_values = encode_query_sparse(query)
+    if q_indices:  # requete sans aucun mot (ponctuation seule) : dense uniquement
+        prefetch.append(Prefetch(
+            query=SparseVector(indices=q_indices, values=q_values),
+            using=SPARSE_VECTOR_NAME,
+            limit=k * 2,
+        ))
 
     results = client.query_points(
         collection_name=QDRANT_COLLECTION,
-        prefetch=[
-            Prefetch(
-                query=dense_vec,
-                using=DENSE_VECTOR_NAME,
-                limit=k * 2,
-            ),
-            Prefetch(
-                query=SparseVector(indices=q_indices, values=q_values),
-                using=SPARSE_VECTOR_NAME,
-                limit=k * 2,
-            ),
-        ],
+        prefetch=prefetch,
         query=FusionQuery(fusion=Fusion.RRF),
         limit=k,
         with_payload=True,
@@ -200,9 +198,9 @@ def hybrid_search(
 
 def get_all_chunks() -> List[dict]:
     """
-    Recupere tous les chunks indexes (utilise par sync_manager.py pour
-    recalculer les stats BM25 globales df/avgdl apres chaque sync, PAS
-    par le chemin de requete utilisateur).
+    Recupere tous les chunks indexes (etat de sync, liste des fichiers ;
+    PAS le chemin de requete utilisateur). Scan complet : a remplacer par
+    un registre de fichiers (TODO 1.7).
     """
     client = get_client()
     ensure_collection()
@@ -257,28 +255,3 @@ def delete_chunks_by_drive_id(drive_id: str):
         ),
     )
     print(f"qdrant: chunks supprimes pour drive_id={drive_id}")
-
-
-def rebuild_bm25_stats() -> tuple:
-    """
-    Recalcule les statistiques globales BM25 (vocabulaire, document
-    frequency, longueur moyenne) sur tout le corpus actuel.
-
-    A appeler UNE FOIS apres chaque sync complet (pas a chaque requete).
-    Le vocabulaire est cumulatif (voir Vocabulary.get_or_add) : un sync
-    partiel qui ajoute peu de nouveaux documents ne rebat pas les
-    indices existants.
-    """
-    all_chunks = get_all_chunks()
-    if not all_chunks:
-        return Vocabulary(), {}, 1.0
-
-    tokenized = [tokenize(c["text"]) for c in all_chunks]
-    df, avgdl = compute_corpus_stats(tokenized)
-
-    vocab = Vocabulary()
-    for tokens in tokenized:
-        for t in set(tokens):
-            vocab.get_or_add(t)
-
-    return vocab, df, avgdl

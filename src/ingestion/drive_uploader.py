@@ -54,7 +54,7 @@ def upload_and_ingest(
         file_extension: str
 ) -> dict:
     
-    from src.ingestion.sync_manager import ingest_drive_file, refresh_bm25_stats
+    from src.ingestion.sync_manager import ingest_drive_file
 
     result = {"upload": None, "chunks": 0, "error": None}
 
@@ -78,7 +78,6 @@ def upload_and_ingest(
             "modifiedTime": uploaded.get("modifiedTime", ""),
         }
         n_chunks = ingest_drive_file(file_meta, file_bytes)
-        refresh_bm25_stats()
         result["chunks"] = n_chunks
         logger.info(f"Ingestion OK: {n_chunks} chunks")
     
