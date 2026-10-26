@@ -48,7 +48,9 @@ SUPPORTED_MIME_TYPES = {
     "text/plain": "txt",
     "text/markdown": "md",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
-    "application/vnd.google-apps.document": "gdoc",  # Native Google Docs
+    # Natifs Google : exportes en PDF par gdrive_loader (vrais numeros de page)
+    "application/vnd.google-apps.document": "gdoc",
+    "application/vnd.google-apps.presentation": "gslides",
 }
 
 # ─── LangSmith Tracing ───────────────────────────────────

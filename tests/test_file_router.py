@@ -59,7 +59,8 @@ def _minimal_pptx() -> bytes:
 SAMPLES = {
     "pdf": lambda: _minimal_pdf("Le filtre median"),
     "docx": lambda: _minimal_docx("Le filtre median"),
-    "gdoc": lambda: _minimal_docx("Le filtre median"),  # Google Docs exportes en DOCX
+    "gdoc": lambda: _minimal_pdf("Le filtre median"),  # Google Docs exportes en PDF
+    "gslides": lambda: _minimal_pdf("Le filtre median"),  # Google Slides exportes en PDF
     "txt": lambda: b"Le filtre median",
     "md": lambda: b"# Filtres\n\nLe filtre median",
     "pptx": _minimal_pptx,

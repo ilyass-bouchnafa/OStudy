@@ -16,6 +16,7 @@ import io
 import logging
 import os
 import pickle
+import threading
 from pathlib import Path
 
 # Used to send HTTP requests when refreshing expired OAuth tokens
@@ -26,9 +27,28 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 # Used to construct a resource object for interacting with Google APIs
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaIoBaseDownload
 
 logger = logging.getLogger(__name__)
+
+FOLDER_MIME = "application/vnd.google-apps.folder"
+SHORTCUT_MIME = "application/vnd.google-apps.shortcut"
+
+# Google Docs / Slides natifs n'existent pas en binaire : on les exporte en
+# PDF (et non en DOCX) pour garder de vrais numeros de page dans les
+# citations. Limite de l'API Drive : 10 Mo par export.
+EXPORT_AS_PDF = {
+    "application/vnd.google-apps.document",
+    "application/vnd.google-apps.presentation",
+}
+
+_FILE_FIELDS = "id, name, mimeType, modifiedTime"
+
+# Credentials charges une fois par process (relecture du token et refresh
+# seulement quand il expire), partages entre threads (auto-sync, /upload).
+_creds = None
+_creds_lock = threading.Lock()
 
 # OAuth scopes define the permissions requested from the user. Use
 # 'https://www.googleapis.com/auth/drive' for full read/write access.
@@ -51,8 +71,24 @@ logger.info(f"Token path: {TOKEN_FILE}")
 
 def get_drive_service():
     """
+    Return a Google Drive API service object built on cached credentials.
+
+    The credentials are loaded/refreshed once and reused; the service object
+    itself is cheap to build (static discovery document) and is NOT shared
+    between threads, as googleapiclient services are not thread-safe.
+    """
+    global _creds
+    with _creds_lock:
+        if _creds is None or not _creds.valid:
+            _creds = _load_credentials(_creds)
+        creds = _creds
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+def _load_credentials(creds=None):
+    """
     Authenticate the application with Google Drive using OAuth2 and
-    return a Google Drive API service object.
+    return valid credentials.
 
     Authentication process:
     -----------------------
@@ -66,19 +102,13 @@ def get_drive_service():
 
     Returns
     -------
-    googleapiclient.discovery.Resource
-        A Google Drive service object that allows interaction
-        with the Google Drive API (listing files, downloading documents, etc.).
+    google.oauth2.credentials.Credentials
     """
-
-    # Initialize credentials variable
-    # It will later contain OAuth access credentials
-    creds = None
 
     # ---------------------------------------------------------
     # STEP 1: Check if a previously saved authentication token exists
     # ---------------------------------------------------------
-    if os.path.exists(TOKEN_FILE):
+    if creds is None and os.path.exists(TOKEN_FILE):
 
         # Open the token file in binary read mode
         with open(TOKEN_FILE, 'rb') as token:
@@ -128,19 +158,11 @@ def get_drive_service():
         # ---------------------------------------------------------
         with open(TOKEN_FILE, 'wb') as token:
             pickle.dump(creds, token)
-    
-    # ---------------------------------------------------------
-    # STEP 4: Build the Google Drive API service object
-    # ---------------------------------------------------------
-    # This object acts as a client interface for interacting with
-    # Google Drive (listing files, downloading documents, etc.)
-    service = build('drive', 'v3', credentials=creds)
 
-    # Return the authenticated Drive API service
-    return service
+    return creds
 
 
-def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
+def list_files_recursive(folder_id: str) -> list[dict]:
     """
     Recursively list all supported files inside a Google Drive folder
     and its subfolders.
@@ -149,14 +171,18 @@ def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
     path of each file (for example: "Courses/Semester2/TP3.pdf").
     Only files with supported MIME types are kept.
 
+    - Every page of results is read (the API returns at most one page,
+      100 items by default, per call).
+    - Shortcuts are resolved to their target (file or folder); the
+      target's id and modifiedTime are used, so editing the target
+      triggers a re-sync.
+    - A folder is explored once (shortcut cycles are ignored), and a file
+      reachable twice (directly and via a shortcut) is listed once.
+
     Parameters
     ----------
     folder_id : str
         The Google Drive folder ID to explore.
-
-    path : str
-        The current folder path used to reconstruct the full file path.
-        It is empty at the first call.
 
     Returns
     -------
@@ -170,42 +196,57 @@ def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
         - modifiedTime
     """
 
-    # Import the dictionary containing supported MIME types
-    from src.config import SUPPORTED_MIME_TYPES
-
-    # Initialize the Google Drive API service (authenticated client)
+    # One service for the whole walk (not one per sub-folder)
     service = get_drive_service()
 
-    # -----------------------------------------------------------
-    # Build a query to retrieve all items inside the given folder
-    # -----------------------------------------------------------
-    # The query means:
-    # - the parent folder must match folder_id
-    # - the item must not be in the trash
-    # Note: This will return both files and sub-folders.
-    query = f"'{folder_id}' in parents and trashed=false"
+    all_files: list[dict] = []
+    _walk_folder(service, folder_id, "", all_files, visited={folder_id})
 
-    # -----------------------------------------------------------
-    # Send the request to the Google Drive API
-    # -----------------------------------------------------------
-    # .list() : Prepares the search with the defined filters
-    # .execute() : Sends the request and returns the data as a dictionary
-    results = service.files().list(
-        q=query,  # Apply the query filter (parent ID and not trashed)
-        fields="files(id, name, mimeType, modifiedTime)",  # Fetch only the fields we need (efficient)
-        orderBy="name"  # Tell Google to sort the list by name before sending it
-    ).execute()
+    # A file reachable directly and via a shortcut is indexed once
+    unique: dict[str, dict] = {}
+    for file in all_files:
+        unique.setdefault(file["id"], file)
+    return list(unique.values())
 
-    # Extract the items from the response, defaulting to an empty list if no files are found
-    items = results.get('files', [])
 
-    # This list will store all discovered files
-    all_files = []
+def _list_children(service, folder_id: str) -> list[dict]:
+    """All non-trashed items of a folder, following every result page."""
+    items, page_token = [], None
+    while True:
+        response = service.files().list(
+            q=f"'{folder_id}' in parents and trashed=false",
+            fields=f"nextPageToken, files({_FILE_FIELDS}, shortcutDetails)",
+            orderBy="name",
+            pageSize=1000,
+            pageToken=page_token,
+        ).execute()
+        items.extend(response.get("files", []))
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            return items
+
+
+def _walk_folder(service, folder_id: str, path: str, all_files: list[dict], visited: set[str]) -> None:
+    """Depth-first walk appending supported files to all_files."""
+
+    # Import the dictionary containing supported MIME types
+    from src.config import SUPPORTED_MIME_TYPES
 
     # -----------------------------------------------------------
     # Iterate through each item in the folder
     # -----------------------------------------------------------
-    for item in items:
+    for item in _list_children(service, folder_id):
+
+        # -------------------------------------------------------
+        # Shortcut: replace it by its target (file or folder)
+        # -------------------------------------------------------
+        if item['mimeType'] == SHORTCUT_MIME:
+            target_id = item.get("shortcutDetails", {}).get("targetId")
+            try:
+                item = service.files().get(fileId=target_id, fields=_FILE_FIELDS).execute()
+            except HttpError as e:
+                logger.warning(f"Broken shortcut ignored: {item['name']} ({e})")
+                continue
 
         # Build the full path of the item
         # If path already exists -> append the file name
@@ -215,16 +256,18 @@ def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
         # -------------------------------------------------------
         # Case 1: The item is a folder
         # -------------------------------------------------------
-        if item['mimeType'] == 'application/vnd.google-apps.folder':
+        if item['mimeType'] == FOLDER_MIME:
+
+            if item['id'] in visited:
+                logger.warning(f"Folder already explored (shortcut cycle?), skipped: {item_path}")
+                continue
+            visited.add(item['id'])
 
             # Log the folder being explored (useful for debugging)
             logger.info(f"Exploring folder: {item_path}")
 
             # Recursively explore the subfolder
-            sub_files = list_files_recursive(item['id'], item_path)
-
-            # Add all discovered files from the subfolder
-            all_files.extend(sub_files)
+            _walk_folder(service, item['id'], item_path, all_files, visited)
 
         # -------------------------------------------------------
         # Case 2: The item is a supported file
@@ -253,10 +296,6 @@ def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
                 f"Unsupported format ignored: {item['name']} ({item['mimeType']})"
             )
 
-    # Return the list of all supported files discovered in the folder tree        
-    return all_files
-
-
 
 def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
     """
@@ -264,8 +303,8 @@ def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
 
     Special case:
     -------------
-    Native Google Docs files cannot be downloaded directly as binary files.
-    They must first be exported into a compatible format such as DOCX.
+    Native Google Docs / Slides cannot be downloaded directly as binary
+    files. They are exported to PDF (see EXPORT_AS_PDF).
 
     Parameters
     ----------
@@ -290,23 +329,19 @@ def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
     service = get_drive_service()
 
     # Log the current file being downloaded (helps when running sync)
-    logger.info(f"⬇️  Downloading file: {file_name}")
-    
+    logger.info(f"Downloading file: {file_name}")
 
     # ---------------------------------------------------------
     # STEP 1: Determine the correct download method
     # ---------------------------------------------------------
-    # Google native documents (Google Docs) cannot be downloaded
+    # Google native documents (Docs, Slides) cannot be downloaded
     # with get_media() because they do not exist as binary files.
     # They must first be exported to a standard format.
-    if mime_type == 'application/vnd.google-apps.document':
+    if mime_type in EXPORT_AS_PDF:
 
-        # Export the Google Doc into DOCX format
-        request = service.files().export_media(
-            fileId = file_id,
-            mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        )
-    
+        # PDF keeps real page / slide numbers for the citations
+        request = service.files().export_media(fileId=file_id, mimeType="application/pdf")
+
     else:
         # Standard files can be downloaded directly
         request = service.files().get_media(fileId=file_id)

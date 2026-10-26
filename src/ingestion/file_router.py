@@ -13,6 +13,9 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 logger = logging.getLogger(__name__)
 
+# Formats read as PDF: real PDFs, and Google Docs / Slides exported to PDF
+PDF_FORMATS = ("pdf", "gdoc", "gslides")
+
 
 def _shape_texts(shapes) -> list[str]:
     """
@@ -75,7 +78,8 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
     # so the bytes must first be written to disk temporarily.
 
     # Build the file extension dynamically
-    suffix = f".{file_format}"
+    # Google Docs / Slides arrive as exported PDFs (see gdrive_loader)
+    suffix = ".pdf" if file_format in PDF_FORMATS else f".{file_format}"
 
     # Create a temporary file with the correct extension
     # delete=False ensures the file remains accessible after closing
@@ -90,9 +94,9 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
     try:
 
         # ---------------------------------------------------------
-        # STEP 2: Process PDF files
+        # STEP 2: Process PDF files (and Google Docs / Slides exported to PDF)
         # ---------------------------------------------------------
-        if file_format == "pdf":
+        if file_format in PDF_FORMATS:
 
             # Use PyPDFLoader to split the PDF page by page
             loader = PyPDFLoader(tmp_path)
@@ -121,9 +125,9 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
                     })
 
         # ---------------------------------------------------------
-        # STEP 3: Process DOCX and Google Docs exported files
+        # STEP 3: Process DOCX files
         # ---------------------------------------------------------
-        elif file_format in ("docx", "gdoc"):
+        elif file_format == "docx":
 
             # Use Docx2txtLoader for Word files
             loader = Docx2txtLoader(tmp_path)
