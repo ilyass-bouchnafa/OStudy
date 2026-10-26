@@ -74,7 +74,7 @@ def write_report() -> Path:
     ]
     for run in runs:
         s, d = run["summary"], run["dataset"]
-        latency = s.get("latency_ms", {}).get("total_ms") or s.get("latency_ms", {}).get("retrieval_ms") or {}
+        latency = s.get("latency_ms", {}).get("total_ms") or {}
         lines.append(
             f"| `{run['run_id']}` | {run['settings'].get('git_commit') or '—'}"
             f"{'*' if run['settings'].get('src_uncommitted_changes') else ''} "

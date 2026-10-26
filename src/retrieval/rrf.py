@@ -66,7 +66,10 @@ def reciprocal_rank_fusion(
             if key not in chunk_dict:
                 chunk_dict[key] = chunk
 
-    sorted_items = sorted(score_dict.items(), key=lambda x: x[1], reverse=True)
+    # Les egalites sont frequentes en RRF (rangs (2, 5) et (5, 2) -> meme
+    # score) : departage par cle pour un ordre reproductible d'une execution
+    # a l'autre (sinon les metriques d'evaluation varient sans raison).
+    sorted_items = sorted(score_dict.items(), key=lambda x: (-x[1], x[0]))
 
     final_results = []
     for key, rrf_score in sorted_items[:top_n]:

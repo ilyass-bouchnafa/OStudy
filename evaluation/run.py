@@ -135,11 +135,12 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     retrieval_ms = round((time.perf_counter() - start) * 1000)
     step = time.perf_counter()
     final = await asyncio.to_thread(rerank, item["question"], candidates, TOP_K_RERANKED)
+    rerank_ms = round((time.perf_counter() - step) * 1000)
     return {
         "candidates": [_chunk_ref(c) for c in candidates],
         "final_chunks": [_chunk_ref(c) for c in final],
         "raw_answer": None,
-        "timings_ms": {"retrieval_ms": retrieval_ms, "rerank_ms": round((time.perf_counter() - step) * 1000)},
+        "timings_ms": {"retrieval_ms": retrieval_ms, "rerank_ms": rerank_ms, "total_ms": retrieval_ms + rerank_ms},
         "usage": None,
     }
 

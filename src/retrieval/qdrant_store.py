@@ -20,8 +20,8 @@ Qdrant resout les deux :
     a chaque requete), Qdrant fait le produit scalaire sparse cote
     serveur avec un index inverse -> O(log n) au lieu de O(corpus), et
     applique lui-meme l'IDF (Modifier.IDF), toujours a jour.
-  - La fusion sparse+dense est native (qdrant Query API, mode RRF ou
-    DBSF), plus de score alpha a regler a la main.
+  - Fusion sparse+dense par RRF sur les rangs, plus de score alpha a
+    regler a la main (fusion faite cote client : voir hybrid_search).
 
 Une seule collection Qdrant par etudiant/corpus (mono-utilisateur local :
 voir QDRANT_COLLECTION dans la config, scope par dossier Drive racine).
@@ -43,9 +43,7 @@ from qdrant_client.models import (
     MatchValue,
     PayloadSchemaType,
     Filter,
-    Fusion,
-    FusionQuery,
-    Prefetch,
+    QueryRequest,
 )
 
 from src.config import (
@@ -56,6 +54,7 @@ from src.config import (
 )
 from src.retrieval.sparse_encoder import encode_document_sparse, encode_query_sparse
 from src.retrieval.embedder import embed_query, embed_texts
+from src.retrieval.rrf import reciprocal_rank_fusion
 
 logger = logging.getLogger(__name__)
 
@@ -216,9 +215,17 @@ def index_chunks(chunks: List[dict]):
 
 def hybrid_search(query: str, k: int = 30) -> List[dict]:
     """
-    Recherche hybride NATIVE Qdrant : sparse (BM25) + dense, fusionnes
-    cote serveur par RRF. Remplace l'ancienne hybrid_search() qui
-    recalculait BM25 en Python a chaque appel.
+    Recherche hybride : sparse (BM25) + dense, interrogees en un seul aller-
+    retour Qdrant (query_batch_points), puis fusionnees par RRF.
+
+    Pourquoi la fusion cote client plutot que FusionQuery(RRF) de Qdrant ?
+    Les egalites de score sont frequentes en RRF, et Qdrant les ordonne de
+    facon instable : la meme requete renvoyait les positions 4 et 5
+    inversees d'un appel a l'autre (mesure du 27/10/2026), ce qui rendait
+    l'evaluation non reproductible et les contextes du LLM variables. La
+    fusion locale applique la MEME formule que Qdrant (1 / (2 + rang a
+    partir de 0), soit k=1 avec des rangs a partir de 1) et departage les
+    egalites de facon stable.
 
     Returns
     -------
@@ -227,33 +234,30 @@ def hybrid_search(query: str, k: int = 30) -> List[dict]:
     """
     client = get_client()
 
-    prefetch = [Prefetch(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2)]
+    requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True)]
     q_indices, q_values = encode_query_sparse(query)
     if q_indices:  # requete sans aucun mot (ponctuation seule) : dense uniquement
-        prefetch.append(Prefetch(
+        requests.append(QueryRequest(
             query=SparseVector(indices=q_indices, values=q_values),
             using=SPARSE_VECTOR_NAME,
             limit=k * 2,
+            with_payload=True,
         ))
 
-    results = client.query_points(
-        collection_name=QDRANT_COLLECTION,
-        prefetch=prefetch,
-        query=FusionQuery(fusion=Fusion.RRF),
-        limit=k,
-        with_payload=True,
-    )
+    responses = client.query_batch_points(collection_name=QDRANT_COLLECTION, requests=requests)
+    ranked_lists = [[_point_to_chunk(p) for p in response.points] for response in responses]
+    return reciprocal_rank_fusion(ranked_lists, k=QDRANT_RRF_K, top_n=k)
 
-    chunks = []
-    for point in results.points:
-        payload = dict(point.payload)
-        text = payload.pop("text")
-        chunks.append({
-            "text": text,
-            "metadata": payload,
-            "score": float(point.score),
-        })
-    return chunks
+
+# Constante RRF de Qdrant (1 / (2 + rang0)) exprimee pour reciprocal_rank_fusion
+# qui compte les rangs a partir de 1 : 1 / (1 + rang1).
+QDRANT_RRF_K = 1
+
+
+def _point_to_chunk(point) -> dict:
+    payload = dict(point.payload)
+    text = payload.pop("text")
+    return {"text": text, "metadata": payload, "score": float(point.score)}
 
 
 def get_all_chunks() -> List[dict]:
