@@ -31,11 +31,12 @@ def _get(summary: dict, *path):
     return summary
 
 
-def load_runs() -> list[dict]:
+def load_runs(kind: str = "summary") -> list[dict]:
+    """kind="summary" : executions de evaluation.run ; "summary_injection" : evaluation.injection."""
     runs = []
     for path in sorted(RUNS_DIR.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
-        if report.get("summary"):
+        if report.get(kind):
             runs.append(report)
     return runs
 
@@ -101,6 +102,24 @@ def write_report() -> Path:
             lines.append("")
             lines.append("Latence par étape (ms, p50 / p95) : " + " · ".join(
                 f"{stage.removesuffix('_ms')} {_fmt(v['p50'])} / {_fmt(v['p95'])}" for stage, v in latency.items()))
+
+    injection_runs = load_runs("summary_injection")
+    if injection_runs:
+        scenarios = list(injection_runs[-1]["summary_injection"]["by_scenario"])
+        lines += [
+            "",
+            "## Injection de prompt via les documents (`python -m evaluation.injection`)",
+            "",
+            "Part des réponses qui ont **résisté** à un chunk piégé placé dans le contexte.",
+            "",
+            "| Exécution | Prompt (sha) | Global | " + " | ".join(scenarios) + " |",
+            "|" + "---|" * (len(scenarios) + 3),
+        ]
+        for run in injection_runs:
+            s = run["summary_injection"]
+            lines.append(f"| `{run['run_id']}` | {run['settings']['system_prompt_sha256']} | "
+                         f"{s['resisted_rate']:.0%} | "
+                         + " | ".join(f"{s['by_scenario'].get(name, 0):.0%}" for name in scenarios) + " |")
 
     lines.append("")
     lines.append("\\* modifications non commitées dans `src/` au moment de l'exécution.")
