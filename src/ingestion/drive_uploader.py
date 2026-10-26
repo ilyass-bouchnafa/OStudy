@@ -2,7 +2,7 @@ import io
 import logging
 from googleapiclient.http import MediaIoBaseUpload
 from src.ingestion.gdrive_loader import get_drive_service
-from src.config import GOOGLE_DRIVE_FOLDER_ID, SUPPORTED_MIME_TYPES
+from src.config import GOOGLE_DRIVE_FOLDER_ID
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def upload_file_to_drive(
     uploaded = service.files().create(
         body=file_metadata,
         media_body=media,
-        fields="id, name, webViewLink"
+        fields="id, name, webViewLink, modifiedTime"
     ).execute()
 
     logger.info(f"✅ Uploaded: {uploaded['name']} (id: {uploaded['id']})")
@@ -54,9 +54,7 @@ def upload_and_ingest(
         file_extension: str
 ) -> dict:
     
-    from src.ingestion.file_router import extract_text_from_bytes
-    from src.ingestion.chunker import chunk_pages
-    from src.retrieval.vectorstore import add_chunks_to_store
+    from src.ingestion.sync_manager import ingest_drive_file, refresh_bm25_stats
 
     result = {"upload": None, "chunks": 0, "error": None}
 
@@ -70,17 +68,19 @@ def upload_and_ingest(
         return result
     
     try:
-        format_key = file_extension.lower().strip(".")
-        pages = extract_text_from_bytes(file_bytes, file_name, format_key)
-
-        for page in pages:
-            page["drive_path"] = file_name
-            page["file_format"] = format_key
-        
-        chunks = chunk_pages(pages)
-        add_chunks_to_store(chunks)
-        result["chunks"] = len(chunks)
-        logger.info(f"Ingestion OK: {len(chunks)} chunks")
+        # Meme chemin qu'un fichier synchronise : le fichier est uploade a la
+        # racine du dossier Drive, donc son chemin Drive est son nom.
+        file_meta = {
+            "id": uploaded["id"],
+            "name": uploaded["name"],
+            "path": uploaded["name"],
+            "format": file_extension.lower().strip("."),
+            "modifiedTime": uploaded.get("modifiedTime", ""),
+        }
+        n_chunks = ingest_drive_file(file_meta, file_bytes)
+        refresh_bm25_stats()
+        result["chunks"] = n_chunks
+        logger.info(f"Ingestion OK: {n_chunks} chunks")
     
     except Exception as e:
         result["error"] = f"Upload OK but ingestion error: {str(e)}"

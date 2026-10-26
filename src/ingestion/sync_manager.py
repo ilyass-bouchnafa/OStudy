@@ -71,11 +71,11 @@ def get_current_bm25_stats():
         return _current_vocab, _current_df, _current_n_docs
 
     logger.warning("Aucune stat BM25 en cache, recalcul depuis Qdrant (peut etre lent une fois)")
-    _refresh_bm25_stats()
+    refresh_bm25_stats()
     return _current_vocab, _current_df, _current_n_docs
 
 
-def _refresh_bm25_stats():
+def refresh_bm25_stats():
     """Recalcule les stats BM25 depuis Qdrant et les persiste sur disque."""
     global _current_vocab, _current_df, _current_avgdl, _current_n_docs
 
@@ -112,6 +112,38 @@ def get_indexed_file_state() -> dict:
     except Exception as e:
         logger.warning(f"Echec recuperation etat indexe: {e}")
         return {}
+
+
+def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
+    """
+    Extraction -> chunking -> indexation Qdrant d'UN fichier Drive.
+
+    Point d'entree unique de l'ingestion, partage par smart_sync() et par
+    l'upload depuis l'UI (drive_uploader.py) : un fichier uploade suit
+    exactement le meme chemin qu'un fichier synchronise (meme drive_id,
+    meme chunk_uid, meme store), donc le sync suivant le reconnait et le
+    saute au lieu de le reindexer.
+
+    file_meta doit contenir : id, name, path, format, modifiedTime.
+    Retourne le nombre de chunks indexes.
+    """
+    pages = extract_text_from_bytes(file_bytes, file_meta["name"], file_meta["format"])
+
+    for page in pages:
+        page["drive_id"] = file_meta["id"]
+        page["drive_path"] = file_meta["path"]
+        page["file_format"] = file_meta["format"]
+        page["drive_modified_time"] = file_meta.get("modifiedTime", "")
+
+    chunks = chunk_pages(pages)
+
+    # NOTE IMPORTANTE : index_chunks() a besoin du vocab/df/avgdl
+    # COURANTS pour encoder les sparse vectors. On utilise les stats
+    # encore valides de l'INDEXATION PRECEDENTE ; l'appelant doit appeler
+    # refresh_bm25_stats() une fois son lot de fichiers indexe.
+    vocab, df, _ = get_current_bm25_stats()
+    index_chunks(chunks, vocab, df, _current_avgdl or 200.0)
+    return len(chunks)
 
 
 def smart_sync(force_all: bool = False) -> dict:
@@ -155,31 +187,11 @@ def smart_sync(force_all: bool = False) -> dict:
 
         try:
             file_bytes = download_file(drive_id, file["name"], file["mimeType"])
-            pages = extract_text_from_bytes(file_bytes, file["name"], file["format"])
-
-            for page in pages:
-                page["drive_id"] = drive_id
-                page["drive_path"] = file["path"]
-                page["file_format"] = file["format"]
-                page["drive_modified_time"] = drive_mod_time
-
-            chunks = chunk_pages(pages)
-
-            # NOTE IMPORTANTE : index_chunks() a besoin du vocab/df/avgdl
-            # COURANTS pour encoder les sparse vectors. On utilise les
-            # stats encore valides de l'INDEXATION PRECEDENTE pour ce
-            # batch ; elles seront recalculees globalement a la fin du
-            # sync complet (voir plus bas), donc legerement obsoletes
-            # pendant le sync lui-meme -- acceptable car le recalcul
-            # final corrige tout avant que la moindre requete utilisateur
-            # n'arrive.
-            vocab, df, n_docs = get_current_bm25_stats()
-            avgdl = _current_avgdl or 200.0
-            index_chunks(chunks, vocab, df, avgdl)
+            n_chunks = ingest_drive_file(file, file_bytes)
 
             stats[action] += 1
             any_change = True
-            logger.info(f"{file['name']} indexe ({len(chunks)} chunks)")
+            logger.info(f"{file['name']} indexe ({n_chunks} chunks)")
 
         except Exception as e:
             error_msg = f"Erreur sur {file['name']}: {str(e)}"
@@ -187,7 +199,7 @@ def smart_sync(force_all: bool = False) -> dict:
             stats["errors"].append(error_msg)
 
     if any_change:
-        _refresh_bm25_stats()
+        refresh_bm25_stats()
 
     logger.info(f"Sync termine: {stats}")
     return stats
