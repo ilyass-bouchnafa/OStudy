@@ -24,7 +24,7 @@ CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 
 # ─── LLM ─────────────────────────────────────────────────
-LLM_MODEL = "llama-3.1-8b-instant"
+LLM_MODEL = "openai/gpt-oss-20b"
 #LLM_MODEL = "llama-3.3-70b-versatile"
 
 # ─── Embeddings ──────────────────────────────────────────
