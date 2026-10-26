@@ -1,4 +1,3 @@
-# import io
 import logging
 import tempfile
 import os
@@ -8,11 +7,28 @@ from langchain_community.document_loaders import (
     PyPDFLoader,
     Docx2txtLoader,
     TextLoader,
-    # UnstructuredMarkdownLoader,
-    UnstructuredPowerPointLoader,
 )
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 logger = logging.getLogger(__name__)
+
+
+def _shape_texts(shapes) -> list[str]:
+    """
+    Text of a slide's shapes: text frames, table cells, and shapes nested
+    in groups (recursively).
+    """
+    texts = []
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            texts.extend(_shape_texts(shape.shapes))
+        elif shape.has_text_frame:
+            texts.append(shape.text_frame.text)
+        elif shape.has_table:
+            for row in shape.table.rows:
+                texts.append(" | ".join(cell.text for cell in row.cells))
+    return [t.strip() for t in texts if t.strip()]
 
 def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str) -> list[dict]:
     """ 
@@ -107,7 +123,7 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
         # ---------------------------------------------------------
         # STEP 3: Process DOCX and Google Docs exported files
         # ---------------------------------------------------------
-        elif file_format in ("docs", "gdoc"):
+        elif file_format in ("docx", "gdoc"):
 
             # Use Docx2txtLoader for Word files
             loader = Docx2txtLoader(tmp_path)
@@ -134,7 +150,7 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
         # ---------------------------------------------------------
         # STEP 4: Process TXT and Markdown files
         # ---------------------------------------------------------
-        elif file_format in ("text", "md"):
+        elif file_format in ("txt", "md"):
 
             # Load plain text using UTF-8 encoding
             loader = TextLoader(tmp_path, encoding="utf-8")
@@ -163,26 +179,38 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
         # ---------------------------------------------------------
         elif file_format == "pptx":
 
-            # Use PowerPoint loader
-            loader = UnstructuredPowerPointLoader(tmp_path)
+            # python-pptx rather than UnstructuredPowerPointLoader: the latter
+            # returned ONE document for the whole deck (every slide cited as
+            # "page 1") and crashed natively (access violation) on Windows.
+            slides = Presentation(tmp_path).slides
 
-            docs = loader.load()
+            # Each slide is treated as one page (speaker notes included:
+            # they often hold the explanation the slide only hints at)
+            for i, slide in enumerate(slides, start=1):
 
-            # Each slide is treated as one page
-            for i, doc in enumerate(docs):
+                texts = _shape_texts(slide.shapes)
+                if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
+                    texts.append(slide.notes_slide.notes_text_frame.text.strip())
 
-                if doc.page_content.strip():
+                if texts:
 
                     pages.append({
-                        "text": doc.page_content.strip(),
+                        "text": "\n".join(texts),
 
                         # Slide numbering starts at 1
-                        "page": i + 1,
+                        "page": i,
 
                         "source": file_name,
 
-                        "total_pages": len(docs)
+                        "total_pages": len(slides)
                     })
+
+        # ---------------------------------------------------------
+        # Unknown format: fail loudly instead of returning [] silently
+        # (a silent [] meant 0 chunks and a re-download at every sync)
+        # ---------------------------------------------------------
+        else:
+            raise ValueError(f"Format non supporte : {file_format!r} ({file_name})")
 
     finally:
 
