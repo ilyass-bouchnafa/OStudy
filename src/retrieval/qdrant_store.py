@@ -1,8 +1,8 @@
 """
 src/retrieval/qdrant_store.py
 
-Remplace src/retrieval/vectorstore.py + une grosse partie de
-src/retrieval/hybrid_search.py.
+Remplace l'ancien store ChromaDB et l'ancienne recherche hybride
+(BM25Okapi + somme ponderee alpha), supprimes depuis.
 
 Pourquoi cette migration ?
 ----------------------------
@@ -34,8 +34,6 @@ from qdrant_client.models import (
     VectorParams,
     SparseVectorParams,
     SparseVector,
-    NamedVector,
-    NamedSparseVector,
     PointStruct,
     FieldCondition,
     MatchValue,
@@ -122,10 +120,9 @@ def index_chunks(chunks: List[dict], vocab: Vocabulary, df: Dict[str, int], avgd
 
     texts = [c["text"] for c in chunks]
     dense_vectors = embed_texts(texts)  # batch, plus rapide qu'un par un
-    n_docs = len(df) and sum(df.values()) or len(chunks)  # approx n_docs total
 
     points = []
-    for chunk, dense_vec in zip(chunks, dense_vectors):
+    for chunk, dense_vec in zip(chunks, dense_vectors, strict=True):
         tokens = tokenize(chunk["text"])
         sp_indices, sp_values = encode_document_sparse(
             tokens, vocab, df, max(len(chunks), 1), avgdl

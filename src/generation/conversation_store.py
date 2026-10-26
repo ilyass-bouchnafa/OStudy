@@ -27,10 +27,9 @@ garde l'historique des "notebooks").
 """
 
 import sqlite3
-import json
 import time
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import List, Dict
 from contextlib import contextmanager
 
 from langchain.schema import HumanMessage, AIMessage, BaseMessage

@@ -16,6 +16,7 @@ import io
 import logging
 import os
 import pickle
+from pathlib import Path
 
 # Used to send HTTP requests when refreshing expired OAuth tokens
 from google.auth.transport.requests import Request
@@ -25,10 +26,9 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 # Used to construct a resource object for interacting with Google APIs
 from googleapiclient.discovery import build
+from googleapiclient.http import MediaIoBaseDownload
 
 logger = logging.getLogger(__name__)
-
-from googleapiclient.http import MediaIoBaseDownload
 
 # OAuth scopes define the permissions requested from the user. Use
 # 'https://www.googleapis.com/auth/drive' for full read/write access.
@@ -36,8 +36,6 @@ from googleapiclient.http import MediaIoBaseDownload
 SCOPES = ['https://www.googleapis.com/auth/drive']
 
 # ====================== FIXED PATHS (current structure) ======================
-import os
-from pathlib import Path
 
 # Compute the project root path (C:\driverag)
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
@@ -259,20 +257,6 @@ def list_files_recursive(folder_id: str, path: str = "") -> list[dict]:
     return all_files
 
 
-# ======================================================================================================
-# from src.config import GOOGLE_DRIVE_FOLDER_ID
-
-# if __name__ == "__main__":
-    
-#     FOLDER_ID = GOOGLE_DRIVE_FOLDER_ID  # Replace with your folder ID
-
-#     # Call the function to list files recursively
-#     files = list_files_recursive(FOLDER_ID)
-
-#     # Print the results
-#     for file in files:
-#         print(f"Found file: {file['path']} (ID: {file['id']}, Format: {file['format']})")
-# ======================================================================================================
 
 def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
     """
@@ -360,7 +344,3 @@ def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
 
     # Return the full binary content of the file
     return buffer.read()
-
-
-
-    

@@ -21,7 +21,6 @@ from typing import List, Optional
 import os
 import sys
 import uuid
-import time
 from pathlib import Path
 
 ffmpeg_path = r"C:\ffmpeg-8.1\bin"
@@ -135,7 +134,7 @@ async def chat(req: ChatRequest):
             "thread_id": thread_id,
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @app.get("/files")
@@ -147,13 +146,13 @@ def get_files():
 async def sync_drive():
     """
     Sync manuel. Recalcule aussi les stats BM25 globales a la fin
-    (delegue a smart_sync -> _refresh_bm25_stats), donc la prochaine
+    (delegue a smart_sync -> refresh_bm25_stats), donc la prochaine
     requete /chat utilisera des stats a jour automatiquement.
     """
     try:
         files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Drive error: {e}")
+        raise HTTPException(status_code=500, detail=f"Drive error: {e}") from e
 
     stats = smart_sync()
     names = [f["name"] for f in files]
@@ -191,7 +190,7 @@ async def upload_file(file: UploadFile = File(...)):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @app.post("/clear")
@@ -204,7 +203,7 @@ def clear_conversation(req: ClearRequest):
         clear_memory(req.thread_id)
         return {"status": "cleared", "thread_id": req.thread_id}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @app.post("/transcribe")
@@ -220,7 +219,7 @@ async def transcribe(audio: UploadFile = File(...)):
         result = transcribe_audio(data)
         return result
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @app.get("/threads")

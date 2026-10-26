@@ -1,0 +1,15 @@
+# Secrets et données locales : ne jamais les copier dans l'image
+.env
+credentials/
+data/
+qdrant_storage/
+chroma_db/
+
+# Environnements et artefacts
+venv/
+.venv/
+**/__pycache__/
+frontend/
+graphify-out/
+.git/
+docs/

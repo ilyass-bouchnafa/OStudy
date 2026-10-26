@@ -26,7 +26,7 @@ de l'identifiant, jamais le nom de fichier.
     chunk_uid = f"{drive_id}_p{page}_c{chunk_index}"
 
 `drive_id` doit etre propage depuis gdrive_loader.py -> file_router.py ->
-chunker.py -> vectorstore.py. Le nom de fichier ("source") reste affiche
+chunker.py -> qdrant_store.py. Le nom de fichier ("source") reste affiche
 a l'utilisateur (pour les citations), mais n'est plus jamais utilise comme
 cle d'identite.
 """
@@ -46,14 +46,3 @@ def build_chunk_uid(drive_id: str, page: int, chunk_index: int) -> str:
             "facon stable sans l'id Drive du fichier source."
         )
     return f"{drive_id}_p{page}_c{chunk_index}"
-
-
-def build_local_upload_uid(upload_session_id: str, page: int, chunk_index: int) -> str:
-    """
-    Variante pour les fichiers uploades directement depuis l'interface
-    (avant qu'ils n'aient necessairement un drive_id, ex: pendant le
-    traitement avant confirmation d'upload reussi vers Drive).
-
-    upload_session_id doit etre un uuid4 genere a la reception du fichier.
-    """
-    return f"upload_{upload_session_id}_p{page}_c{chunk_index}"

@@ -77,7 +77,7 @@ class GroqChatWrapper(BaseChatModel):
                 return ChatResult(
                     generations=[ChatGeneration(message=AIMessage(content=content))]
                 )
-            except Exception as e:
+            except Exception:
                 if attempt == 2:
                     raise
                 import time
@@ -192,8 +192,6 @@ async def run_evaluation():
 
             raw_ctx = result["raw_contexts"]
             if len(raw_ctx) < TOP_K_RERANKED:
-                from src.retrieval.query_processor import advanced_retrieve_async
-                from src.retrieval.reranker import rerank
                 candidates = await advanced_retrieve_async(question, vocab=vocab, df=df, n_docs=n_docs, k=TOP_K_RETRIEVAL)
                 full_chunks = rerank(question, candidates, top_k=TOP_K_RERANKED)
                 raw_ctx = [c["text"] for c in full_chunks]
@@ -201,7 +199,7 @@ async def run_evaluation():
             contexts.append(raw_ctx)
             ground_truths.append(GROUND_TRUTHS[i])
 
-            print(f"      ✅ OK")
+            print("      ✅ OK")
         except Exception as e:
             print(f"      ❌ {e}")
             errors.append(str(e))

@@ -14,7 +14,6 @@ Assemble toutes les corrections :
     de produit explicite (assistant academique nomme, pas un LLM nu)
 """
 
-import asyncio
 import logging
 
 from langchain_groq import ChatGroq
@@ -24,7 +23,6 @@ from langsmith import traceable
 from src.config import GROQ_API_KEY, LLM_MODEL, TOP_K_RETRIEVAL, TOP_K_RERANKED
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
-from src.retrieval.qdrant_store import rebuild_bm25_stats
 from src.generation.citation_guard import build_context_with_ids, resolve_citations, detect_dominant_language
 from src.generation.conversation_store import get_history, append_message, init_db
 
@@ -164,11 +162,6 @@ async def ask_async(
         "raw_contexts": [c["text"] for c in final_chunks],
         "dominant_doc_language": detect_dominant_language(final_chunks),
     }
-
-
-def ask(question: str, vocab, df: dict, n_docs: int, thread_id: str) -> dict:
-    """Wrapper synchrone (utile pour les scripts de test/CLI)."""
-    return asyncio.run(ask_async(question, vocab, df, n_docs, thread_id))
 
 
 def clear_memory(thread_id: str):

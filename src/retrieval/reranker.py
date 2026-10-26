@@ -72,7 +72,7 @@ def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED) -> li
     pairs = [(question, chunk["text"]) for chunk in chunks]
     scores = reranker.predict(pairs)
 
-    for chunk, score in zip(chunks, scores):
+    for chunk, score in zip(chunks, scores, strict=True):
         chunk["rerank_score"] = float(score)
 
     sorted_chunks = sorted(chunks, key=lambda x: x["rerank_score"], reverse=True)

@@ -197,9 +197,3 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
 
     # Return structured extracted content
     return pages
-
-
-
-
-                
-            

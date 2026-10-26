@@ -1,21 +1,19 @@
-# Base image: Lightweight Python 3.100 (slim version)
+# Image minimale du backend FastAPI (refonte complète prévue : TODO 4.6)
 FROM python:3.11-slim
 
-# Set working directory inside the container
+# ffmpeg est requis par Whisper (/transcribe)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Copy only requirements.txt first (Docker layer caching optimization)
-# If requirements.txt doesn't change, dependencies won't reinstall
+# Dépendances d'abord : la couche reste en cache tant que requirements.txt ne change pas
 COPY requirements.txt .
-
-# Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the project files
 COPY . .
 
-# Expose the port used by Streamlit
-EXPOSE 8501
+EXPOSE 8000
 
-# Command to start the application using Streamlit
-CMD ["streamlit", "run", "src/app.py", "--server.address=0.0.0.0", "server.port=8501"]
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

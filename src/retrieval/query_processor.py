@@ -30,7 +30,7 @@ l'autre. On les lance avec asyncio.gather egalement.
 """
 
 import asyncio
-from typing import List, Dict, Tuple
+from typing import List
 
 from langchain_groq import ChatGroq
 from langchain.schema import HumanMessage
@@ -161,18 +161,3 @@ async def advanced_retrieve_async(
 
     print(f"advanced_retrieve: {len(all_variants)} variantes interrogees en parallele, {len(fused)} chunks fusionnes")
     return fused
-
-
-def advanced_retrieve(
-    question: str,
-    vocab: Vocabulary,
-    df: dict,
-    n_docs: int,
-    k: int = TOP_K_RETRIEVAL,
-) -> List[dict]:
-    """
-    Wrapper synchrone pour les appelants qui ne sont pas eux-memes async
-    (ex: si llm_chain.ask() reste synchrone). Utilise asyncio.run en
-    interne.
-    """
-    return asyncio.run(advanced_retrieve_async(question, vocab, df, n_docs, k))

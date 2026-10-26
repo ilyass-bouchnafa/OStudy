@@ -1,24 +1,24 @@
-version: '3.8'
-
 services:
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.20.0
     ports:
       - "6333:6333"
     volumes:
       - ./qdrant_storage:/qdrant/storage
     restart: unless-stopped
 
-  driverag:
+  backend:
     build: .
     ports:
-      - "8501:8501"
+      - "8000:8000"
     volumes:
+      # credentials.json + token OAuth (générer le token sur l'hôte : TODO 4.6)
       - ./credentials:/app/credentials
       - ./data:/app/data
-      # - ./chroma_db:/app/chroma_db
     env_file:
       - .env
+    environment:
+      - QDRANT_URL=http://qdrant:6333
     depends_on:
       - qdrant
     restart: unless-stopped
