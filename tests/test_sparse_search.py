@@ -79,3 +79,20 @@ def test_collection_in_legacy_format_is_refused(memory_qdrant):
     )
     with pytest.raises(RuntimeError, match="reindex"):
         qdrant_store.ensure_collection()
+
+
+def test_delete_stale_chunks_keeps_reindexed_ones_and_other_files(memory_qdrant):
+    qdrant_store.index_chunks(FILE_1 + FILE_2)
+
+    qdrant_store.delete_stale_chunks("F1", keep_uids=["f1_c0"])
+
+    remaining = {c["metadata"]["chunk_uid"] for c in qdrant_store.get_all_chunks()}
+    assert remaining == {"f1_c0", "f2_c0", "f2_c1", "f2_c2"}
+
+
+def test_delete_stale_chunks_with_nothing_to_keep_removes_the_file(memory_qdrant):
+    qdrant_store.index_chunks(FILE_1 + FILE_2)
+
+    qdrant_store.delete_stale_chunks("F1", keep_uids=[])
+
+    assert {c["metadata"]["drive_id"] for c in qdrant_store.get_all_chunks()} == {"F2"}

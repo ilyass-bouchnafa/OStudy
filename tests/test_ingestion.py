@@ -15,9 +15,10 @@ def test_ingest_drive_file_propagates_drive_metadata_to_chunks(monkeypatch):
         "format": "md",
         "modifiedTime": "2026-10-26T10:00:00Z",
     }
-    n = sync_manager.ingest_drive_file(file_meta, b"# Filtres\n\nLe filtre median supprime le bruit.")
+    uids = sync_manager.ingest_drive_file(file_meta, b"# Filtres\n\nLe filtre median supprime le bruit.")
 
-    assert n == len(indexed) == 1
+    assert uids == ["DRV42_p1_c0"]
+    assert len(indexed) == 1
     meta = indexed[0]["metadata"]
     assert meta["drive_id"] == "DRV42"
     assert meta["chunk_uid"] == "DRV42_p1_c0"
@@ -34,4 +35,4 @@ def test_ingestion_does_not_depend_on_console_encoding(monkeypatch):
     monkeypatch.setattr(sync_manager, "index_chunks", lambda chunks: None)
 
     file_meta = {"id": "DRV1", "name": "مرشح.md", "path": "مرشح.md", "format": "md", "modifiedTime": ""}
-    assert sync_manager.ingest_drive_file(file_meta, b"# Titre\n\nContenu.") == 1
+    assert len(sync_manager.ingest_drive_file(file_meta, b"# Titre\n\nContenu.")) == 1

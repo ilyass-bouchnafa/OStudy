@@ -1,14 +1,7 @@
 import React from "react";
 import { RefreshCw, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 
-const fmt = (d) => {
-  const h = String(Math.floor(d / 3600)).padStart(2, "0");
-  const m = String(Math.floor((d % 3600) / 60)).padStart(2, "0");
-  const s = String(d % 60).padStart(2, "0");
-  return `${h}:${m}:${s}`;
-};
-
-export default function SyncBadge({ status, countdown, fileCount, onSync }) {
+export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
   const isRunning = status === "syncing";
   const isError   = status === "error";
 
@@ -29,7 +22,7 @@ export default function SyncBadge({ status, countdown, fileCount, onSync }) {
           ? "Syncing…"
           : isError
           ? "Sync failed"
-          : `${fileCount} file${fileCount !== 1 ? "s" : ""} — ${fmt(countdown)}`}
+          : `${fileCount} file${fileCount !== 1 ? "s" : ""} — ${lastSync ? `synced ${lastSync}` : "not synced yet"}`}
       </span>
 
       {!isRunning && (

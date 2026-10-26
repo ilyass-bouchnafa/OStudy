@@ -77,7 +77,7 @@ def upload_and_ingest(
             "format": file_extension.lower().strip("."),
             "modifiedTime": uploaded.get("modifiedTime", ""),
         }
-        n_chunks = ingest_drive_file(file_meta, file_bytes)
+        n_chunks = len(ingest_drive_file(file_meta, file_bytes))
         result["chunks"] = n_chunks
         logger.info(f"Ingestion OK: {n_chunks} chunks")
     

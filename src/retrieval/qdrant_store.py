@@ -39,6 +39,7 @@ from qdrant_client.models import (
     Modifier,
     PointStruct,
     FieldCondition,
+    MatchAny,
     MatchValue,
     Filter,
     Fusion,
@@ -258,3 +259,22 @@ def delete_chunks_by_drive_id(drive_id: str):
         ),
     )
     logger.info(f"qdrant: chunks supprimes pour drive_id={drive_id}")
+
+
+def delete_stale_chunks(drive_id: str, keep_uids: List[str]):
+    """
+    Apres la reindexation d'un fichier modifie : supprime ses anciens
+    chunks qui n'existent plus dans la nouvelle version (ex : le fichier a
+    raccourci). Les chunks reindexes ont ete ecrases en place (meme
+    chunk_uid -> meme point), ils sont donc conserves.
+    """
+    if not keep_uids:
+        delete_chunks_by_drive_id(drive_id)
+        return
+    get_client().delete(
+        collection_name=QDRANT_COLLECTION,
+        points_selector=Filter(
+            must=[FieldCondition(key="drive_id", match=MatchValue(value=drive_id))],
+            must_not=[FieldCondition(key="chunk_uid", match=MatchAny(any=list(keep_uids)))],
+        ),
+    )

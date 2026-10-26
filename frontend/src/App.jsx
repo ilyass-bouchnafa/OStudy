@@ -16,17 +16,6 @@ function useCursorGlow() {
   }, []);
 }
 
-const SYNC_INTERVAL = 1800; // seconds (30 minutes)
-
-function useCountdown(total) {
-  const [count, setCount] = useState(total);
-  useEffect(() => {
-    const t = setInterval(() => setCount(c => (c <= 1 ? total : c - 1)), 1000);
-    return () => clearInterval(t);
-  }, [total]);
-  return [count, () => setCount(total)];
-}
-
 export default function App() {
   // State
   const [messages, setMessages]     = useState([]);
@@ -35,6 +24,8 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | error
   const [files, setFiles]           = useState([]);
   const [online, setOnline]         = useState(true);
+  // Sync state reported by the backend (its own auto-sync thread is the only scheduler)
+  const [backendSync, setBackendSync] = useState({ syncing: false, last_time: null });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [threadId, setThreadId]     = useState(() => crypto.randomUUID());
   const [pastThreads, setPastThreads] = useState([]);
@@ -63,15 +54,14 @@ export default function App() {
     }
   }, []);
 
-  const [countdown, resetCountdown] = useCountdown(SYNC_INTERVAL);
-
   useCursorGlow();
 
-  // ── Online check ──────────────────────────────────────────────────────────
+  // ── Online check + backend sync state ─────────────────────────────────────
   useEffect(() => {
     const check = async () => {
       try {
-        await api.health();
+        const health = await api.health();
+        setBackendSync(health.sync || {});
         setOnline(true);
       } catch {
         setOnline(false);
@@ -92,25 +82,19 @@ export default function App() {
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
 
-  // ── Auto-sync when countdown hits 0 ──────────────────────────────────────
-  useEffect(() => {
-    if (countdown === 1) handleSync(true);
-  }, [countdown]);
-
-  // ── Sync ──────────────────────────────────────────────────────────────────
-  const handleSync = useCallback(async (auto = false) => {
-    if (syncStatus === "syncing") return;
+  // ── Manual sync (scheduled syncs run in the backend, not here) ────────────
+  const handleSync = useCallback(async () => {
+    if (syncStatus === "syncing" || backendSync.syncing) return;
     setSyncStatus("syncing");
     try {
       await api.sync();
       await loadFiles();
       setSyncStatus("idle");
-      resetCountdown();
     } catch {
       setSyncStatus("error");
       setTimeout(() => setSyncStatus("idle"), 4000);
     }
-  }, [syncStatus, loadFiles, resetCountdown]);
+  }, [syncStatus, backendSync.syncing, loadFiles]);
 
   // ── Send message ──────────────────────────────────────────────────────────
   const handleSend = useCallback(async (text) => {
@@ -282,10 +266,10 @@ export default function App() {
           </div>
           <div className="topbar-right">
             <SyncBadge
-              status={syncStatus}
-              countdown={countdown}
+              status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
+              lastSync={backendSync.last_time}
               fileCount={files.length}
-              onSync={() => handleSync(false)}
+              onSync={handleSync}
             />
           </div>
         </header>
@@ -309,7 +293,7 @@ export default function App() {
               onSend={handleSend}
               mode={mode}
               onModeChange={setMode}
-              onSync={() => handleSync(false)}
+              onSync={handleSync}
               onClear={handleClear}
               onUpload={handleUpload}
               disabled={loading || !online}

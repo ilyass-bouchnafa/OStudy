@@ -62,7 +62,9 @@ class ClearRequest(BaseModel):
 
 class SyncResponse(BaseModel):
     synced: int
+    deleted: int = 0
     errors: int
+    already_running: bool = False
     files: List[str]
 
 
@@ -142,7 +144,9 @@ async def sync_drive():
     names = [f["name"] for f in files]
     return SyncResponse(
         synced=stats.get("new", 0) + stats.get("updated", 0),
+        deleted=stats.get("deleted", 0),
         errors=len(stats.get("errors", [])),
+        already_running=stats.get("already_running", False),
         files=names,
     )
 
