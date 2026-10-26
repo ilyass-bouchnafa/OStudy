@@ -1,0 +1,113 @@
+"""
+evaluation/report.py
+
+Genere evaluation/runs/REPORT.md : une ligne par execution (comparaison des
+configurations dans le temps) et le detail par type de question de chaque
+configuration (derniere execution).
+
+    python -m evaluation.report
+"""
+
+import json
+from pathlib import Path
+
+RUNS_DIR = Path(__file__).parent / "runs"
+REPORT_PATH = RUNS_DIR / "REPORT.md"
+
+
+def _fmt(value, digits: int = 3) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float):
+        return f"{value:.{digits}f}"
+    return str(value)
+
+
+def _get(summary: dict, *path):
+    for key in path:
+        if not isinstance(summary, dict) or summary.get(key) is None:
+            return None
+        summary = summary[key]
+    return summary
+
+
+def load_runs() -> list[dict]:
+    runs = []
+    for path in sorted(RUNS_DIR.glob("*.json")):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if report.get("summary"):
+            runs.append(report)
+    return runs
+
+
+COLUMNS = [
+    ("Recall@10", ("retrieval", "recall@10")),
+    ("MRR", ("retrieval", "mrr")),
+    ("nDCG@10", ("retrieval", "ndcg@10")),
+    ("MRR rerank", ("retrieval_reranked", "mrr")),
+    ("Refus F1", ("refusal", "refusal_f1")),
+    ("Faux refus", ("refusal", "false_refusal_rate")),
+    ("Cit. invalides", ("citations", "invalid_rate")),
+    ("Phrases non citées", ("citations", "uncited_rate")),
+    ("Faithfulness", ("judge", "faithfulness")),
+    ("Correction", ("judge", "correctness")),
+]
+
+
+def write_report() -> Path:
+    runs = load_runs()
+    lines = [
+        "# Résultats d'évaluation",
+        "",
+        "Généré par `python -m evaluation.report` à partir de `evaluation/runs/*.json`. "
+        "Définitions des métriques : `evaluation/metrics.py` ; configurations : `evaluation/run.py`.",
+        "",
+        "Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MRR rerank). "
+        "« — » : non mesuré par cette configuration (ex. pas de génération).",
+        "",
+        "## Toutes les exécutions",
+        "",
+        "| Exécution | Commit | Jeu (sha · n · relus) | " + " | ".join(c for c, _ in COLUMNS)
+        + " | Latence totale p50 / p95 (ms) | Erreurs |",
+        "|" + "---|" * (len(COLUMNS) + 5),
+    ]
+    for run in runs:
+        s, d = run["summary"], run["dataset"]
+        latency = s.get("latency_ms", {}).get("total_ms") or s.get("latency_ms", {}).get("retrieval_ms") or {}
+        lines.append(
+            f"| `{run['run_id']}` | {run['settings'].get('git_commit') or '—'}"
+            f"{'*' if run['settings'].get('src_uncommitted_changes') else ''} "
+            f"| {d['sha256']} · {d['n_items']} · {d['n_reviewed']} | "
+            + " | ".join(_fmt(_get(s, *path)) for _, path in COLUMNS)
+            + f" | {_fmt(latency.get('p50'))} / {_fmt(latency.get('p95'))} | {s['n_errors']} |"
+        )
+
+    latest = {}
+    for run in runs:
+        latest[run["config_name"]] = run
+    for name, run in latest.items():
+        lines += [
+            "",
+            f"## Détail par type — `{name}` (dernière exécution : `{run['run_id']}`)",
+            "",
+            "| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for item_type, t in run["summary"]["by_type"].items():
+            lines.append(f"| {item_type} | {t['n']} | {_fmt(t['recall@10'])} | {_fmt(t['mrr'])} | "
+                         f"{_fmt(t['mrr_reranked'])} | {_fmt(t['refusal_rate'])} | {_fmt(t['best_rerank_score_p50'], 2)} |")
+        latency = run["summary"].get("latency_ms", {})
+        if latency:
+            lines.append("")
+            lines.append("Latence par étape (ms, p50 / p95) : " + " · ".join(
+                f"{stage.removesuffix('_ms')} {_fmt(v['p50'])} / {_fmt(v['p95'])}" for stage, v in latency.items()))
+
+    lines.append("")
+    lines.append("\\* modifications non commitées dans `src/` au moment de l'exécution.")
+    REPORT_PATH.parent.mkdir(exist_ok=True)
+    REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return REPORT_PATH
+
+
+if __name__ == "__main__":
+    print(write_report())

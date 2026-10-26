@@ -1,0 +1,337 @@
+"""
+evaluation/run.py
+
+Execute l'evaluation sur evaluation/dataset.jsonl et ecrit un rapport
+reproductible dans evaluation/runs/ (TODO 2.2 a 2.6).
+
+    python -m evaluation.run --config retrieval            # deterministe, sans LLM, ~2 min
+    python -m evaluation.run --config baseline             # pipeline complet (LLM)
+    python -m evaluation.run --config baseline --judge     # + juge LLM (faithfulness, correction)
+    python -m evaluation.run --config baseline --resume evaluation/runs/<fichier>.json
+
+Configurations (--config) :
+    retrieval          recherche hybride + rerank, SANS expansion ni generation :
+                       deterministe et gratuit -> signal principal, gate de CI
+    retrieval_full     retrieval de production (multi-query + HyDE), sans generation
+    baseline           pipeline de production complet (multi-query + HyDE + rerank + LLM)
+    no_hyde, no_multi_query, no_expansion
+                       pipeline complet avec une expansion desactivee (ablations)
+
+Ce que mesure chaque item (voir evaluation/metrics.py) :
+    retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
+    meilleur score du reranker (calibration du refus, TODO 3.6), refus,
+    citations, latence par etape, tokens ; avec --judge : faithfulness et
+    correction par rapport a la reponse de reference.
+
+Isolation : base de conversations propre a l'execution (jamais data/), un
+thread par item, historique des questions de suivi injecte explicitement.
+Le fichier de resultats est reecrit apres chaque item : --resume reprend
+une execution interrompue (quota Groq, coupure).
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import logging
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+from evaluation import metrics as m
+
+EVAL_DIR = Path(__file__).parent
+DATASET_PATH = EVAL_DIR / "dataset.jsonl"
+RUNS_DIR = EVAL_DIR / "runs"
+
+CONFIGS = {
+    "retrieval": {"generate": False, "use_multi_query": False, "use_hyde": False},
+    "retrieval_full": {"generate": False, "use_multi_query": True, "use_hyde": True},
+    "baseline": {"generate": True, "use_multi_query": True, "use_hyde": True},
+    "no_hyde": {"generate": True, "use_multi_query": True, "use_hyde": False},
+    "no_multi_query": {"generate": True, "use_multi_query": False, "use_hyde": True},
+    "no_expansion": {"generate": True, "use_multi_query": False, "use_hyde": False},
+}
+
+logger = logging.getLogger("evaluation")
+
+
+# ---------------------------------------------------------------------------
+# Juge LLM (faithfulness a la RAGAS, correction par rapport a la reference)
+# ---------------------------------------------------------------------------
+
+JUDGE_SYSTEM = "Tu es un evaluateur rigoureux de systemes de questions-reponses. Tu reponds uniquement en JSON."
+
+FAITHFULNESS_PROMPT = """EXTRAITS FOURNIS A L'ASSISTANT :
+{contexts}
+
+REPONSE DE L'ASSISTANT :
+{answer}
+
+1. Decompose la reponse en affirmations factuelles atomiques (ignore les formules de politesse et les annonces de plan).
+2. Pour chaque affirmation, indique si elle est entierement soutenue par les extraits (true) ou non (false).
+Format : {{"claims": [{{"claim": "...", "supported": true}}]}}"""
+
+CORRECTNESS_PROMPT = """QUESTION : {question}
+REPONSE DE REFERENCE : {reference}
+REPONSE A EVALUER : {answer}
+
+La reponse a evaluer donne-t-elle les informations essentielles de la reponse de reference, sans les contredire ?
+1 = oui, completement ; 0.5 = partiellement (element essentiel manquant ou imprecis) ; 0 = non, ou contradiction.
+Format : {{"score": 1, "justification": "une phrase"}}"""
+
+
+def judge(item: dict, answer: str, contexts: list[str]) -> dict:
+    from evaluation.llm import chat_json
+
+    scores = {"faithfulness": None, "correctness": None, "unsupported_claims": []}
+    if m.is_refusal(answer):
+        return scores  # un refus n'affirme rien : la fidelite n'a pas de sens
+    numbered = "\n\n".join(f"[{i}] {c}" for i, c in enumerate(contexts, start=1))
+    claims = chat_json(JUDGE_SYSTEM, FAITHFULNESS_PROMPT.format(contexts=numbered, answer=answer)).get("claims", [])
+    if claims:
+        scores["faithfulness"] = sum(bool(c.get("supported")) for c in claims) / len(claims)
+        scores["unsupported_claims"] = [c.get("claim") for c in claims if not c.get("supported")]
+    if item.get("reference_answer"):
+        verdict = chat_json(JUDGE_SYSTEM, CORRECTNESS_PROMPT.format(
+            question=item["question"], reference=item["reference_answer"], answer=answer), reasoning_effort="low")
+        scores["correctness"] = float(verdict.get("score", 0))
+    return scores
+
+
+# ---------------------------------------------------------------------------
+# Execution d'un item
+# ---------------------------------------------------------------------------
+
+def _is_rate_limit(error: Exception) -> bool:
+    text = f"{type(error).__name__} {error}".lower()
+    return "429" in text or "rate limit" in text or "ratelimit" in text
+
+
+async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
+    """Le quota Groq (8 000 tokens/min) se reconstitue en quelques secondes : on patiente."""
+    for attempt in range(attempts):
+        try:
+            return await make_call()
+        except Exception as e:
+            if not _is_rate_limit(e) or attempt == attempts - 1:
+                raise
+            logger.info(f"limite de debit Groq, nouvelle tentative dans {wait_s:.0f} s")
+            await asyncio.sleep(wait_s)
+
+
+async def _retrieval_only(item: dict, config: dict) -> dict:
+    from src.config import TOP_K_RERANKED, TOP_K_RETRIEVAL
+    from src.generation.llm_chain import _chunk_ref
+    from src.retrieval.query_processor import advanced_retrieve_async
+    from src.retrieval.reranker import rerank
+
+    start = time.perf_counter()
+    candidates = await _with_retry(lambda: advanced_retrieve_async(
+        item["question"], k=TOP_K_RETRIEVAL,
+        use_multi_query=config["use_multi_query"], use_hyde=config["use_hyde"]))
+    retrieval_ms = round((time.perf_counter() - start) * 1000)
+    step = time.perf_counter()
+    final = await asyncio.to_thread(rerank, item["question"], candidates, TOP_K_RERANKED)
+    return {
+        "candidates": [_chunk_ref(c) for c in candidates],
+        "final_chunks": [_chunk_ref(c) for c in final],
+        "raw_answer": None,
+        "timings_ms": {"retrieval_ms": retrieval_ms, "rerank_ms": round((time.perf_counter() - step) * 1000)},
+        "usage": None,
+    }
+
+
+async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) -> dict:
+    from src.generation import conversation_store
+    from src.generation.llm_chain import ask_async
+
+    result = {"id": item["id"], "type": item["type"], "lang": item["lang"]}
+    answer, contexts = None, []
+    if config["generate"]:
+        thread_id = f"{run_id}:{item['id']}"
+        for turn in item.get("history", []):
+            conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"])
+        out = await _with_retry(lambda: ask_async(
+            item["question"], thread_id, use_multi_query=config["use_multi_query"],
+            use_hyde=config["use_hyde"], with_trace=True))
+        trace, answer, contexts = out["trace"], out["answer"], out["raw_contexts"]
+        result["answer"] = answer
+    else:
+        trace = await _retrieval_only(item, config)
+
+    result["timings_ms"] = trace["timings_ms"]
+    result["usage"] = trace.get("usage")
+    final = trace["final_chunks"]
+    result["best_rerank_score"] = max((c["rerank_score"] for c in final), default=None)
+    result["final_pages"] = [[c["drive_id"], c["page"]] for c in final]
+
+    if item.get("relevant"):
+        result["retrieval"] = m.retrieval_scores(trace["candidates"], item["relevant"])
+        result["retrieval_reranked"] = m.retrieval_scores(final, item["relevant"])
+
+    if answer is not None:
+        result["refused"] = m.is_refusal(answer)
+        id_to_page = {cid: (c["drive_id"], c["page"]) for cid, c in zip(trace.get("context_ids", []), final, strict=False)}
+        result["citations"] = m.citation_scores(trace["raw_answer"] or "", trace.get("context_ids", []),
+                                                id_to_page, item.get("relevant", []))
+        if use_judge:
+            result["judge"] = await asyncio.to_thread(judge, item, answer, contexts)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Agregation
+# ---------------------------------------------------------------------------
+
+def _mean_of(results: list[dict], section: str, key: str):
+    return m.mean(r[section][key] for r in results if r.get(section) and r[section].get(key) is not None)
+
+
+def summarize(results: list[dict]) -> dict:
+    ok = [r for r in results if "error" not in r]
+    summary = {"n_items": len(results), "n_errors": len(results) - len(ok)}
+    for section in ("retrieval", "retrieval_reranked"):
+        summary[section] = {k: _mean_of(ok, section, k)
+                            for k in ("recall@1", "recall@5", "recall@10", "hit@5", "mrr", "ndcg@10")}
+    generated = [r for r in ok if "refused" in r]
+    if generated:
+        summary["refusal"] = m.refusal_scores(
+            [{"answerable": r["type"] != "unanswerable", "refused": r["refused"]} for r in generated])
+        summary["citations"] = {k: _mean_of(generated, "citations", k)
+                                for k in ("invalid_rate", "uncited_rate", "cited_relevant")}
+        judged = [r for r in generated if r.get("judge")]
+        if judged:
+            summary["judge"] = {k: _mean_of(judged, "judge", k) for k in ("faithfulness", "correctness")}
+    stages = sorted({s for r in ok for s in r.get("timings_ms", {})})
+    summary["latency_ms"] = {s: {"p50": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 50),
+                                 "p95": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 95)}
+                             for s in stages}
+    tokens = [r["usage"] for r in ok if r.get("usage")]
+    if tokens:
+        summary["generation_tokens_mean"] = {k: m.mean(t.get(k) for t in tokens)
+                                             for k in ("input_tokens", "output_tokens", "total_tokens")}
+    by_type = {}
+    for item_type in sorted({r["type"] for r in ok}):
+        subset = [r for r in ok if r["type"] == item_type]
+        by_type[item_type] = {
+            "n": len(subset),
+            "recall@10": _mean_of(subset, "retrieval", "recall@10"),
+            "mrr": _mean_of(subset, "retrieval", "mrr"),
+            "mrr_reranked": _mean_of(subset, "retrieval_reranked", "mrr"),
+            "refusal_rate": m.mean(float(r["refused"]) for r in subset if "refused" in r),
+            "best_rerank_score_p50": m.percentile([r["best_rerank_score"] for r in subset
+                                                   if r.get("best_rerank_score") is not None], 50),
+        }
+    summary["by_type"] = by_type
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Execution complete
+# ---------------------------------------------------------------------------
+
+def load_dataset(path: Path = DATASET_PATH) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _settings_snapshot() -> dict:
+    """Tout ce qui determine le resultat, pour qu'une execution soit reproductible et comparable."""
+    from src import config
+    from src.generation.llm_chain import SYSTEM_PROMPT
+
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                                cwd=EVAL_DIR.parent).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "src"], capture_output=True, text=True,
+                                    cwd=EVAL_DIR.parent).stdout.strip())
+    except OSError:
+        commit, dirty = None, None
+    return {
+        "git_commit": commit, "src_uncommitted_changes": dirty,
+        "llm_model": config.LLM_MODEL, "embedding_model": config.EMBEDDING_MODEL,
+        "reranker_model": config.RERANKER_MODEL, "top_k_retrieval": config.TOP_K_RETRIEVAL,
+        "top_k_reranked": config.TOP_K_RERANKED, "chunk_size": config.CHUNK_SIZE,
+        "chunk_overlap": config.CHUNK_OVERLAP, "bm25_avgdl": config.BM25_AVGDL,
+        "system_prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12],
+    }
+
+
+async def run(config_name: str, use_judge: bool, limit: int | None, types: set | None,
+              resume: Path | None, dataset_path: Path = DATASET_PATH) -> Path:
+    from src.generation import conversation_store
+
+    config = CONFIGS[config_name]
+    items = load_dataset(dataset_path)
+    if types:
+        items = [i for i in items if i["type"] in types]
+    if limit:
+        items = items[:limit]
+    if not config["generate"]:
+        items = [i for i in items if i.get("relevant")]  # sans etiquette, rien a mesurer
+
+    if resume:
+        out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))
+    else:
+        run_id = f"{datetime.now():%Y-%m-%d_%H%M}_{config_name}{'_judge' if use_judge else ''}"
+        out_path = RUNS_DIR / f"{run_id}.json"
+        report = {
+            "run_id": run_id, "config_name": config_name, "config": config, "judge": use_judge,
+            "started_at": datetime.now().isoformat(timespec="seconds"),
+            "settings": _settings_snapshot(),
+            "dataset": {"path": str(dataset_path.relative_to(EVAL_DIR.parent)),
+                        "sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest()[:12],
+                        "n_items": len(items), "n_reviewed": sum(bool(i.get("reviewed")) for i in items)},
+            "items": [],
+        }
+    RUNS_DIR.mkdir(exist_ok=True)
+    # Isolation : conversations de l'evaluation dans leur propre base
+    conversation_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.conversations.db"
+    conversation_store.init_db()
+
+    done = {r["id"] for r in report["items"]}
+    for n, item in enumerate(items, start=1):
+        if item["id"] in done:
+            continue
+        try:
+            result = await evaluate_item(item, config, report["run_id"], use_judge)
+        except Exception as e:
+            logger.error(f"{item['id']}: {type(e).__name__}: {e}")
+            result = {"id": item["id"], "type": item["type"], "lang": item["lang"], "error": str(e)}
+        report["items"].append(result)
+        report["summary"] = summarize(report["items"])
+        out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        logger.info(f"[{n}/{len(items)}] {item['id']} {'ERREUR' if 'error' in result else 'ok'}")
+
+    report["finished_at"] = datetime.now().isoformat(timespec="seconds")
+    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out_path
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    for noisy in ("httpx", "src", "sentence_transformers", "googleapiclient"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    parser = argparse.ArgumentParser(description="Evaluation de DriveRAG")
+    parser.add_argument("--config", choices=sorted(CONFIGS), default="baseline")
+    parser.add_argument("--judge", action="store_true", help="ajoute le juge LLM (faithfulness, correction)")
+    parser.add_argument("--limit", type=int, help="n premiers items seulement")
+    parser.add_argument("--types", help="types a evaluer, separes par des virgules")
+    parser.add_argument("--resume", type=Path, help="reprendre une execution interrompue")
+    parser.add_argument("--dataset", type=Path, default=DATASET_PATH)
+    args = parser.parse_args()
+
+    out_path = asyncio.run(run(args.config, args.judge, args.limit,
+                               set(args.types.split(",")) if args.types else None, args.resume, args.dataset))
+    from evaluation.report import write_report
+    print(f"Resultats : {out_path}\nRapport   : {write_report()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
