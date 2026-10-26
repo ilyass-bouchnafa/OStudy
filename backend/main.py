@@ -9,12 +9,22 @@ Corrections appliquees par rapport a l'original :
     langue auto-detectee avec biais FR/EN en cas d'ambiguite -- voir
     src/transcription/whisper_service.py).
   - /clear prend desormais un thread_id et n'efface QUE ce thread.
+
+Concurrence : FastAPI execute les `async def` SUR la boucle d'evenements.
+Tout appel bloquant (Drive, Whisper, extraction, cross-encoder, LLM
+synchrone) y gele TOUTES les requetes, /health compris. Regle suivie ici :
+  - endpoints purement bloquants -> `def` (FastAPI les execute dans un
+    threadpool) : /upload, /transcribe, /files, /health...
+  - /chat reste async ; le travail CPU y passe par asyncio.to_thread et
+    les appels LLM par ainvoke ;
+  - /sync lance le sync dans un thread et repond 202 tout de suite ; la
+    progression se lit sur GET /sync/status.
 """
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Optional
 import os
 import sys
 import uuid
@@ -30,14 +40,12 @@ sys.path.insert(0, str(ROOT))
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.retrieval.qdrant_store import get_indexed_files
-from src.ingestion.gdrive_loader import list_files_recursive
 from src.ingestion.sync_manager import (
     start_auto_sync,
     get_auto_sync_status,
-    smart_sync,
+    start_background_sync,
 )
 from src.transcription.whisper_service import transcribe_audio
-from src.config import GOOGLE_DRIVE_FOLDER_ID
 
 app = FastAPI(title="DriveRAG API", version="2.0.0")
 
@@ -60,12 +68,9 @@ class ClearRequest(BaseModel):
     thread_id: str
 
 
-class SyncResponse(BaseModel):
-    synced: int
-    deleted: int = 0
-    errors: int
-    already_running: bool = False
-    files: List[str]
+class SyncStarted(BaseModel):
+    started: bool
+    already_running: bool
 
 
 @app.on_event("startup")
@@ -112,7 +117,7 @@ async def chat(req: ChatRequest):
         if req.mode == "rag":
             result = await ask_async(question=req.message, thread_id=thread_id)
         else:
-            result = ask_direct(req.message, thread_id=thread_id)
+            result = await ask_direct(req.message, thread_id=thread_id)
             # plus besoin de calculer has_rag_history ici, ask_direct() s'en occupe
 
         return {
@@ -130,32 +135,27 @@ def get_files():
     return get_indexed_files()
 
 
-@app.post("/sync", response_model=SyncResponse)
-async def sync_drive():
+@app.post("/sync", response_model=SyncStarted, status_code=202)
+def sync_drive():
     """
-    Sync manuel (delegue a smart_sync).
+    Lance un sync manuel en arriere-plan et repond immediatement (202).
+    Resultat et progression : GET /sync/status (champs syncing,
+    last_result, last_time).
     """
-    try:
-        files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Drive error: {e}") from e
+    started = start_background_sync()
+    return SyncStarted(started=started, already_running=not started)
 
-    stats = smart_sync()
-    names = [f["name"] for f in files]
-    return SyncResponse(
-        synced=stats.get("new", 0) + stats.get("updated", 0),
-        deleted=stats.get("deleted", 0),
-        errors=len(stats.get("errors", [])),
-        already_running=stats.get("already_running", False),
-        files=names,
-    )
+
+@app.get("/sync/status")
+def sync_status():
+    return get_auto_sync_status()
 
 
 @app.post("/upload")
-async def upload_file(file: UploadFile = File(...)):
+def upload_file(file: UploadFile = File(...)):
     try:
         from src.ingestion.drive_uploader import upload_and_ingest
-        file_bytes = await file.read()
+        file_bytes = file.file.read()
         file_name = file.filename
         file_extension = Path(file_name).suffix.lower()
         ALLOWED = {".pdf", ".docx", ".txt", ".md", ".pptx"}
@@ -195,14 +195,14 @@ def clear_conversation(req: ClearRequest):
 
 
 @app.post("/transcribe")
-async def transcribe(audio: UploadFile = File(...)):
+def transcribe(audio: UploadFile = File(...)):
     """
     Transcription avec auto-detection de langue (biais FR/EN en cas
     d'ambiguite, voir whisper_service.py). Le modele Whisper est mis en
     cache (singleton), donc seul le PREMIER appel le charge depuis le
     disque -- avant, il etait recharge a chaque requete.
     """
-    data = await audio.read()
+    data = audio.file.read()
     try:
         result = transcribe_audio(data)
         return result

@@ -87,8 +87,16 @@ export default function App() {
     if (syncStatus === "syncing" || backendSync.syncing) return;
     setSyncStatus("syncing");
     try {
+      // The backend answers at once and syncs in the background: wait for it
       await api.sync();
+      let status = await api.syncStatus();
+      while (status.syncing) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        status = await api.syncStatus();
+      }
+      setBackendSync(status);
       await loadFiles();
+      if (status.last_result?.errors?.length) throw new Error("sync finished with errors");
       setSyncStatus("idle");
     } catch {
       setSyncStatus("error");

@@ -14,6 +14,7 @@ Assemble toutes les corrections :
     de produit explicite (assistant academique nomme, pas un LLM nu)
 """
 
+import asyncio
 import logging
 
 from langchain_groq import ChatGroq
@@ -121,8 +122,10 @@ async def ask_async(question: str, thread_id: str) -> dict:
             "sources": [],
         }
 
-    # ETAPE 2 : reranking a seuil relatif
-    final_chunks = rerank(question, candidates, top_k=TOP_K_RERANKED)
+    # ETAPE 2 : reranking a seuil relatif. Cross-encoder sur CPU (~0,5-3 s) :
+    # dans un thread, sinon il gele la boucle d'evenements (toutes les
+    # autres requetes du serveur attendent).
+    final_chunks = await asyncio.to_thread(rerank, question, candidates, TOP_K_RERANKED)
 
     # ETAPE 3 : construction du contexte avec IDs forces [C1], [C2], ...
     context_with_ids, id_to_chunk = build_context_with_ids(final_chunks)

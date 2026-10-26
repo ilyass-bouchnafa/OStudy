@@ -111,10 +111,40 @@ def smart_sync(force_all: bool = False) -> dict:
     finally:
         _sync_lock.release()
 
+    _record_result(stats)
+    return stats
+
+
+def start_background_sync(force_all: bool = False) -> bool:
+    """
+    Lance un sync dans un thread et rend la main tout de suite (utilise par
+    POST /sync : un sync dure des minutes, une requete HTTP ne doit pas
+    l'attendre). Retourne False si un sync tourne deja.
+
+    Le verrou est pris ICI, avant de creer le thread : deux appels
+    simultanes ne peuvent pas lancer deux syncs.
+    """
+    if not _sync_lock.acquire(blocking=False):
+        return False
+
+    def _target():
+        try:
+            _record_result(_run_sync(force_all))
+        except Exception as e:
+            logger.error(f"Erreur sync en arriere-plan: {e}")
+            _record_result({"new": 0, "updated": 0, "skipped": 0, "deleted": 0,
+                            "errors": [str(e)], "already_running": False})
+        finally:
+            _sync_lock.release()
+
+    threading.Thread(target=_target, daemon=True, name="drive-sync").start()
+    return True
+
+
+def _record_result(stats: dict) -> None:
     global _last_sync_result, _last_sync_time
     _last_sync_result = stats
     _last_sync_time = datetime.now().strftime("%H:%M:%S")
-    return stats
 
 
 def _run_sync(force_all: bool) -> dict:

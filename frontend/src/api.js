@@ -32,7 +32,9 @@ export const api = {
     return fetch(`${BASE}/upload`, { method: "POST", body: form }).then(handle);
   },
 
+  // Starts a background sync (202); progress is read from syncStatus()
   sync: () => fetch(`${BASE}/sync`, { method: "POST" }).then(handle),
+  syncStatus: () => fetch(`${BASE}/sync/status`).then(handle),
 
   clearMemory: (threadId) =>
     fetch(`${BASE}/clear`, {

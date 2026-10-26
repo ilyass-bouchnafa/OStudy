@@ -75,7 +75,7 @@ def _direct_thread_key(thread_id: str) -> str:
 
 
 @traceable(run_type="chain", name="Direct LLM Query")
-def ask_direct(question: str, thread_id: str) -> dict:
+async def ask_direct(question: str, thread_id: str) -> dict:
     direct_thread_id = _direct_thread_key(thread_id)
     direct_history = get_history(direct_thread_id)
 
@@ -96,7 +96,8 @@ def ask_direct(question: str, thread_id: str) -> dict:
     llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7)
 
     try:
-        response = llm.invoke(messages)
+        # ainvoke : l'appel reseau ne bloque pas la boucle d'evenements FastAPI
+        response = await llm.ainvoke(messages)
         answer = response.content
 
         append_message(direct_thread_id, "human", question)
