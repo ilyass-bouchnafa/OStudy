@@ -27,6 +27,7 @@ pour etre genere) : il n'y a aucune raison de les attendre l'un apres
 l'autre. On les lance avec asyncio.gather egalement.
 """
 
+import logging
 import asyncio
 from typing import List
 
@@ -36,6 +37,8 @@ from langchain.schema import HumanMessage
 from src.config import GROQ_API_KEY, LLM_MODEL, MULTI_QUERY_COUNT, TOP_K_RETRIEVAL
 from src.retrieval.qdrant_store import hybrid_search
 from src.retrieval.rrf import reciprocal_rank_fusion
+
+logger = logging.getLogger(__name__)
 
 
 async def _generate_multi_queries_async(llm: ChatGroq, question: str) -> List[str]:
@@ -69,7 +72,7 @@ Reformulations:"""
         ][:MULTI_QUERY_COUNT]
         return [question] + reformulations
     except Exception as e:
-        print(f"multi-query LLM failed: {e}")
+        logger.warning(f"multi-query LLM failed: {e}")
         return [question, question + " explanation", question + " definition"]
 
 
@@ -98,7 +101,7 @@ Document excerpt:"""
         response = await llm.ainvoke([HumanMessage(content=prompt)])
         return response.content.strip()
     except Exception as e:
-        print(f"HyDE LLM failed: {e}")
+        logger.warning(f"HyDE LLM failed: {e}")
         return question
 
 
@@ -140,5 +143,5 @@ async def advanced_retrieve_async(question: str, k: int = TOP_K_RETRIEVAL) -> Li
     # ETAPE 3 : fusion RRF niveau 2 (entre variantes)
     fused = reciprocal_rank_fusion(list(results_per_variant), top_n=k)
 
-    print(f"advanced_retrieve: {len(all_variants)} variantes interrogees en parallele, {len(fused)} chunks fusionnes")
+    logger.info(f"advanced_retrieve: {len(all_variants)} variantes interrogees en parallele, {len(fused)} chunks fusionnes")
     return fused

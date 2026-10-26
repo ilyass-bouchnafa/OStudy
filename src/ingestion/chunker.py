@@ -37,6 +37,7 @@ structure (ex: un .txt sans titres), le comportement degenere proprement
 vers l'ancien decoupage par taille -- pas de regression.
 """
 
+import logging
 import re
 from typing import List, Dict
 
@@ -44,6 +45,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.config import CHUNK_SIZE, CHUNK_OVERLAP
 from src.ingestion.chunk_identity import build_chunk_uid
+
+logger = logging.getLogger(__name__)
 
 # Detecte les titres markdown ("# Titre", "## Sous-titre", ...)
 _MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$", re.MULTILINE)
@@ -171,5 +174,5 @@ def chunk_pages(pages: List[dict]) -> List[dict]:
                 })
                 chunk_index += 1
 
-    print(f"chunker: {len(chunks)} chunks crees ({sum(1 for c in chunks if c['metadata']['section_title'])} avec titre de section detecte)")
+    logger.info(f"chunker: {len(chunks)} chunks crees ({sum(1 for c in chunks if c['metadata']['section_title'])} avec titre de section detecte)")
     return chunks

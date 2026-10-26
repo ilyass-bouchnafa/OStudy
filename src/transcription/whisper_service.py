@@ -32,12 +32,15 @@ erreurs de classification sans empecher la detection d'autres langues
 (arabe, espagnol, etc.) quand le signal est suffisamment clair.
 """
 
+import logging
 import os
 import time
 import tempfile
 import threading
 
 import whisper
+
+logger = logging.getLogger(__name__)
 
 # Modele charge une seule fois (singleton), comme le reranker.
 _model = None
@@ -56,7 +59,7 @@ def get_whisper_model(model_name: str = "base"):
     if _model is None:
         with _lock:
             if _model is None:
-                print(f"whisper: chargement du modele '{model_name}'...")
+                logger.info(f"whisper: chargement du modele '{model_name}'...")
                 _model = whisper.load_model(model_name)
     return _model
 

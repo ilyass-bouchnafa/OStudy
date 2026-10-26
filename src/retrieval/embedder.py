@@ -1,8 +1,11 @@
+import logging
 import threading
 from sentence_transformers import SentenceTransformer
 
 # Import embedding model configuration from project settings
 from src.config import EMBEDDING_MODEL
+
+logger = logging.getLogger(__name__)
 
 # Global variable to store the loaded model (singleton pattern)
 _model = None
@@ -33,7 +36,7 @@ def get_embedder() -> SentenceTransformer:
         with _lock:
             if _model is None:
                 # Load the model only once and print a message
-                print(f"🤖 Loading embedder: {EMBEDDING_MODEL}")
+                logger.info(f"Loading embedder: {EMBEDDING_MODEL}")
                 _model = SentenceTransformer(EMBEDDING_MODEL)
     return _model
 

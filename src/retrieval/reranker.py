@@ -29,9 +29,12 @@ la liste est mauvaise) -- dans ce cas, mieux vaut dire "je ne sais pas"
 que de forcer une reponse a partir de contexte non pertinent.
 """
 
+import logging
 import threading
 from sentence_transformers import CrossEncoder
 from src.config import RERANKER_MODEL, TOP_K_RERANKED
+
+logger = logging.getLogger(__name__)
 
 _reranker = None
 _lock = threading.Lock()
@@ -54,7 +57,7 @@ def get_reranker() -> CrossEncoder:
     if _reranker is None:
         with _lock:
             if _reranker is None:
-                print(f"reranker: chargement du modele {RERANKER_MODEL}")
+                logger.info(f"reranker: chargement du modele {RERANKER_MODEL}")
                 _reranker = CrossEncoder(RERANKER_MODEL)
     return _reranker
 

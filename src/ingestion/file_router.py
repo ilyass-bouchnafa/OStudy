@@ -1,4 +1,5 @@
 # import io
+import logging
 import tempfile
 import os
 
@@ -10,6 +11,8 @@ from langchain_community.document_loaders import (
     # UnstructuredMarkdownLoader,
     UnstructuredPowerPointLoader,
 )
+
+logger = logging.getLogger(__name__)
 
 def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str) -> list[dict]:
     """ 
@@ -193,7 +196,7 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
     # ---------------------------------------------------------
     # STEP 7: Display extraction summary
     # ---------------------------------------------------------
-    print(f"📄 {file_name} ({file_format}): {len(pages)} page(s)/section(s) extracted")
+    logger.info(f"{file_name} ({file_format}): {len(pages)} page(s)/section(s) extracted")
 
     # Return structured extracted content
     return pages

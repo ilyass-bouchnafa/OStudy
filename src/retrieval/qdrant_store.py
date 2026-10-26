@@ -27,6 +27,7 @@ Une seule collection Qdrant par etudiant/corpus (mono-utilisateur local :
 voir QDRANT_COLLECTION dans la config, scope par dossier Drive racine).
 """
 
+import logging
 from typing import List, Optional
 
 from qdrant_client import QdrantClient
@@ -52,6 +53,8 @@ from src.config import (
 )
 from src.retrieval.sparse_encoder import encode_document_sparse, encode_query_sparse
 from src.retrieval.embedder import embed_query, embed_texts
+
+logger = logging.getLogger(__name__)
 
 DENSE_VECTOR_NAME = "dense"
 SPARSE_VECTOR_NAME = "bm25"
@@ -99,13 +102,13 @@ def ensure_collection():
             SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
         },
     )
-    print(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
+    logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
 
 
 def drop_collection():
     """Supprime la collection (utilise par la reindexation complete)."""
     get_client().delete_collection(QDRANT_COLLECTION)
-    print(f"qdrant: collection '{QDRANT_COLLECTION}' supprimee")
+    logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' supprimee")
 
 
 def _stable_point_id(chunk_uid: str) -> str:
@@ -151,7 +154,7 @@ def index_chunks(chunks: List[dict]):
 
     if points:
         client.upsert(collection_name=QDRANT_COLLECTION, points=points)
-    print(f"qdrant: {len(points)} chunks indexes")
+    logger.info(f"qdrant: {len(points)} chunks indexes")
 
 
 def hybrid_search(query: str, k: int = 30) -> List[dict]:
@@ -254,4 +257,4 @@ def delete_chunks_by_drive_id(drive_id: str):
             must=[FieldCondition(key="drive_id", match=MatchValue(value=drive_id))]
         ),
     )
-    print(f"qdrant: chunks supprimes pour drive_id={drive_id}")
+    logger.info(f"qdrant: chunks supprimes pour drive_id={drive_id}")
