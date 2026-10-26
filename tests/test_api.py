@@ -49,7 +49,7 @@ def fake_rag(monkeypatch):
     monkeypatch.setattr(llm_chain, "ChatGroq", FakeLLM)
     monkeypatch.setattr(llm_chain, "get_history", lambda thread_id: [])
     monkeypatch.setattr(llm_chain, "append_message", lambda *args: None)
-    monkeypatch.setattr(main, "get_indexed_files", lambda: [])
+    monkeypatch.setattr(main.file_registry, "count_indexed", lambda: 0)
     return calls
 
 

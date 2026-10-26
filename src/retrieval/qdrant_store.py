@@ -41,6 +41,7 @@ from qdrant_client.models import (
     FieldCondition,
     MatchAny,
     MatchValue,
+    PayloadSchemaType,
     Filter,
     Fusion,
     FusionQuery,
@@ -49,6 +50,7 @@ from qdrant_client.models import (
 
 from src.config import (
     QDRANT_URL,
+    QDRANT_TIMEOUT,
     QDRANT_COLLECTION,
     DENSE_VECTOR_SIZE,
 )
@@ -61,13 +63,16 @@ DENSE_VECTOR_NAME = "dense"
 SPARSE_VECTOR_NAME = "bm25"
 
 _client: Optional[QdrantClient] = None
+# Collection verifiee (format + index de payload) dans ce process : evite
+# deux appels reseau a chaque index_chunks / scroll.
+_collection_ready = False
 
 
 def get_client() -> QdrantClient:
     """Singleton client Qdrant (evite de rouvrir une connexion par appel)."""
     global _client
     if _client is None:
-        _client = QdrantClient(url=QDRANT_URL)
+        _client = QdrantClient(url=QDRANT_URL, timeout=QDRANT_TIMEOUT)
     return _client
 
 
@@ -82,34 +87,85 @@ def ensure_collection():
     index de vocabulaire incoherents) est refusee explicitement : la
     rechercher donnerait des resultats faux en silence.
     """
+    global _collection_ready
+    if _collection_ready:
+        return
     client = get_client()
-    existing = [c.name for c in client.get_collections().collections]
-    if QDRANT_COLLECTION in existing:
-        sparse_cfg = client.get_collection(QDRANT_COLLECTION).config.params.sparse_vectors or {}
-        params = sparse_cfg.get(SPARSE_VECTOR_NAME)
+    if client.collection_exists(QDRANT_COLLECTION):
+        info = client.get_collection(QDRANT_COLLECTION)
+        params = (info.config.params.sparse_vectors or {}).get(SPARSE_VECTOR_NAME)
         if params is None or params.modifier != Modifier.IDF:
             raise RuntimeError(
                 f"La collection Qdrant '{QDRANT_COLLECTION}' utilise l'ancien format BM25 "
                 "(sans Modifier.IDF). Reindexer : python -m src.ingestion.reindex"
             )
-        return
+        indexed_fields = set(info.payload_schema or {})
+    else:
+        client.create_collection(
+            collection_name=QDRANT_COLLECTION,
+            vectors_config={
+                DENSE_VECTOR_NAME: VectorParams(size=DENSE_VECTOR_SIZE, distance=Distance.COSINE),
+            },
+            sparse_vectors_config={
+                SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
+            },
+        )
+        logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
+        indexed_fields = set()
 
-    client.create_collection(
-        collection_name=QDRANT_COLLECTION,
-        vectors_config={
-            DENSE_VECTOR_NAME: VectorParams(size=DENSE_VECTOR_SIZE, distance=Distance.COSINE),
-        },
-        sparse_vectors_config={
-            SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
-        },
-    )
-    logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
+    # Index de payload : les suppressions filtrees par drive_id / chunk_uid
+    # (sync, delete_stale_chunks) evitent un scan de toute la collection.
+    # Simple optimisation : construit en arriere-plan par Qdrant (wait=False)
+    # et jamais bloquant pour l'ingestion (sa creation sur une grosse
+    # collection depassait le timeout client et faisait echouer un fichier).
+    for field in ("drive_id", "chunk_uid"):
+        if field not in indexed_fields:
+            try:
+                client.create_payload_index(
+                    QDRANT_COLLECTION, field_name=field, field_schema=PayloadSchemaType.KEYWORD, wait=False
+                )
+            except Exception as e:
+                logger.warning(f"qdrant: index de payload '{field}' non cree ({e})")
+    _collection_ready = True
 
 
 def drop_collection():
     """Supprime la collection (utilise par la reindexation complete)."""
+    global _collection_ready
     get_client().delete_collection(QDRANT_COLLECTION)
+    _collection_ready = False
     logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' supprimee")
+
+
+def count_points() -> int:
+    """Nombre exact de chunks indexes (0 si la collection n'existe pas)."""
+    client = get_client()
+    if not client.collection_exists(QDRANT_COLLECTION):
+        return 0
+    return client.count(QDRANT_COLLECTION, exact=True).count
+
+
+def scan_file_states() -> dict:
+    """
+    {drive_id: {name, path, format, modifiedTime, n_chunks}} reconstruit
+    depuis les payloads, SANS le texte des chunks. Sert uniquement a
+    reconstruire le registre de fichiers quand il est vide.
+    """
+    client = get_client()
+    fields = ["drive_id", "source", "drive_path", "file_format", "drive_modified_time"]
+    files, offset = {}, None
+    while True:
+        records, offset = client.scroll(QDRANT_COLLECTION, limit=1024, offset=offset, with_payload=fields)
+        for record in records:
+            p = record.payload
+            entry = files.setdefault(p["drive_id"], {
+                "id": p["drive_id"], "name": p["source"], "path": p.get("drive_path", p["source"]),
+                "format": p.get("file_format", "?"), "modifiedTime": p.get("drive_modified_time", ""),
+                "n_chunks": 0,
+            })
+            entry["n_chunks"] += 1
+        if offset is None:
+            return files
 
 
 def _stable_point_id(chunk_uid: str) -> str:
@@ -202,9 +258,9 @@ def hybrid_search(query: str, k: int = 30) -> List[dict]:
 
 def get_all_chunks() -> List[dict]:
     """
-    Recupere tous les chunks indexes (etat de sync, liste des fichiers ;
-    PAS le chemin de requete utilisateur). Scan complet : a remplacer par
-    un registre de fichiers (TODO 1.7).
+    Recupere tous les chunks indexes, texte compris (diagnostic, tests).
+    Scan complet : ne jamais l'appeler depuis un chemin frequent -- l'etat
+    des fichiers vient du registre (src/ingestion/file_registry.py).
     """
     client = get_client()
     ensure_collection()
@@ -225,24 +281,6 @@ def get_all_chunks() -> List[dict]:
         if next_offset is None:
             break
     return all_chunks
-
-
-def get_indexed_files() -> List[dict]:
-    """Liste des fichiers indexes, deduplique par drive_id (pas par nom)."""
-    all_chunks = get_all_chunks()
-    seen = set()
-    files = []
-    for c in all_chunks:
-        drive_id = c["metadata"].get("drive_id", c["metadata"]["source"])
-        if drive_id not in seen:
-            seen.add(drive_id)
-            files.append({
-                "name": c["metadata"]["source"],
-                "path": c["metadata"].get("drive_path", c["metadata"]["source"]),
-                "format": c["metadata"].get("file_format", "?"),
-                "drive_id": drive_id,
-            })
-    return sorted(files, key=lambda x: x["path"])
 
 
 def delete_chunks_by_drive_id(drive_id: str):

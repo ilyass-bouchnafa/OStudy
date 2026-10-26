@@ -24,6 +24,7 @@ from src.ingestion.chunker import chunk_pages
 from src.ingestion.file_router import extract_text_from_bytes
 from src.ingestion.gdrive_loader import download_file, list_files_recursive
 from src.ingestion.sync_manager import smart_sync
+from src.ingestion import file_registry
 from src.retrieval.qdrant_store import drop_collection, get_client
 
 
@@ -50,6 +51,7 @@ def main() -> int:
 
     if get_client().collection_exists(QDRANT_COLLECTION):
         drop_collection()
+    file_registry.clear()
 
     stats = smart_sync(force_all=True)
     print(f"Reindexation terminee : {stats['new']} fichiers indexes, {len(stats['errors'])} erreurs")

@@ -29,6 +29,7 @@ FILE_2 = [
 def memory_qdrant(monkeypatch):
     client = QdrantClient(":memory:")
     monkeypatch.setattr(qdrant_store, "_client", client)
+    monkeypatch.setattr(qdrant_store, "_collection_ready", False)
     # Le test porte sur le sparse : vecteurs denses factices (pas de modele a charger)
     monkeypatch.setattr(
         qdrant_store, "embed_texts", lambda texts: [[1.0] + [0.0] * (qdrant_store.DENSE_VECTOR_SIZE - 1)] * len(texts)
@@ -96,3 +97,12 @@ def test_delete_stale_chunks_with_nothing_to_keep_removes_the_file(memory_qdrant
     qdrant_store.delete_stale_chunks("F1", keep_uids=[])
 
     assert {c["metadata"]["drive_id"] for c in qdrant_store.get_all_chunks()} == {"F2"}
+
+
+def test_count_points_and_scan_file_states(memory_qdrant):
+    assert qdrant_store.count_points() == 0  # pas encore de collection
+    qdrant_store.index_chunks(FILE_1 + FILE_2)
+
+    assert qdrant_store.count_points() == 6
+    states = qdrant_store.scan_file_states()
+    assert {drive_id: s["n_chunks"] for drive_id, s in states.items()} == {"F1": 3, "F2": 3}

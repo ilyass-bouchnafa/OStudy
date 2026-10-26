@@ -10,6 +10,9 @@ GOOGLE_DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID")
 # ─── Qdrant ──────────────────────────────────────────────
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "driverag")
+# Secondes. Le defaut du client (5 s) est trop court pour les ecritures
+# lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
+QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
 DENSE_VECTOR_SIZE = int(os.getenv("DENSE_VECTOR_SIZE", "384"))
 
 # ─── Chunking ────────────────────────────────────────────

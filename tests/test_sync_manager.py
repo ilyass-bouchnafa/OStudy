@@ -1,8 +1,14 @@
+"""
+Tests du sync : vrai ingest_drive_file (extraction factice -> vrai chunker)
+et vrai registre de fichiers (isole par conftest) ; Drive et Qdrant sont
+remplaces par des faux qui enregistrent les appels dans l'ordre.
+"""
+
 import threading
 
 import pytest
 
-from src.ingestion import sync_manager
+from src.ingestion import file_registry, sync_manager
 
 
 def _drive_file(id_, modified="t1"):
@@ -12,38 +18,51 @@ def _drive_file(id_, modified="t1"):
 
 @pytest.fixture
 def fake(monkeypatch):
-    """Remplace Drive et Qdrant ; enregistre les appels dans l'ordre."""
     calls = []
-    state = {"indexed": {}, "drive": [], "fail_download": set()}
+    state = {"drive": [], "fail_download": set(), "empty": set(), "points": 1000, "qdrant_files": {}}
 
     def download(drive_id, name, mime):
         if drive_id in state["fail_download"]:
             raise OSError("download failed")
-        return b"bytes"
+        return drive_id.encode()
 
-    monkeypatch.setattr(sync_manager, "get_indexed_file_state", lambda: dict(state["indexed"]))
+    def extract(file_bytes, name, fmt):
+        drive_id = file_bytes.decode()
+        if drive_id in state["empty"]:
+            return []  # PDF scanne : aucun texte
+        return [{"text": f"Contenu du cours {drive_id}.", "page": 1, "source": name, "total_pages": 1}]
+
     monkeypatch.setattr(sync_manager, "list_files_recursive", lambda folder: list(state["drive"]))
     monkeypatch.setattr(sync_manager, "download_file", download)
-    monkeypatch.setattr(sync_manager, "ingest_drive_file",
-                        lambda f, b: calls.append(("index", f["id"])) or [f"{f['id']}_p1_c0"])
+    monkeypatch.setattr(sync_manager, "extract_text_from_bytes", extract)
+    monkeypatch.setattr(sync_manager, "index_chunks",
+                        lambda chunks: chunks and calls.append(("index", chunks[0]["metadata"]["drive_id"])))
     monkeypatch.setattr(sync_manager, "delete_stale_chunks",
                         lambda drive_id, keep_uids: calls.append(("delete_stale", drive_id, tuple(keep_uids))))
     monkeypatch.setattr(sync_manager, "delete_chunks_by_drive_id", lambda drive_id: calls.append(("delete", drive_id)))
+    monkeypatch.setattr(sync_manager, "count_points", lambda: state["points"])
+    monkeypatch.setattr(sync_manager, "scan_file_states", lambda: state["qdrant_files"])
     state["calls"] = calls
     return state
 
 
+def _already_indexed(*ids, modified="t1"):
+    for id_ in ids:
+        file_registry.record(_drive_file(id_, modified), n_chunks=1)
+
+
 def test_new_modified_and_unchanged_files(fake):
-    fake["indexed"] = {"same": "t1", "changed": "t1"}
+    _already_indexed("same", "changed")
     fake["drive"] = [_drive_file("same"), _drive_file("changed", "t2"), _drive_file("new")]
 
     stats = sync_manager.smart_sync()
 
     assert (stats["new"], stats["updated"], stats["skipped"], stats["deleted"]) == (1, 1, 1, 0)
+    assert file_registry.sync_state() == {"same": "t1", "changed": "t2", "new": "t1"}
 
 
 def test_modified_file_is_indexed_before_its_stale_chunks_are_deleted(fake):
-    fake["indexed"] = {"changed": "t1"}
+    _already_indexed("changed")
     fake["drive"] = [_drive_file("changed", "t2")]
 
     sync_manager.smart_sync()
@@ -51,45 +70,75 @@ def test_modified_file_is_indexed_before_its_stale_chunks_are_deleted(fake):
     assert fake["calls"] == [("index", "changed"), ("delete_stale", "changed", ("changed_p1_c0",))]
 
 
-def test_failed_download_keeps_the_old_version(fake):
-    fake["indexed"] = {"changed": "t1"}
+def test_failed_download_keeps_the_old_version_and_is_retried(fake):
+    _already_indexed("changed")
     fake["drive"] = [_drive_file("changed", "t2")]
     fake["fail_download"] = {"changed"}
 
     stats = sync_manager.smart_sync()
+    assert fake["calls"] == [] and len(stats["errors"]) == 1
+    assert file_registry.list_files()[0]["status"] == "error"
 
-    assert fake["calls"] == []
-    assert len(stats["errors"]) == 1
+    fake["fail_download"] = set()
+    assert sync_manager.smart_sync()["updated"] == 1  # retente, puis reussi
 
 
-def test_files_removed_from_drive_are_removed_from_the_index(fake):
-    fake["indexed"] = {"kept": "t1", "gone": "t1"}
+def test_file_without_text_is_not_downloaded_again(fake):
+    fake["drive"] = [_drive_file("scanned")]
+    fake["empty"] = {"scanned"}
+
+    assert sync_manager.smart_sync()["new"] == 1
+    assert file_registry.list_files()[0]["status"] == "empty"
+    assert sync_manager.smart_sync()["skipped"] == 1  # avant : retelecharge a chaque sync
+
+
+def test_files_removed_from_drive_are_removed_from_index_and_registry(fake):
+    _already_indexed("kept", "gone")
     fake["drive"] = [_drive_file("kept")]
 
     stats = sync_manager.smart_sync()
 
     assert stats["deleted"] == 1
     assert ("delete", "gone") in fake["calls"]
+    assert file_registry.known_ids() == {"kept"}
 
 
 def test_empty_listing_never_wipes_the_index(fake):
-    fake["indexed"] = {"a": "t1", "b": "t1"}
+    _already_indexed("a", "b")
     fake["drive"] = []
 
     stats = sync_manager.smart_sync()
 
-    assert stats["deleted"] == 0
+    assert stats["deleted"] == 0 and stats["errors"]
     assert not [c for c in fake["calls"] if c[0] == "delete"]
-    assert stats["errors"]
 
 
 def test_force_all_reindexes_but_still_removes_deleted_files(fake):
-    fake["indexed"] = {"a": "t1", "gone": "t1"}
+    _already_indexed("a", "gone")
     fake["drive"] = [_drive_file("a")]
 
     stats = sync_manager.smart_sync(force_all=True)
 
     assert (stats["updated"], stats["deleted"]) == (1, 1)
+
+
+def test_registry_is_rebuilt_from_qdrant_when_empty(fake):
+    fake["qdrant_files"] = {"a": {"id": "a", "name": "a.pdf", "path": "a.pdf", "format": "pdf",
+                                  "modifiedTime": "t1", "n_chunks": 7}}
+    fake["drive"] = [_drive_file("a")]
+
+    stats = sync_manager.smart_sync()
+
+    assert stats["skipped"] == 1  # pas de retelechargement de tout le Drive
+    assert file_registry.list_files()[0]["n_chunks"] == 7
+
+
+def test_registry_is_reset_when_qdrant_is_empty(fake):
+    _already_indexed("a")
+    fake["points"] = 0
+    fake["drive"] = [_drive_file("a")]
+
+    assert sync_manager.smart_sync()["new"] == 1  # reindexe au lieu d'etre saute
 
 
 def test_concurrent_sync_is_refused(fake, monkeypatch):

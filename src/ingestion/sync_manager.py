@@ -20,13 +20,15 @@ import time
 from datetime import datetime
 from typing import Optional
 
+from src.ingestion import file_registry
 from src.ingestion.gdrive_loader import list_files_recursive, download_file
 from src.ingestion.file_router import extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
 
 from src.retrieval.qdrant_store import (
     index_chunks,
-    get_all_chunks,
+    count_points,
+    scan_file_states,
     delete_chunks_by_drive_id,
     delete_stale_chunks,
 )
@@ -36,27 +38,24 @@ from src.config import GOOGLE_DRIVE_FOLDER_ID
 logger = logging.getLogger(__name__)
 
 
-def get_indexed_file_state() -> dict:
+def _reconcile_registry() -> None:
     """
-    Retourne {drive_id: drive_modified_time} pour tous les fichiers
-    indexes -- scope par drive_id, PAS par nom de fichier (fix de la
-    collision). Deux fichiers de meme nom dans des dossiers differents
-    ont des drive_id distincts et ne se melangent plus jamais.
+    Garde le registre de fichiers aligne sur Qdrant (la source de verite
+    des chunks) dans les deux cas ou ils divergent :
+      - registre vide mais Qdrant rempli (premier lancement apres la mise
+        en place du registre) -> reconstruit depuis les payloads, une fois ;
+      - registre annoncant des fichiers indexes mais Qdrant vide (collection
+        supprimee ou volume perdu) -> registre vide, tout sera reindexe.
     """
-    try:
-        all_chunks = get_all_chunks()
-        state = {}
-        for chunk in all_chunks:
-            meta = chunk.get("metadata", {})
-            drive_id = meta.get("drive_id")
-            mod_time = meta.get("drive_modified_time", "")
-            if drive_id and drive_id not in state:
-                state[drive_id] = mod_time
-        logger.info(f"{len(state)} fichiers indexes (scope par drive_id)")
-        return state
-    except Exception as e:
-        logger.warning(f"Echec recuperation etat indexe: {e}")
-        return {}
+    n_points = count_points()
+    if n_points and file_registry.is_empty():
+        files = scan_file_states()
+        for meta in files.values():
+            file_registry.record(meta, n_chunks=meta["n_chunks"])
+        logger.info(f"Registre reconstruit depuis Qdrant : {len(files)} fichiers")
+    elif not n_points and file_registry.count_indexed():
+        file_registry.clear()
+        logger.warning("Qdrant vide mais registre non vide : registre reinitialise")
 
 
 def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
@@ -70,7 +69,8 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
     saute au lieu de le reindexer.
 
     file_meta doit contenir : id, name, path, format, modifiedTime.
-    Retourne les chunk_uid indexes.
+    Le resultat (nombre de chunks, ou fichier vide) est enregistre dans le
+    registre de fichiers. Retourne les chunk_uid indexes.
     """
     pages = extract_text_from_bytes(file_bytes, file_meta["name"], file_meta["format"])
 
@@ -82,6 +82,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
 
     chunks = chunk_pages(pages)
     index_chunks(chunks)
+    file_registry.record(file_meta, n_chunks=len(chunks))
     return [c["metadata"]["chunk_uid"] for c in chunks]
 
 
@@ -152,28 +153,29 @@ def _run_sync(force_all: bool) -> dict:
 
     stats = {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": False}
 
-    indexed_state = get_indexed_file_state()
-
     try:
+        _reconcile_registry()
         drive_files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)
         logger.info(f"{len(drive_files)} fichiers trouves sur Drive")
     except Exception as e:
-        logger.error(f"Echec de listing Drive: {e}")
+        logger.error(f"Echec avant synchronisation (Qdrant ou listing Drive): {e}")
         stats["errors"].append(str(e))
         return stats
+
+    # Fichiers a ne pas retraiter s'ils n'ont pas change (indexes ou vides) ;
+    # les fichiers en erreur n'y figurent pas et sont donc retentes.
+    up_to_date = file_registry.sync_state()
+    known = file_registry.known_ids()
 
     for file in drive_files:
         drive_id = file["id"]
         drive_mod_time = file.get("modifiedTime", "")
 
-        if drive_id in indexed_state:
-            stored_timestamp = indexed_state[drive_id]
-            if stored_timestamp and stored_timestamp == drive_mod_time and not force_all:
-                stats["skipped"] += 1
-                continue
-            action = "updated"
-        else:
-            action = "new"
+        stored_timestamp = up_to_date.get(drive_id)
+        if stored_timestamp and stored_timestamp == drive_mod_time and not force_all:
+            stats["skipped"] += 1
+            continue
+        action = "updated" if drive_id in known else "new"
 
         try:
             file_bytes = download_file(drive_id, file["name"], file["mimeType"])
@@ -191,12 +193,13 @@ def _run_sync(force_all: bool) -> dict:
             error_msg = f"Erreur sur {file['name']}: {str(e)}"
             logger.error(error_msg)
             stats["errors"].append(error_msg)
+            file_registry.record_error(file, str(e))
 
     # Fichiers supprimes (ou sortis du dossier) sur Drive : on les retire de
     # l'index, sinon ils restent cites indefiniment. Garde-fou : un listing
     # vide alors que l'index ne l'est pas ressemble plus a une erreur de
     # configuration (mauvais dossier, droits) qu'a un Drive vide.
-    removed = indexed_state.keys() - {f["id"] for f in drive_files}
+    removed = known - {f["id"] for f in drive_files}
     if removed and not drive_files:
         msg = f"Listing Drive vide : suppression de {len(removed)} fichiers indexes annulee par securite"
         logger.error(msg)
@@ -204,6 +207,7 @@ def _run_sync(force_all: bool) -> dict:
     else:
         for drive_id in removed:
             delete_chunks_by_drive_id(drive_id)
+            file_registry.remove(drive_id)
             stats["deleted"] += 1
 
     logger.info(f"Sync termine: {stats}")

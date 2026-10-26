@@ -39,7 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
-from src.retrieval.qdrant_store import get_indexed_files
+from src.ingestion import file_registry
 from src.ingestion.sync_manager import (
     start_auto_sync,
     get_auto_sync_status,
@@ -86,7 +86,7 @@ def health():
     return {
         "status": "ok",
         "sync": get_auto_sync_status(),
-        "indexed_files": len(get_indexed_files()),
+        "indexed_files": file_registry.count_indexed(),
     }
 
 
@@ -132,7 +132,8 @@ async def chat(req: ChatRequest):
 
 @app.get("/files")
 def get_files():
-    return get_indexed_files()
+    """Fichiers connus (registre) : status indexed / empty (aucun texte) / error (+ last_error)."""
+    return file_registry.list_files()
 
 
 @app.post("/sync", response_model=SyncStarted, status_code=202)

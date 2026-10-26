@@ -1,0 +1,145 @@
+"""
+src/ingestion/file_registry.py
+
+Registre des fichiers Drive indexes (SQLite, data/file_registry.db).
+
+Pourquoi un registre plutot que relire Qdrant ?
+-------------------------------------------------
+L'etat de sync ({drive_id: modifiedTime}) et la liste des fichiers etaient
+reconstruits en scannant TOUS les chunks Qdrant (texte compris), trois fois
+par sync et a chaque appel de /health (toutes les 15 s depuis le frontend).
+Le registre donne ces informations en une requete SQL, et memorise aussi ce
+que Qdrant ne peut pas savoir :
+  - les fichiers qui ne produisent aucun chunk (PDF scanne sans texte) :
+    status "empty" -> plus retelecharges a chaque sync tant qu'ils ne
+    changent pas ;
+  - les fichiers en erreur, avec le message (status "error") -> retentes
+    au sync suivant.
+
+Qdrant reste la source de verite des chunks ; le registre est un index de
+fichiers, resynchronise depuis Qdrant s'il est vide (voir
+sync_manager._reconcile_registry).
+"""
+
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Dict, List
+
+DB_PATH = Path(__file__).parent.parent.parent / "data" / "file_registry.db"
+
+INDEXED, EMPTY, ERROR = "indexed", "empty", "error"
+
+
+@contextmanager
+def _connect():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH))
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS files (
+                drive_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                format TEXT NOT NULL,
+                modified_time TEXT NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('indexed', 'empty', 'error')),
+                n_chunks INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                updated_at REAL NOT NULL
+            )
+        """)
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def record(file_meta: dict, n_chunks: int) -> None:
+    """
+    Enregistre une ingestion reussie (file_meta au format de gdrive_loader :
+    id, name, path, format, modifiedTime). 0 chunk = fichier "empty".
+    """
+    status = INDEXED if n_chunks else EMPTY
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(drive_id) DO UPDATE SET
+                name=excluded.name, path=excluded.path, format=excluded.format,
+                modified_time=excluded.modified_time, status=excluded.status,
+                n_chunks=excluded.n_chunks, last_error=excluded.last_error,
+                updated_at=excluded.updated_at
+            """,
+            (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
+             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time()),
+        )
+
+
+def record_error(file_meta: dict, error: str) -> None:
+    """
+    Enregistre un echec d'ingestion. Le fichier sera retente au prochain
+    sync ; si une version precedente etait indexee, ses chunks restent dans
+    Qdrant et son nombre de chunks est conserve.
+    """
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at)
+            VALUES (?, ?, ?, ?, ?, 'error', 0, ?, ?)
+            ON CONFLICT(drive_id) DO UPDATE SET
+                status='error', last_error=excluded.last_error, updated_at=excluded.updated_at
+            """,
+            (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
+             file_meta.get("modifiedTime", ""), error, time.time()),
+        )
+
+
+def remove(drive_id: str) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM files WHERE drive_id = ?", (drive_id,))
+
+
+def clear() -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM files")
+
+
+def sync_state() -> Dict[str, str]:
+    """
+    {drive_id: modified_time} des fichiers a NE PAS retraiter s'ils n'ont
+    pas change : indexes ou vides. Les fichiers en erreur en sont exclus,
+    donc retentes au prochain sync.
+    """
+    with _connect() as conn:
+        rows = conn.execute("SELECT drive_id, modified_time FROM files WHERE status != 'error'").fetchall()
+    return dict(rows)
+
+
+def known_ids() -> set:
+    """Tous les fichiers connus, quel que soit leur statut (detection des suppressions)."""
+    with _connect() as conn:
+        return {row[0] for row in conn.execute("SELECT drive_id FROM files")}
+
+
+def list_files() -> List[dict]:
+    """Fichiers connus, tries par chemin, pour /files."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT drive_id, name, path, format, status, n_chunks, last_error FROM files ORDER BY path"
+        ).fetchall()
+    keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error")
+    return [dict(zip(keys, row, strict=True)) for row in rows]
+
+
+def count_indexed() -> int:
+    """Fichiers ayant des chunks dans l'index (y compris une version precedente d'un fichier en erreur)."""
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM files WHERE n_chunks > 0").fetchone()[0]
+
+
+def is_empty() -> bool:
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
