@@ -82,7 +82,8 @@ FOLLOWUP_PROMPT = """EXTRAIT (fichier : {file}, page {page}) :
 
 Ecris un mini-dialogue de revision en francais, entierement repondable avec l'extrait :
 1. une premiere question autonome et sa reponse (1 a 3 phrases) ;
-2. une question de SUIVI sur un AUTRE point de l'extrait, qui n'est comprehensible qu'avec la premiere : elle reprend le sujet par un pronom ou une ellipse ("et ses inconvenients ?", "pourquoi est-il utilise ?", "et dans le cas inverse ?"), sans renommer la notion ; et sa reponse de reference.
+2. une question de SUIVI sur un AUTRE point de l'extrait, qui n'est comprehensible qu'avec la premiere : elle reprend le sujet par un pronom ou une ellipse ("et comment est-il initialise ?", "et dans le cas inverse ?"), sans renommer la notion ; et sa reponse de reference.
+La reponse au suivi doit figurer EXPLICITEMENT dans l'extrait : ne demande pas d'avantages, d'inconvenients ou d'exemples que l'extrait ne donne pas, et n'invente rien.
 {rules}
 Format : {{"first_question": "...", "first_answer": "...", "followup_question": "...", "followup_answer": "..."}}"""
 
@@ -256,7 +257,7 @@ def _gen_multipart(a: dict, b: dict) -> dict | None:
 
 
 def _legacy_items() -> list[dict]:
-    from evaluation.test_questions import GROUND_TRUTHS, TEST_QUESTIONS
+    from evaluation.legacy_questions import GROUND_TRUTHS, TEST_QUESTIONS
     return [{"id": f"legacy_{i:02d}", "type": "single", "lang": "fr", "origin": "legacy",
              "question": q, "reference_answer": a, "relevant": []}
             for i, (q, a) in enumerate(zip(TEST_QUESTIONS, GROUND_TRUTHS, strict=True), start=1)]

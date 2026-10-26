@@ -1,10 +1,10 @@
 """
-evaluation/test_questions.py
-----------------------------
-Collection of test questions and ground-truth answers used by
-the RAGAS evaluation. These items are written in French and are
-used as sample evaluation data. Keep the content language as-is
-unless you want to provide an English dataset.
+evaluation/legacy_questions.py
+
+Les 20 questions de l'ancienne evaluation RAGAS (supprimee). Ce n'est plus
+une source de verite : c'est une ENTREE de evaluation/build_dataset.py, qui
+les a reprises (items legacy_01 a legacy_20) dans evaluation/dataset.jsonl,
+avec des pages etiquetees. Le jeu de test fait foi.
 """
 
 TEST_QUESTIONS = [
