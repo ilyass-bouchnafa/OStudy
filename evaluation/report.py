@@ -68,7 +68,7 @@ def write_report() -> Path:
         "",
         "## Toutes les exécutions",
         "",
-        "| Exécution | Commit | Jeu (sha · n · relus) | " + " | ".join(c for c, _ in COLUMNS)
+        "| Exécution | Commit | Jeu (sha · évalués/n · relus) | " + " | ".join(c for c, _ in COLUMNS)
         + " | Latence totale p50 / p95 (ms) | Erreurs |",
         "|" + "---|" * (len(COLUMNS) + 5),
     ]
@@ -78,7 +78,8 @@ def write_report() -> Path:
         lines.append(
             f"| `{run['run_id']}` | {run['settings'].get('git_commit') or '—'}"
             f"{'*' if run['settings'].get('src_uncommitted_changes') else ''} "
-            f"| {d['sha256']} · {d['n_items']} · {d['n_reviewed']} | "
+            f"| {d['sha256']} · {s['n_items']}/{d['n_items']}{' ⏸ partiel' if not run.get('complete', True) else ''}"
+            f" · {d['n_reviewed']} | "
             + " | ".join(_fmt(_get(s, *path)) for _, path in COLUMNS)
             + f" | {_fmt(latency.get('p50'))} / {_fmt(latency.get('p95'))} | {s['n_errors']} |"
         )

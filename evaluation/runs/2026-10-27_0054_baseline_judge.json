@@ -1,0 +1,4470 @@
+{
+ "run_id": "2026-10-27_0054_baseline_judge",
+ "config_name": "baseline",
+ "config": {
+  "generate": true,
+  "use_multi_query": true,
+  "use_hyde": true
+ },
+ "judge": true,
+ "started_at": "2026-10-27T00:54:35",
+ "settings": {
+  "git_commit": "4ae163f",
+  "src_uncommitted_changes": false,
+  "llm_model": "openai/gpt-oss-20b",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "system_prompt_sha256": "31aff3a73afe"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset.jsonl",
+  "sha256": "ecbc9c1cefa5",
+  "n_items": 82,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "single_01",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **`-c n`** : affiche les **n derniers caractères** du fichier. \n- **`+c n`** : affiche le contenu **à partir du n‑ième caractère** jusqu’à la fin du fichier. \n\n[Chap5_Shell_Pr_Ouatik.pdf, Page 38]",
+   "timings_ms": {
+    "retrieval_ms": 10369,
+    "rerank_ms": 7860,
+    "generation_ms": 832,
+    "total_ms": 19713
+   },
+   "usage": {
+    "input_tokens": 1390,
+    "output_tokens": 303,
+    "total_tokens": 1693
+   },
+   "best_rerank_score": -2.04158353805542,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     38
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     61
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     46
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_02",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Amélioration d’images** : modification des caractéristiques visuelles (contraste, etc.) pour faciliter l’interprétation par l’œil humain. \n**Restauration d’images** : suppression des dégradations subies par une image à l’aide de connaissances a priori sur ces dégradations. \n\n[Chapitre I-II_Pr AMINE.pdf, Page 60]",
+   "timings_ms": {
+    "retrieval_ms": 4361,
+    "rerank_ms": 1902,
+    "generation_ms": 590,
+    "total_ms": 7481
+   },
+   "usage": {
+    "input_tokens": 1060,
+    "output_tokens": 229,
+    "total_tokens": 1289
+   },
+   "best_rerank_score": 7.312178611755371,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     60
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_03",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Réseaux de neurones (NN)** : simulent l’architecture du cerveau humain. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 6] \n- **Algorithmes génétiques (GA)** : simulent le processus de sélection naturelle des individus. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 6] \n- **Réseaux bayésiens (Bayes)** : fondés sur la théorie des probabilités pour choisir, parmi plusieurs hypothèses, la plus satisfaisante. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 6]",
+   "timings_ms": {
+    "retrieval_ms": 2633,
+    "rerank_ms": 2823,
+    "generation_ms": 711,
+    "total_ms": 7082
+   },
+   "usage": {
+    "input_tokens": 996,
+    "output_tokens": 307,
+    "total_tokens": 1303
+   },
+   "best_rerank_score": 8.5667085647583,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_04",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Les fichiers **Archive Log Files (.arc)** sauvegardent les redo logs remplis (mode ARCHIVELOG) et permettent de restaurer la base à un point précis dans le temps. [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 11]",
+   "timings_ms": {
+    "retrieval_ms": 3324,
+    "rerank_ms": 2508,
+    "generation_ms": 330,
+    "total_ms": 6970
+   },
+   "usage": {
+    "input_tokens": 1026,
+    "output_tokens": 160,
+    "total_tokens": 1186
+   },
+   "best_rerank_score": 5.505688190460205,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     11
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_05",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Les graphes de connaissances enrichissent les grands modèles de langage via le Retrieval‑Augmented Generation (RAG), permettant à l’IA de consulter des sources externes fiables avant de répondre. [IA_Intro.pdf, Page 7]",
+   "timings_ms": {
+    "retrieval_ms": 2041,
+    "rerank_ms": 3305,
+    "generation_ms": 8924,
+    "total_ms": 14943
+   },
+   "usage": {
+    "input_tokens": 983,
+    "output_tokens": 185,
+    "total_tokens": 1168
+   },
+   "best_rerank_score": 8.086750984191895,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_06",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Découpage de la séquence « Avant de partir »**\n\n1. S0.1 : Consulter la météo : décider de prendre le parapluie, ou une capuche ou un imperméable à la place. \n2. S0.2 : Retrouver le parapluie : savoir où il est rangé, constater s'il est encore humide de la veille. \n3. S0.3 : Choisir comment le porter : à la main, dans le sac, accroché à l'extérieur du sac. \n4. S0.4 : Sortir du logement : fermer la porte à clé avec le parapluie dans l'autre main, l'ouvrir sur le seuil. \n\n[Livrable_seance3_parapluie (2).docx, Page 1]",
+   "timings_ms": {
+    "retrieval_ms": 2551,
+    "rerank_ms": 2175,
+    "generation_ms": 5885,
+    "total_ms": 11194
+   },
+   "usage": {
+    "input_tokens": 1119,
+    "output_tokens": 326,
+    "total_tokens": 1445
+   },
+   "best_rerank_score": 0.914858877658844,
+   "final_pages": [
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8333333333333334,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_07",
+   "type": "single",
+   "lang": "fr",
+   "answer": "La complétude de l’exploration à coût uniforme est assurée lorsque **le coût de chaque étape dépasse une petite constante positive E**. \n[IA _Exploration_non_informée_2.pdf, Page 7]",
+   "timings_ms": {
+    "retrieval_ms": 2357,
+    "rerank_ms": 2199,
+    "generation_ms": 581,
+    "total_ms": 5684
+   },
+   "usage": {
+    "input_tokens": 939,
+    "output_tokens": 224,
+    "total_tokens": 1163
+   },
+   "best_rerank_score": 2.680873155593872,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.14285714285714285,
+    "ndcg@10": 0.3333333333333333
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_08",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Étapes principales de l’algorithme général d’exploration de graphes** \n\n1. Initialiser la frontière avec l’état initial du problème. [IA _Exploration_non_informée_1.pdf, Page 13] \n2. Initialiser l’ensemble des nœuds explorés à vide. [IA _Exploration_non_informée_1.pdf, Page 13] \n3. Boucler : \n - Si la frontière est vide, retourner échec. [IA _Exploration_non_informée_1.pdf, Page 13] \n - Choisir un nœud et l’enlever de la frontière. [IA _Exploration_non_informée_1.pdf, Page 13] \n - Si le nœud contient un état‑but, retourner la solution correspondante. [IA _Exploration_non_informée_1.pdf, Page 13] \n - Ajouter le nœud à l’ensemble des nœuds explorés. [IA _Exploration_non_informée_1.pdf, Page 13] \n - Développer le nœud choisi ; ajouter les nœuds obtenus à la frontière uniquement s’ils ne sont ni déjà dans la frontière ni dans l’ensemble des nœuds explorés. [IA _Exploration_non_informée_1.pdf, Page 13]",
+   "timings_ms": {
+    "retrieval_ms": 6988,
+    "rerank_ms": 1958,
+    "generation_ms": 23873,
+    "total_ms": 33414
+   },
+   "usage": {
+    "input_tokens": 2379,
+    "output_tokens": 475,
+    "total_tokens": 2854
+   },
+   "best_rerank_score": 3.3131072521209717,
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     34
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     21
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     5
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     10
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     23
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     13
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     45
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 7,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.125,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_09",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Un nœud de la liste chaînée peut référencer **255 blocs libres** lorsqu’un bloc mesure 1 Ko et que les adresses sont codées sur 32 bits [Chap2_SGF_Pr_Ouatik.pdf, Page 45].",
+   "timings_ms": {
+    "retrieval_ms": 2963,
+    "rerank_ms": 2219,
+    "generation_ms": 7506,
+    "total_ms": 13253
+   },
+   "usage": {
+    "input_tokens": 1003,
+    "output_tokens": 157,
+    "total_tokens": 1160
+   },
+   "best_rerank_score": 8.845080375671387,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_10",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Mode utilisateur** : le processus ne peut accéder qu’à son espace d’adressage, exécuter des instructions ordinaires (affectation, somme, …) et ne peut pas accéder directement au matériel ni utiliser les instructions privilégiées. Il doit demander au noyau l’accès aux ressources (ex. I/O) [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 9][Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 10].\n\n- **Mode noyau** : le processus exécute des instructions appartenant au noyau, possède l’accès aux instructions privilégiées (allocation de mémoire, …) et à l’ensemble des données du système (E/S, …) [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 9].",
+   "timings_ms": {
+    "retrieval_ms": 7519,
+    "rerank_ms": 1977,
+    "generation_ms": 681,
+    "total_ms": 10768
+   },
+   "usage": {
+    "input_tokens": 1128,
+    "output_tokens": 314,
+    "total_tokens": 1442
+   },
+   "best_rerank_score": 5.290433406829834,
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     9
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_11",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Rôle central** \nLe système d’exploitation est le **maître d’orchestre** indispensable à l’utilisation des ressources de la machine. [Chap1_généralités_Pr_Ouatik.pdf, Page 36]\n\n**Trois fonctions principales** \n1. Gestion des processus \n2. Gestion de la mémoire \n3. Gestion du système de fichiers \n[Chap1_généralités_Pr_Ouatik.pdf, Page 36]",
+   "timings_ms": {
+    "retrieval_ms": 6293,
+    "rerank_ms": 2060,
+    "generation_ms": 9730,
+    "total_ms": 18692
+   },
+   "usage": {
+    "input_tokens": 1422,
+    "output_tokens": 233,
+    "total_tokens": 1655
+   },
+   "best_rerank_score": 1.539801836013794,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     39
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     38
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     36
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     37
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.25,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7945039219825193
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_12",
+   "type": "single",
+   "lang": "fr",
+   "answer": "La variable **verrou** sert de sémaphore partagé :\n\n1. Elle est initialisée à 0 (section critique libre). \n2. Un processus qui veut entrer teste la valeur : \n - Si `verrou = 0`, il la met à 1 et entre dans la section critique. \n - Sinon, il attend que `verrou` redevienne 0. \n3. À la sortie de la section critique, le processus remet `verrou` à 0. \n\nCette séquence garantit qu’un seul processus peut être dans la section critique à la fois, assurant l’exclusion mutuelle avec attente active. \n[Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 15][Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 16]",
+   "timings_ms": {
+    "retrieval_ms": 2401,
+    "rerank_ms": 2252,
+    "generation_ms": 7841,
+    "total_ms": 13056
+   },
+   "usage": {
+    "input_tokens": 1391,
+    "output_tokens": 343,
+    "total_tokens": 1734
+   },
+   "best_rerank_score": 6.4276909828186035,
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     15
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     16
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     20
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 0.5
+   },
+   "judge": {
+    "faithfulness": 0.75,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Cette séquence garantit qu’un seul processus peut être dans la section critique à la fois",
+     "Cela assure l’exclusion mutuelle avec attente active"
+    ]
+   }
+  },
+  {
+   "id": "single_13",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Union** concatène deux RDDs, produisant un RDD contenant tous les éléments des deux sources, y compris les doublons [atelier_spark.pdf, Page 9]. \n- **Subtract** renvoie uniquement les éléments présents dans le premier RDD mais absents du second, en se basant sur l’égalité des éléments [atelier_spark.pdf, Page 9].",
+   "timings_ms": {
+    "retrieval_ms": 8898,
+    "rerank_ms": 2202,
+    "generation_ms": 8924,
+    "total_ms": 20573
+   },
+   "usage": {
+    "input_tokens": 1112,
+    "output_tokens": 255,
+    "total_tokens": 1367
+   },
+   "best_rerank_score": 8.195876121520996,
+   "final_pages": [
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_14",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Principes de conception de Hadoop décrits dans le cours**\n\n1. Développé en JAVA pour la portabilité. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15] \n2. Traitement des données basé sur le paradigme Map/Reduce. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15] \n3. Utilisation de matériel commun pour le traitement et le stockage des données. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15] \n4. Gestion des pannes matérielles au niveau logiciel. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15] \n5. Exécution du code applicatif le plus près des données. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15] \n6. Séparation de la logique de traitement des données de la logique de distribution du calcul. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 15]",
+   "timings_ms": {
+    "retrieval_ms": 2710,
+    "rerank_ms": 2175,
+    "generation_ms": 1022,
+    "total_ms": 6558
+   },
+   "usage": {
+    "input_tokens": 1126,
+    "output_tokens": 521,
+    "total_tokens": 1647
+   },
+   "best_rerank_score": 1.5646605491638184,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     15
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     43
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 6,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.14285714285714285,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_15",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Un **cryptosystème** est un ensemble composé d’un algorithme, de l’ensemble des textes en clair, de l’ensemble des textes chiffrés et de l’ensemble des clés possibles. [1-Cryptographie classique.pdf, Page 7]",
+   "timings_ms": {
+    "retrieval_ms": 13132,
+    "rerank_ms": 1847,
+    "generation_ms": 7783,
+    "total_ms": 23321
+   },
+   "usage": {
+    "input_tokens": 1388,
+    "output_tokens": 205,
+    "total_tokens": 1593
+   },
+   "best_rerank_score": 0.41798001527786255,
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     7
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     4
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     11
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.125,
+    "ndcg@10": 0.31546487678572877
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_16",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Une **adresse logique** est générée et manipulée par le processeur ; elle est visible par le processus et le programmeur. \nUne **adresse physique** est celle vue par l’unité mémoire, chargée dans le registre d’adresse de la mémoire. \nLa conversion des adresses logiques en adresses physiques est assurée par le **MMU (Memory Management Unit)**. \n\n[Chap4_Gestion de la memoire_Pr_Ouatik.pdf, Page 8]",
+   "timings_ms": {
+    "retrieval_ms": 2217,
+    "rerank_ms": 1769,
+    "generation_ms": 3576,
+    "total_ms": 8126
+   },
+   "usage": {
+    "input_tokens": 1010,
+    "output_tokens": 141,
+    "total_tokens": 1151
+   },
+   "best_rerank_score": 2.439443349838257,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     8
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.75,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_17",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le test compare la quantité demandée (`p_quantite`) au stock disponible (`v_stock`) et lève l’exception `ex_stock_insuffisant` lorsqu’elle dépasse ce stock. \nIl sert à empêcher l’ajout d’une ligne de commande qui exigerait plus de produit que ce qui est disponible, garantissant ainsi l’intégrité des données et déclenchant la gestion d’erreur appropriée. \n\n[3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 24][3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 23]",
+   "timings_ms": {
+    "retrieval_ms": 7315,
+    "rerank_ms": 2468,
+    "generation_ms": 6920,
+    "total_ms": 17233
+   },
+   "usage": {
+    "input_tokens": 2126,
+    "output_tokens": 278,
+    "total_tokens": 2404
+   },
+   "best_rerank_score": -0.30615925788879395,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     24
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     21
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     23
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     32
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     20
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9558295932317544
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9558295932317544
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_18",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Exigences essentielles d’une sauvegarde selon la politique de sauvegarde**\n\n- Doit être effectuée au moins quotidiennement. \n- Doit être externalisée mais accessible 24/7. \n- Doit être convoyée de manière sécurisée. \n- Doit être stockée de manière sécurisée (vol, incendie, …). \n- Doit être testée régulièrement (restauration). \n- Doit avoir une gestion de fin de vie. \n- Peut être chiffrée. \n\n[Ingenierie BD plsql.pdf, Page 30]",
+   "timings_ms": {
+    "retrieval_ms": 13341,
+    "rerank_ms": 1832,
+    "generation_ms": 371,
+    "total_ms": 16111
+   },
+   "usage": {
+    "input_tokens": 1090,
+    "output_tokens": 189,
+    "total_tokens": 1279
+   },
+   "best_rerank_score": 2.7904257774353027,
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     30
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.875,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_19",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Les tables externes permettent de conserver le contrôle manuel des fichiers de données et de les utiliser dans plusieurs contextes sans les copier, ainsi que d'accéder aux données existantes sans les déplacer ou les réorganiser. [Technologies big data II_CH4-CH5-CH6.pdf, Page 8]",
+   "timings_ms": {
+    "retrieval_ms": 8317,
+    "rerank_ms": 2198,
+    "generation_ms": 8585,
+    "total_ms": 19651
+   },
+   "usage": {
+    "input_tokens": 950,
+    "output_tokens": 256,
+    "total_tokens": 1206
+   },
+   "best_rerank_score": 8.808836936950684,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     8
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_20",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- Difficulté de représenter les entités du monde réel : les entités sont éclatées en plusieurs relations [5 BDRO Classroom.pdf, Page 5].\n- Multiplication des jointures dans les requêtes des utilisateurs [5 BDRO Classroom.pdf, Page 5].\n- Mauvaises performances des SGBD relationnels pour ces applications [5 BDRO Classroom.pdf, Page 5].\n- Accroissement du nombre de tables [5 BDRO Classroom.pdf, Page 5].\n- Impossibilité de définir de nouveaux domaines de valeurs (autres que Integer, Char, Date, etc.) avec leurs fonctions de manipulation [5 BDRO Classroom.pdf, Page 5].",
+   "timings_ms": {
+    "retrieval_ms": 7233,
+    "rerank_ms": 2613,
+    "generation_ms": 3738,
+    "total_ms": 14157
+   },
+   "usage": {
+    "input_tokens": 979,
+    "output_tokens": 401,
+    "total_tokens": 1380
+   },
+   "best_rerank_score": 1.857079267501831,
+   "final_pages": [
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     5
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.058823529411764705,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 5,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_21",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Les positions de départ et d’arrivée fixées par Sam Loyd ne peuvent pas être reliées car le graphe des configurations du jeu de quinze pièces est divisé en deux composantes connexes distinctes ; les deux positions se trouvent dans des composantes différentes, donc aucun chemin n’existe entre elles [IA_Exploration_informée.pdf, Page 6].",
+   "timings_ms": {
+    "retrieval_ms": 2464,
+    "rerank_ms": 2208,
+    "generation_ms": 866,
+    "total_ms": 6129
+   },
+   "usage": {
+    "input_tokens": 1015,
+    "output_tokens": 256,
+    "total_tokens": 1271
+   },
+   "best_rerank_score": 10.793423652648926,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 0.6666666666666666,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Les deux positions se trouvent dans des composantes différentes"
+    ]
+   }
+  },
+  {
+   "id": "single_22",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Un mode opératoire est la façon avec laquelle on va appliquer un algorithme de chiffrement par bloc sur des données de taille arbitraire. [2-3-Cryptographie symétrique et asymétrique GI 2017_removed.pdf, Page 37]",
+   "timings_ms": {
+    "retrieval_ms": 12658,
+    "rerank_ms": 2168,
+    "generation_ms": 1028,
+    "total_ms": 16444
+   },
+   "usage": {
+    "input_tokens": 965,
+    "output_tokens": 137,
+    "total_tokens": 1102
+   },
+   "best_rerank_score": 10.023012161254883,
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     37
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_23",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Ordre des paramètres** \n - **MySQL** : `DATEDIFF(date1, date2)` – deux dates, sans type d’unité. \n - **SQL Server** : `DATEDIFF(type_limite, date1, date2)` – un paramètre d’unité suivi des deux dates. \n\n- **Impact sur le signe du résultat** \n - **MySQL** : le résultat est positif lorsque `date1` est plus récente que `date2`. \n - **SQL Server** : le résultat est positif lorsque `date2` est plus récente que `date1`. \n\n[Version Final.pdf, Page 127][Version Final.pdf, Page 127]",
+   "timings_ms": {
+    "retrieval_ms": 10708,
+    "rerank_ms": 3016,
+    "generation_ms": 4749,
+    "total_ms": 19196
+   },
+   "usage": {
+    "input_tokens": 1383,
+    "output_tokens": 350,
+    "total_tokens": 1733
+   },
+   "best_rerank_score": 6.555684566497803,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     127
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     127
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8571428571428571,
+    "cited_relevant": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_24",
+   "type": "single",
+   "lang": "fr",
+   "answer": "La commande **useradd** utilise l’option **-f** pour définir le nombre de jours suivant l’expiration du mot de passe après lesquels le compte sera désactivé. \nLes valeurs particulières acceptées sont : \n\n1. **0** : désactive le compte dès que le mot de passe expire. \n2. **-1** : désactive cette caractéristique (le compte n’est pas désactivé automatiquement). \n3. Valeur par défaut : **-1**. \n\n[Chap5_Shell_Pr_Ouatik.pdf, Page 52]",
+   "timings_ms": {
+    "retrieval_ms": 12136,
+    "rerank_ms": 2235,
+    "generation_ms": 2730,
+    "total_ms": 17730
+   },
+   "usage": {
+    "input_tokens": 1289,
+    "output_tokens": 299,
+    "total_tokens": 1588
+   },
+   "best_rerank_score": 0.3340970575809479,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     52
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     53
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_25",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Les filtres Prewitt, Roberts et Sobel sont des **filtres linéaires** conçus pour détecter les contours **dans deux directions orthogonales (verticale et horizontale)**. [Chapitre I-II_Pr AMINE.pdf, Page 94]",
+   "timings_ms": {
+    "retrieval_ms": 2314,
+    "rerank_ms": 1781,
+    "generation_ms": 12820,
+    "total_ms": 17385
+   },
+   "usage": {
+    "input_tokens": 962,
+    "output_tokens": 244,
+    "total_tokens": 1206
+   },
+   "best_rerank_score": 5.58640718460083,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     94
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_26",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Le raisonnement formel** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 11][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 13][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 10][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 12] \n- **Le raisonnement procédural** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 11][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 13][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 10][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 12] \n- **Le raisonnement par analogie** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 11][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 13][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 10][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 12] \n- **Le raisonnement par généralisation et abstraction** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 11][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 13][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 10][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 12] \n- **Le raisonnement géométrique** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 11][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 13][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 10][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 12]",
+   "timings_ms": {
+    "retrieval_ms": 2486,
+    "rerank_ms": 2363,
+    "generation_ms": 14454,
+    "total_ms": 19865
+   },
+   "usage": {
+    "input_tokens": 1497,
+    "output_tokens": 460,
+    "total_tokens": 1957
+   },
+   "best_rerank_score": 7.020092487335205,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     11
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     13
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     10
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.25,
+    "recall@5": 0.25,
+    "recall@10": 0.75,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.46437288783752695
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 20,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_01",
+   "type": "single",
+   "lang": "en",
+   "answer": "**Conditions guaranteeing completeness of A\\*** \n1. The branching factor \\(b\\) must be finite. \n2. All step costs must be strictly greater than zero. \n\nThese conditions ensure that A\\* will explore only a finite number of nodes with cost \\(\\le C^*\\) and thus find a solution if one exists. [IA_Exploration_informée.pdf, Page 35]\n\n**Meaning of A\\* pruning subtrees** \nA\\* does not expand any node \\(n\\) for which the evaluation function satisfies \\(f(n) > C^*\\). \nBy ignoring such nodes, the algorithm eliminates entire subtrees that cannot contain an optimal solution, yet it still guarantees optimality. [IA_Exploration_informée.pdf, Page 35]",
+   "timings_ms": {
+    "retrieval_ms": 14618,
+    "rerank_ms": 2016,
+    "generation_ms": 1772,
+    "total_ms": 18951
+   },
+   "usage": {
+    "input_tokens": 1409,
+    "output_tokens": 481,
+    "total_tokens": 1890
+   },
+   "best_rerank_score": 0.9640306234359741,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     35
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     36
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     34
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.7142857142857143,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_02",
+   "type": "single",
+   "lang": "en",
+   "answer": "- **Cache memory**: very small, very fast, very expensive. [Chap4_Gestion de la memoire_Pr_Ouatik.pdf, Page 4] \n- **Main memory**: average size, average access time, average cost. [Chap4_Gestion de la memoire_Pr_Ouatik.pdf, Page 4] \n- **Secondary memory**: very large size, relatively slow, less expensive. [Chap4_Gestion de la memoire_Pr_Ouatik.pdf, Page 4]",
+   "timings_ms": {
+    "retrieval_ms": 2225,
+    "rerank_ms": 2098,
+    "generation_ms": 4726,
+    "total_ms": 9632
+   },
+   "usage": {
+    "input_tokens": 977,
+    "output_tokens": 242,
+    "total_tokens": 1219
+   },
+   "best_rerank_score": -0.9180150628089905,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0625,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_03",
+   "type": "single",
+   "lang": "en",
+   "answer": "A utility‑based agent uses:\n\n1. A **model of the world** \n2. A **utility function** that measures preferences over world states \n\nIt then selects the action that maximizes expected utility. \n[IA_Intro.pdf, Page 41]",
+   "timings_ms": {
+    "retrieval_ms": 6830,
+    "rerank_ms": 1591,
+    "generation_ms": 4658,
+    "total_ms": 13625
+   },
+   "usage": {
+    "input_tokens": 973,
+    "output_tokens": 169,
+    "total_tokens": 1142
+   },
+   "best_rerank_score": 4.002255916595459,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     41
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.08333333333333333,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.75,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_04",
+   "type": "single",
+   "lang": "en",
+   "answer": "To add a row to a nested‑table column you can:\n\n1. **Insert the whole row with the nested‑table constructor** \n ```sql\n INSERT INTO departments_table\n VALUES (1,200000,\n EMPLOYE_TYPE2(\n employe_type(12345,'toto',25),\n employe_type(2222,'titi',28)));\n ``` \n [5 BDRO Classroom.pdf, Page 38]\n\n2. **Insert a single element into an existing nested table** \n ```sql\n INSERT INTO TABLE(\n SELECT employes\n FROM departments_table\n WHERE num_dep = 1)\n VALUES (employe_type(789,'tutu',20));\n ``` \n [5 BDRO Classroom.pdf, Page 39]",
+   "timings_ms": {
+    "retrieval_ms": 2694,
+    "rerank_ms": 2126,
+    "generation_ms": 7003,
+    "total_ms": 12385
+   },
+   "usage": {
+    "input_tokens": 1841,
+    "output_tokens": 401,
+    "total_tokens": 2242
+   },
+   "best_rerank_score": 3.028271198272705,
+   "final_pages": [
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     39
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     37
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     40
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     38
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     47
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.125,
+    "ndcg@10": 0.31546487678572877
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.7777777777777778,
+    "cited_relevant": 0.5
+   },
+   "judge": {
+    "faithfulness": 0.7142857142857143,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "The example is cited as from \"5 BDRO Classroom.pdf, Page 38\".",
+     "The example is cited as from \"5 BDRO Classroom.pdf, Page 39\"."
+    ]
+   }
+  },
+  {
+   "id": "single_en_05",
+   "type": "single",
+   "lang": "en",
+   "answer": "**Operate Palette** is a section in NiFi that lets you manage and control process flows. \nWith it you can:\n\n1. Start components \n2. Stop components \n3. Pause components \n4. Delete components \n5. Execute specific actions on data flows \n\n[Technologies big data II_CH4-CH5-CH6.pdf, Page 59]",
+   "timings_ms": {
+    "retrieval_ms": 12246,
+    "rerank_ms": 2437,
+    "generation_ms": 610,
+    "total_ms": 15835
+   },
+   "usage": {
+    "input_tokens": 997,
+    "output_tokens": 324,
+    "total_tokens": 1321
+   },
+   "best_rerank_score": 9.899645805358887,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     59
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_06",
+   "type": "single",
+   "lang": "en",
+   "answer": "A file extension is considered **mandatory** when it is required by a specific software program. \nFor example, the C compiler requires that at least one source file have the extension “.c” [Chap2_SGF_Pr_Ouatik.pdf, Page 10].",
+   "timings_ms": {
+    "retrieval_ms": 2359,
+    "rerank_ms": 2052,
+    "generation_ms": 8479,
+    "total_ms": 13446
+   },
+   "usage": {
+    "input_tokens": 1124,
+    "output_tokens": 153,
+    "total_tokens": 1277
+   },
+   "best_rerank_score": -0.19508258998394012,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     10
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     97
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_07",
+   "type": "single",
+   "lang": "en",
+   "answer": "To list the contents of a tar archive, use the `-t` option with `tar` and specify the archive file with `-f`:\n\n```bash\ntar -tvf archive_doc.tar\n```\n\nThis command displays the list of files inside the archive in verbose mode. [Chap5_Shell_Pr_Ouatik.pdf, Page 44][Chap5_Shell_Pr_Ouatik.pdf, Page 43]",
+   "timings_ms": {
+    "retrieval_ms": 2594,
+    "rerank_ms": 1801,
+    "generation_ms": 8529,
+    "total_ms": 13497
+   },
+   "usage": {
+    "input_tokens": 1141,
+    "output_tokens": 175,
+    "total_tokens": 1316
+   },
+   "best_rerank_score": 6.690965175628662,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     44
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     43
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "single_en_08",
+   "type": "single",
+   "lang": "en",
+   "answer": "Uniform‑cost search expands the node that has the lowest path‑cost \\(g(n)\\) from the start node. \n[IA _Exploration_non_informée_2.pdf, Page 2]",
+   "timings_ms": {
+    "retrieval_ms": 6513,
+    "rerank_ms": 1891,
+    "generation_ms": 8450,
+    "total_ms": 17392
+   },
+   "usage": {
+    "input_tokens": 1520,
+    "output_tokens": 144,
+    "total_tokens": 1664
+   },
+   "best_rerank_score": 0.08395451307296753,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     9
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.2960819109658652
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_01",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Le processus **LGWR (Log Writer)** s'active à chaque COMMIT. [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 12]",
+   "timings_ms": {
+    "retrieval_ms": 2397,
+    "rerank_ms": 2053,
+    "generation_ms": 10429,
+    "total_ms": 15431
+   },
+   "usage": {
+    "input_tokens": 1147,
+    "output_tokens": 76,
+    "total_tokens": 1223
+   },
+   "best_rerank_score": 2.830960512161255,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.047619047619047616,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_03",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Si la parité de la permutation n’est pas identique à celle de la case vide, la configuration du taquin est **insoluble** : il n’existe aucun enchaînement d’échanges qui permette d’atteindre la configuration finale. [IA_Exploration_informée.pdf, Page 7]",
+   "timings_ms": {
+    "retrieval_ms": 2255,
+    "rerank_ms": 2020,
+    "generation_ms": 420,
+    "total_ms": 5306
+   },
+   "usage": {
+    "input_tokens": 1048,
+    "output_tokens": 146,
+    "total_tokens": 1194
+   },
+   "best_rerank_score": 2.179109573364258,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_04",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "**Partie III – Réseaux de Neurones & Deep Learning** \n1. Réseaux de neurones artificiels : principes et architecture \n2. Deep Learning : CNN, RNN, cas pratiques \n3. Entraînement, optimisation et régularisation des modèles \n\n[Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 2]",
+   "timings_ms": {
+    "retrieval_ms": 2630,
+    "rerank_ms": 1857,
+    "generation_ms": 15676,
+    "total_ms": 20571
+   },
+   "usage": {
+    "input_tokens": 1580,
+    "output_tokens": 208,
+    "total_tokens": 1788
+   },
+   "best_rerank_score": -1.1412547826766968,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     2
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     16
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     5
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_05",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "- Hadoop répartit les données sur plusieurs serveurs et exécute le traitement localement, ce qui réduit le trafic réseau et permet la parallélisation [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 48][2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 13] \n- Le système colocalise traitements et données, augmentant ainsi le nombre de « tuyaux » de récupération et améliorant la scalabilité [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 13] \n- Hadoop peut transformer des données non structurées en données structurées via des filtres et opérations logiques, facilitant l’analyse [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 34][2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 24] \n- Les données restent immuables, ce qui permet de les analyser plusieurs fois avec différents outils sans les modifier [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 25] \n- Le cluster Hadoop, grâce à HDFS, offre une haute disponibilité et la possibilité de copier les données vers d’autres clusters ou le cloud [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 26] \n- YARN gère les ressources CPU et mémoire, assurant un traitement distribué efficace [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 63]",
+   "timings_ms": {
+    "retrieval_ms": 1433,
+    "rerank_ms": 1428,
+    "generation_ms": 18188,
+    "total_ms": 21439
+   },
+   "usage": {
+    "input_tokens": 2218,
+    "output_tokens": 695,
+    "total_tokens": 2913
+   },
+   "best_rerank_score": 2.5294039249420166,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     34
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     26
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     63
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     24
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     25
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 8,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.9444444444444444,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Cette colocalisation augmente le nombre de «tuyaux» de récupération."
+    ]
+   }
+  },
+  {
+   "id": "followup_07",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Les progrès qui ont suivi le succès du R1 comprenaient la réinvention, au milieu des années 1980, de l’algorithme d’apprentissage initialement développé par Bryson et Ho en 1969 ; cet algorithme a ensuite été appliqué à de nombreux problèmes d’apprentissage en informatique et en psychologie. [IA_Intro.pdf, Page 20]",
+   "timings_ms": {
+    "retrieval_ms": 2732,
+    "rerank_ms": 2310,
+    "generation_ms": 15069,
+    "total_ms": 20865
+   },
+   "usage": {
+    "input_tokens": 2429,
+    "output_tokens": 452,
+    "total_tokens": 2881
+   },
+   "best_rerank_score": -4.0675048828125,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     16
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     15
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     20
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     27
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     22
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     18
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     12
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     49
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     6
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     3
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.1,
+    "ndcg@10": 0.2890648263178879
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_08",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Les ressources matérielles gérées par le système d’exploitation sont : \n- le CPU \n- la mémoire \n- les périphériques. \n\n[Chap1_généralités_Pr_Ouatik.pdf, Page 4]",
+   "timings_ms": {
+    "retrieval_ms": 6398,
+    "rerank_ms": 1930,
+    "generation_ms": 10371,
+    "total_ms": 19263
+   },
+   "usage": {
+    "input_tokens": 988,
+    "output_tokens": 105,
+    "total_tokens": 1093
+   },
+   "best_rerank_score": -0.5568649768829346,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_10",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 11410,
+    "rerank_ms": 1989,
+    "generation_ms": 18814,
+    "total_ms": 32834
+   },
+   "usage": {
+    "input_tokens": 2607,
+    "output_tokens": 247,
+    "total_tokens": 2854
+   },
+   "best_rerank_score": -3.246978521347046,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     13
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     26
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     91
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     94
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     36
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     96
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     39
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_11",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 4149,
+    "rerank_ms": 1658,
+    "generation_ms": 15718,
+    "total_ms": 22271
+   },
+   "usage": {
+    "input_tokens": 2252,
+    "output_tokens": 233,
+    "total_tokens": 2485
+   },
+   "best_rerank_score": -2.984119176864624,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     16
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     96
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     69
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     3
+    ],
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     21
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     33
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     39
+    ],
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     39
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_12",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Oui : on peut sélectionner d’autres colonnes en même temps que la valeur maximale, par exemple : \nSELECT id, nom, MAX(prix) FROM produit. \n[Version Final.pdf, Page 105]",
+   "timings_ms": {
+    "retrieval_ms": 6399,
+    "rerank_ms": 2238,
+    "generation_ms": 16133,
+    "total_ms": 25366
+   },
+   "usage": {
+    "input_tokens": 1751,
+    "output_tokens": 387,
+    "total_tokens": 2138
+   },
+   "best_rerank_score": 2.3035695552825928,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     4
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     105
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     43
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     39
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_01",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Indicateurs de surveillance d’un groupe de processus dans NiFi** \n1. Indicateur de Bulletin \n2. Tâches Actives \n3. Statistiques \n - En file d’attente \n - Entrée (In) \n - Lecture/Écriture \n - Sortie (Out) \n\n[Technologies big data II_CH4-CH5-CH6.pdf, Page 77]\n\n---\n\nI cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 5906,
+    "rerank_ms": 2417,
+    "generation_ms": 9925,
+    "total_ms": 18819
+   },
+   "usage": {
+    "input_tokens": 1307,
+    "output_tokens": 513,
+    "total_tokens": 1820
+   },
+   "best_rerank_score": 5.066783428192139,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     75
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.14285714285714285,
+    "ndcg@10": 0.20438239758848611
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.75,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_02",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Principales raisons d’adopter le Big Data** \n1. Optimisation des coûts et de l’infrastructure pour répondre à l’augmentation des volumes de données et des calculs. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n2. Plateformes adaptables capables de grandir en fonction des besoins évolutifs. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n3. Accès facilité aux données grâce aux mouvements d’Open Data et Open API. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n4. Utilisation de sources de données externes (démographiques, financières, sociales, etc.). [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n5. Recherche d’informations à partir des données brutes, sans passer par des panels d’analyse. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n6. Application de techniques statistiques avancées et d’analyses prédictives. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n7. Enrichissement et meilleure valorisation des données. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n8. Ambition de tirer un avantage économique de l’analyse quantitative des données internes et externes de l’entreprise avec l’aide de la technologie. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6] \n\n**Signification des colonnes « key_len », « ref », « rows » et « Extra » dans le plan d’exécution d’une requête MySQL** \nI cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 9807,
+    "rerank_ms": 2354,
+    "generation_ms": 17444,
+    "total_ms": 30158
+   },
+   "usage": {
+    "input_tokens": 2890,
+    "output_tokens": 741,
+    "total_tokens": 3631
+   },
+   "best_rerank_score": -1.0383098125457764,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     6
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     85
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     80
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     48
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     83
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     98
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     23
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     65
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 8,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.2727272727272727,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_03",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Exploration à coût uniforme** \n1. Elle développe le nœud n ayant le coût de chemin le plus faible g(n) et garantit l’optimalité lorsqu’il n’y a pas de poids négatifs [IA _Exploration_non_informée_2.pdf, Page 2][IA _Exploration_non_informée_2.pdf, Page 8]. \n2. C’est une variante de l’algorithme de Dijkstra, qui continue jusqu’à ce que tous les nœuds soient retirés de la file d’attente prioritaire [IA _Exploration_non_informée_2.pdf, Page 8]. \n3. Sa complexité en pire cas est proportionnelle à \\(\\lceil C^*/\\varepsilon\\rceil\\) où \\(C^*\\) est le coût de la solution optimale et \\(\\varepsilon\\) le coût minimal d’une action [IA _Exploration_non_informée_2.pdf, Page 9].\n\n**Rôle du graphe d’attention dans les modèles Transformer** \n1. Le mécanisme d’attention repose sur un graphe pondéré complet où chaque mot (nœud) est connecté à tous les autres [IA_Intro.pdf, Page 8]. \n2. Il calcule le poids de chaque arête, permettant ainsi de modéliser les relations entre tous les tokens [IA_Intro.pdf, Page 8]. \n3. Ce graphe d’attention constitue le cœur de l’architecture Transformer, utilisé dans tous les LLM modernes [IA_Intro.pdf, Page 8].",
+   "timings_ms": {
+    "retrieval_ms": 11687,
+    "rerank_ms": 2317,
+    "generation_ms": 14447,
+    "total_ms": 28987
+   },
+   "usage": {
+    "input_tokens": 1992,
+    "output_tokens": 658,
+    "total_tokens": 2650
+   },
+   "best_rerank_score": -0.3541085720062256,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     9
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8315546295836225
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 7,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.25,
+    "cited_relevant": 0.7142857142857143
+   },
+   "judge": {
+    "faithfulness": 0.8333333333333334,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Its worst‑case time and space complexity is proportional to ⌈C*/ε⌉ where C* is the optimal solution cost and ε the minimum action cost."
+    ]
+   }
+  },
+  {
+   "id": "multipart_04",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**1. Objectifs et étapes essentielles pour utiliser un curseur explicite en PL/SQL :**\n\n1. Déclarer un curseur contenant un `SELECT` sur les lignes souhaitées. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n2. Ouvrir le curseur pour démarrer la lecture. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n3. Boucler avec `FETCH` pour récupérer les colonnes de chaque ligne (ex. nom et stock). [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n4. Afficher les valeurs récupérées, par exemple via `DBMS_OUTPUT.PUT_LINE`. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n5. Utiliser `EXIT WHEN cursor%NOTFOUND` pour arrêter la boucle lorsque toutes les lignes ont été lues. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n6. Fermer le curseur après avoir traité tous les enregistrements. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n\n**2.** I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 2607,
+    "rerank_ms": 2289,
+    "generation_ms": 7366,
+    "total_ms": 12911
+   },
+   "usage": {
+    "input_tokens": 1065,
+    "output_tokens": 666,
+    "total_tokens": 1731
+   },
+   "best_rerank_score": 6.812265872955322,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     28
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 6,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.3333333333333333,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_05",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**1.** \nL’utilisation de sémaphores peut provoquer un interblocage lorsqu’un processus bloque sur une instruction `down` alors que l’autre processus ne libère jamais le sémaphore correspondant, comme dans l’exemple où le producteur bloque sur `down(&empty)` alors que le consommateur est bloqué sur `down(&mutex)` ; le producteur ne pourra jamais incrémenter `mutex` et le consommateur ne pourra jamais incrémenter `empty` [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 30][Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 29]. \nPour éviter ce problème, l’alternative de haut niveau proposée est l’utilisation de **moniteurs** (primitives de synchronisation de haut niveau fournies par le langage) [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 30].\n\n**2.** \nI cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 8277,
+    "rerank_ms": 2074,
+    "generation_ms": 12977,
+    "total_ms": 23869
+   },
+   "usage": {
+    "input_tokens": 1293,
+    "output_tokens": 399,
+    "total_tokens": 1692
+   },
+   "best_rerank_score": 2.5031044483184814,
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     30
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     29
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.5307212739772434
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_06",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**i‑nœud** \nUn i‑nœud est une structure de données qui contient les informations de localisation d’un fichier dans un système de fichiers : \n- les adresses des blocs de données (13 adresses disques, 15 dans certaines versions) ; \n- les métadonnées générales du fichier . \nLes i‑nœuds des fichiers ouverts sont chargés en mémoire, et les premiers blocs sont adressés directement, avec des niveaux d’adressage indirect pour les fichiers volumineux . \n[Chap2_SGF_Pr_Ouatik.pdf, Page 40][Chap2_SGF_Pr_Ouatik.pdf, Page 54]\n\n**Rôle SYSDBA dans Oracle** \nLe rôle SYSDBA est le rôle administratif le plus puissant : il permet de créer, ouvrir, fermer, sauvegarder, restaurer la base, gérer les utilisateurs et exécuter toutes les commandes administratives. \nIl est utilisé par les administrateurs principaux (DBA) pour la maintenance complète de la base de données (installation, démarrage, récupération, etc.). \n[Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 22][Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 22][Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 22]",
+   "timings_ms": {
+    "retrieval_ms": 2667,
+    "rerank_ms": 2375,
+    "generation_ms": 15330,
+    "total_ms": 21252
+   },
+   "usage": {
+    "input_tokens": 1781,
+    "output_tokens": 479,
+    "total_tokens": 2260
+   },
+   "best_rerank_score": 0.21958038210868835,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     40
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.14285714285714285,
+    "ndcg@10": 0.39780880120575696
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 5,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.75,
+    "cited_relevant": 0.8
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_07",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "Une fonction est une procédure qui retourne une valeur. La seule différence syntaxique par rapport à une procédure se traduit par la présence du mot clé RETURN. [Ingenierie BD plsql.pdf, Page 31]\n\nI cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 5548,
+    "rerank_ms": 2255,
+    "generation_ms": 8435,
+    "total_ms": 16791
+   },
+   "usage": {
+    "input_tokens": 971,
+    "output_tokens": 794,
+    "total_tokens": 1765
+   },
+   "best_rerank_score": 0.2979898750782013,
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.043478260869565216,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_08",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Arbre de décision** \nUn arbre de décision est une méthode très connue et très répondue en classification supervisée. Il modélise graphiquement des règles de décision d’un ensemble de données, ce qui le rend facilement et rapidement interprétable [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 41]. \nUn arbre code en fait un ensemble de règles (conjonctions, disjonctions) [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 43][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 45]. \n\n**Rôle en apprentissage automatique** \nIl sert à la classification à l’aide d’un arbre, c’est‑à‑dire à prendre une décision (cible) en appliquant ces règles [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 41]. \n\n**Ajout des bibliothèques Spark SQL et Spark Hive dans un projet Maven** \nI cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 8824,
+    "rerank_ms": 2545,
+    "generation_ms": 14097,
+    "total_ms": 25997
+   },
+   "usage": {
+    "input_tokens": 1337,
+    "output_tokens": 621,
+    "total_tokens": 1958
+   },
+   "best_rerank_score": -0.6067174673080444,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.25,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7095272044910244
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8318724637288826
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 4,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5714285714285714,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_01",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 5072,
+    "rerank_ms": 2231,
+    "generation_ms": 23661,
+    "total_ms": 31489
+   },
+   "usage": {
+    "input_tokens": 2612,
+    "output_tokens": 98,
+    "total_tokens": 2710
+   },
+   "best_rerank_score": -5.129727840423584,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     61
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     67
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     67
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     5
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_02",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 2534,
+    "rerank_ms": 1883,
+    "generation_ms": 16619,
+    "total_ms": 21619
+   },
+   "usage": {
+    "input_tokens": 2482,
+    "output_tokens": 183,
+    "total_tokens": 2665
+   },
+   "best_rerank_score": -3.1926095485687256,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     7
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     14
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     44
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     18
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     7
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     13
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     32
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     3
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     5
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     62
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_03",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 10254,
+    "rerank_ms": 2115,
+    "generation_ms": 19817,
+    "total_ms": 32711
+   },
+   "usage": {
+    "input_tokens": 2667,
+    "output_tokens": 107,
+    "total_tokens": 2774
+   },
+   "best_rerank_score": -4.679867267608643,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     5
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     14
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     41
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     19
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_04",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 8114,
+    "rerank_ms": 2126,
+    "generation_ms": 10811,
+    "total_ms": 21643
+   },
+   "usage": {
+    "input_tokens": 1673,
+    "output_tokens": 112,
+    "total_tokens": 1785
+   },
+   "best_rerank_score": -4.916988849639893,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     66
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     16
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     52
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_05",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 2241,
+    "rerank_ms": 1926,
+    "generation_ms": 17898,
+    "total_ms": 22610
+   },
+   "usage": {
+    "input_tokens": 2539,
+    "output_tokens": 188,
+    "total_tokens": 2727
+   },
+   "best_rerank_score": -3.7832047939300537,
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     7
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     37
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     92
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     62
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     36
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     90
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     30
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_06",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 9256,
+    "rerank_ms": 1842,
+    "generation_ms": 14785,
+    "total_ms": 26402
+   },
+   "usage": {
+    "input_tokens": 2376,
+    "output_tokens": 284,
+    "total_tokens": 2660
+   },
+   "best_rerank_score": -1.828441858291626,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     126
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     33
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     98
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     125
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     51
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     4
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     19
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_07",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 8031,
+    "rerank_ms": 2074,
+    "generation_ms": 13244,
+    "total_ms": 23871
+   },
+   "usage": {
+    "input_tokens": 2066,
+    "output_tokens": 163,
+    "total_tokens": 2229
+   },
+   "best_rerank_score": -5.150108337402344,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     14
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     23
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     18
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     35
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     46
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     6
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     33
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_08",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 6663,
+    "rerank_ms": 2148,
+    "generation_ms": 18603,
+    "total_ms": 27907
+   },
+   "usage": {
+    "input_tokens": 2813,
+    "output_tokens": 144,
+    "total_tokens": 2957
+   },
+   "best_rerank_score": -4.247973918914795,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     70
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     10
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     43
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     5
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     51
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     81
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_09",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 2350,
+    "rerank_ms": 2190,
+    "generation_ms": 8685,
+    "total_ms": 13751
+   },
+   "usage": {
+    "input_tokens": 1421,
+    "output_tokens": 170,
+    "total_tokens": 1591
+   },
+   "best_rerank_score": 1.8419252634048462,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     57
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_10",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 4102,
+    "rerank_ms": 2109,
+    "generation_ms": 20134,
+    "total_ms": 26885
+   },
+   "usage": {
+    "input_tokens": 2828,
+    "output_tokens": 191,
+    "total_tokens": 3019
+   },
+   "best_rerank_score": -4.877878665924072,
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     40
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     27
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     72
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     73
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     66
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     10
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_11",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 1743,
+    "rerank_ms": 2319,
+    "generation_ms": 17036,
+    "total_ms": 21644
+   },
+   "usage": {
+    "input_tokens": 2609,
+    "output_tokens": 277,
+    "total_tokens": 2886
+   },
+   "best_rerank_score": -5.260556697845459,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     133
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     15
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     34
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     25
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     103
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_01",
+   "type": "single",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 3799,
+    "rerank_ms": 1981,
+    "generation_ms": 1584,
+    "total_ms": 7928
+   },
+   "usage": {
+    "input_tokens": 941,
+    "output_tokens": 142,
+    "total_tokens": 1083
+   },
+   "best_rerank_score": 5.684406280517578,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     37
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_02",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- L’utilisation de **NUMBER(10,2)** pour le champ **prix** permet d’enregistrer un prix précis. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 5]",
+   "timings_ms": {
+    "retrieval_ms": 10135,
+    "rerank_ms": 2268,
+    "generation_ms": 6498,
+    "total_ms": 19415
+   },
+   "usage": {
+    "input_tokens": 1082,
+    "output_tokens": 164,
+    "total_tokens": 1246
+   },
+   "best_rerank_score": 4.581610679626465,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     5
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 64,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.32547169811320753,
+   "recall@5": 0.660377358490566,
+   "recall@10": 0.7924528301886791,
+   "hit@5": 0.7358490566037735,
+   "mrr": 0.5642954515686504,
+   "ndcg@10": 0.5907799350413759
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.710691823899371,
+   "recall@5": 0.8569182389937107,
+   "recall@10": 0.8569182389937107,
+   "hit@5": 0.9056603773584906,
+   "mrr": 0.8836477987421384,
+   "ndcg@10": 0.8501189058062406
+  },
+  "refusal": {
+   "refusal_precision": 0.55,
+   "refusal_recall": 1.0,
+   "refusal_f1": 0.7096774193548387,
+   "false_refusal_rate": 0.16981132075471697
+  },
+  "citations": {
+   "invalid_rate": 0.0,
+   "uncited_rate": 0.5211388437950939,
+   "cited_relevant": 0.9302857142857143
+  },
+  "judge": {
+   "faithfulness": 0.9751984126984127,
+   "correctness": 0.9772727272727273
+  },
+  "latency_ms": {
+   "generation_ms": {
+    "p50": 8529,
+    "p95": 19817
+   },
+   "rerank_ms": {
+    "p50": 2148,
+    "p95": 2823
+   },
+   "retrieval_ms": {
+    "p50": 5072,
+    "p95": 12658
+   },
+   "total_ms": {
+    "p50": 18692,
+    "p95": 31489
+   }
+  },
+  "generation_tokens_mean": {
+   "input_tokens": 1538.671875,
+   "output_tokens": 296.5625,
+   "total_tokens": 1835.234375
+  },
+  "by_type": {
+   "followup": {
+    "n": 9,
+    "recall@10": 0.5555555555555556,
+    "mrr": 0.1738095238095238,
+    "mrr_reranked": 0.5370370370370371,
+    "refusal_rate": 0.2222222222222222,
+    "best_rerank_score_p50": -0.5568649768829346
+   },
+   "multipart": {
+    "n": 8,
+    "recall@10": 0.6145833333333333,
+    "mrr": 0.6036490683229814,
+    "mrr_reranked": 1.0,
+    "refusal_rate": 0.75,
+    "best_rerank_score_p50": 0.21958038210868835
+   },
+   "single": {
+    "n": 36,
+    "recall@10": 0.8912037037037036,
+    "mrr": 0.6531716853408028,
+    "mrr_reranked": 0.9444444444444444,
+    "refusal_rate": 0.027777777777777776,
+    "best_rerank_score_p50": 4.002255916595459
+   },
+   "unanswerable": {
+    "n": 11,
+    "recall@10": null,
+    "mrr": null,
+    "mrr_reranked": null,
+    "refusal_rate": 1.0,
+    "best_rerank_score_p50": -4.679867267608643
+   }
+  }
+ },
+ "complete": false,
+ "stopped_reason": "Arretee (memoire systeme insuffisante) apres 69/82 items, dont 5 en erreur sur le quota JOURNALIER Groq (200 000 tokens/jour, gpt-oss-20b). Reprendre avec --resume."
+}

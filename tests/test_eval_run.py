@@ -117,3 +117,63 @@ def test_report_lists_runs_and_per_type_details(tmp_path, monkeypatch):
 
     assert "`2026-10-27_0000_baseline` | abc123" in text
     assert "| single | 1 | 1.000 | 0.500 |" in text
+
+
+def _write_dataset(path, ids):
+    path.write_text("".join(json.dumps({"id": i, "type": "single", "lang": "fr", "question": "q",
+                                        "relevant": [{"drive_id": "A", "page": 1}]}) + "\n" for i in ids),
+                    encoding="utf-8")
+
+
+@pytest.fixture
+def tmp_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(runner, "_settings_snapshot", lambda: {"git_commit": "test"})
+    dataset = tmp_path / "dataset.jsonl"
+    _write_dataset(dataset, ["q1", "q2", "q3"])
+    return dataset
+
+
+def _fake_item(fail_on=None, error=None):
+    async def fake(item, config, run_id, use_judge):
+        if item["id"] == fail_on:
+            raise error
+        return {"id": item["id"], "type": "single", "lang": "fr", "timings_ms": {"total_ms": 1}}
+    return fake
+
+
+def test_daily_quota_stops_the_run_and_resume_finishes_it(tmp_runs, monkeypatch):
+    monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", runner.DailyQuotaExhausted("TPD")))
+    path = asyncio.run(runner.run("baseline", False, None, None, None, dataset_path=tmp_runs))
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert [i["id"] for i in report["items"]] == ["q1"]          # pas d'erreurs en cascade
+    assert report["complete"] is False and "quota" in report["stopped_reason"]
+
+    monkeypatch.setattr(runner, "evaluate_item", _fake_item())
+    asyncio.run(runner.run("baseline", False, None, None, path, dataset_path=tmp_runs))
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert [i["id"] for i in report["items"]] == ["q1", "q2", "q3"]
+    assert report["complete"] is True and "stopped_reason" not in report
+
+
+def test_resume_retries_items_that_failed(tmp_runs, monkeypatch):
+    monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", RuntimeError("boom")))
+    path = asyncio.run(runner.run("baseline", False, None, None, None, dataset_path=tmp_runs))
+    assert json.loads(path.read_text(encoding="utf-8"))["summary"]["n_errors"] == 1
+
+    monkeypatch.setattr(runner, "evaluate_item", _fake_item())
+    asyncio.run(runner.run("baseline", False, None, None, path, dataset_path=tmp_runs))
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["summary"]["n_errors"] == 0 and len(report["items"]) == 3
+
+
+def test_daily_quota_is_not_retried():
+    calls = []
+
+    async def exhausted():
+        calls.append(1)
+        raise RuntimeError("Error code: 429 - Rate limit reached on tokens per day (TPD): Limit 200000")
+
+    with pytest.raises(runner.DailyQuotaExhausted):
+        asyncio.run(runner._with_retry(exhausted, wait_s=0))
+    assert len(calls) == 1

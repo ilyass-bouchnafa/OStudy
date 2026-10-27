@@ -105,17 +105,32 @@ def judge(item: dict, answer: str, contexts: list[str]) -> dict:
 # Execution d'un item
 # ---------------------------------------------------------------------------
 
+class DailyQuotaExhausted(RuntimeError):
+    """Quota JOURNALIER Groq epuise (200 000 tokens/jour pour gpt-oss-20b) : inutile d'insister."""
+
+
 def _is_rate_limit(error: Exception) -> bool:
     text = f"{type(error).__name__} {error}".lower()
     return "429" in text or "rate limit" in text or "ratelimit" in text
 
 
+def _is_daily_quota(error: Exception) -> bool:
+    text = str(error).lower()
+    return "per day" in text or "(tpd)" in text or "(rpd)" in text
+
+
 async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
-    """Le quota Groq (8 000 tokens/min) se reconstitue en quelques secondes : on patiente."""
+    """
+    Le quota par minute (8 000 tokens/min) se reconstitue en quelques
+    secondes : on patiente. Le quota par JOUR, lui, ne revient qu'au bout de
+    plusieurs heures : on abandonne tout de suite (DailyQuotaExhausted).
+    """
     for attempt in range(attempts):
         try:
             return await make_call()
         except Exception as e:
+            if _is_daily_quota(e):
+                raise DailyQuotaExhausted(str(e)) from e
             if not _is_rate_limit(e) or attempt == attempts - 1:
                 raise
             logger.info(f"limite de debit Groq, nouvelle tentative dans {wait_s:.0f} s")
@@ -160,6 +175,7 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
             use_hyde=config["use_hyde"], with_trace=True))
         trace, answer, contexts = out["trace"], out["answer"], out["raw_contexts"]
         result["answer"] = answer
+        result["raw_answer"] = trace["raw_answer"]
     else:
         trace = await _retrieval_only(item, config)
 
@@ -238,6 +254,14 @@ def load_dataset(path: Path = DATASET_PATH) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _display_path(path: Path) -> str:
+    """Chemin relatif au depot si possible (rapports portables), sinon absolu."""
+    try:
+        return str(path.resolve().relative_to(EVAL_DIR.parent.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def _settings_snapshot() -> dict:
     """Tout ce qui determine le resultat, pour qu'une execution soit reproductible et comparable."""
     from src import config
@@ -282,7 +306,7 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
             "run_id": run_id, "config_name": config_name, "config": config, "judge": use_judge,
             "started_at": datetime.now().isoformat(timespec="seconds"),
             "settings": _settings_snapshot(),
-            "dataset": {"path": str(dataset_path.relative_to(EVAL_DIR.parent)),
+            "dataset": {"path": _display_path(dataset_path),
                         "sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest()[:12],
                         "n_items": len(items), "n_reviewed": sum(bool(i.get("reviewed")) for i in items)},
             "items": [],
@@ -292,12 +316,24 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
     conversation_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.conversations.db"
     conversation_store.init_db()
 
+    # Reprise : les items en erreur sont retentes ; les metriques derivees de
+    # la reponse sont recalculees (definitions qui ont pu evoluer depuis).
+    report["items"] = [r for r in report["items"] if "error" not in r]
+    for r in report["items"]:
+        if r.get("answer") is not None and r.get("citations"):
+            r["citations"]["uncited_rate"] = m.uncited_rate(r.get("raw_answer") or r["answer"])
+    report.pop("stopped_reason", None)
+
     done = {r["id"] for r in report["items"]}
     for n, item in enumerate(items, start=1):
         if item["id"] in done:
             continue
         try:
             result = await evaluate_item(item, config, report["run_id"], use_judge)
+        except DailyQuotaExhausted as e:
+            report["stopped_reason"] = f"quota journalier Groq epuise avant {item['id']} : {e}"[:400]
+            logger.error(f"Quota JOURNALIER Groq epuise : arret. Reprendre plus tard avec --resume {out_path}")
+            break
         except Exception as e:
             logger.error(f"{item['id']}: {type(e).__name__}: {e}")
             result = {"id": item["id"], "type": item["type"], "lang": item["lang"], "error": str(e)}
@@ -306,7 +342,10 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
         out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         logger.info(f"[{n}/{len(items)}] {item['id']} {'ERREUR' if 'error' in result else 'ok'}")
 
-    report["finished_at"] = datetime.now().isoformat(timespec="seconds")
+    report["summary"] = summarize(report["items"])
+    report["complete"] = "stopped_reason" not in report and len(report["items"]) == len(items)
+    if report["complete"]:
+        report["finished_at"] = datetime.now().isoformat(timespec="seconds")
     out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     return out_path
 

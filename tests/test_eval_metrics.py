@@ -114,3 +114,18 @@ def test_percentile_nearest_rank():
     assert m.percentile(values, 50) == 50
     assert m.percentile(values, 95) == 100
     assert m.percentile([], 50) is None
+
+
+def test_citation_after_the_full_stop_belongs_to_its_sentence():
+    raw = "- Les reseaux de neurones simulent le cerveau. [C1]\n- Les algorithmes genetiques simulent la selection. [C2][C3]"
+    assert m.uncited_rate(raw) == 0.0
+
+
+def test_single_citation_at_the_end_does_not_cover_previous_sentences():
+    raw = "- L'option -c affiche les n derniers caracteres.\n- L'option +c affiche a partir du n-ieme.\n\n[C1]"
+    assert m.uncited_rate(raw) == 1.0
+
+
+def test_uncited_rate_works_on_resolved_answers():
+    answer = "Le filtre median supprime le bruit. [Cours TI.pdf, Page 86]\nIl preserve aussi les contours de l'image."
+    assert m.uncited_rate(answer) == 0.5

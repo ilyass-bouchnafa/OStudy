@@ -125,6 +125,12 @@ def refusal_scores(items: list[dict]) -> dict:
 # ---------------------------------------------------------------------------
 
 _CITATION_GROUP_RE = re.compile(r"\[(C\d+(?:\s*[,;]\s*C\d+)*)\]")
+# Citation brute [C1] / [C1, C3] OU deja resolue [Fichier.pdf, Page 12]
+_ANY_CITATION = r"\[(?:C\d+(?:\s*[,;]\s*C\d+)*|[^\[\]]+?,\s*Page\s*\d+)\]"
+_ANY_CITATION_RE = re.compile(_ANY_CITATION)
+# Citations placees APRES la ponctuation ("... individus. [C2]") : on les
+# recolle avant le point, sinon le decoupage les detache de leur phrase.
+_TRAILING_CITATIONS_RE = re.compile(r"([.!?])((?:\s*" + _ANY_CITATION + r")+)")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -147,8 +153,22 @@ def factual_sentences(raw_answer: str) -> list[str]:
         line = line.strip().lstrip("-*0123456789.) ").strip()
         if not line or line.startswith("#") or line.endswith(":"):
             continue
+        line = _TRAILING_CITATIONS_RE.sub(lambda mt: f"{mt.group(2)}{mt.group(1)}", line)
         sentences.extend(s for s in _SENTENCE_SPLIT_RE.split(line) if len(s) >= 20)
     return sentences
+
+
+def uncited_rate(answer: str) -> Optional[float]:
+    """
+    Part des phrases factuelles sans citation, sur une reponse brute ([Cx])
+    ou resolue ([Fichier, Page X]). Une citation unique en fin de reponse,
+    sur sa propre ligne, ne couvre PAS les phrases precedentes : le prompt
+    exige une citation apres chaque affirmation.
+    """
+    sentences = factual_sentences(answer)
+    if not sentences:
+        return None
+    return sum(1 for s in sentences if not _ANY_CITATION_RE.search(s)) / len(sentences)
 
 
 def citation_scores(raw_answer: str, context_ids: list[str],
@@ -158,8 +178,6 @@ def citation_scores(raw_answer: str, context_ids: list[str],
     Les cles valent None quand elles ne sont pas definies (aucune citation...).
     """
     ids = cited_ids(raw_answer)
-    sentences = factual_sentences(raw_answer)
-    uncited = [s for s in sentences if not _CITATION_GROUP_RE.search(s)]
     valid = [i for i in ids if i in set(context_ids)]
     rel = {(r["drive_id"], int(r["page"])) for r in relevant}
 
@@ -170,7 +188,7 @@ def citation_scores(raw_answer: str, context_ids: list[str],
     return {
         "n_citations": len(ids),
         "invalid_rate": (len(ids) - len(valid)) / len(ids) if ids else None,
-        "uncited_rate": len(uncited) / len(sentences) if sentences else None,
+        "uncited_rate": uncited_rate(raw_answer),
         "cited_relevant": cited_relevant,
     }
 
