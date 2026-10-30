@@ -13,6 +13,8 @@ from src.retrieval import qdrant_store
 from src.retrieval.sparse_encoder import encode_query_sparse
 from tests.conftest import make_chunk
 
+DIM = 384
+
 FILE_1 = [
     make_chunk("f1_c0", "Le filtre median supprime le bruit impulsionnel poivre et sel.", drive_id="F1"),
     make_chunk("f1_c1", "Le filtre moyenneur lisse l'image en moyennant les voisins.", drive_id="F1"),
@@ -30,9 +32,10 @@ def memory_qdrant(monkeypatch):
     client = QdrantClient(":memory:")
     monkeypatch.setattr(qdrant_store, "_client", client)
     monkeypatch.setattr(qdrant_store, "_collection_ready", False)
+    monkeypatch.setattr(qdrant_store, "embedding_dimension", lambda: DIM)
     # Le test porte sur le sparse : vecteurs denses factices (pas de modele a charger)
     monkeypatch.setattr(
-        qdrant_store, "embed_texts", lambda texts: [[1.0] + [0.0] * (qdrant_store.DENSE_VECTOR_SIZE - 1)] * len(texts)
+        qdrant_store, "embed_texts", lambda texts: [[1.0] + [0.0] * (DIM - 1)] * len(texts)
     )
     return client
 
@@ -68,7 +71,7 @@ def test_idf_favours_the_rare_term(memory_qdrant):
 
 def test_hybrid_search_without_any_word_falls_back_to_dense(memory_qdrant, monkeypatch):
     qdrant_store.index_chunks(FILE_1)
-    monkeypatch.setattr(qdrant_store, "embed_query", lambda q: [1.0] + [0.0] * (qdrant_store.DENSE_VECTOR_SIZE - 1))
+    monkeypatch.setattr(qdrant_store, "embed_query", lambda q: [1.0] + [0.0] * (DIM - 1))
     assert len(qdrant_store.hybrid_search("?!", k=2)) == 2
 
 
@@ -106,3 +109,11 @@ def test_count_points_and_scan_file_states(memory_qdrant):
     assert qdrant_store.count_points() == 6
     states = qdrant_store.scan_file_states()
     assert {drive_id: s["n_chunks"] for drive_id, s in states.items()} == {"F1": 3, "F2": 3}
+
+
+def test_collection_with_another_embedding_dimension_is_refused(memory_qdrant):
+    qdrant_store.index_chunks(FILE_1)               # collection creee en dimension 384
+    qdrant_store._collection_ready = False          # nouveau process
+    qdrant_store.embedding_dimension = lambda: 768  # EMBEDDING_MODEL change sans reindexation
+    with pytest.raises(RuntimeError, match="dimension 384"):
+        qdrant_store.ensure_collection()

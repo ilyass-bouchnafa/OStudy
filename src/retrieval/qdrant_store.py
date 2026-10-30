@@ -47,14 +47,14 @@ from qdrant_client.models import (
 )
 
 from src.config import (
+    EMBEDDING_MODEL,
     QDRANT_URL,
     QDRANT_TIMEOUT,
     QDRANT_COLLECTION,
-    DENSE_VECTOR_SIZE,
 )
 from src.retrieval.sparse_encoder import encode_document_sparse, encode_query_sparse
 from src.retrieval.document_text import retrieval_text
-from src.retrieval.embedder import embed_query, embed_texts
+from src.retrieval.embedder import embed_query, embed_texts, embedding_dimension
 from src.retrieval.rrf import reciprocal_rank_fusion
 
 logger = logging.getLogger(__name__)
@@ -83,9 +83,11 @@ def ensure_collection():
     (BM25, IDF applique cote serveur). Idempotent : ne fait rien si la
     collection existe deja au bon format.
 
-    Une collection creee par l'ancienne version (sparse sans Modifier.IDF,
-    index de vocabulaire incoherents) est refusee explicitement : la
-    rechercher donnerait des resultats faux en silence.
+    Une collection incompatible est refusee explicitement, car la rechercher
+    donnerait des resultats faux (ou une erreur obscure) :
+      - ancien format BM25 (sparse sans Modifier.IDF) ;
+      - vecteurs denses d'une autre dimension que le modele d'embedding
+        configure (EMBEDDING_MODEL change sans reindexation).
     """
     global _collection_ready
     if _collection_ready:
@@ -99,12 +101,19 @@ def ensure_collection():
                 f"La collection Qdrant '{QDRANT_COLLECTION}' utilise l'ancien format BM25 "
                 "(sans Modifier.IDF). Reindexer : python -m src.ingestion.reindex"
             )
+        stored_dim = info.config.params.vectors[DENSE_VECTOR_NAME].size
+        if stored_dim != embedding_dimension():
+            raise RuntimeError(
+                f"La collection Qdrant '{QDRANT_COLLECTION}' contient des vecteurs de dimension {stored_dim}, "
+                f"mais le modele {EMBEDDING_MODEL} produit {embedding_dimension()} dimensions. "
+                "Reindexer (python -m src.ingestion.reindex) ou utiliser une autre collection (QDRANT_COLLECTION)."
+            )
         indexed_fields = set(info.payload_schema or {})
     else:
         client.create_collection(
             collection_name=QDRANT_COLLECTION,
             vectors_config={
-                DENSE_VECTOR_NAME: VectorParams(size=DENSE_VECTOR_SIZE, distance=Distance.COSINE),
+                DENSE_VECTOR_NAME: VectorParams(size=embedding_dimension(), distance=Distance.COSINE),
             },
             sparse_vectors_config={
                 SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
@@ -233,6 +242,7 @@ def hybrid_search(query: str, k: int = 30) -> List[dict]:
     list[dict] : chunks au format {"text", "metadata", "score"}
         (meme format que l'ancien pipeline, pour ne rien casser en aval)
     """
+    ensure_collection()  # une fois par process : refuse une collection incompatible avec le modele
     client = get_client()
 
     requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True)]

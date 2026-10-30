@@ -19,7 +19,7 @@ QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
 # reindexation (changement de chunking, d'embedder...) ne retelecharge que
 # les fichiers modifies. Vide = desactive.
 DRIVE_CACHE_DIR = os.getenv("DRIVE_CACHE_DIR", "data/drive_cache")
-DENSE_VECTOR_SIZE = int(os.getenv("DENSE_VECTOR_SIZE", "384"))
+
 
 # ─── Chunking ────────────────────────────────────────────
 CHUNK_SIZE = 1000
@@ -39,8 +39,9 @@ BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 
 # ─── Embeddings ──────────────────────────────────────────
-# Multilingue FR/EN/AR, leger, CPU. Attention : fenetre de 128 tokens (voir TODO 3.2)
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+# Multilingue FR/EN/AR, leger, CPU. Attention : fenetre de 128 tokens (voir TODO 3.2).
+# Changer de modele => reindexer (la dimension est verifiee a l'ouverture de la collection).
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 
 # ─── Reranking ───────────────────────────────────────────
 # Cross-encoder multilingue entraine sur mMARCO, leger, gratuit
