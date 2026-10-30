@@ -34,6 +34,7 @@ def fake(monkeypatch):
 
     monkeypatch.setattr(sync_manager, "list_files_recursive", lambda folder: list(state["drive"]))
     monkeypatch.setattr(sync_manager, "download_file", download)
+    monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", "")  # pas de cache disque dans ces tests
     monkeypatch.setattr(sync_manager, "extract_text_from_bytes", extract)
     monkeypatch.setattr(sync_manager, "index_chunks",
                         lambda chunks: chunks and calls.append(("index", chunks[0]["metadata"]["drive_id"])))
@@ -168,3 +169,18 @@ def test_last_result_is_recorded_for_manual_syncs_too(fake):
     status = sync_manager.get_auto_sync_status()
     assert status["last_result"]["new"] == 1
     assert status["last_time"]
+
+
+def test_download_cache_hits_until_the_file_changes(tmp_path, monkeypatch):
+    downloads = []
+    monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(sync_manager, "download_file", lambda i, n, m: downloads.append(i) or f"v{len(downloads)}".encode())
+
+    v1 = _drive_file("a", "2026-10-30T10:00:00.000Z")
+    assert sync_manager.download_cached(v1) == b"v1"
+    assert sync_manager.download_cached(v1) == b"v1"          # cache : pas de 2e telechargement
+    assert downloads == ["a"]
+
+    v2 = _drive_file("a", "2026-10-31T09:00:00.000Z")         # fichier modifie
+    assert sync_manager.download_cached(v2) == b"v2"
+    assert len(list(tmp_path.glob("a_*.bin"))) == 1           # l'ancienne version est purgee

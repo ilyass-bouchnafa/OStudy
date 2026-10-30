@@ -15,9 +15,11 @@ Corrige deux points lies a la migration Qdrant + collision de noms :
 """
 
 import logging
+import re
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 from src.ingestion import file_registry
@@ -33,9 +35,31 @@ from src.retrieval.qdrant_store import (
     delete_stale_chunks,
 )
 
-from src.config import GOOGLE_DRIVE_FOLDER_ID
+from src.config import DRIVE_CACHE_DIR, GOOGLE_DRIVE_FOLDER_ID
 
 logger = logging.getLogger(__name__)
+
+
+def download_cached(file: dict) -> bytes:
+    """
+    Telechargement Drive avec cache local (DRIVE_CACHE_DIR), cle = drive_id +
+    modifiedTime : un fichier inchange n'est jamais retelecharge, meme quand
+    on reindexe tout (experiences de chunking ou d'embedder). Les anciennes
+    versions d'un fichier sont supprimees du cache.
+    """
+    if not DRIVE_CACHE_DIR:
+        return download_file(file["id"], file["name"], file["mimeType"])
+    cache_dir = Path(DRIVE_CACHE_DIR)
+    version = re.sub(r"[^0-9A-Za-z]", "", file.get("modifiedTime", ""))
+    path = cache_dir / f"{file['id']}_{version}.bin"
+    if path.exists():
+        return path.read_bytes()
+    data = download_file(file["id"], file["name"], file["mimeType"])
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    for old in cache_dir.glob(f"{file['id']}_*.bin"):
+        old.unlink()
+    path.write_bytes(data)
+    return data
 
 
 def _reconcile_registry() -> None:
@@ -178,7 +202,7 @@ def _run_sync(force_all: bool) -> dict:
         action = "updated" if drive_id in known else "new"
 
         try:
-            file_bytes = download_file(drive_id, file["name"], file["mimeType"])
+            file_bytes = download_cached(file)
             chunk_uids = ingest_drive_file(file, file_bytes)
 
             # Indexer d'abord, supprimer ensuite : si le telechargement ou

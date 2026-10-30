@@ -266,6 +266,7 @@ def _settings_snapshot() -> dict:
     """Tout ce qui determine le resultat, pour qu'une execution soit reproductible et comparable."""
     from src import config
     from src.generation.llm_chain import SYSTEM_PROMPT
+    from src.ingestion.chunker import CHUNKER_VERSION
 
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -275,11 +276,12 @@ def _settings_snapshot() -> dict:
     except OSError:
         commit, dirty = None, None
     return {
-        "git_commit": commit, "src_uncommitted_changes": dirty,
+        "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
         "llm_model": config.LLM_MODEL, "embedding_model": config.EMBEDDING_MODEL,
         "reranker_model": config.RERANKER_MODEL, "top_k_retrieval": config.TOP_K_RETRIEVAL,
         "top_k_reranked": config.TOP_K_RERANKED, "chunk_size": config.CHUNK_SIZE,
         "chunk_overlap": config.CHUNK_OVERLAP, "bm25_avgdl": config.BM25_AVGDL,
+        "chunker_version": CHUNKER_VERSION, "contextual_header": config.CONTEXTUAL_HEADER,
         "system_prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12],
     }
 

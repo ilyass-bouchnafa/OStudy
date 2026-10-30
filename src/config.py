@@ -13,11 +13,20 @@ QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "driverag")
 # Secondes. Le defaut du client (5 s) est trop court pour les ecritures
 # lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
 QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
+
+# ─── Cache des telechargements Drive ─────────────────────
+# Copie locale de chaque fichier, cle = (drive_id, modifiedTime) : une
+# reindexation (changement de chunking, d'embedder...) ne retelecharge que
+# les fichiers modifies. Vide = desactive.
+DRIVE_CACHE_DIR = os.getenv("DRIVE_CACHE_DIR", "data/drive_cache")
 DENSE_VECTOR_SIZE = int(os.getenv("DENSE_VECTOR_SIZE", "384"))
 
 # ─── Chunking ────────────────────────────────────────────
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
+# En-tete "dossier/fichier — section" ajoute au texte vu par l'embedding, BM25
+# et le reranker (src/retrieval/document_text.py). Changer => reindexer.
+CONTEXTUAL_HEADER = os.getenv("CONTEXTUAL_HEADER", "0") == "1"
 
 # ─── BM25 (sparse) ───────────────────────────────────────
 # Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.

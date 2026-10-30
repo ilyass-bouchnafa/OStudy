@@ -27,7 +27,13 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, List
 
-DB_PATH = Path(__file__).parent.parent.parent / "data" / "file_registry.db"
+from src.config import QDRANT_COLLECTION
+
+# Un registre par collection Qdrant : les experiences de la phase 3 indexent
+# dans des collections separees (QDRANT_COLLECTION=driverag_exp_...) sans
+# toucher a l'etat de sync de la collection de production.
+_REGISTRY_NAME = "file_registry.db" if QDRANT_COLLECTION == "driverag" else f"file_registry_{QDRANT_COLLECTION}.db"
+DB_PATH = Path(__file__).parent.parent.parent / "data" / _REGISTRY_NAME
 
 INDEXED, EMPTY, ERROR = "indexed", "empty", "error"
 
