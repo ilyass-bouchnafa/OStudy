@@ -9,7 +9,7 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | Exécution | Commit | Jeu (sha · évalués/n · relus) | Recall@10 | MRR | nDCG@10 | MRR rerank | Refus F1 | Faux refus | Cit. invalides | Phrases non citées | Faithfulness | Correction | Latence totale p50 / p95 (ms) | Erreurs |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `2026-10-27_0049_retrieval` | 4ae163f | ecbc9c1cefa5 · 71/71 · 0 | 0.775 | 0.594 | 0.606 | 0.870 | — | — | — | — | — | — | 3285 / 4273 | 0 |
-| `2026-10-27_0054_baseline_judge` | 4ae163f | ecbc9c1cefa5 · 64/82 ⏸ partiel · 0 | 0.792 | 0.564 | 0.591 | 0.884 | 0.710 | 0.170 | 0.000 | 0.521 | 0.975 | 0.977 | 18692 / 31489 | 0 |
+| `2026-10-27_0054_baseline_judge` | 4ae163f | ecbc9c1cefa5 · 82/82 · 0 | 0.838 | 0.604 | 0.637 | 0.884 | 0.688 | 0.141 | 0.000 | 0.500 | 0.943 | 0.984 | 16111 / 31489 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-27_0049_retrieval`)
 
@@ -27,10 +27,10 @@ Latence par étape (ms, p50 / p95) : rerank 3229 / 4206 · retrieval 61 / 87 · 
 |---|---|---|---|---|---|---|
 | followup | 9 | 0.556 | 0.174 | 0.537 | 0.222 | -0.56 |
 | multipart | 8 | 0.615 | 0.604 | 1.000 | 0.750 | 0.22 |
-| single | 36 | 0.891 | 0.653 | 0.944 | 0.028 | 4.00 |
+| single | 54 | 0.918 | 0.675 | 0.925 | 0.037 | 3.42 |
 | unanswerable | 11 | — | — | — | 1.000 | -4.68 |
 
-Latence par étape (ms, p50 / p95) : generation 8529 / 19817 · rerank 2148 / 2823 · retrieval 5072 / 12658 · total 18692 / 31489
+Latence par étape (ms, p50 / p95) : generation 6920 / 18814 · rerank 2219 / 6820 · retrieval 5680 / 12658 · total 16111 / 31489
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 

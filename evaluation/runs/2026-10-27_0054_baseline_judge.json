@@ -4371,64 +4371,1247 @@
     "correctness": 0.5,
     "unsupported_claims": []
    }
+  },
+  {
+   "id": "legacy_03",
+   "type": "single",
+   "lang": "fr",
+   "answer": "L’instruction **EXIT WHEN c_prod%NOTFOUND** arrête la boucle lorsqu’il n’y a plus de lignes à lire dans le curseur . [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28]",
+   "raw_answer": "L’instruction **EXIT WHEN c_prod%NOTFOUND** arrête la boucle lorsqu’il n’y a plus de lignes à lire dans le curseur . [C1]",
+   "timings_ms": {
+    "retrieval_ms": 24657,
+    "rerank_ms": 17893,
+    "generation_ms": 617,
+    "total_ms": 45241
+   },
+   "usage": {
+    "input_tokens": 1022,
+    "output_tokens": 146,
+    "total_tokens": 1168
+   },
+   "best_rerank_score": 8.956511497497559,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     28
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_04",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Un **BLOB** (Binary Large Object) est un type de données utilisé dans les bases de données pour stocker des fichiers binaires de grande taille, tels que images, vidéos, audio, documents PDF, etc. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 33]",
+   "raw_answer": "Un **BLOB** (Binary Large Object) est un type de données utilisé dans les bases de données pour stocker des fichiers binaires de grande taille, tels que images, vidéos, audio, documents PDF, etc. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 5077,
+    "rerank_ms": 6416,
+    "generation_ms": 439,
+    "total_ms": 14118
+   },
+   "usage": {
+    "input_tokens": 970,
+    "output_tokens": 166,
+    "total_tokens": 1136
+   },
+   "best_rerank_score": 10.077643394470215,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     33
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_05",
+   "type": "single",
+   "lang": "fr",
+   "answer": "I cannot find this information in the provided documents.",
+   "raw_answer": "I cannot find this information in the provided documents.",
+   "timings_ms": {
+    "retrieval_ms": 6001,
+    "rerank_ms": 6820,
+    "generation_ms": 703,
+    "total_ms": 15403
+   },
+   "usage": {
+    "input_tokens": 997,
+    "output_tokens": 362,
+    "total_tokens": 1359
+   },
+   "best_rerank_score": 3.7412447929382324,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     3
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_06",
+   "type": "single",
+   "lang": "fr",
+   "answer": "La différence principale réside dans la capacité de raisonnement abstrait : l’IA faible se contente de détecter des motifs répétitifs, tandis que l’IA forte est conçue pour raisonner et manipuler des concepts de façon abstraite, atteignant un niveau de réflexion supérieur à celui de l’homme [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 16].",
+   "raw_answer": "La différence principale réside dans la capacité de raisonnement abstrait : l’IA faible se contente de détecter des motifs répétitifs, tandis que l’IA forte est conçue pour raisonner et manipuler des concepts de façon abstraite, atteignant un niveau de réflexion supérieur à celui de l’homme [C1].",
+   "timings_ms": {
+    "retrieval_ms": 5386,
+    "rerank_ms": 7174,
+    "generation_ms": 652,
+    "total_ms": 15523
+   },
+   "usage": {
+    "input_tokens": 982,
+    "output_tokens": 258,
+    "total_tokens": 1240
+   },
+   "best_rerank_score": 2.5663015842437744,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     16
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_07",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le principe de l’algorithme **K Plus Proches Voisins (KNN)** consiste à :\n\n1. Calculer la distance (euclidienne, de Hamming, Manhattan, etc.) entre la nouvelle donnée et toutes les données d’apprentissage. \n2. Sélectionner les *K* points les plus proches. \n3. Voter parmi les labels de ces voisins pour attribuer la classe à la nouvelle donnée. \n\n[Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 36]",
+   "raw_answer": "Le principe de l’algorithme **K Plus Proches Voisins (KNN)** consiste à :\n\n1. Calculer la distance (euclidienne, de Hamming, Manhattan, etc.) entre la nouvelle donnée et toutes les données d’apprentissage.  \n2. Sélectionner les *K* points les plus proches.  \n3. Voter parmi les labels de ces voisins pour attribuer la classe à la nouvelle donnée.  \n\n[C1]",
+   "timings_ms": {
+    "retrieval_ms": 5680,
+    "rerank_ms": 6167,
+    "generation_ms": 509,
+    "total_ms": 14690
+   },
+   "usage": {
+    "input_tokens": 980,
+    "output_tokens": 234,
+    "total_tokens": 1214
+   },
+   "best_rerank_score": 3.4197747707366943,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_08",
+   "type": "single",
+   "lang": "fr",
+   "answer": "La fonction noyau permet de projeter les données d’entrée dans un espace de très grande dimension afin de rendre les données non linéairement séparables linéairement séparables. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 48]",
+   "raw_answer": "La fonction noyau permet de projeter les données d’entrée dans un espace de très grande dimension afin de rendre les données non linéairement séparables linéairement séparables. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 5482,
+    "rerank_ms": 5630,
+    "generation_ms": 572,
+    "total_ms": 13950
+   },
+   "usage": {
+    "input_tokens": 932,
+    "output_tokens": 234,
+    "total_tokens": 1166
+   },
+   "best_rerank_score": 3.3670265674591064,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     48
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.16666666666666666,
+    "ndcg@10": 0.3562071871080222
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 0.5,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Cette projection rend les données non linéairement séparables linéairement séparables"
+    ]
+   }
+  },
+  {
+   "id": "legacy_09",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Échantillonnage numérique** \n- La discrétisation de l’espace 2‑D : définition du nombre de points que l’on va pouvoir colorier. [Chapitre I-II_Pr AMINE.pdf, Page 47]",
+   "raw_answer": "**Échantillonnage numérique**  \n- La discrétisation de l’espace 2‑D : définition du nombre de points que l’on va pouvoir colorier. [C2]",
+   "timings_ms": {
+    "retrieval_ms": 5171,
+    "rerank_ms": 5418,
+    "generation_ms": 422,
+    "total_ms": 13082
+   },
+   "usage": {
+    "input_tokens": 1371,
+    "output_tokens": 210,
+    "total_tokens": 1581
+   },
+   "best_rerank_score": -0.0313294380903244,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     46
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     47
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     25
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.1111111111111111,
+    "ndcg@10": 0.3010299956639812
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_10",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Une image **vectorielle** est décrite par des formes géométriques simples (lignes, triangles, etc.) tandis qu’une image **matricielle** est constituée d’une matrice de pixels (bitmap) [Chapitre I-II_Pr AMINE.pdf, Page 24][Chapitre I-II_Pr AMINE.pdf, Page 25].",
+   "raw_answer": "Une image **vectorielle** est décrite par des formes géométriques simples (lignes, triangles, etc.) tandis qu’une image **matricielle** est constituée d’une matrice de pixels (bitmap) [C1][C2].",
+   "timings_ms": {
+    "retrieval_ms": 5801,
+    "rerank_ms": 6948,
+    "generation_ms": 874,
+    "total_ms": 15882
+   },
+   "usage": {
+    "input_tokens": 1187,
+    "output_tokens": 182,
+    "total_tokens": 1369
+   },
+   "best_rerank_score": 2.306962251663208,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     24
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     25
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_11",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le but de l’égalisation d’histogramme est d’équilibrer la distribution des pixels dans la dynamique, et le résultat principal est une augmentation globale du contraste dans l’image. [Chapitre I-II_Pr AMINE.pdf, Page 55]",
+   "raw_answer": "Le but de l’égalisation d’histogramme est d’équilibrer la distribution des pixels dans la dynamique, et le résultat principal est une augmentation globale du contraste dans l’image. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 5605,
+    "rerank_ms": 5851,
+    "generation_ms": 509,
+    "total_ms": 14342
+   },
+   "usage": {
+    "input_tokens": 904,
+    "output_tokens": 244,
+    "total_tokens": 1148
+   },
+   "best_rerank_score": 6.357143402099609,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     55
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_12",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Caractéristiques principales du filtre médian en analyse d'image**\n\n1. Remplace la valeur d’un pixel par la médiane des valeurs de ses voisins. \n [Chapitre I-II_Pr AMINE.pdf, Page 86]\n\n2. Supprime le bruit, notamment le bruit « poivre et sel » (faux 0 et 255). \n [Chapitre I-II_Pr AMINE.pdf, Page 87][Chapitre I-II_Pr AMINE.pdf, Page 86]\n\n3. Préserve l’information de contour. \n [Chapitre I-II_Pr AMINE.pdf, Page 86]\n\n4. Il s’agit d’un filtre non linéaire, non exprimable par une combinaison linéaire (non‑convolutionnel). \n [Chapitre I-II_Pr AMINE.pdf, Page 86]",
+   "raw_answer": "**Caractéristiques principales du filtre médian en analyse d'image**\n\n1. Remplace la valeur d’un pixel par la médiane des valeurs de ses voisins.  \n   [C9]\n\n2. Supprime le bruit, notamment le bruit « poivre et sel » (faux 0 et 255).  \n   [C2][C9]\n\n3. Préserve l’information de contour.  \n   [C9]\n\n4. Il s’agit d’un filtre non linéaire, non exprimable par une combinaison linéaire (non‑convolutionnel).  \n   [C9]",
+   "timings_ms": {
+    "retrieval_ms": 6538,
+    "rerank_ms": 5754,
+    "generation_ms": 1089,
+    "total_ms": 15634
+   },
+   "usage": {
+    "input_tokens": 1953,
+    "output_tokens": 393,
+    "total_tokens": 2346
+   },
+   "best_rerank_score": 0.17430368065834045,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     64
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     87
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     74
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     75
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     59
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     78
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     61
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.1111111111111111,
+    "ndcg@10": 0.3010299956639812
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 5,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 0.8
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_13",
+   "type": "single",
+   "lang": "fr",
+   "answer": "- **Zero‑padding** – ajouter des pixels nuls autour de l’image. \n- **Duplication** – copier les pixels du bord vers l’extérieur. \n\n*… d’autres méthodes sont possibles.* [Chapitre I-II_Pr AMINE.pdf, Page 70]",
+   "raw_answer": "- **Zero‑padding** – ajouter des pixels nuls autour de l’image.  \n- **Duplication** – copier les pixels du bord vers l’extérieur.  \n\n*… d’autres méthodes sont possibles.* [C1]",
+   "timings_ms": {
+    "retrieval_ms": 7572,
+    "rerank_ms": 6633,
+    "generation_ms": 679,
+    "total_ms": 17076
+   },
+   "usage": {
+    "input_tokens": 923,
+    "output_tokens": 147,
+    "total_tokens": 1070
+   },
+   "best_rerank_score": 7.183273792266846,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     70
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 0.3333333333333333,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "Zero‑padding – ajouter des pixels nuls autour de l’image.",
+     "Duplication – copier les pixels du bord vers l’extérieur."
+    ]
+   }
+  },
+  {
+   "id": "legacy_14",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le système RGB est composé des couleurs de base :\n\n- Rouge \n- Vert \n- Bleu \n\n[Chapitre I-II_Pr AMINE.pdf, Page 40]",
+   "raw_answer": "Le système RGB est composé des couleurs de base :\n\n- Rouge  \n- Vert  \n- Bleu  \n\n[C3]",
+   "timings_ms": {
+    "retrieval_ms": 5567,
+    "rerank_ms": 5936,
+    "generation_ms": 693,
+    "total_ms": 14480
+   },
+   "usage": {
+    "input_tokens": 1228,
+    "output_tokens": 309,
+    "total_tokens": 1537
+   },
+   "best_rerank_score": 1.707079291343689,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     37
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     38
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     40
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     32
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": null,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_15",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Système de gestion de fichiers (SGF)** \nLe SGF est la partie du système d’exploitation qui se charge de gérer les fichiers, d’offrir un modèle de manipulation simple et indépendant du matériel, et de fournir les primitives pour créer, supprimer, lire, écrire, partager et protéger les fichiers. \n[Chap2_SGF_Pr_Ouatik.pdf, Page 3][Chap2_SGF_Pr_Ouatik.pdf, Page 6] \n\n**Rôle global** \nLe SGF gère le stockage et la manipulation des fichiers sur les unités de stockage (partition, disque, CD, disquette), simplifie la gestion pour l’utilisateur, alloue l’espace disque, gère l’espace libre, assure la gestion multi‑utilisateurs, fournit des utilitaires de diagnostic et de récupération en cas d’erreurs. \n[Chap2_SGF_Pr_Ouatik.pdf, Page 7][Chap2_SGF_Pr_Ouatik.pdf, Page 3][Chap2_SGF_Pr_Ouatik.pdf, Page 6]",
+   "raw_answer": "**Système de gestion de fichiers (SGF)**  \nLe SGF est la partie du système d’exploitation qui se charge de gérer les fichiers, d’offrir un modèle de manipulation simple et indépendant du matériel, et de fournir les primitives pour créer, supprimer, lire, écrire, partager et protéger les fichiers.  \n[C2][C3]  \n\n**Rôle global**  \nLe SGF gère le stockage et la manipulation des fichiers sur les unités de stockage (partition, disque, CD, disquette), simplifie la gestion pour l’utilisateur, alloue l’espace disque, gère l’espace libre, assure la gestion multi‑utilisateurs, fournit des utilitaires de diagnostic et de récupération en cas d’erreurs.  \n[C1][C2][C3]",
+   "timings_ms": {
+    "retrieval_ms": 5848,
+    "rerank_ms": 6247,
+    "generation_ms": 539,
+    "total_ms": 14695
+   },
+   "usage": {
+    "input_tokens": 1286,
+    "output_tokens": 279,
+    "total_tokens": 1565
+   },
+   "best_rerank_score": 9.371140480041504,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     7
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     3
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9469024295259745
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 5,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_16",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le super bloc d’une partition Unix contient les paramètres clés du système de fichiers : la taille des blocs, le nombre de blocs libres, la taille de la table des i‑nœuds, etc. [Chap2_SGF_Pr_Ouatik.pdf, Page 30]",
+   "raw_answer": "Le super bloc d’une partition Unix contient les paramètres clés du système de fichiers : la taille des blocs, le nombre de blocs libres, la taille de la table des i‑nœuds, etc. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 5599,
+    "rerank_ms": 6183,
+    "generation_ms": 627,
+    "total_ms": 14674
+   },
+   "usage": {
+    "input_tokens": 959,
+    "output_tokens": 115,
+    "total_tokens": 1074
+   },
+   "best_rerank_score": 1.994093418121338,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     30
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_17",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Dans l’en‑tête d’un fichier binaire exécutable, le **Nombre magique** est une valeur particulière qui indique que le fichier est exécutable. [Chap2_SGF_Pr_Ouatik.pdf, Page 16]",
+   "raw_answer": "Dans l’en‑tête d’un fichier binaire exécutable, le **Nombre magique** est une valeur particulière qui indique que le fichier est exécutable. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 5743,
+    "rerank_ms": 6446,
+    "generation_ms": 882,
+    "total_ms": 15278
+   },
+   "usage": {
+    "input_tokens": 982,
+    "output_tokens": 385,
+    "total_tokens": 1367
+   },
+   "best_rerank_score": 1.5338292121887207,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     16
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 0.0,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "In the header of an executable binary file, the magic number is a particular value that indicates that the file is executable."
+    ]
+   }
+  },
+  {
+   "id": "legacy_18",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Informations contenues dans un i‑nœud**\n\n- Informations de localisation \n- 13 adresses disques (15 pour certaines versions) \n- Informations générales \n- Type de fichier \n- Nom du propriétaire et son groupe \n- Nombre de liens sur le fichier \n- Taille du fichier \n- Dates de création, de dernière modification et de dernier accès \n- Droits d’accès \n\n[Chap2_SGF_Pr_Ouatik.pdf, Page 54][Chap2_SGF_Pr_Ouatik.pdf, Page 59]",
+   "raw_answer": "**Informations contenues dans un i‑nœud**\n\n- Informations de localisation  \n- 13 adresses disques (15 pour certaines versions)  \n- Informations générales  \n- Type de fichier  \n- Nom du propriétaire et son groupe  \n- Nombre de liens sur le fichier  \n- Taille du fichier  \n- Dates de création, de dernière modification et de dernier accès  \n- Droits d’accès  \n\n[C1][C2]",
+   "timings_ms": {
+    "retrieval_ms": 6273,
+    "rerank_ms": 6692,
+    "generation_ms": 687,
+    "total_ms": 15931
+   },
+   "usage": {
+    "input_tokens": 986,
+    "output_tokens": 164,
+    "total_tokens": 1150
+   },
+   "best_rerank_score": 2.7490432262420654,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     59
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.2640681225725909
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_19",
+   "type": "single",
+   "lang": "fr",
+   "answer": "Le lien symbolique devient inutile, car il pointe vers un chemin inexistant. [Chap2_SGF_Pr_Ouatik.pdf, Page 28]",
+   "raw_answer": "Le lien symbolique devient inutile, car il pointe vers un chemin inexistant. [C1]",
+   "timings_ms": {
+    "retrieval_ms": 6283,
+    "rerank_ms": 6196,
+    "generation_ms": 562,
+    "total_ms": 15277
+   },
+   "usage": {
+    "input_tokens": 923,
+    "output_tokens": 122,
+    "total_tokens": 1045
+   },
+   "best_rerank_score": 7.504226207733154,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     28
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "legacy_20",
+   "type": "single",
+   "lang": "fr",
+   "answer": "**Allocation physique par liste chaînée de blocs**\n\n1. Le disque est divisé en blocs adressables de même taille. \n2. Un fichier est représenté comme une liste chaînée de blocs pouvant être dispersés sur le disque. \n3. L’adresse du premier bloc du fichier est conservée dans le répertoire ; chaque bloc contient l’adresse du bloc suivant. \n4. L’accès aux blocs suivants se fait en suivant ces pointeurs, ce qui rend l’accès aléatoire très lent. \n5. La taille des données dans les blocs n’est pas nécessairement une puissance de 2. \n\n[Chap2_SGF_Pr_Ouatik.pdf, Page 37]",
+   "raw_answer": "**Allocation physique par liste chaînée de blocs**\n\n1. Le disque est divisé en blocs adressables de même taille.  \n2. Un fichier est représenté comme une liste chaînée de blocs pouvant être dispersés sur le disque.  \n3. L’adresse du premier bloc du fichier est conservée dans le répertoire ; chaque bloc contient l’adresse du bloc suivant.  \n4. L’accès aux blocs suivants se fait en suivant ces pointeurs, ce qui rend l’accès aléatoire très lent.  \n5. La taille des données dans les blocs n’est pas nécessairement une puissance de 2.  \n\n[C2]",
+   "timings_ms": {
+    "retrieval_ms": 5932,
+    "rerank_ms": 5712,
+    "generation_ms": 639,
+    "total_ms": 14620
+   },
+   "usage": {
+    "input_tokens": 1359,
+    "output_tokens": 256,
+    "total_tokens": 1615
+   },
+   "best_rerank_score": 3.5641753673553467,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     36
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     37
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     38
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0
+   },
+   "judge": {
+    "faithfulness": 0.8,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "L’adresse du premier bloc du fichier est conservée dans le répertoire ; chaque bloc contient l’adresse du bloc suivant."
+    ]
+   }
   }
  ],
  "summary": {
-  "n_items": 64,
+  "n_items": 82,
   "n_errors": 0,
   "retrieval": {
-   "recall@1": 0.32547169811320753,
-   "recall@5": 0.660377358490566,
-   "recall@10": 0.7924528301886791,
-   "hit@5": 0.7358490566037735,
-   "mrr": 0.5642954515686504,
-   "ndcg@10": 0.5907799350413759
+   "recall@1": 0.37441314553990607,
+   "recall@5": 0.7112676056338029,
+   "recall@10": 0.8380281690140844,
+   "hit@5": 0.7746478873239436,
+   "mrr": 0.6035507517969424,
+   "ndcg@10": 0.6371993042775823
   },
   "retrieval_reranked": {
-   "recall@1": 0.710691823899371,
-   "recall@5": 0.8569182389937107,
-   "recall@10": 0.8569182389937107,
-   "hit@5": 0.9056603773584906,
-   "mrr": 0.8836477987421384,
-   "ndcg@10": 0.8501189058062406
+   "recall@1": 0.7112676056338029,
+   "recall@5": 0.8791079812206573,
+   "recall@10": 0.8931924882629108,
+   "hit@5": 0.9154929577464789,
+   "mrr": 0.8841940532081378,
+   "ndcg@10": 0.8660318557319181
   },
   "refusal": {
-   "refusal_precision": 0.55,
+   "refusal_precision": 0.5238095238095238,
    "refusal_recall": 1.0,
-   "refusal_f1": 0.7096774193548387,
-   "false_refusal_rate": 0.16981132075471697
+   "refusal_f1": 0.6875000000000001,
+   "false_refusal_rate": 0.14084507042253522
   },
   "citations": {
    "invalid_rate": 0.0,
-   "uncited_rate": 0.5211388437950939,
-   "cited_relevant": 0.9302857142857143
+   "uncited_rate": 0.5002413909821318,
+   "cited_relevant": 0.9449893390191897
   },
   "judge": {
-   "faithfulness": 0.9751984126984127,
-   "correctness": 0.9772727272727273
+   "faithfulness": 0.9433125162633359,
+   "correctness": 0.9836065573770492
   },
   "latency_ms": {
    "generation_ms": {
-    "p50": 8529,
-    "p95": 19817
+    "p50": 6920,
+    "p95": 18814
    },
    "rerank_ms": {
-    "p50": 2148,
-    "p95": 2823
+    "p50": 2219,
+    "p95": 6820
    },
    "retrieval_ms": {
-    "p50": 5072,
+    "p50": 5680,
     "p95": 12658
    },
    "total_ms": {
-    "p50": 18692,
+    "p50": 16111,
     "p95": 31489
    }
   },
   "generation_tokens_mean": {
-   "input_tokens": 1538.671875,
-   "output_tokens": 296.5625,
-   "total_tokens": 1835.234375
+   "input_tokens": 1444.1341463414635,
+   "output_tokens": 282.7560975609756,
+   "total_tokens": 1726.8902439024391
   },
   "by_type": {
    "followup": {
@@ -4448,12 +5631,12 @@
     "best_rerank_score_p50": 0.21958038210868835
    },
    "single": {
-    "n": 36,
-    "recall@10": 0.8912037037037036,
-    "mrr": 0.6531716853408028,
-    "mrr_reranked": 0.9444444444444444,
-    "refusal_rate": 0.027777777777777776,
-    "best_rerank_score_p50": 4.002255916595459
+    "n": 54,
+    "recall@10": 0.9182098765432097,
+    "mrr": 0.6751597243835805,
+    "mrr_reranked": 0.9248971193415639,
+    "refusal_rate": 0.037037037037037035,
+    "best_rerank_score_p50": 3.4197747707366943
    },
    "unanswerable": {
     "n": 11,
@@ -4465,6 +5648,6 @@
    }
   }
  },
- "complete": false,
- "stopped_reason": "Arretee (memoire systeme insuffisante) apres 69/82 items, dont 5 en erreur sur le quota JOURNALIER Groq (200 000 tokens/jour, gpt-oss-20b). Reprendre avec --resume."
+ "complete": true,
+ "finished_at": "2026-10-30T01:36:53"
 }
