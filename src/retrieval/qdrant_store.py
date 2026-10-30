@@ -53,6 +53,7 @@ from src.config import (
     DENSE_VECTOR_SIZE,
 )
 from src.retrieval.sparse_encoder import encode_document_sparse, encode_query_sparse
+from src.retrieval.document_text import retrieval_text
 from src.retrieval.embedder import embed_query, embed_texts
 from src.retrieval.rrf import reciprocal_rank_fusion
 
@@ -189,12 +190,12 @@ def index_chunks(chunks: List[dict]):
     ensure_collection()
     client = get_client()
 
-    texts = [c["text"] for c in chunks]
+    texts = [retrieval_text(c) for c in chunks]
     dense_vectors = embed_texts(texts)  # batch, plus rapide qu'un par un
 
     points = []
     for chunk, dense_vec in zip(chunks, dense_vectors, strict=True):
-        sp_indices, sp_values = encode_document_sparse(chunk["text"])
+        sp_indices, sp_values = encode_document_sparse(retrieval_text(chunk))
 
         points.append(PointStruct(
             id=_stable_point_id(chunk["metadata"]["chunk_uid"]),

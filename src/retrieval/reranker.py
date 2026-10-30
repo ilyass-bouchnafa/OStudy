@@ -37,6 +37,7 @@ import logging
 import threading
 from sentence_transformers import CrossEncoder
 from src.config import RERANKER_MODEL, TOP_K_RERANKED
+from src.retrieval.document_text import retrieval_text
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED) -> li
         return []
 
     reranker = get_reranker()
-    pairs = [(question, chunk["text"]) for chunk in chunks]
+    pairs = [(question, retrieval_text(chunk)) for chunk in chunks]
     scores = reranker.predict(pairs)
 
     for chunk, score in zip(chunks, scores, strict=True):
