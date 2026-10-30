@@ -48,8 +48,10 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/paraphrase
 RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
 # ─── Retrieval ───────────────────────────────────────────────
-TOP_K_RETRIEVAL = 30   # Number of chunks retrieved by Hybrid Search
-TOP_K_RERANKED = 10     # Number of chunks kept after reranking
+# Candidats envoyes au reranker : son cout (CPU) est proportionnel a ce nombre.
+TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "30"))
+# Chunks gardes apres rerank (contexte du LLM)
+TOP_K_RERANKED = int(os.getenv("TOP_K_RERANKED", "10"))
 
 # ─── Multi-query ─────────────────────────────────────────
 MULTI_QUERY_COUNT = 3  # Number of query reformulations
