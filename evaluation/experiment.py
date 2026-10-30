@@ -8,7 +8,8 @@ Une experience de retrieval = une collection Qdrant dediee + une evaluation.
 
 1. QDRANT_COLLECTION=driverag_exp_<nom> + les reglages donnes (variables
    d'environnement lues par src/config.py) ;
-2. indexation complete dans cette collection (si elle n'existe pas deja :
+2. indexation complete dans cette collection (completee par un sync
+   incremental si elle existe deja, par exemple apres une interruption :
    jamais de suppression, l'index de production n'est pas touche) ;
 3. evaluation --config retrieval (deterministe, sans LLM) dans le meme
    environnement ; les reglages sont enregistres dans le resultat.
@@ -43,12 +44,22 @@ def main() -> int:
     print(f"Experience {name} : collection {collection}, reglages {overrides or '(defaut)'}")
 
     if _collection_exists(collection):
-        print("Collection deja indexee : evaluation seule")
+        # Peut etre PARTIELLE (indexation interrompue) : sync incremental pour
+        # completer -- le registre propre a la collection sait quels fichiers
+        # sont faits. Evaluer un index incomplet donnerait de faux chiffres.
+        print("Collection existante : completion par sync incremental")
+        code = subprocess.call([sys.executable, "-c", _INCREMENTAL_SYNC], env=env)
     else:
         code = subprocess.call([sys.executable, "-m", "src.ingestion.reindex"], env=env)
-        if code:
-            return code
+    if code:
+        return code
     return subprocess.call([sys.executable, "-m", "evaluation.run", "--config", "retrieval"], env=env)
+
+
+_INCREMENTAL_SYNC = (
+    "import sys; from src.ingestion.sync_manager import smart_sync; "
+    "s = smart_sync(); print(s); sys.exit(1 if s['errors'] or s['already_running'] else 0)"
+)
 
 
 if __name__ == "__main__":
