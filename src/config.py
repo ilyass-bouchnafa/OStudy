@@ -64,6 +64,15 @@ TOP_K_RERANKED = int(os.getenv("TOP_K_RERANKED", "10"))
 # ─── Multi-query ─────────────────────────────────────────
 MULTI_QUERY_COUNT = 3  # Number of query reformulations
 
+# ─── Refus decide par le code (TODO 3.6) ─────────────────
+# Si le meilleur score du reranker est sous ce seuil, aucun passage n'est
+# juge pertinent : refus localise SANS appel au LLM (plus fiable qu'une
+# consigne de prompt, et gratuit). Valeur calibree par
+# evaluation/calibrate_refusal.py sur les questions avec / sans reponse du
+# jeu de test ; vide = porte desactivee (le prompt decide seul).
+_REFUSAL = os.getenv("REFUSAL_THRESHOLD", "")
+REFUSAL_THRESHOLD = float(_REFUSAL) if _REFUSAL else None
+
 # ─── Supported file types ────────────────────────────────
 SUPPORTED_MIME_TYPES = {
     "application/pdf": "pdf",

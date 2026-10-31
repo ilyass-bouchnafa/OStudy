@@ -337,8 +337,9 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
         items = [i for i in items if i["type"] in types]
     if limit:
         items = items[:limit]
-    if not config["generate"]:
-        items = [i for i in items if i.get("relevant")]  # sans etiquette, rien a mesurer
+    # Les questions sans reponse restent evaluees meme sans generation : pas
+    # de metrique de retrieval, mais leur meilleur score de rerank sert a
+    # calibrer le refus (evaluation/calibrate_refusal.py, TODO 3.6).
 
     if resume:
         out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))

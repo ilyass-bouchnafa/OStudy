@@ -91,7 +91,8 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
 
     result = asyncio.run(llm_chain.ask_async("question", thread_id="t"))
 
-    assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language"}
+    assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language",
+                           "refused_by_gate"}
     assert result["sources"] == [] and result["raw_contexts"] == []
 
 
@@ -160,3 +161,53 @@ def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch):
     assert searched == ["q"]
     assert [c["metadata"]["chunk_uid"] for c in result.chunks] == ["u1"]
     assert result.plan.llm_called is False
+
+
+@pytest.fixture
+def scored_rag(fake_rag, monkeypatch):
+    """Reranker factice qui attribue un score donne au meilleur passage."""
+    def install(score, language=None):
+        async def retrieve(question, k, **options):
+            return RetrievalResult([make_chunk("u1", "Le filtre median...", source="TI.pdf", page=12)],
+                                   QueryPlan(question, language=language))
+
+        def rerank(question, chunks, top_k):
+            for chunk in chunks:
+                chunk["rerank_score"] = score
+            return chunks
+
+        monkeypatch.setattr(llm_chain, "advanced_retrieve_async", retrieve)
+        monkeypatch.setattr(llm_chain, "rerank", rerank)
+    return install
+
+
+def test_low_rerank_score_is_refused_by_code_without_calling_the_llm(scored_rag, monkeypatch):
+    scored_rag(score=-6.0, language="en")
+    monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", -3.0)
+    monkeypatch.setattr(llm_chain, "ChatGroq", None)  # tout appel au LLM leverait TypeError
+
+    result = asyncio.run(llm_chain.ask_async("What is BGP?", thread_id="t", with_trace=True))
+
+    assert result["refused_by_gate"] is True
+    assert result["answer"] == "I cannot find this information in your documents."
+    assert result["sources"] == [] and result["trace"]["raw_answer"] is None
+
+
+def test_score_above_threshold_goes_to_the_llm(scored_rag, monkeypatch):
+    scored_rag(score=2.0)
+    monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", -3.0)
+    result = asyncio.run(llm_chain.ask_async("Le filtre median ?", thread_id="t"))
+    assert result["refused_by_gate"] is False
+    assert "[TI.pdf, Page 12]" in result["answer"]
+
+
+def test_gate_is_off_without_a_threshold(scored_rag, monkeypatch):
+    scored_rag(score=-20.0)
+    monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", None)
+    assert asyncio.run(llm_chain.ask_async("q", thread_id="t"))["refused_by_gate"] is False
+
+
+def test_refusal_messages_default_to_french():
+    assert llm_chain.refusal_message(None) == llm_chain.REFUSAL_MESSAGES["fr"]
+    assert llm_chain.refusal_message("EN") == llm_chain.REFUSAL_MESSAGES["en"]
+    assert llm_chain.refusal_message("de") == llm_chain.REFUSAL_MESSAGES["fr"]

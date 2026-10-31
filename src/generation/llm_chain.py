@@ -22,7 +22,7 @@ from langchain_groq import ChatGroq
 from langchain.schema import SystemMessage, HumanMessage
 from langsmith import traceable
 
-from src.config import GROQ_API_KEY, LLM_MODEL, TOP_K_RETRIEVAL, TOP_K_RERANKED
+from src.config import GROQ_API_KEY, LLM_MODEL, REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.generation.citation_guard import build_context_with_ids, resolve_citations, detect_dominant_language
@@ -94,6 +94,19 @@ Always prioritize precision, conciseness, and strict fidelity to the student's q
 """
 
 
+# Refus decide par le code (TODO 3.6) : message dans la langue de la question
+# (detectee par le planificateur), francais par defaut.
+REFUSAL_MESSAGES = {
+    "fr": "Je ne trouve pas cette information dans tes documents.",
+    "en": "I cannot find this information in your documents.",
+    "ar": "لا أجد هذه المعلومة في مستنداتك.",
+}
+
+
+def refusal_message(language: str | None) -> str:
+    return REFUSAL_MESSAGES.get((language or "fr")[:2].lower(), REFUSAL_MESSAGES["fr"])
+
+
 def _build_messages(question: str, context_with_ids: str, history: list) -> list:
     messages = [SystemMessage(content=SYSTEM_PROMPT)]
     messages.extend(history)
@@ -143,7 +156,8 @@ async def ask_async(
     Returns
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
-    answer, answer_for_eval, sources, raw_contexts, dominant_doc_language
+    answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
+    refused_by_gate
     (+ trace si with_trace).
     """
     timings = {}
@@ -172,6 +186,7 @@ async def ask_async(
             "sources": [],
             "raw_contexts": [],
             "dominant_doc_language": "unknown",
+            "refused_by_gate": False,
         }
         if with_trace:
             result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
@@ -185,6 +200,30 @@ async def ask_async(
     step = time.perf_counter()
     final_chunks = await asyncio.to_thread(rerank, plan.standalone_question, candidates, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
+
+    # ETAPE 2 bis : refus decide par le code. Si meme le meilleur passage est
+    # sous le seuil calibre, aucun n'est pertinent : refus localise SANS
+    # appel au LLM (deterministe, instantane, gratuit) au lieu d'esperer que
+    # le prompt le fasse refuser.
+    best_score = final_chunks[0].get("rerank_score") if final_chunks else None
+    if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
+        message = refusal_message(plan.language)
+        append_message(thread_id, "human", question)
+        append_message(thread_id, "ai", message)
+        result = {
+            "answer": message,
+            "answer_for_eval": message,
+            "sources": [],
+            "raw_contexts": [c["text"] for c in final_chunks],
+            "dominant_doc_language": detect_dominant_language(final_chunks),
+            "refused_by_gate": True,
+        }
+        if with_trace:
+            timings["total_ms"] = _elapsed_ms(start)
+            result["trace"] = {"plan": plan.to_dict(), "candidates": [_chunk_ref(c) for c in candidates],
+                               "final_chunks": [_chunk_ref(c) for c in final_chunks], "raw_answer": None,
+                               "context_ids": [], "timings_ms": timings, "usage": None}
+        return result
 
     # ETAPE 3 : construction du contexte avec IDs forces [C1], [C2], ...
     context_with_ids, id_to_chunk = build_context_with_ids(final_chunks)
@@ -214,6 +253,7 @@ async def ask_async(
         "sources": cited_sources,
         "raw_contexts": [c["text"] for c in final_chunks],
         "dominant_doc_language": detect_dominant_language(final_chunks),
+        "refused_by_gate": False,
     }
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)
