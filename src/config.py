@@ -9,7 +9,12 @@ GOOGLE_DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID")
 
 # ─── Qdrant ──────────────────────────────────────────────
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
-QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "driverag")
+# Collections VERSIONNEES : un changement de chunking ou d'embedder cree une
+# nouvelle collection (indexation complete) au lieu d'ecraser l'ancienne ;
+# revenir en arriere = changer cette valeur. Historique :
+#   driverag     chunker v1 + MiniLM (baseline de la phase 2)
+#   driverag_v2  chunker v2 + multilingual-e5-small (adopte le 31/10/2026, TODO 3.1/3.2)
+QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "driverag_v2")
 # Secondes. Le defaut du client (5 s) est trop court pour les ecritures
 # lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
 QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
@@ -30,18 +35,21 @@ CONTEXTUAL_HEADER = os.getenv("CONTEXTUAL_HEADER", "0") == "1"
 
 # ─── BM25 (sparse) ───────────────────────────────────────
 # Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.
-# Valeur fixe (mesuree : 64 tokens sur le corpus du 26/10/2026) : une petite
-# erreur ne casse rien, contrairement a un vocabulaire desynchronise.
-# A re-mesurer apres un changement de chunking (TODO 3.1).
+# Valeur fixe (mesuree : 64 tokens avec le chunker v1, 76,5 avec le v2) : une
+# petite erreur ne casse rien, contrairement a un vocabulaire desynchronise.
+# Garde a 64 : c'est la valeur avec laquelle la configuration adoptee a ete
+# evaluee ; l'ajuster = nouvelle experience (reindexation des vecteurs sparse).
 BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
 
 # ─── LLM ─────────────────────────────────────────────────
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 
 # ─── Embeddings ──────────────────────────────────────────
-# Multilingue FR/EN/AR, leger, CPU. Attention : fenetre de 128 tokens (voir TODO 3.2).
-# Changer de modele => reindexer (la dimension est verifiee a l'ouverture de la collection).
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+# multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
+# tokens (MiniLM, l'ancien modele, tronquait 42 a 50 % des chunks a 128 tokens).
+# Mesure (TODO 3.2) : Recall@10 avant rerank 0,806 -> 0,894, MRR 0,592 -> 0,748.
+# Changer de modele => nouvelle collection (la dimension est verifiee a l'ouverture).
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small")
 
 # ─── Reranking ───────────────────────────────────────────
 # Cross-encoder multilingue entraine sur mMARCO, leger, gratuit

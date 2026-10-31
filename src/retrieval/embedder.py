@@ -54,7 +54,10 @@ def get_embedder() -> SentenceTransformer:
 
 
 def embedding_dimension() -> int:
-    return get_embedder().get_sentence_embedding_dimension()
+    model = get_embedder()
+    # Renommee dans les versions recentes de sentence-transformers
+    getter = getattr(model, "get_embedding_dimension", None) or model.get_sentence_embedding_dimension
+    return getter()
 
 
 def max_tokens() -> int:
