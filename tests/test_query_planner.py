@@ -117,3 +117,9 @@ def test_hyde_passage_is_searched_dense_only_and_standalone_question_is_used(gro
                                        ("Passage invente sur le filtre median.", False)])
     assert result.plan.rewritten is True
     assert len(result.chunks) == 3
+
+
+def test_whitespace_normalisation_is_not_counted_as_a_rewrite(groq):
+    groq({"standalone_question": "Quel processus s'active a chaque COMMIT ?"})
+    plan = asyncio.run(plan_query("Quel processus s'active a chaque COMMIT\xa0?", HISTORY, False, False))
+    assert plan.rewritten is False

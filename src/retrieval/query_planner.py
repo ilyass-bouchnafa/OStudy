@@ -152,6 +152,11 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         language=data.get("language") if isinstance(data.get("language"), str) else None,
         queries=_clean_queries(data.get("queries"), standalone) if use_multi_query else [],
         hypothetical_passage=passage.strip() if isinstance(passage, str) and passage.strip() else None,
-        rewritten=bool(history_text) and standalone != question,
+        rewritten=bool(history_text) and _normalized(standalone) != _normalized(question),
         llm_called=True,
     )
+
+
+def _normalized(text: str) -> str:
+    """Pour comparer deux questions sans compter les espaces insecables ni la ponctuation."""
+    return re.sub(r"[\W_]+", " ", text.lower()).strip()

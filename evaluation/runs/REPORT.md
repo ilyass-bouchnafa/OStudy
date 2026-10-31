@@ -14,6 +14,7 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-10-31_0023_retrieval` | cedafca | ecbc9c1cefa5 · 71/71 · 0 | 0.894 | 0.748 | 0.762 | 0.864 | — | — | — | — | — | — | 6254 / 11384 | 0 |
 | `2026-10-31_0034_retrieval` | 183fe5d | ecbc9c1cefa5 · 71/71 · 0 | 0.894 | 0.733 | 0.752 | 0.850 | — | — | — | — | — | — | 3009 / 4373 | 0 |
 | `2026-10-31_0106_retrieval` | 6db29f3 | ecbc9c1cefa5 · 71/71 · 0 | 0.903 | 0.725 | 0.750 | 0.862 | — | — | — | — | — | — | 3524 / 5557 | 0 |
+| `2026-10-31_0121_retrieval_rewrite` | 3597771 | ecbc9c1cefa5 · 9/9 · 0 | 0.852 | 0.675 | 0.698 | 0.852 | — | — | — | — | — | — | 4971 / 22365 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -35,6 +36,14 @@ Latence par étape (ms, p50 / p95) : rerank 3471 / 5493 · retrieval 76 / 99 · 
 | unanswerable | 11 | — | — | — | 1.000 | -4.68 |
 
 Latence par étape (ms, p50 / p95) : generation 6920 / 18814 · rerank 2219 / 6820 · retrieval 5680 / 12658 · total 16111 / 31489
+
+## Détail par type — `retrieval_rewrite` (dernière exécution : `2026-10-31_0121_retrieval_rewrite`)
+
+| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
+|---|---|---|---|---|---|---|
+| followup | 9 | 0.852 | 0.675 | 0.852 | — | 2.83 |
+
+Latence par étape (ms, p50 / p95) : rerank 4603 / 11214 · retrieval 388 / 11151 · total 4971 / 22365
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 
