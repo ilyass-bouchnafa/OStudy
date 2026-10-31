@@ -306,7 +306,7 @@ def _display_path(path: Path) -> str:
 def _settings_snapshot() -> dict:
     """Tout ce qui determine le resultat, pour qu'une execution soit reproductible et comparable."""
     from src import config
-    from src.generation.prompts import system_prompt
+    from src.generation.prompts import PROMPT_VERSION, system_prompt
     from src.ingestion.chunker import CHUNKER_VERSION
 
     try:
@@ -323,7 +323,7 @@ def _settings_snapshot() -> dict:
         "top_k_reranked": config.TOP_K_RERANKED, "chunk_size": config.CHUNK_SIZE,
         "chunk_overlap": config.CHUNK_OVERLAP, "bm25_avgdl": config.BM25_AVGDL,
         "chunker_version": CHUNKER_VERSION, "contextual_header": config.CONTEXTUAL_HEADER,
-        "prompt_version": config.PROMPT_VERSION,
+        "prompt_version": PROMPT_VERSION,
         "system_prompt_sha256": hashlib.sha256(system_prompt().encode()).hexdigest()[:12],
     }
 

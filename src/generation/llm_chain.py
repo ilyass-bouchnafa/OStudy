@@ -29,7 +29,7 @@ from src.retrieval.reranker import rerank
 from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
 from src.generation.conversation_store import get_history, append_message, init_db
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
-from src.generation.prompts import build_messages, is_no_answer
+from src.generation.prompts import build_messages, is_no_answer, replace_inline_no_answer
 
 logger = logging.getLogger(__name__)
 init_db()
@@ -45,6 +45,20 @@ REFUSAL_MESSAGES = {
 
 def refusal_message(language: str | None) -> str:
     return REFUSAL_MESSAGES.get((language or "fr")[:2].lower(), REFUSAL_MESSAGES["fr"])
+
+
+# Partie non couverte d'une reponse partielle (remplace un NO_ANSWER en
+# ligne). Volontairement differente des REFUSAL_MESSAGES : une reponse
+# partielle n'est pas un refus.
+PARTIAL_MESSAGES = {
+    "fr": "Tes documents ne couvrent pas cette partie.",
+    "en": "Your documents do not cover this part.",
+    "ar": "مستنداتك لا تغطي هذا الجزء.",
+}
+
+
+def partial_message(language: str | None) -> str:
+    return PARTIAL_MESSAGES.get((language or "fr")[:2].lower(), PARTIAL_MESSAGES["fr"])
 
 
 @dataclass
@@ -67,7 +81,8 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
     production.
       1. chunks qui donnent des ordres a l'assistant ecartes (injection_guard) ;
       2. prompt + contexte etiquete C1, C2... + historique + langue imposee ;
-      3. "NO_ANSWER" -> refus localise ; sinon citations [Cx] resolues ;
+      3. "NO_ANSWER" -> refus localise ; NO_ANSWER en ligne (reponse
+         partielle) -> "partie non couverte" localise ; citations [Cx] resolues ;
       4. URL absentes des extraits conserves retirees (filet de securite).
     """
     kept, dropped = filter_chunks(chunks)
@@ -85,10 +100,11 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         return Generation(message, message, [], response.content, list(id_to_chunk), kept, dropped, usage)
 
     trusted = [c["text"] for c in kept]
-    clean_answer, cited_sources = resolve_citations(response.content, id_to_chunk)
+    content = replace_inline_no_answer(response.content, partial_message(language))
+    clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
         answer=strip_untrusted_urls(clean_answer, trusted),
-        answer_for_eval=strip_untrusted_urls(strip_cx_for_eval(response.content), trusted),
+        answer_for_eval=strip_untrusted_urls(strip_cx_for_eval(content), trusted),
         sources=cited_sources, raw_answer=response.content, context_ids=list(id_to_chunk),
         kept_chunks=kept, dropped_chunks=dropped, usage=usage,
     )

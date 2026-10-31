@@ -43,9 +43,6 @@ BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
 
 # ─── LLM ─────────────────────────────────────────────────
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
-# Prompt du mode RAG (src/generation/prompts.py) : v1 = historique, v2 = refonte
-# TODO 3.7. Les deux coexistent le temps de les comparer sur le meme retrieval.
-PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v2")
 
 # ─── Embeddings ──────────────────────────────────────────
 # multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512

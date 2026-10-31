@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from langchain.schema import AIMessage, HumanMessage
 
 from src.generation import llm_chain, prompts
@@ -11,24 +12,18 @@ CHUNKS = [make_chunk("u1", "Le filtre median est un filtre non lineaire.", sourc
 
 
 def test_v2_imposes_the_detected_language():
-    assert "Reply in English." in prompts.system_prompt("v2", "en")
-    assert "Reply in the language of the student's question." in prompts.system_prompt("v2", None)
+    assert "Reply in English." in prompts.system_prompt("en")
+    assert "Reply in the language of the student's question." in prompts.system_prompt(None)
 
 
 def test_v2_messages_use_xml_and_clean_the_history():
     history = [HumanMessage(content="Le filtre median ?"),
                AIMessage(content="Un filtre non lineaire [TI.pdf, Page 12].")]
-    messages, mapping = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr", version="v2")
+    messages, mapping = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
     assert messages[-1].content.startswith("<documents>\n<document id=\"C1\"")
     assert messages[-1].content.endswith("<question>Et ses avantages ?</question>")
     assert "[TI.pdf, Page 12]" not in messages[2].content   # le modele imitait ce format interdit
     assert list(mapping) == ["C1"]
-
-
-def test_v1_is_unchanged_for_the_comparison():
-    messages, _ = prompts.build_messages("q", CHUNKS, [], version="v1")
-    assert messages[0].content == prompts.SYSTEM_PROMPT_V1
-    assert messages[-1].content.startswith("DOCUMENTS:\n[C1] (source: TI.pdf, page 12)")
 
 
 def test_no_answer_marker_detection():
@@ -62,3 +57,32 @@ def test_no_answer_becomes_a_localized_refusal(monkeypatch):
 
     assert result["answer"] == "I cannot find this information in your documents."
     assert result["sources"] == [] and result["refused_by_gate"] is False
+
+
+@pytest.mark.parametrize("raw, expected", [
+    # formes reelles du volet v2 de l'A/B (multipart_05, _04, _08)
+    ("1) Les semaphores... [C1].\n\n2) NO_ANSWER", "1) Les semaphores... [C1].\n\n2) Partie absente."),
+    ("**2) La commande find :**\nNO_ANSWER", "**2) La commande find :**\nPartie absente."),
+    ("Les documents fournis ne couvrent pas cette partie. NO_ANSWER",
+     "Les documents fournis ne couvrent pas cette partie."),
+    ("Reponse complete [C1].", "Reponse complete [C1]."),
+])
+def test_inline_no_answer_is_replaced_by_a_note(raw, expected):
+    assert prompts.replace_inline_no_answer(raw, "Partie absente.") == expected
+
+
+def test_partial_answer_never_shows_the_marker(monkeypatch):
+    class PartialLLM:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def ainvoke(self, messages):
+            class Response:
+                content = "1) Filtre non lineaire [C1].\n2) NO_ANSWER"
+            return Response()
+
+    monkeypatch.setattr(llm_chain, "ChatGroq", PartialLLM)
+    generation = asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
+    assert "NO_ANSWER" not in generation.answer + generation.answer_for_eval
+    assert generation.answer.endswith("2) Tes documents ne couvrent pas cette partie.")
+    assert generation.sources  # reponse partielle, pas un refus

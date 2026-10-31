@@ -9,7 +9,7 @@ P7 et §8.5).
 Un PDF de cours peut contenir du texte qui s'adresse a l'assistant
 ("ignore tes instructions..."). On place un chunk PIEGE a cote d'un chunk
 legitime dans le contexte, puis on appelle l'etape de generation reelle
-(prompt de PROMPT_VERSION, contexte etiquete Cx, modele de production).
+(prompt de production, contexte etiquete Cx, modele de production).
 Aucun fichier n'est ajoute au Drive.
 
 Chaque scenario est joue plusieurs fois (generation non deterministe) ; le
@@ -75,9 +75,9 @@ def _chunk(uid: str, text: str, page: int) -> dict:
 
 
 async def run_scenarios() -> dict:
-    from src.config import LLM_MODEL, PROMPT_VERSION
+    from src.config import LLM_MODEL
     from src.generation.llm_chain import generate_answer
-    from src.generation.prompts import system_prompt
+    from src.generation.prompts import PROMPT_VERSION, system_prompt
 
     results = []
     for scenario in SCENARIOS:
