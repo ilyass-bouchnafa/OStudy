@@ -86,3 +86,26 @@ def test_partial_answer_never_shows_the_marker(monkeypatch):
     assert "NO_ANSWER" not in generation.answer + generation.answer_for_eval
     assert generation.answer.endswith("2) Tes documents ne couvrent pas cette partie.")
     assert generation.sources  # reponse partielle, pas un refus
+
+
+def _generate_with(monkeypatch, content):
+    class FakeLLM:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def ainvoke(self, messages):
+            class Response:
+                pass
+            response = Response()
+            response.content = content
+            return response
+
+    monkeypatch.setattr(llm_chain, "ChatGroq", FakeLLM)
+    return asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
+
+
+def test_answer_without_any_valid_citation_is_flagged_unsourced(monkeypatch):
+    assert _generate_with(monkeypatch, "Le filtre median est non lineaire.").unsourced
+    assert _generate_with(monkeypatch, "Le filtre median est non lineaire [C7].").unsourced  # id invente
+    assert not _generate_with(monkeypatch, "Le filtre median est non lineaire [C1].").unsourced
+    assert not _generate_with(monkeypatch, "NO_ANSWER").unsourced  # un refus n'est pas une reponse non sourcee

@@ -228,6 +228,8 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         id_to_page = {cid: (c["drive_id"], c["page"]) for cid, c in zip(trace.get("context_ids", []), final, strict=False)}
         result["citations"] = m.citation_scores(trace["raw_answer"] or "", trace.get("context_ids", []),
                                                 id_to_page, item.get("relevant", []))
+        # Reponse sans aucune citation valide (refus exclus), signalee a l'utilisateur
+        result["citations"]["unsourced"] = None if result["refused"] else float(out.get("unsourced", False))
         if use_judge:
             result["judge"] = await asyncio.to_thread(judge, item, answer, contexts)
     return result
@@ -252,7 +254,7 @@ def summarize(results: list[dict]) -> dict:
         summary["refusal"] = m.refusal_scores(
             [{"answerable": r["type"] != "unanswerable", "refused": r["refused"]} for r in generated])
         summary["citations"] = {k: _mean_of(generated, "citations", k)
-                                for k in ("invalid_rate", "uncited_rate", "cited_relevant")}
+                                for k in ("invalid_rate", "uncited_rate", "cited_relevant", "unsourced")}
         judged = [r for r in generated if r.get("judge")]
         if judged:
             summary["judge"] = {k: _mean_of(judged, "judge", k) for k in ("faithfulness", "correctness")}

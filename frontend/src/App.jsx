@@ -130,6 +130,7 @@ export default function App() {
         role: "assistant",
         content: result.answer || "No response",
         sources: result.sources || [],
+        unsourced: Boolean(result.unsourced),
         mode: result.mode || mode,
         timestamp: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
       };

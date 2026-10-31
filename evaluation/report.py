@@ -50,6 +50,7 @@ COLUMNS = [
     ("Faux refus", ("refusal", "false_refusal_rate")),
     ("Cit. invalides", ("citations", "invalid_rate")),
     ("Phrases non citées", ("citations", "uncited_rate")),
+    ("Rép. non sourcées", ("citations", "unsourced")),
     ("Faithfulness", ("judge", "faithfulness")),
     ("Correction", ("judge", "correctness")),
 ]

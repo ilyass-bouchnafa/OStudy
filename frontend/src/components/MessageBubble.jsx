@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ChevronDown, ChevronUp, FileText, Sparkles, User, Copy, Check } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, FileText, Sparkles, User, Copy, Check } from "lucide-react";
 
 function SourceCard({ src, index }) {
   return (
@@ -68,6 +68,11 @@ export default function MessageBubble({ message }) {
           {!isUser && message.mode && (
             <span className={`msg-mode-badge ${message.mode === "rag" ? "badge--rag" : "badge--direct"}`}>
               {message.mode === "rag" ? "RAG" : "Direct"}
+            </span>
+          )}
+          {!isUser && message.unsourced && (
+            <span className="msg-unsourced-badge" title="Aucune citation valide : vérifie cette réponse dans tes documents">
+              <AlertTriangle size={11} /> Non sourcée
             </span>
           )}
           {hasSources && (
@@ -172,6 +177,12 @@ export default function MessageBubble({ message }) {
         }
         .badge--rag   { background: rgba(124,107,255,0.15); color: var(--accent-2); border: 1px solid rgba(124,107,255,0.3); }
         .badge--direct { background: rgba(62,207,142,0.1);  color: var(--green);    border: 1px solid rgba(62,207,142,0.2); }
+        .msg-unsourced-badge {
+          display: inline-flex; align-items: center; gap: 4px;
+          font-size: 10px; font-weight: 600;
+          padding: 2px 7px; border-radius: 5px;
+          color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3);
+        }
 
         .sources-toggle {
           display: inline-flex;

@@ -124,6 +124,7 @@ async def chat(req: ChatRequest):
             "answer": result.get("answer", ""),
             "sources": result.get("sources", []),
             "refused": result.get("refused_by_gate", False),
+            "unsourced": result.get("unsourced", False),
             "mode": req.mode,
             "thread_id": thread_id,
         }
