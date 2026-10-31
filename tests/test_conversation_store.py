@@ -52,3 +52,10 @@ def test_history_order_does_not_depend_on_identical_timestamps(monkeypatch):
     for i in range(6):
         store.append_message("t1", "human" if i % 2 == 0 else "ai", f"m{i}")
     assert [m.content for m in store.get_history("t1", max_turns=2)] == ["m2", "m3", "m4", "m5"]
+
+
+def test_default_history_window_is_three_turns():
+    for i in range(5):
+        store.append_message("t1", "human", f"q{i}")
+        store.append_message("t1", "ai", f"r{i}")
+    assert [m.content for m in store.get_history("t1")] == ["q2", "r2", "q3", "r3", "q4", "r4"]

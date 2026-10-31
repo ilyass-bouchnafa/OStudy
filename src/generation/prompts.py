@@ -94,9 +94,21 @@ def system_prompt(language: str | None = None) -> str:
     return SYSTEM_PROMPT.format(answer_language=answer_language(language), format_rules=FORMAT_RULES)
 
 
+# Reponses passees tronquees (TODO 3.12) : l'historique sert a comprendre la
+# question, pas de source ; la reference est deja resolue par le planificateur
+# et les documents utiles sont dans <documents>. 1 000 caracteres couvrent
+# une reponse mediane entiere (p75 : ~1 400). Resume glissant ecarte : un
+# appel LLM de plus par tour.
+HISTORY_ANSWER_CHARS = 1000
+
+
 def _clean_history(history: list) -> list:
-    """Retire des reponses passees les citations deja resolues [Fichier, Page X]."""
-    return [AIMessage(content=strip_citations_for_eval(m.content)) if m.type == "ai" else m for m in history]
+    """Retire des reponses passees les citations deja resolues [Fichier, Page X] et les tronque."""
+    def clean(content: str) -> str:
+        content = strip_citations_for_eval(content)
+        return content if len(content) <= HISTORY_ANSWER_CHARS else content[:HISTORY_ANSWER_CHARS].rstrip() + " [...]"
+
+    return [AIMessage(content=clean(m.content)) if m.type == "ai" else m for m in history]
 
 
 def build_messages(question: str, chunks: list[dict], history: list,

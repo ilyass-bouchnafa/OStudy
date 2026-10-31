@@ -26,6 +26,22 @@ def test_v2_messages_use_xml_and_clean_the_history():
     assert list(mapping) == ["C1"]
 
 
+def test_long_past_answers_are_truncated_but_questions_are_not():
+    long_answer = "Le filtre median preserve les contours. " * 60
+    long_question = "Explique en detail " * 80
+    history = [HumanMessage(content=long_question), AIMessage(content=long_answer)]
+    messages, _ = prompts.build_messages("Et ses limites ?", CHUNKS, history, "fr")
+    assert messages[1].content == long_question
+    assert len(messages[2].content) <= prompts.HISTORY_ANSWER_CHARS + len(" [...]")
+    assert messages[2].content.endswith(" [...]")
+
+
+def test_short_past_answers_are_sent_unchanged():
+    history = [HumanMessage(content="Le filtre median ?"), AIMessage(content="Un filtre non lineaire.")]
+    messages, _ = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
+    assert messages[2].content == "Un filtre non lineaire."
+
+
 def test_no_answer_marker_detection():
     assert prompts.is_no_answer("NO_ANSWER") and prompts.is_no_answer(" no_answer.\n")
     assert not prompts.is_no_answer("Le filtre median... NO_ANSWER pour la seconde partie")

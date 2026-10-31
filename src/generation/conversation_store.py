@@ -40,9 +40,11 @@ from langchain.schema import HumanMessage, AIMessage, BaseMessage
 DB_PATH = Path(os.getenv("CONVERSATIONS_DB") or Path(__file__).parent.parent.parent / "data" / "conversations.db")
 
 # Nombre de tours (paires question/reponse) gardes comme contexte envoye
-# au LLM. Une limite est necessaire : au-dela, le prompt devient trop
-# long (cout, latence, dilution de l'attention du LLM).
-MAX_TURNS_IN_CONTEXT = 5
+# au LLM. 3 (TODO 3.12) : le planificateur, qui resout les references avant
+# la recherche, n'en voyait deja que 3 (query_planner.HISTORY_TURNS) ; 5 tours
+# de reponses longues (p75) ajoutaient ~1 900 tokens a chaque generation,
+# 2x un prompt median, pour une limite Groq de 8 000 tokens/min.
+MAX_TURNS_IN_CONTEXT = 3
 
 
 @contextmanager
