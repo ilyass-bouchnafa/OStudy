@@ -127,7 +127,7 @@ def refusal_scores(items: list[dict]) -> dict:
 
 _CITATION_GROUP_RE = re.compile(r"\[(C\d+(?:\s*[,;]\s*C\d+)*)\]")
 # Citation brute [C1] / [C1, C3] OU deja resolue [Fichier.pdf, Page 12]
-_ANY_CITATION = r"\[(?:C\d+(?:\s*[,;]\s*C\d+)*|[^\[\]]+?,\s*Page\s*\d+)\]"
+_ANY_CITATION = r"\[(?:C\d+(?:\s*[,;]\s*C\d+)*|[^\[\]]+?,\s*(?:Page|Slide)\s*\d+)\]"
 _ANY_CITATION_RE = re.compile(_ANY_CITATION)
 # Citations placees APRES la ponctuation ("... individus. [C2]") : on les
 # recolle avant le point, sinon le decoupage les detache de leur phrase.

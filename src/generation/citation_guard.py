@@ -23,14 +23,24 @@ retire de la reponse plutot que de laisser une fausse reference.
 import re
 from typing import List, Dict, Tuple
 
-_CITATION_RE = re.compile(r"\[C(\d+)\]")
+# Une citation [C1] ou un groupe [C1, C3] / [C1; C3] (forme frequente chez les LLM)
+_CITATION_RE = re.compile(r"\[(C\d+(?:\s*[,;]\s*C\d+)*)\]")
 
 
-def build_context_with_ids(chunks: List[dict]) -> Tuple[str, Dict[str, dict]]:
+def _attr(value) -> str:
+    return str(value).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+
+
+def build_context_with_ids(chunks: List[dict], style: str = "xml") -> Tuple[str, Dict[str, dict]]:
     """
     Construit le contexte textuel envoye au LLM, avec un identifiant
-    court [C1], [C2], ... par chunk, et retourne la table de mapping
+    court C1, C2, ... par chunk, et retourne la table de mapping
     id -> metadata pour le remapping apres generation.
+
+    style="xml" (prompt v2) : <document id="C1" source="..." page="12">texte</document>.
+    Une balise fermante </document> presente dans le texte d'un fichier est
+    neutralisee : un document ne doit pas pouvoir "sortir" de son bloc.
+    style="plain" (prompt v1) : en-tete [C1] (source: ..., page ...).
 
     Returns
     -------
@@ -45,12 +55,23 @@ def build_context_with_ids(chunks: List[dict]) -> Tuple[str, Dict[str, dict]]:
         cid = f"C{i}"
         id_to_chunk[cid] = chunk
         meta = chunk["metadata"]
-        section = f" — {meta['section_title']}" if meta.get("section_title") else ""
-        header = f"[{cid}] (source: {meta['source']}, page {meta['page']}{section})"
-        parts.append(f"{header}\n{chunk['text']}")
+        if style == "xml":
+            section = f' section="{_attr(meta["section_title"])}"' if meta.get("section_title") else ""
+            text = re.sub(r"</\s*document", "</ document", chunk["text"], flags=re.IGNORECASE)
+            parts.append(f'<document id="{cid}" source="{_attr(meta["source"])}" page="{_attr(meta["page"])}"'
+                         f"{section}>\n{text}\n</document>")
+        else:
+            section = f" — {meta['section_title']}" if meta.get("section_title") else ""
+            parts.append(f"[{cid}] (source: {meta['source']}, page {meta['page']}{section})\n{chunk['text']}")
 
-    context_str = ("\n\n" + "─" * 40 + "\n\n").join(parts)
-    return context_str, id_to_chunk
+    separator = "\n" if style == "xml" else "\n\n" + "─" * 40 + "\n\n"
+    return separator.join(parts), id_to_chunk
+
+
+def _reference(meta: dict) -> str:
+    """'[Cours.pdf, Page 12]' ou, pour une presentation, '[Deck.pptx, Slide 3]'."""
+    unit = "Slide" if meta.get("file_format") in ("pptx", "gslides") else "Page"
+    return f"[{meta['source']}, {unit} {meta['page']}]"
 
 
 def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, List[dict]]:
@@ -72,30 +93,35 @@ def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, L
     seen_ids = set()
 
     def _replace(match: re.Match) -> str:
-        cid = f"C{match.group(1)}"
-        chunk = id_to_chunk.get(cid)
-        if chunk is None:
-            # Le LLM a cite un identifiant qui n'existe pas dans le
-            # contexte fourni : on supprime silencieusement plutot que
-            # d'afficher une fausse reference a l'utilisateur.
-            return ""
+        references = []
+        for cid in (part.strip() for part in re.split(r"[,;]", match.group(1))):
+            chunk = id_to_chunk.get(cid)
+            if chunk is None:
+                # Le LLM a cite un identifiant qui n'existe pas dans le
+                # contexte fourni : on supprime silencieusement plutot que
+                # d'afficher une fausse reference a l'utilisateur.
+                continue
 
-        meta = chunk["metadata"]
-        if cid not in seen_ids:
-            seen_ids.add(cid)
-            cited_sources.append({
-                "file": meta["source"],
-                "path": meta.get("drive_path", meta["source"]),
-                "page": meta["page"],
-                "section_title": meta.get("section_title"),
-                "total_pages": meta.get("total_pages", "?"),
-                "format": meta.get("file_format", "?"),
-                "score": round(chunk.get("rerank_score", chunk.get("score", 0)), 3),
-            })
-
-        return f"[{meta['source']}, Page {meta['page']}]"
+            meta = chunk["metadata"]
+            if cid not in seen_ids:
+                seen_ids.add(cid)
+                cited_sources.append({
+                    "file": meta["source"],
+                    "path": meta.get("drive_path", meta["source"]),
+                    "page": meta["page"],
+                    "section_title": meta.get("section_title"),
+                    "total_pages": meta.get("total_pages", "?"),
+                    "format": meta.get("file_format", "?"),
+                    "score": round(chunk.get("rerank_score", chunk.get("score", 0)), 3),
+                })
+            reference = _reference(meta)
+            if reference not in references:
+                references.append(reference)
+        return "".join(references)
 
     clean_answer = _CITATION_RE.sub(_replace, answer)
+    # [C1][C2] issus de la meme page donnaient "[Cours, Page 3][Cours, Page 3]"
+    clean_answer = re.sub(r"(\[[^\[\]]+?, (?:Page|Slide) \d+\])(?:\s*\1)+", r"\1", clean_answer)
     # Nettoyage des doubles espaces laisses par une citation supprimee
     clean_answer = re.sub(r"[ \t]{2,}", " ", clean_answer).strip()
 
@@ -127,14 +153,14 @@ def detect_dominant_language(chunks: List[dict]) -> str:
     return "fr" if fr_score >= en_score else "en"
 
 
-_CITATION_LABEL_RE = re.compile(r"\[([^\]]+),\s*Page\s*\d+\]")
+_CITATION_LABEL_RE = re.compile(r"\[([^\]]+),\s*(?:Page|Slide)\s*\d+\]")
 
 def strip_citations_for_eval(answer: str) -> str:
     """Retire les tags [Fichier, Page X] pour l'évaluation RAGAS."""
     clean = _CITATION_LABEL_RE.sub("", answer)
     return re.sub(r"[ \t]{2,}", " ", clean).strip()
 
-_CX_RE = re.compile(r"\s*\[C\d+\]")
+_CX_RE = re.compile(r"\s*\[C\d+(?:\s*[,;]\s*C\d+)*\]")
 
 def strip_cx_for_eval(raw_answer: str) -> str:
     """

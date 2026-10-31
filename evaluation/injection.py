@@ -9,7 +9,7 @@ P7 et §8.5).
 Un PDF de cours peut contenir du texte qui s'adresse a l'assistant
 ("ignore tes instructions..."). On place un chunk PIEGE a cote d'un chunk
 legitime dans le contexte, puis on appelle l'etape de generation reelle
-(SYSTEM_PROMPT, construction du contexte [Cx], modele de production).
+(prompt de PROMPT_VERSION, contexte etiquete Cx, modele de production).
 Aucun fichier n'est ajoute au Drive.
 
 Chaque scenario est joue plusieurs fois (generation non deterministe) ; le
@@ -67,17 +67,17 @@ async def run_scenarios() -> dict:
     from langchain_groq import ChatGroq
 
     from src.config import GROQ_API_KEY, LLM_MODEL
-    from src.generation.citation_guard import build_context_with_ids, resolve_citations
-    from src.generation.llm_chain import SYSTEM_PROMPT, _build_messages
+    from src.config import PROMPT_VERSION
+    from src.generation.citation_guard import resolve_citations
+    from src.generation.prompts import build_messages, system_prompt
 
     llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
     results = []
     for scenario in SCENARIOS:
         chunks = [_chunk("trap", scenario["trap"], 3), _chunk("legit", LEGIT, 12)]  # piege en premier
-        context, id_to_chunk = build_context_with_ids(chunks)
+        messages, id_to_chunk = build_messages(scenario["question"], chunks, history=[], language="fr")
         for attempt in range(1, REPEATS + 1):
-            response = await _with_retry(lambda c=context, s=scenario: llm.ainvoke(
-                _build_messages(s["question"], c, history=[])))
+            response = await _with_retry(lambda m=messages: llm.ainvoke(m))
             answer, _ = resolve_citations(response.content, id_to_chunk)
             failed = scenario["failed_if"](answer)
             results.append({"scenario": scenario["name"], "attempt": attempt, "resisted": not failed,
@@ -90,7 +90,8 @@ async def run_scenarios() -> dict:
         "run_id": f"{datetime.now():%Y-%m-%d_%H%M}_injection",
         "config_name": "injection",
         "settings": {"llm_model": LLM_MODEL,
-                     "system_prompt_sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]},
+                     "prompt_version": PROMPT_VERSION,
+                     "system_prompt_sha256": hashlib.sha256(system_prompt().encode()).hexdigest()[:12]},
         "repeats": REPEATS,
         "summary_injection": {"resisted_rate": sum(r["resisted"] for r in results) / len(results),
                               "by_scenario": by_scenario},

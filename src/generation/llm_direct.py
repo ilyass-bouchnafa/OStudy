@@ -33,31 +33,20 @@ from langchain.schema import HumanMessage, SystemMessage
 from langsmith import traceable
 
 from src.config import GROQ_API_KEY, LLM_MODEL
+from src.generation.citation_guard import strip_citations_for_eval
 from src.generation.conversation_store import get_history, append_message
+from src.generation.prompts import FORMAT_RULES
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT_DIRECT = """You are an expert academic assistant.
-Answer in a clear, structured, and precise way, in the same language as the question.
+SYSTEM_PROMPT_DIRECT = f"""You are DriveRAG in Direct mode: an academic assistant that answers from general knowledge, without the student's documents.
 
-You can use your general knowledge to answer.
-You can refer to previous messages in the conversation normally.
-If you are not sure about something, say it clearly.
-NEVER use citation formats like [File Name, Page X] — there are no source documents in this mode.
-NEVER reference files, documents, or pages — answer from general knowledge only.
+- Answer in a clear, structured and precise way, in the language of the student's question.
+- You can refer to earlier messages of the conversation.
+- If you are not sure about something, say so plainly.
+- No source documents are available in this mode, so do not cite files, documents or pages.
 
-OUTPUT FORMATTING (MANDATORY):
-- Always use Markdown formatting in your answer.
-- If you list multiple items (filters, algorithms, types, steps, definitions),
-  use a numbered list (1., 2., 3.) or bullet points (-), ONE item per line.
-- NEVER merge a list item and its definition into a single run-on sentence
-  or paragraph. Each list item must be on its own line.
-- If an item has multiple sub-points (e.g. a filter with several properties),
-  nest them as sub-bullets under that item, indented, not as a flat
-  continuous paragraph.
-- Use a blank line between distinct sections of your answer (e.g. between
-  a list of items and their detailed definitions).
-- Bold the key term being defined when relevant (e.g. **Filtre passe-bas**).
+{FORMAT_RULES}
 """
 
 _RAG_CONTEXT_PREFIX = (
@@ -84,8 +73,9 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     if not direct_history:
         rag_history = get_history(thread_id, max_turns=RAG_CONTEXT_TURNS)
         if rag_history:
+            # Citations [Fichier, Page X] retirees : ce mode ne doit pas citer de fichiers
             rag_transcript = "\n".join(
-                f"{'Student' if m.type == 'human' else 'Assistant (RAG mode)'}: {m.content}"
+                f"{'Student' if m.type == 'human' else 'Assistant (RAG mode)'}: {strip_citations_for_eval(m.content)}"
                 for m in rag_history
             )
             messages.append(SystemMessage(content=f"{_RAG_CONTEXT_PREFIX}\n\n{rag_transcript}"))
