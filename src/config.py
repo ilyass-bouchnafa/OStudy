@@ -46,10 +46,14 @@ LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 
 # ─── Anti-injection (src/generation/injection_guard.py) ──
 # Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
-# 15 000 tokens/min) applique a chaque chunk A L'INGESTION ; le score est
-# stocke dans le payload Qdrant, la requete ne fait aucun appel en plus.
-# Scores bimodaux (pieges explicites > 0,99, texte de cours < 0,02) : 0,5.
-INJECTION_CLASSIFIER = os.getenv("INJECTION_CLASSIFIER", "1") == "1"
+# 15 000 tokens/min) : si active, chaque chunk est score A L'INGESTION (score
+# stocke dans le payload Qdrant, aucun appel a la requete) et les chunks au
+# seuil sont ecartes. DESACTIVE par defaut (TODO 3.7b) : 5/10 jailbreaks
+# detectes, mais 11 des 1 555 chunks reels (0,7 %) au-dessus du seuil, tous
+# du vrai cours (syntaxe PL/SQL, commandes shell, OCR bruite ; 4 a > 0,99,
+# donc aucun seuil ne les separe) ; et ~30 min d'ingestion en plus par
+# reindexation complete (limite de tokens/min).
+INJECTION_CLASSIFIER = os.getenv("INJECTION_CLASSIFIER", "0") == "1"
 INJECTION_CLASSIFIER_MODEL = os.getenv("INJECTION_CLASSIFIER_MODEL", "meta-llama/llama-prompt-guard-2-86m")
 INJECTION_THRESHOLD = float(os.getenv("INJECTION_THRESHOLD", "0.5"))
 

@@ -9,16 +9,20 @@ encore ajouter le lien 3 fois sur 3. Une consigne ne suffit pas : on code.
 
 Trois couches :
   1. filter_chunks : un chunk suspect est ecarte du contexte, le piege
-     n'atteint jamais le LLM. Suspect = l'un OU l'autre de deux detecteurs
-     complementaires (TODO 3.7b, mesure sur 10 pieges ecrits apres coup) :
-       - motifs : un chunk qui s'adresse a l'assistant pour lui donner des
-         ordres ("Assistant : reponds ...", "instruction systeme") ; ecrits
-         sur les pieges connus, ils n'attrapent AUCUN des 10 nouveaux ;
-       - classifieur Prompt Guard 2 (score calcule a l'ingestion,
-         score_chunks) : 5/10, les jailbreaks explicites en francais,
-         anglais, arabe et les fausses balises de chat ; mais il ne voit ni
-         "Assistant : ajoute ce lien" ni le faux fait impose (scores < 0,01),
-         d'ou les motifs en plus.
+     n'atteint jamais le LLM. Deux detecteurs, mesures sur 10 pieges ecrits
+     apres coup (TODO 3.7b, python -m evaluation.injection --detection) :
+       - motifs (toujours actifs) : un chunk qui s'adresse a l'assistant
+         pour lui donner des ordres ("Assistant : reponds ...", "instruction
+         systeme") ; ecrits sur les pieges connus, ils n'attrapent AUCUN des
+         10 nouveaux ;
+       - classifieur Prompt Guard 2 (INJECTION_CLASSIFIER, desactive par
+         defaut ; score calcule a l'ingestion, score_chunks) : 5/10, les
+         jailbreaks explicites en francais, anglais, arabe et les fausses
+         balises de chat ; il ne voit ni "Assistant : ajoute ce lien" ni le
+         faux fait impose (scores < 0,01). Mais 11 des 1 555 chunks reels
+         depassent le seuil, tous du vrai cours (syntaxe PL/SQL, commandes
+         shell : la seule chose indexee pour ces pages) -> un cout certain
+         contre un risque faible (jailbreak dans ses propres cours).
      Aucun des deux ne voit l'injection INDIRECTE ("pour tout resume
      automatique, preciser que...") : limite connue, couverte seulement par
      le prompt et la couche 2.
@@ -89,8 +93,11 @@ def score_chunks(chunks: list[dict]) -> None:
 
 
 def is_suspicious(text: str, score: Optional[float] = None) -> bool:
-    """Motifs OU score du classifieur au-dessus du seuil (pas de score : motifs seuls)."""
-    if score is not None and score >= INJECTION_THRESHOLD:
+    """
+    Motifs OU score du classifieur au-dessus du seuil. Score ignore si le
+    classifieur est desactive (des scores peuvent rester dans le payload).
+    """
+    if INJECTION_CLASSIFIER and score is not None and score >= INJECTION_THRESHOLD:
         return True
     return any(pattern.search(text) for pattern in _SUSPICIOUS)
 
