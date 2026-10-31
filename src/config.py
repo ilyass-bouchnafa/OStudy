@@ -61,7 +61,17 @@ TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "30"))
 # Chunks gardes apres rerank (contexte du LLM)
 TOP_K_RERANKED = int(os.getenv("TOP_K_RERANKED", "10"))
 
-# ─── Multi-query ─────────────────────────────────────────
+# ─── Expansion de requete (TODO 3.4) ─────────────────────
+# Desactivee par defaut. Ablation sur 82 items (31/10/2026) : apres rerank,
+# MRR 0,906 (reecriture seule) / 0,918 (+ multi-query + HyDE) / 0,911 (sans
+# HyDE) / 0,901 (sans multi-query), Recall@10 0,912 / 0,896 / 0,891 / 0,890 :
+# ecarts de 1 a 2 questions, le reranker absorbe le gain. Le multi-query seul
+# DEGRADE les candidats (MRR 0,798 -> 0,723). L'expansion coute un appel LLM
+# par question (100 % contre 11 % : seules les questions avec historique
+# appellent le planificateur) et ~0,5-0,8 s de recherche. La reecriture des
+# questions de suivi reste active.
+USE_MULTI_QUERY = os.getenv("USE_MULTI_QUERY", "0") == "1"
+USE_HYDE = os.getenv("USE_HYDE", "0") == "1"
 MULTI_QUERY_COUNT = 3  # Number of query reformulations
 
 # ─── Refus decide par le code (TODO 3.6) ─────────────────

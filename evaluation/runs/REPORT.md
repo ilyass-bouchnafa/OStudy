@@ -19,6 +19,9 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-10-31_0222_baseline_judge` | 92a6146 | ecbc9c1cefa5 · 28/28 · 0 | 0.804 | 0.794 | 0.736 | 0.853 | 0.733 | 0.471 | 0.000 | 0.628 | — | 0.889 | 0.889 | 10647 / 31795 | 0 |
 | `2026-10-31_1601_baseline_judge` | 99d5e8a | ecbc9c1cefa5 · 28/28 · 0 | 0.804 | 0.755 | 0.720 | 0.853 | 0.815 | 0.294 | 0.000 | 0.617 | — | 0.872 | 0.875 | 7814 / 26552 | 0 |
 | `2026-10-31_1636_baseline_judge` | 2a3d952 | ecbc9c1cefa5 · 28/28 · 0 | 0.843 | 0.770 | 0.742 | 0.912 | 0.952 | 0.000 | 0.000 | 0.307 | 0.000 | 0.927 | 0.706 | 11206 / 14535 | 0 |
+| `2026-10-31_1801_retrieval_full` | bb44d68 | ecbc9c1cefa5 · 82/82 · 0 | 0.948 | 0.815 | 0.833 | 0.918 | — | — | — | — | — | — | — | 4832 / 9276 | 0 |
+| `2026-10-31_1827_retrieval_no_hyde` | bb44d68 | ecbc9c1cefa5 · 82/82 · 0 | 0.880 | 0.723 | 0.738 | 0.911 | — | — | — | — | — | — | — | 4523 / 8856 | 0 |
+| `2026-10-31_1848_retrieval_no_multi_query` | bb44d68 | ecbc9c1cefa5 · 80/82 ⏸ partiel · 0 | 0.932 | 0.840 | 0.830 | 0.901 | — | — | — | — | — | — | — | 4298 / 6358 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -50,6 +53,39 @@ Latence par étape (ms, p50 / p95) : generation 3060 / 3833 · rerank 6740 / 110
 | unanswerable | 11 | — | — | — | — | -4.67 |
 
 Latence par étape (ms, p50 / p95) : rerank 6215 / 8577 · retrieval 124 / 648 · total 6370 / 9748
+
+## Détail par type — `retrieval_full` (dernière exécution : `2026-10-31_1801_retrieval_full`)
+
+| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
+|---|---|---|---|---|---|---|
+| followup | 9 | 0.852 | 0.800 | 0.833 | — | 2.83 |
+| multipart | 8 | 0.833 | 0.729 | 1.000 | — | 0.22 |
+| single | 54 | 0.981 | 0.831 | 0.920 | — | 3.75 |
+| unanswerable | 11 | — | — | — | — | -4.07 |
+
+Latence par étape (ms, p50 / p95) : rerank 3894 / 8055 · retrieval 908 / 1469 · total 4832 / 9276
+
+## Détail par type — `retrieval_no_hyde` (dernière exécution : `2026-10-31_1827_retrieval_no_hyde`)
+
+| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
+|---|---|---|---|---|---|---|
+| followup | 9 | 0.815 | 0.626 | 0.889 | — | 2.83 |
+| multipart | 8 | 0.583 | 0.713 | 1.000 | — | 0.22 |
+| single | 54 | 0.935 | 0.741 | 0.901 | — | 3.75 |
+| unanswerable | 11 | — | — | — | — | -4.07 |
+
+Latence par étape (ms, p50 / p95) : rerank 3945 / 8274 · retrieval 572 / 792 · total 4523 / 8856
+
+## Détail par type — `retrieval_no_multi_query` (dernière exécution : `2026-10-31_1848_retrieval_no_multi_query`)
+
+| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
+|---|---|---|---|---|---|---|
+| followup | 9 | 0.889 | 0.889 | 0.833 | — | 2.83 |
+| multipart | 8 | 0.740 | 0.844 | 0.875 | — | 0.22 |
+| single | 52 | 0.970 | 0.831 | 0.917 | — | 3.42 |
+| unanswerable | 11 | — | — | — | — | -4.07 |
+
+Latence par étape (ms, p50 / p95) : rerank 3608 / 5522 · retrieval 660 / 980 · total 4298 / 6358
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 

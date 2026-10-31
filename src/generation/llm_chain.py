@@ -23,7 +23,8 @@ from typing import Optional
 from langchain_groq import ChatGroq
 from langsmith import traceable
 
-from src.config import GROQ_API_KEY, LLM_MODEL, REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL
+from src.config import (GROQ_API_KEY, LLM_MODEL, REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL,
+                        USE_HYDE, USE_MULTI_QUERY)
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
@@ -133,8 +134,8 @@ async def ask_async(
     question: str,
     thread_id: str,
     *,
-    use_multi_query: bool = True,
-    use_hyde: bool = True,
+    use_multi_query: bool = USE_MULTI_QUERY,
+    use_hyde: bool = USE_HYDE,
     use_rewrite: bool = True,
     with_trace: bool = False,
 ) -> dict:
@@ -146,7 +147,8 @@ async def ask_async(
     ----------
     thread_id : identifiant de conversation, utilise pour scoper
         l'historique dans SQLite (corrige la fuite entre sessions).
-    use_multi_query, use_hyde : etapes d'expansion de requete (ablations).
+    use_multi_query, use_hyde : etapes d'expansion de requete, desactivees
+        par defaut (src/config.py : gain absorbe par le reranker, mesure 3.4).
     use_rewrite : reecriture de la question avec l'historique avant la
         recherche (questions de suivi) ; desactivable pour les ablations.
     with_trace : ajoute une cle "trace" pour l'evaluation : plan de requete,

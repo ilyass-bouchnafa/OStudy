@@ -14,11 +14,14 @@ Configurations (--config) :
                        generation : deterministe et gratuit -> signal principal, gate de CI
     retrieval_rewrite  + reecriture des questions de suivi avec l'historique (1 appel LLM
                        pour les seules questions avec historique)
-    retrieval_full     retrieval de production (reecriture + multi-query + HyDE), sans generation
+                       = retrieval de PRODUCTION depuis la 3.4 (expansion desactivee)
+    retrieval_full     reecriture + multi-query + HyDE, sans generation
     retrieval_no_hyde, retrieval_no_multi_query
-                       ablations du retrieval de production
-    baseline           pipeline de production complet (planification + rerank + LLM)
-    no_hyde, no_multi_query, no_expansion, no_rewrite
+                       ablations de l'expansion
+    baseline           pipeline complet avec expansion (reference historique des
+                       evaluations de prompt, TODO 3.7 / 3.8)
+    no_expansion       pipeline complet de PRODUCTION (reecriture, sans multi-query ni HyDE)
+    no_hyde, no_multi_query, no_rewrite
                        pipeline complet avec une etape desactivee (ablations)
 
 Ce que mesure chaque item (voir evaluation/metrics.py) :
