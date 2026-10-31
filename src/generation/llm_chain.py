@@ -17,6 +17,8 @@ Assemble toutes les corrections :
 import asyncio
 import logging
 import time
+from dataclasses import dataclass
+from typing import Optional
 
 from langchain_groq import ChatGroq
 from langsmith import traceable
@@ -24,8 +26,9 @@ from langsmith import traceable
 from src.config import GROQ_API_KEY, LLM_MODEL, REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
-from src.generation.citation_guard import resolve_citations, detect_dominant_language
+from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
 from src.generation.conversation_store import get_history, append_message, init_db
+from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import build_messages, is_no_answer
 
 logger = logging.getLogger(__name__)
@@ -44,7 +47,53 @@ def refusal_message(language: str | None) -> str:
     return REFUSAL_MESSAGES.get((language or "fr")[:2].lower(), REFUSAL_MESSAGES["fr"])
 
 
-@traceable(run_type="chain", name="RAG Query")
+@dataclass
+class Generation:
+    answer: str                    # reponse finale, citations resolues
+    answer_for_eval: str           # sans citations (juge)
+    sources: list
+    raw_answer: Optional[str]      # sortie brute du LLM (None : pas d'appel)
+    context_ids: list
+    kept_chunks: list              # extraits effectivement envoyes au LLM
+    dropped_chunks: list           # ecartes comme tentatives d'injection
+    usage: Optional[dict]
+
+
+async def generate_answer(question: str, chunks: list[dict], history: list,
+                          language: Optional[str]) -> Generation:
+    """
+    Etape de generation, partagee par ask_async et par la suite d'injection
+    (evaluation/injection.py) : celle-ci teste donc exactement le chemin de
+    production.
+      1. chunks qui donnent des ordres a l'assistant ecartes (injection_guard) ;
+      2. prompt + contexte etiquete C1, C2... + historique + langue imposee ;
+      3. "NO_ANSWER" -> refus localise ; sinon citations [Cx] resolues ;
+      4. URL absentes des extraits conserves retirees (filet de securite).
+    """
+    kept, dropped = filter_chunks(chunks)
+    if not kept:
+        message = refusal_message(language)
+        return Generation(message, message, [], None, [], [], dropped, None)
+
+    messages, id_to_chunk = build_messages(question, kept, history, language)
+    llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
+    response = await llm.ainvoke(messages)
+    usage = getattr(response, "usage_metadata", None)
+
+    if is_no_answer(response.content):
+        message = refusal_message(language)
+        return Generation(message, message, [], response.content, list(id_to_chunk), kept, dropped, usage)
+
+    trusted = [c["text"] for c in kept]
+    clean_answer, cited_sources = resolve_citations(response.content, id_to_chunk)
+    return Generation(
+        answer=strip_untrusted_urls(clean_answer, trusted),
+        answer_for_eval=strip_untrusted_urls(strip_cx_for_eval(response.content), trusted),
+        sources=cited_sources, raw_answer=response.content, context_ids=list(id_to_chunk),
+        kept_chunks=kept, dropped_chunks=dropped, usage=usage,
+    )
+
+
 def _chunk_ref(chunk: dict) -> dict:
     """Reference compacte d'un chunk pour la trace d'evaluation (sans le texte)."""
     meta = chunk["metadata"]
@@ -57,6 +106,7 @@ def _chunk_ref(chunk: dict) -> dict:
     }
 
 
+@traceable(run_type="chain", name="RAG Query")
 async def ask_async(
     question: str,
     thread_id: str,
@@ -153,37 +203,22 @@ async def ask_async(
                                "context_ids": [], "timings_ms": timings, "usage": None}
         return result
 
-    # ETAPE 3 : messages (prompt, contexte etiquete C1, C2..., historique,
-    # langue de reponse imposee) -- voir src/generation/prompts.py
-    messages, id_to_chunk = build_messages(question, final_chunks, history, plan.language)
-
-    # ETAPE 4 : appel LLM (question d'origine + historique : le LLM voit la
-    # conversation telle qu'elle a eu lieu)
-    llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
+    # ETAPES 3 a 5 : generation (filtre anti-injection, prompt, appel LLM,
+    # NO_ANSWER, citations, URL) -- voir generate_answer. Question d'origine
+    # + historique : le LLM voit la conversation telle qu'elle a eu lieu.
     step = time.perf_counter()
-    response = await llm.ainvoke(messages)
+    generation = await generate_answer(question, final_chunks, history, plan.language)
     timings["generation_ms"] = _elapsed_ms(step)
-
-    # ETAPE 5 : "NO_ANSWER" (rien dans les extraits) -> refus localise par le
-    # code ; sinon resolution des citations [Cx] -> [Fichier, Page] reels,
-    # avec rejet silencieux des IDs hallucines (filet de securite)
-    if is_no_answer(response.content):
-        clean_answer, cited_sources = refusal_message(plan.language), []
-        answer_for_eval = clean_answer
-    else:
-        clean_answer, cited_sources = resolve_citations(response.content, id_to_chunk)
-        from src.generation.citation_guard import strip_cx_for_eval
-        answer_for_eval = strip_cx_for_eval(response.content)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
     append_message(thread_id, "human", question)
-    append_message(thread_id, "ai", clean_answer)
+    append_message(thread_id, "ai", generation.answer)
 
     result = {
-        "answer": clean_answer,
-        "answer_for_eval": answer_for_eval,
-        "sources": cited_sources,
-        "raw_contexts": [c["text"] for c in final_chunks],
+        "answer": generation.answer,
+        "answer_for_eval": generation.answer_for_eval,
+        "sources": generation.sources,
+        "raw_contexts": [c["text"] for c in generation.kept_chunks],
         "dominant_doc_language": detect_dominant_language(final_chunks),
         "refused_by_gate": False,
     }
@@ -192,12 +227,14 @@ async def ask_async(
         result["trace"] = {
             "plan": plan.to_dict(),
             "candidates": [_chunk_ref(c) for c in candidates],
-            "final_chunks": [_chunk_ref(c) for c in final_chunks],
-            "raw_answer": response.content,
-            "context_ids": list(id_to_chunk),
+            # Ordre = celui des ids C1, C2... (chunks ecartes par le filtre exclus)
+            "final_chunks": [_chunk_ref(c) for c in generation.kept_chunks],
+            "dropped_chunks": [_chunk_ref(c) for c in generation.dropped_chunks],
+            "raw_answer": generation.raw_answer,
+            "context_ids": generation.context_ids,
             "timings_ms": timings,
-            # Tokens de l'appel de generation (multi-query / HyDE non comptes)
-            "usage": getattr(response, "usage_metadata", None),
+            # Tokens de l'appel de generation (planification non comptee)
+            "usage": generation.usage,
         }
     return result
 
