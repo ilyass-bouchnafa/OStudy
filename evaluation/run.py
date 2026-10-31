@@ -10,12 +10,16 @@ reproductible dans evaluation/runs/ (TODO 2.2 a 2.6).
     python -m evaluation.run --config baseline --resume evaluation/runs/<fichier>.json
 
 Configurations (--config) :
-    retrieval          recherche hybride + rerank, SANS expansion ni generation :
-                       deterministe et gratuit -> signal principal, gate de CI
-    retrieval_full     retrieval de production (multi-query + HyDE), sans generation
-    baseline           pipeline de production complet (multi-query + HyDE + rerank + LLM)
-    no_hyde, no_multi_query, no_expansion
-                       pipeline complet avec une expansion desactivee (ablations)
+    retrieval          recherche hybride + rerank, SANS reecriture, expansion ni
+                       generation : deterministe et gratuit -> signal principal, gate de CI
+    retrieval_rewrite  + reecriture des questions de suivi avec l'historique (1 appel LLM
+                       pour les seules questions avec historique)
+    retrieval_full     retrieval de production (reecriture + multi-query + HyDE), sans generation
+    retrieval_no_hyde, retrieval_no_multi_query
+                       ablations du retrieval de production
+    baseline           pipeline de production complet (planification + rerank + LLM)
+    no_hyde, no_multi_query, no_expansion, no_rewrite
+                       pipeline complet avec une etape desactivee (ablations)
 
 Ce que mesure chaque item (voir evaluation/metrics.py) :
     retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
@@ -46,13 +50,18 @@ EVAL_DIR = Path(__file__).parent
 DATASET_PATH = EVAL_DIR / "dataset.jsonl"
 RUNS_DIR = EVAL_DIR / "runs"
 
+_ALL = {"use_multi_query": True, "use_hyde": True, "use_rewrite": True}
 CONFIGS = {
-    "retrieval": {"generate": False, "use_multi_query": False, "use_hyde": False},
-    "retrieval_full": {"generate": False, "use_multi_query": True, "use_hyde": True},
-    "baseline": {"generate": True, "use_multi_query": True, "use_hyde": True},
-    "no_hyde": {"generate": True, "use_multi_query": True, "use_hyde": False},
-    "no_multi_query": {"generate": True, "use_multi_query": False, "use_hyde": True},
-    "no_expansion": {"generate": True, "use_multi_query": False, "use_hyde": False},
+    "retrieval": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False},
+    "retrieval_rewrite": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True},
+    "retrieval_full": {"generate": False, **_ALL},
+    "retrieval_no_hyde": {"generate": False, **_ALL, "use_hyde": False},
+    "retrieval_no_multi_query": {"generate": False, **_ALL, "use_multi_query": False},
+    "baseline": {"generate": True, **_ALL},
+    "no_hyde": {"generate": True, **_ALL, "use_hyde": False},
+    "no_multi_query": {"generate": True, **_ALL, "use_multi_query": False},
+    "no_expansion": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False},
+    "no_rewrite": {"generate": True, **_ALL, "use_rewrite": False},
 }
 
 logger = logging.getLogger("evaluation")
@@ -137,21 +146,41 @@ async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
             await asyncio.sleep(wait_s)
 
 
+def _raise_if_rate_limited(plan) -> None:
+    """
+    Le planificateur se replie sur la question brute en cas d'erreur (bon
+    comportement en production). En evaluation, un repli du a la limite de
+    debit Groq mesurerait un pipeline degrade sans le dire : on remonte
+    l'erreur pour que _with_retry patiente et recommence l'item.
+    """
+    error = (plan.error if hasattr(plan, "error") else (plan or {}).get("error")) or ""
+    if _is_rate_limit(RuntimeError(error)):
+        raise RuntimeError(error)
+
+
 async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.config import TOP_K_RERANKED, TOP_K_RETRIEVAL
     from src.generation.llm_chain import _chunk_ref
     from src.retrieval.query_processor import advanced_retrieve_async
     from src.retrieval.reranker import rerank
 
+    async def retrieve():
+        retrieval = await advanced_retrieve_async(
+            item["question"], k=TOP_K_RETRIEVAL,
+            use_multi_query=config["use_multi_query"], use_hyde=config["use_hyde"],
+            history=item.get("history") if config["use_rewrite"] else None)
+        _raise_if_rate_limited(retrieval.plan)
+        return retrieval
+
     start = time.perf_counter()
-    candidates = await _with_retry(lambda: advanced_retrieve_async(
-        item["question"], k=TOP_K_RETRIEVAL,
-        use_multi_query=config["use_multi_query"], use_hyde=config["use_hyde"]))
+    retrieval = await _with_retry(retrieve)
+    candidates, plan = retrieval.chunks, retrieval.plan
     retrieval_ms = round((time.perf_counter() - start) * 1000)
     step = time.perf_counter()
-    final = await asyncio.to_thread(rerank, item["question"], candidates, TOP_K_RERANKED)
+    final = await asyncio.to_thread(rerank, plan.standalone_question, candidates, TOP_K_RERANKED)
     rerank_ms = round((time.perf_counter() - step) * 1000)
     return {
+        "plan": plan.to_dict(),
         "candidates": [_chunk_ref(c) for c in candidates],
         "final_chunks": [_chunk_ref(c) for c in final],
         "raw_answer": None,
@@ -170,15 +199,20 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         thread_id = f"{run_id}:{item['id']}"
         for turn in item.get("history", []):
             conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"])
-        out = await _with_retry(lambda: ask_async(
-            item["question"], thread_id, use_multi_query=config["use_multi_query"],
-            use_hyde=config["use_hyde"], with_trace=True))
+        async def ask():
+            out = await ask_async(item["question"], thread_id, use_multi_query=config["use_multi_query"],
+                                  use_hyde=config["use_hyde"], use_rewrite=config["use_rewrite"], with_trace=True)
+            _raise_if_rate_limited(out["trace"].get("plan"))
+            return out
+
+        out = await _with_retry(ask)
         trace, answer, contexts = out["trace"], out["answer"], out["raw_contexts"]
         result["answer"] = answer
         result["raw_answer"] = trace["raw_answer"]
     else:
         trace = await _retrieval_only(item, config)
 
+    result["plan"] = trace.get("plan")
     result["timings_ms"] = trace["timings_ms"]
     result["usage"] = trace.get("usage")
     final = trace["final_chunks"]
@@ -226,6 +260,13 @@ def summarize(results: list[dict]) -> dict:
     summary["latency_ms"] = {s: {"p50": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 50),
                                  "p95": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 95)}
                              for s in stages}
+    plans = [r["plan"] for r in ok if r.get("plan")]
+    if plans:
+        summary["planner"] = {
+            "llm_call_rate": m.mean(float(p["llm_called"]) for p in plans),
+            "rewritten_rate": m.mean(float(p["rewritten"]) for p in plans),
+            "errors": sum(1 for p in plans if p.get("error")),
+        }
     tokens = [r["usage"] for r in ok if r.get("usage")]
     if tokens:
         summary["generation_tokens_mean"] = {k: m.mean(t.get(k) for t in tokens)

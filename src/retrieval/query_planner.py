@@ -1,0 +1,157 @@
+"""
+src/retrieval/query_planner.py
+
+Prepare la recherche en UN appel LLM (TODO 3.3 et 3.4, audit §2.6 et §6.4).
+
+Probleme mesure (baseline du 27/10/2026) : les questions de suivi ("Et ses
+inconvenients ?") obtenaient un Recall@10 de 0,556, contre 0,918 pour les
+questions autonomes. La recherche recevait la question brute, sans
+l'historique : rien a chercher dans "Et ses inconvenients ?". Le reranker,
+lui aussi, jugeait la pertinence par rapport a cette question vide.
+
+Un seul appel structure (sortie JSON) remplace les deux appels separes
+d'avant (reformulations multi-query + passage HyDE) et ajoute la
+condensation de l'historique :
+  - standalone_question : la question rendue autonome (references resolues
+    avec l'historique) ; c'est elle qui est cherchee ET donnee au reranker ;
+  - language : langue de la question (servira a imposer la langue de reponse
+    par le code, TODO 3.7) ;
+  - queries : reformulations courtes pour la recherche (si multi-query) ;
+  - hypothetical_passage : passage "de cours" qui repondrait a la question
+    (si HyDE) -- utilise en recherche DENSE uniquement : 100 mots inventes
+    n'ont rien a faire dans un index lexical BM25.
+
+Aucun appel quand il n'y a ni historique ni expansion demandee. En cas
+d'echec (reseau, JSON invalide), repli sur la question telle quelle : la
+recherche fonctionne toujours, en mode degrade ; l'erreur est conservee
+dans le plan (visible dans la trace d'evaluation).
+"""
+
+import json
+import logging
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Optional
+
+from groq import AsyncGroq
+
+from src.config import GROQ_API_KEY, LLM_MODEL, MULTI_QUERY_COUNT
+
+logger = logging.getLogger(__name__)
+
+HISTORY_TURNS = 3
+HISTORY_ANSWER_CHARS = 400
+
+_client: Optional[AsyncGroq] = None
+
+
+@dataclass
+class QueryPlan:
+    standalone_question: str
+    language: Optional[str] = None
+    queries: list[str] = field(default_factory=list)
+    hypothetical_passage: Optional[str] = None
+    rewritten: bool = False          # la question a ete reecrite grace a l'historique
+    llm_called: bool = False
+    error: Optional[str] = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _get_client() -> AsyncGroq:
+    global _client
+    if _client is None:
+        _client = AsyncGroq(api_key=GROQ_API_KEY, max_retries=2)
+    return _client
+
+
+def render_history(history) -> str:
+    """
+    Derniers tours de l'historique, en texte. Accepte des messages langchain
+    (attribut type : human / ai) ou des dicts {"role": user|assistant}.
+    Les reponses sont tronquees : seul le sujet compte pour resoudre une
+    reference, pas la reponse complete.
+    """
+    lines = []
+    for message in list(history)[-2 * HISTORY_TURNS:]:
+        role = getattr(message, "type", None) or message.get("role")
+        content = getattr(message, "content", None) or message.get("content", "")
+        if role in ("human", "user"):
+            lines.append(f"Etudiant : {content}")
+        else:
+            content = " ".join(content.split())
+            lines.append(f"Assistant : {content[:HISTORY_ANSWER_CHARS]}"
+                         f"{'...' if len(content) > HISTORY_ANSWER_CHARS else ''}")
+    return "\n".join(lines)
+
+
+_SYSTEM = (
+    "Tu prepares la recherche documentaire d'un assistant qui repond aux questions d'un etudiant "
+    "a partir de ses propres cours. Tu reponds uniquement en JSON."
+)
+
+
+def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_hyde: bool) -> str:
+    fields = [
+        '"standalone_question": la question reecrite pour etre comprehensible SANS l\'historique '
+        "(remplace les pronoms et ellipses par ce qu'ils designent) ; recopie-la telle quelle si elle "
+        "est deja autonome ; garde sa langue et son sens, n'ajoute aucune information",
+        '"language": code ISO 639-1 de la langue de la question (fr, en, ar...)',
+    ]
+    if use_multi_query:
+        fields.append(f'"queries": {MULTI_QUERY_COUNT} formulations courtes et differentes pour un moteur de '
+                      "recherche (mots-cles, synonymes techniques, terme anglais si courant), sans numerotation")
+    if use_hyde:
+        fields.append('"hypothetical_passage": un passage de 80 a 120 mots, style support de cours, qui '
+                      "repondrait a la question autonome")
+    history_block = f"HISTORIQUE (du plus ancien au plus recent) :\n{history_text}\n\n" if history_text else ""
+    return (f"{history_block}QUESTION : {question}\n\n"
+            "Produis un objet JSON avec les cles suivantes :\n- " + "\n- ".join(fields))
+
+
+def _clean_queries(raw, standalone: str) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    seen, queries = {standalone.strip().lower()}, []
+    for query in raw:
+        if not isinstance(query, str):
+            continue
+        query = re.sub(r"^\s*(?:\d+[.)]|[-*•])\s*", "", query).strip()
+        if query and query.lower() not in seen:
+            seen.add(query.lower())
+            queries.append(query)
+    return queries[:MULTI_QUERY_COUNT]
+
+
+async def plan_query(question: str, history=None, use_multi_query: bool = True,
+                     use_hyde: bool = True) -> QueryPlan:
+    history_text = render_history(history) if history else ""
+    if not history_text and not use_multi_query and not use_hyde:
+        return QueryPlan(standalone_question=question)
+
+    try:
+        response = await _get_client().chat.completions.create(
+            model=LLM_MODEL,
+            messages=[{"role": "system", "content": _SYSTEM},
+                      {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde)}],
+            response_format={"type": "json_object"},
+            reasoning_effort="low",
+            temperature=0,   # reecriture stable d'une execution a l'autre
+        )
+        data = json.loads(response.choices[0].message.content)
+    except Exception as e:  # repli : la recherche doit fonctionner meme sans LLM
+        logger.warning(f"planification de requete en echec, question brute utilisee : {e}")
+        return QueryPlan(standalone_question=question, llm_called=True, error=f"{type(e).__name__}: {e}")
+
+    standalone = data.get("standalone_question")
+    standalone = standalone.strip() if isinstance(standalone, str) and standalone.strip() else question
+    passage = data.get("hypothetical_passage") if use_hyde else None
+    return QueryPlan(
+        standalone_question=standalone,
+        language=data.get("language") if isinstance(data.get("language"), str) else None,
+        queries=_clean_queries(data.get("queries"), standalone) if use_multi_query else [],
+        hypothetical_passage=passage.strip() if isinstance(passage, str) and passage.strip() else None,
+        rewritten=bool(history_text) and standalone != question,
+        llm_called=True,
+    )

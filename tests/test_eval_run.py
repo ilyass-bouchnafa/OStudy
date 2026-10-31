@@ -19,7 +19,7 @@ def fake_pipeline(tmp_path, monkeypatch):
     conversation_store.init_db()
     seen = {}
 
-    async def fake_ask(question, thread_id, *, use_multi_query, use_hyde, with_trace):
+    async def fake_ask(question, thread_id, *, use_multi_query, use_hyde, use_rewrite, with_trace):
         seen["history"] = [m.content for m in conversation_store.get_history(thread_id)]
         refuse = "Dijkstra" in question
         raw = "I cannot find this information in the provided documents." if refuse else \

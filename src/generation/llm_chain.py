@@ -122,6 +122,7 @@ async def ask_async(
     *,
     use_multi_query: bool = True,
     use_hyde: bool = True,
+    use_rewrite: bool = True,
     with_trace: bool = False,
 ) -> dict:
     """
@@ -133,9 +134,11 @@ async def ask_async(
     thread_id : identifiant de conversation, utilise pour scoper
         l'historique dans SQLite (corrige la fuite entre sessions).
     use_multi_query, use_hyde : etapes d'expansion de requete (ablations).
-    with_trace : ajoute une cle "trace" pour l'evaluation : candidats
-        classes, chunks retenus, reponse brute du LLM, duree de chaque
-        etape (ms) et tokens de l'appel de generation.
+    use_rewrite : reecriture de la question avec l'historique avant la
+        recherche (questions de suivi) ; desactivable pour les ablations.
+    with_trace : ajoute une cle "trace" pour l'evaluation : plan de requete,
+        candidats classes, chunks retenus, reponse brute du LLM, duree de
+        chaque etape (ms) et tokens de l'appel de generation.
 
     Returns
     -------
@@ -146,10 +149,17 @@ async def ask_async(
     timings = {}
     start = time.perf_counter()
 
-    # ETAPE 1 : retrieval avance, parallele (multi-query + HyDE + hybrid search)
-    candidates = await advanced_retrieve_async(
-        question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde
+    # Historique lu AVANT la recherche : il sert a rendre la question
+    # autonome ("Et ses inconvenients ?") avant de chercher, pas seulement a
+    # la generation.
+    history = get_history(thread_id)
+
+    # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
+    retrieval = await advanced_retrieve_async(
+        question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde,
+        history=history if use_rewrite else None,
     )
+    candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
 
     if not candidates:
@@ -164,38 +174,37 @@ async def ask_async(
             "dominant_doc_language": "unknown",
         }
         if with_trace:
-            result["trace"] = {"candidates": [], "final_chunks": [], "raw_answer": None,
+            result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
                                "timings_ms": timings, "usage": None}
         return result
 
-    # ETAPE 2 : reranking a seuil relatif. Cross-encoder sur CPU (~0,5-3 s) :
-    # dans un thread, sinon il gele la boucle d'evenements (toutes les
-    # autres requetes du serveur attendent).
+    # ETAPE 2 : reranking a seuil relatif, par rapport a la question AUTONOME
+    # (le cross-encoder ne peut pas juger un passage contre "Et ses
+    # inconvenients ?"). Cross-encoder sur CPU : dans un thread, sinon il
+    # gele la boucle d'evenements (toutes les autres requetes attendent).
     step = time.perf_counter()
-    final_chunks = await asyncio.to_thread(rerank, question, candidates, TOP_K_RERANKED)
+    final_chunks = await asyncio.to_thread(rerank, plan.standalone_question, candidates, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
 
     # ETAPE 3 : construction du contexte avec IDs forces [C1], [C2], ...
     context_with_ids, id_to_chunk = build_context_with_ids(final_chunks)
 
-    # ETAPE 4 : historique scope par thread_id (SQLite, plus de fuite)
-    history = get_history(thread_id)
-
-    # ETAPE 5 : appel LLM
+    # ETAPE 4 : appel LLM (question d'origine + historique : le LLM voit la
+    # conversation telle qu'elle a eu lieu)
     llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
     messages = _build_messages(question, context_with_ids, history)
     step = time.perf_counter()
     response = await llm.ainvoke(messages)
     timings["generation_ms"] = _elapsed_ms(step)
 
-    # ETAPE 6 : resolution des citations [Cx] -> [Fichier, Page] reels,
+    # ETAPE 5 : resolution des citations [Cx] -> [Fichier, Page] reels,
     # avec rejet silencieux des IDs hallucines (filet de securite)
     clean_answer, cited_sources = resolve_citations(response.content, id_to_chunk)
 
     from src.generation.citation_guard import strip_cx_for_eval
     answer_for_eval = strip_cx_for_eval(response.content)
 
-    # ETAPE 7 : persistance de l'historique (scope par thread_id)
+    # ETAPE 6 : persistance de l'historique (scope par thread_id)
     append_message(thread_id, "human", question)
     append_message(thread_id, "ai", clean_answer)
 
@@ -209,6 +218,7 @@ async def ask_async(
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)
         result["trace"] = {
+            "plan": plan.to_dict(),
             "candidates": [_chunk_ref(c) for c in candidates],
             "final_chunks": [_chunk_ref(c) for c in final_chunks],
             "raw_answer": response.content,

@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 
 import backend.main as main
 from src.generation import llm_chain, llm_direct
+from src.retrieval.query_planner import QueryPlan
+from src.retrieval.query_processor import RetrievalResult
 from src.ingestion import sync_manager
 from tests.conftest import make_chunk
 
@@ -37,7 +39,7 @@ def fake_rag(monkeypatch):
     calls = {"rerank_thread": None}
 
     async def fake_retrieve(question, k, **options):
-        return [make_chunk("u1", "Le filtre median...", source="TI.pdf", page=12)]
+        return RetrievalResult([make_chunk("u1", "Le filtre median...", source="TI.pdf", page=12)], QueryPlan(question))
 
     def slow_rerank(question, chunks, top_k):
         calls["rerank_thread"] = threading.get_ident()
@@ -82,7 +84,7 @@ def test_rerank_runs_outside_the_event_loop_thread(fake_rag):
 
 def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag, monkeypatch):
     async def no_candidates(question, k, **options):
-        return []
+        return RetrievalResult([], QueryPlan(question))
 
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", no_candidates)
     monkeypatch.setattr(llm_chain, "ChatGroq", None)  # tout appel au LLM leverait TypeError
@@ -147,11 +149,14 @@ def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch):
     from src.retrieval import query_processor
 
     searched = []
-    monkeypatch.setattr(query_processor, "ChatGroq", None)  # tout appel LLM leverait TypeError
-    monkeypatch.setattr(query_processor, "hybrid_search",
-                        lambda query, k: searched.append(query) or [make_chunk("u1")])
+    from src.retrieval import query_planner
 
-    fused = asyncio.run(query_processor.advanced_retrieve_async("q", k=5, use_multi_query=False, use_hyde=False))
+    monkeypatch.setattr(query_planner, "_get_client", None)  # tout appel LLM leverait TypeError
+    monkeypatch.setattr(query_processor, "hybrid_search",
+                        lambda query, k, use_sparse=True: searched.append(query) or [make_chunk("u1")])
+
+    result = asyncio.run(query_processor.advanced_retrieve_async("q", k=5, use_multi_query=False, use_hyde=False))
 
     assert searched == ["q"]
-    assert [c["metadata"]["chunk_uid"] for c in fused] == ["u1"]
+    assert [c["metadata"]["chunk_uid"] for c in result.chunks] == ["u1"]
+    assert result.plan.llm_called is False

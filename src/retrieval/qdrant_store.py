@@ -223,7 +223,7 @@ def index_chunks(chunks: List[dict]):
     logger.info(f"qdrant: {len(points)} chunks indexes")
 
 
-def hybrid_search(query: str, k: int = 30) -> List[dict]:
+def hybrid_search(query: str, k: int = 30, use_sparse: bool = True) -> List[dict]:
     """
     Recherche hybride : sparse (BM25) + dense, interrogees en un seul aller-
     retour Qdrant (query_batch_points), puis fusionnees par RRF.
@@ -246,7 +246,8 @@ def hybrid_search(query: str, k: int = 30) -> List[dict]:
     client = get_client()
 
     requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True)]
-    q_indices, q_values = encode_query_sparse(query)
+    # use_sparse=False : texte invente (passage HyDE), sans valeur lexicale
+    q_indices, q_values = encode_query_sparse(query) if use_sparse else ([], [])
     if q_indices:  # requete sans aucun mot (ponctuation seule) : dense uniquement
         requests.append(QueryRequest(
             query=SparseVector(indices=q_indices, values=q_values),

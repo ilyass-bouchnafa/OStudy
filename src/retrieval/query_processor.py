@@ -1,121 +1,40 @@
 """
 src/retrieval/query_processor.py
 
-Corrige deux problemes lies a la latence :
----------------------------------------------
-1. hybrid_search() etait appelee SEQUENTIELLEMENT pour chaque variante
-   (question originale + 3 reformulations + HyDE = 5 appels l'un apres
-   l'autre), et chacun recalculait BM25 depuis zero sur tout le corpus.
-   -> Fix : les variantes de requete sont generees, PUIS toutes les
-   recherches hybrides sont lancees EN PARALLELE (asyncio.gather), sans
-   aucune reconstruction BM25 a la requete (sparse indexe au sync).
+Retrieval avance : planification de la requete, recherches paralleles,
+fusion.
 
-2. La fusion des resultats entre variantes se faisait par un simple
-   tri sur un score deja fusionne alpha -- maintenant on utilise RRF a
-   deux niveaux :
-     Niveau 1 (DANS qdrant_store.hybrid_search) : sparse+dense fusionnes
-       nativement par Qdrant (RRF cote serveur).
-     Niveau 2 (ICI) : les listes resultats de chaque VARIANTE de requete
-       (originale, reformulations, HyDE) sont a leur tour fusionnees par
-       RRF -- coherent avec le niveau 1, pas de score alpha residuel.
+  1. Planification (src/retrieval/query_planner.py, un appel LLM au plus) :
+     question rendue autonome grace a l'historique, reformulations
+     (multi-query), passage hypothetique (HyDE).
+  2. Recherches EN PARALLELE (asyncio.gather + to_thread : qdrant-client est
+     synchrone) :
+       - question autonome et reformulations : hybride (dense + BM25) ;
+       - passage HyDE : DENSE seulement (texte invente, inutile en lexical).
+  3. Fusion RRF (niveau 2) des listes de chaque variante. Le niveau 1
+     (dense + sparse d'une meme variante) est fait dans
+     qdrant_store.hybrid_search.
 
-Pourquoi generer multi-query ET HyDE en parallele aussi (pas seulement
-les recherches) ?
---------------------------------------------------------------------------
-Les deux sont des appels LLM independants (l'un ne depend pas de l'autre
-pour etre genere) : il n'y a aucune raison de les attendre l'un apres
-l'autre. On les lance avec asyncio.gather egalement.
+Le reranker doit recevoir plan.standalone_question, pas la question brute :
+"Et ses inconvenients ?" ne permet pas de juger un passage.
 """
 
-import logging
 import asyncio
-from typing import List
+import logging
+from dataclasses import dataclass
 
-from langchain_groq import ChatGroq
-from langchain.schema import HumanMessage
-
-from src.config import GROQ_API_KEY, LLM_MODEL, MULTI_QUERY_COUNT, TOP_K_RETRIEVAL
+from src.config import TOP_K_RETRIEVAL
 from src.retrieval.qdrant_store import hybrid_search
+from src.retrieval.query_planner import QueryPlan, plan_query
 from src.retrieval.rrf import reciprocal_rank_fusion
 
 logger = logging.getLogger(__name__)
 
 
-async def _generate_multi_queries_async(llm: ChatGroq, question: str) -> List[str]:
-    """Version async de la generation de reformulations (voir docstring
-    originale conservee ci-dessous pour le detail du prompt)."""
-    prompt = f"""You are an expert information retrieval assistant.
-
-Generate exactly {MULTI_QUERY_COUNT} reformulations of the following question.
-
-IMPORTANT:
-- Keep the SAME language as the original question
-- Do NOT translate unless necessary
-
-Rules:
-- Do NOT add numbering
-- Do NOT add explanations
-- Do NOT repeat the original question
-- Vary wording and phrasing
-
-Original question:
-{question}
-
-Reformulations:"""
-
-    try:
-        response = await llm.ainvoke([HumanMessage(content=prompt)])
-        reformulations = [
-            line.strip()
-            for line in response.content.strip().split("\n")
-            if line.strip() and len(line.strip()) > 10
-        ][:MULTI_QUERY_COUNT]
-        return [question] + reformulations
-    except Exception as e:
-        logger.warning(f"multi-query LLM failed: {e}")
-        return [question, question + " explanation", question + " definition"]
-
-
-async def _generate_hyde_async(llm: ChatGroq, question: str) -> str:
-    """Version async de la generation HyDE."""
-    prompt = f"""You are an expert academic writer.
-
-Write a detailed academic-style passage (150-200 words) that directly answers the following question.
-
-IMPORTANT:
-- Keep the SAME language as the original question
-- Do NOT translate unless necessary
-
-Requirements:
-- Use formal academic tone
-- Include precise technical vocabulary
-- Do NOT mention that this is hypothetical
-- Write as if this is a real document excerpt
-
-Question:
-{question}
-
-Document excerpt:"""
-
-    try:
-        response = await llm.ainvoke([HumanMessage(content=prompt)])
-        return response.content.strip()
-    except Exception as e:
-        logger.warning(f"HyDE LLM failed: {e}")
-        return question
-
-
-async def _hybrid_search_async(query: str, k: int) -> List[dict]:
-    """
-    Wrap synchrone -> async via un thread pool : qdrant-client est
-    synchrone, mais on veut lancer N recherches en parallele sans
-    bloquer la boucle asyncio sur des appels reseau I/O-bound.
-    """
-    return await asyncio.to_thread(hybrid_search, query, k)
-
-
-async def _constant(value):
-    return value
+@dataclass
+class RetrievalResult:
+    chunks: list[dict]
+    plan: QueryPlan
 
 
 async def advanced_retrieve_async(
@@ -123,40 +42,23 @@ async def advanced_retrieve_async(
     k: int = TOP_K_RETRIEVAL,
     use_multi_query: bool = True,
     use_hyde: bool = True,
-) -> List[dict]:
+    history=None,
+) -> RetrievalResult:
     """
-    Pipeline complet de retrieval avance, parallelise :
-
-      1. Generation EN PARALLELE de : reformulations multi-query + HyDE
-      2. Recherche hybride EN PARALLELE pour chaque variante de requete
-      3. Fusion RRF (niveau 2) de tous les resultats de toutes les
-         variantes en une seule liste classee
-
-    use_multi_query / use_hyde : desactivables pour les ablations de
-    l'evaluation (sans les deux : une seule recherche, aucun appel LLM).
+    history : derniers messages de la conversation (resolution des
+    references dans les questions de suivi) ; None = pas de reecriture.
+    use_multi_query / use_hyde : desactivables pour les ablations ; sans
+    historique ni expansion, aucun appel LLM et une seule recherche.
     """
-    multi_task = (
-        _generate_multi_queries_async(ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7), question)
-        if use_multi_query else _constant([question])
-    )
-    hyde_task = (
-        _generate_hyde_async(ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1), question)
-        if use_hyde else _constant(None)
-    )
+    plan = await plan_query(question, history, use_multi_query, use_hyde)
 
-    # ETAPE 1 : generation des variantes, en parallele
-    multi_queries, hyde_doc = await asyncio.gather(multi_task, hyde_task)
-    all_variants = multi_queries + ([hyde_doc] if hyde_doc else [])
+    searches = [asyncio.to_thread(hybrid_search, plan.standalone_question, k)]
+    searches += [asyncio.to_thread(hybrid_search, query, k) for query in plan.queries]
+    if plan.hypothetical_passage:
+        searches.append(asyncio.to_thread(hybrid_search, plan.hypothetical_passage, k, False))
+    results_per_variant = await asyncio.gather(*searches)
 
-    # ETAPE 2 : recherche hybride pour chaque variante, en parallele
-    search_tasks = [
-        _hybrid_search_async(variant, k)
-        for variant in all_variants
-    ]
-    results_per_variant = await asyncio.gather(*search_tasks)
-
-    # ETAPE 3 : fusion RRF niveau 2 (entre variantes)
     fused = reciprocal_rank_fusion(list(results_per_variant), top_n=k)
-
-    logger.info(f"advanced_retrieve: {len(all_variants)} variantes interrogees en parallele, {len(fused)} chunks fusionnes")
-    return fused
+    logger.info(f"advanced_retrieve: {len(searches)} recherches, {len(fused)} chunks fusionnes"
+                f"{' (question reecrite)' if plan.rewritten else ''}")
+    return RetrievalResult(chunks=fused, plan=plan)
