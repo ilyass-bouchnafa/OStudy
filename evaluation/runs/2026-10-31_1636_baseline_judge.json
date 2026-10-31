@@ -1,0 +1,2407 @@
+{
+ "run_id": "2026-10-31_1636_baseline_judge",
+ "config_name": "baseline",
+ "config": {
+  "generate": true,
+  "use_multi_query": true,
+  "use_hyde": true,
+  "use_rewrite": true
+ },
+ "judge": true,
+ "started_at": "2026-10-31T16:36:05",
+ "settings": {
+  "git_commit": "2a3d952",
+  "src_uncommitted_changes": false,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "openai/gpt-oss-20b",
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "9141588c3bd8"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset.jsonl",
+  "sha256": "ecbc9c1cefa5",
+  "n_items": 28,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "followup_01",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Le processus qui s'active à chaque **COMMIT** est le **LGWR** (Log Writer) . Il écrit les entrées de redo depuis le redo log buffer vers les redo log files. [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 12]",
+   "raw_answer": "Le processus qui s'active à chaque **COMMIT** est le **LGWR** (Log Writer) . Il écrit les entrées de redo depuis le redo log buffer vers les redo log files. [C1]",
+   "plan": {
+    "standalone_question": "Quel processus s'active à chaque COMMIT ?",
+    "language": "fr",
+    "queries": [
+     "processus activé à chaque commit",
+     "commit trigger process",
+     "process triggered on commit"
+    ],
+    "hypothetical_passage": "Dans Oracle, le processus qui s'active à chaque COMMIT est le processus de gestion des transactions, appelé *Transaction Manager*. Lorsqu'un COMMIT est exécuté, le Transaction Manager valide les modifications, écrit les blocs modifiés (dirty buffers) dans le Buffer Cache vers les Data Files via le processus DBWR, et libère les ressources associées. Il assure également la mise à jour des journaux de redo et la synchronisation des locks, garantissant ainsi la cohérence et la durabilité des données.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 9971,
+    "rerank_ms": 17571,
+    "generation_ms": 2604,
+    "total_ms": 30224
+   },
+   "usage": {
+    "input_tokens": 839,
+    "output_tokens": 120,
+    "total_tokens": 959
+   },
+   "best_rerank_score": 2.8309590816497803,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_03",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Si la parité de la permutation n’est pas identique à celle de la case vide, la configuration du taquin est **insoluble** : il n’existe aucun enchaînement d’échanges qui permette d’atteindre la configuration finale. [IA_Exploration_informée.pdf, Page 7]",
+   "raw_answer": "Si la parité de la permutation n’est pas identique à celle de la case vide, la configuration du taquin est **insoluble** : il n’existe aucun enchaînement d’échanges qui permette d’atteindre la configuration finale. [C1]",
+   "plan": {
+    "standalone_question": "Que se passe-t-il lorsque la parité de la permutation n’est pas identique à celle de la case vide ?",
+    "language": "fr",
+    "queries": [
+     "parité permutation taquin case vide",
+     "taquin parity mismatch",
+     "sliding puzzle parity rule"
+    ],
+    "hypothetical_passage": "Dans le taquin, la parité de la permutation des tuiles et la parité de la position de la case vide sont liées. Si elles ne correspondent pas, la configuration est insoluble : il n’existe aucune séquence d’échanges qui ramène le puzzle à l’état final. En pratique, on calcule la parité de la permutation (nombre d’inversions) et on compare avec la parité de la rangée de la case vide (parité de la distance horizontale). Si les deux parités diffèrent, le puzzle est impossible à résoudre, même si les tuiles semblent proches de la solution. Cette règle est fondamentale pour déterminer la solvabilité d’un taquin avant de tenter de le résoudre.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 914,
+    "rerank_ms": 11053,
+    "generation_ms": 2484,
+    "total_ms": 14535
+   },
+   "usage": {
+    "input_tokens": 733,
+    "output_tokens": 155,
+    "total_tokens": 888
+   },
+   "best_rerank_score": 2.123401403427124,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_04",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "**Partie III – Réseaux de neurones & Deep Learning** aborde les sujets suivants : \n- **S6 : Réseaux de neurones artificiels** – principes et architecture [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 2] \n- **S7 : Deep Learning** – CNN, RNN et cas pratiques [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 2] \n- **S8 : Entraînement, optimisation et régularisation des modèles** [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 2]",
+   "raw_answer": "**Partie III – Réseaux de neurones & Deep Learning** aborde les sujets suivants :  \n- **S6 : Réseaux de neurones artificiels** – principes et architecture [C1]  \n- **S7 : Deep Learning** – CNN, RNN et cas pratiques [C1]  \n- **S8 : Entraînement, optimisation et régularisation des modèles** [C1]",
+   "plan": {
+    "standalone_question": "Quels sujets sont abordés dans la partie dédiée aux réseaux de neurones ?",
+    "language": "fr",
+    "queries": [
+     "sujets réseaux de neurones cours IA",
+     "neural network topics in AI class",
+     "deep learning topics section"
+    ],
+    "hypothetical_passage": "Dans la partie consacrée aux réseaux de neurones, le cours aborde d’abord les bases des perceptrons et la fonction d’activation, puis il développe les architectures classiques telles que les réseaux multicouches (MLP) et les réseaux convolutifs (CNN). Il traite ensuite des réseaux récurrents (RNN) et des variantes LSTM/GRU, avant de présenter les réseaux de neurones profonds (Deep Neural Networks) et les techniques d’optimisation (back‑propagation, régularisation, dropout). Enfin, le module couvre les applications pratiques : reconnaissance d’images, traitement du langage naturel et génération de données, ainsi que les enjeux éthiques liés à l’utilisation de ces modèles.",
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1273,
+    "rerank_ms": 6055,
+    "generation_ms": 3162,
+    "total_ms": 10529
+   },
+   "usage": {
+    "input_tokens": 814,
+    "output_tokens": 215,
+    "total_tokens": 1029
+   },
+   "best_rerank_score": -0.9166876673698425,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     2
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.5,
+    "correctness": 1.0,
+    "unsupported_claims": [
+     "The information for S6 is sourced from Pr‑A.AMINE‑Cours IA‑Intro+ML‑KNN‑DT‑SVM.pdf, page 2",
+     "The information for S7 is sourced from Pr‑A.AMINE‑Cours IA‑Intro+ML‑KNN‑DT‑SVM.pdf, page 2",
+     "The information for S8 is sourced from Pr‑A.AMINE‑Cours IA‑Intro+ML‑KNN‑DT‑SVM.pdf, page 2"
+    ]
+   }
+  },
+  {
+   "id": "followup_05",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "**Comment Hadoop permet‑il de tirer parti des données ?**\n\n1. Hadoop stocke les données dans **HDFS** (Hadoop Distributed File System), un système de fichiers distribué haute disponibilité, ce qui permet de conserver les données sur le cluster et de les répliquer pour éviter toute perte. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 26][2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 22] \n2. Il répartit les données sur plusieurs nœuds, augmentant ainsi le nombre de « tuyaux » de récupération et permettant de traiter les données en parallèle grâce à **MapReduce**. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 48][2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 13] \n3. Le traitement est déplacé vers l’endroit où se trouvent les données (colocalisation), réduisant le trafic réseau et améliorant la scalabilité. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 48][2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 13] \n4. Hadoop excelle dans l’analyse des données non structurées : il peut imposer une structure sur ces données ou les transformer en nouvelles données structurées, facilitant ainsi l’analyse. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 34] \n5. L’**ETL** (Extract‑Transform‑Load) est intégré : Hadoop lit les données brutes, applique des filtres et écrit les résultats sous forme structurée pour une analyse ultérieure. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 24] \n6. Les outils d’analyse inclus dans Hadoop permettent d’explorer les données immuables plusieurs fois, chaque outil cherchant des informations différentes. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 25] \n7. **YARN** gère les ressources CPU et mémoire, permettant de lancer différents types d’applications distribuées sur le cluster. [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 63]",
+   "raw_answer": "**Comment Hadoop permet‑il de tirer parti des données ?**\n\n1. Hadoop stocke les données dans **HDFS** (Hadoop Distributed File System), un système de fichiers distribué haute disponibilité, ce qui permet de conserver les données sur le cluster et de les répliquer pour éviter toute perte. [C4][C9]  \n2. Il répartit les données sur plusieurs nœuds, augmentant ainsi le nombre de « tuyaux » de récupération et permettant de traiter les données en parallèle grâce à **MapReduce**. [C1][C2]  \n3. Le traitement est déplacé vers l’endroit où se trouvent les données (colocalisation), réduisant le trafic réseau et améliorant la scalabilité. [C1][C2]  \n4. Hadoop excelle dans l’analyse des données non structurées : il peut imposer une structure sur ces données ou les transformer en nouvelles données structurées, facilitant ainsi l’analyse. [C3]  \n5. L’**ETL** (Extract‑Transform‑Load) est intégré : Hadoop lit les données brutes, applique des filtres et écrit les résultats sous forme structurée pour une analyse ultérieure. [C6]  \n6. Les outils d’analyse inclus dans Hadoop permettent d’explorer les données immuables plusieurs fois, chaque outil cherchant des informations différentes. [C8]  \n7. **YARN** gère les ressources CPU et mémoire, permettant de lancer différents types d’applications distribuées sur le cluster. [C5]",
+   "plan": {
+    "standalone_question": "Comment Hadoop permet‑il de tirer parti de ces données ?",
+    "language": "fr",
+    "queries": [
+     "Hadoop big data processing",
+     "Hadoop data utilization techniques",
+     "Hadoop data analytics"
+    ],
+    "hypothetical_passage": "Hadoop permet de tirer parti des données collectées par les capteurs grâce à son architecture distribuée et à son modèle de programmation MapReduce. Les données sont d’abord stockées dans le Hadoop Distributed File System (HDFS), qui répartit les blocs de fichiers sur plusieurs nœuds pour assurer la tolérance aux pannes et la scalabilité. Ensuite, le moteur MapReduce parcourt ces blocs en parallèle, appliquant une fonction de mappage qui transforme chaque enregistrement en paires clé‑valeur, puis une fonction de réduction qui agrège les résultats. Cette approche permet de traiter des volumes massifs de données en temps quasi réel, d’extraire des tendances, de détecter des anomalies et de générer des rapports analytiques sans nécessiter de ressources centralisées. En combinant HDFS, MapReduce et des outils complémentaires comme Hive ou Spark, Hadoop offre une plateforme robuste pour l’analyse de données issues de capteurs à grande échelle.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1394,
+    "rerank_ms": 6807,
+    "generation_ms": 3531,
+    "total_ms": 11809
+   },
+   "usage": {
+    "input_tokens": 2062,
+    "output_tokens": 946,
+    "total_tokens": 3008
+   },
+   "best_rerank_score": 2.5294060707092285,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     34
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     26
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     63
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     24
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     29
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     25
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 10,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.125,
+    "cited_relevant": 0.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_07",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "- Au milieu des années 1980, des chercheurs ont **réinventé** l’algorithme d’apprentissage initialement développé par Bryson et Ho en 1969 ; cet algorithme a ensuite été appliqué à de nombreux problèmes d’apprentissage en informatique et en psychologie. [IA_Intro.pdf, Page 20]",
+   "raw_answer": "- Au milieu des années 1980, des chercheurs ont **réinventé** l’algorithme d’apprentissage initialement développé par Bryson et Ho en 1969 ; cet algorithme a ensuite été appliqué à de nombreux problèmes d’apprentissage en informatique et en psychologie. [C1]",
+   "plan": {
+    "standalone_question": "Quels ont été les progrès qui ont suivi le premier système expert commercial à succès ?",
+    "language": "fr",
+    "queries": [
+     "évolution systèmes experts après R1",
+     "progrès systèmes experts commerciaux",
+     "advancements expert systems post-R1"
+    ],
+    "hypothetical_passage": "Après le succès du R1 de Digital Equipment Corporation, la recherche sur les systèmes experts a connu plusieurs avancées majeures. Les premiers modèles ont été étendus pour inclure des bases de connaissances plus vastes et des moteurs d’inférence plus rapides, grâce à l’introduction de techniques de raisonnement par défaut et de gestion de l’incertitude. Les interfaces utilisateur ont évolué, passant de lignes de commande à des interfaces graphiques conviviales, facilitant l’adoption par les entreprises non spécialisées. Parallèlement, l’intégration avec les bases de données relationnelles et les systèmes de gestion de configuration a permis aux experts de traiter des volumes de données plus importants. Enfin, la standardisation des langages de représentation, comme le langage de description de connaissances (KRL) et plus tard le langage de représentation de connaissances (OWL), a favorisé l’interopérabilité entre différents systèmes experts, ouvrant la voie aux applications industrielles modernes telles que la maintenance prédictive et l’optimisation de la chaîne d’approvisionnement.",
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1244,
+    "rerank_ms": 7560,
+    "generation_ms": 2955,
+    "total_ms": 11841
+   },
+   "usage": {
+    "input_tokens": 720,
+    "output_tokens": 308,
+    "total_tokens": 1028
+   },
+   "best_rerank_score": 5.426214218139648,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     20
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_08",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Les ressources matérielles gérées par le système d’exploitation sont :\n\n- le **CPU** (processeur) [Chap1_généralités_Pr_Ouatik.pdf, Page 4] \n- la **mémoire** [Chap1_généralités_Pr_Ouatik.pdf, Page 4] \n- les **périphériques** (ex. clavier, souris, écran, imprimante, etc.) [Chap1_généralités_Pr_Ouatik.pdf, Page 4] \n- d’autres ressources matérielles éventuelles [Chap1_généralités_Pr_Ouatik.pdf, Page 4]",
+   "raw_answer": "Les ressources matérielles gérées par le système d’exploitation sont :\n\n- le **CPU** (processeur) [C1]  \n- la **mémoire** [C1]  \n- les **périphériques** (ex. clavier, souris, écran, imprimante, etc.) [C1]  \n- d’autres ressources matérielles éventuelles [C1]",
+   "plan": {
+    "standalone_question": "Quelles ressources matérielles un système d’exploitation gère-t-il ?",
+    "language": "fr",
+    "queries": [
+     "gestion ressources matérielles OS",
+     "hardware resources managed by operating system",
+     "OS hardware management"
+    ],
+    "hypothetical_passage": "Un système d’exploitation gère l’ensemble des ressources matérielles d’un ordinateur afin de permettre aux applications de fonctionner de façon fiable et sécurisée. Parmi ces ressources figurent le processeur (CPU), la mémoire vive (RAM), le stockage (disques durs, SSD), les périphériques d’entrée/sortie (clavier, souris, écran), les interfaces réseau (Ethernet, Wi‑Fi), ainsi que les bus internes (PCI‑Express, USB). Le noyau du système d’exploitation alloue, libère et protège ces ressources grâce à des mécanismes de planification, de gestion de mémoire, de contrôle d’accès et de gestion des interruptions, assurant ainsi un partage équitable et performant entre les processus utilisateurs et les services système.",
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1099,
+    "rerank_ms": 6107,
+    "generation_ms": 2414,
+    "total_ms": 9730
+   },
+   "usage": {
+    "input_tokens": 681,
+    "output_tokens": 169,
+    "total_tokens": 850
+   },
+   "best_rerank_score": 5.842869281768799,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 4,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.25,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_10",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Les packages améliorent les performances car ils sont chargés en mémoire **une seule fois**. Une fois le package chargé, toutes les procédures, fonctions et autres éléments qu’il contient sont disponibles sans rechargement supplémentaire, ce qui réduit le temps d’exécution et la consommation de ressources. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 18]",
+   "raw_answer": "Les packages améliorent les performances car ils sont chargés en mémoire **une seule fois**. Une fois le package chargé, toutes les procédures, fonctions et autres éléments qu’il contient sont disponibles sans rechargement supplémentaire, ce qui réduit le temps d’exécution et la consommation de ressources. [C1]",
+   "plan": {
+    "standalone_question": "Quels sont les avantages d'un package en PL/SQL en matière de performance ?",
+    "language": "fr",
+    "queries": [
+     "performance PL/SQL package",
+     "PL/SQL package performance benefits",
+     "performance advantages of PL/SQL packages"
+    ],
+    "hypothetical_passage": "Un package PL/SQL améliore la performance de plusieurs façons. Tout d’abord, la compilation d’un package se fait une seule fois ; toutes les procédures et fonctions déclarées dans le corps sont compilées simultanément, ce qui réduit le temps de compilation par rapport à des unités anonymes séparées. Ensuite, le cache de l’instance Oracle conserve le code du package en mémoire, permettant un accès plus rapide aux routines que si elles étaient chargées à chaque appel. De plus, la visibilité limitée de la spécification évite les collisions de noms et permet au moteur d’optimiser les requêtes en connaissant exactement quelles variables et types sont exposés. Enfin, les packages favorisent la réutilisation du code, ce qui diminue la duplication et les erreurs, améliorant ainsi la stabilité et la performance globale de l’application.",
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1148,
+    "rerank_ms": 6948,
+    "generation_ms": 2770,
+    "total_ms": 10942
+   },
+   "usage": {
+    "input_tokens": 853,
+    "output_tokens": 150,
+    "total_tokens": 1003
+   },
+   "best_rerank_score": 9.15383243560791,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     18
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_11",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "- Il ne semble offrir aucun avantage clair par rapport à l’exploration en largeur [IA _Exploration_non_informée_1.pdf, Page 34]. \n- Pour une exploration de graphes, il n’y a aucun avantage [IA _Exploration_non_informée_1.pdf, Page 34].",
+   "raw_answer": "- Il ne semble offrir aucun avantage clair par rapport à l’exploration en largeur [C1].  \n- Pour une exploration de graphes, il n’y a aucun avantage [C1].",
+   "plan": {
+    "standalone_question": "Quels sont les inconvénients de l'exploration en profondeur d'abord (DFS) ?",
+    "language": "fr",
+    "queries": [
+     "DFS inconvénients",
+     "problèmes DFS exploration profonde",
+     "DFS disadvantages"
+    ],
+    "hypothetical_passage": "L’exploration en profondeur d’abord (DFS) présente plusieurs inconvénients. Premièrement, elle peut consommer une quantité importante de mémoire lorsqu’elle explore des graphes très profonds, car elle maintient une pile contenant tous les nœuds du chemin courant. Deuxièmement, elle n’est pas garantie de trouver le chemin le plus court vers la solution, car elle peut s’enfoncer dans des branches sans solution avant d’explorer d’autres branches plus prometteuses. Troisièmement, dans les graphes contenant des cycles, il faut mettre en place un mécanisme de suivi des nœuds visités pour éviter les boucles infinies, ce qui complique l’implémentation. Enfin, DFS peut être inefficace sur des graphes très larges, car il peut explorer de nombreuses branches inutiles avant de trouver la solution, entraînant un temps d’exécution élevé.",
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1168,
+    "rerank_ms": 7123,
+    "generation_ms": 2838,
+    "total_ms": 11206
+   },
+   "usage": {
+    "input_tokens": 660,
+    "output_tokens": 515,
+    "total_tokens": 1175
+   },
+   "best_rerank_score": 5.6324381828308105,
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     34
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.35853358850813305
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.46927872602275644
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "followup_12",
+   "type": "followup",
+   "lang": "fr",
+   "answer": "Les documents ne montrent qu’une requête qui affiche **id**, **nom** et la valeur maximale de **prix** : \n`SELECT id, nom, MAX(prix) FROM produit` [Version Final.pdf, Page 105]. \nAucune information n’indique qu’il est possible d’ajouter d’autres colonnes de l’enregistrement dans cette même requête.",
+   "raw_answer": "Les documents ne montrent qu’une requête qui affiche **id**, **nom** et la valeur maximale de **prix** :  \n`SELECT id, nom, MAX(prix) FROM produit` [C2].  \nAucune information n’indique qu’il est possible d’ajouter d’autres colonnes de l’enregistrement dans cette même requête.",
+   "plan": {
+    "standalone_question": "Est-il possible d’afficher d’autres colonnes du même enregistrement en même temps ?",
+    "language": "fr",
+    "queries": [
+     "afficher colonnes supplémentaires avec MAX()",
+     "SELECT MAX(prix) avec autres champs",
+     "display other columns with MAX price"
+    ],
+    "hypothetical_passage": "Dans une requête SQL, la fonction d’agrégation MAX() ne renvoie qu’une valeur agrégée, ce qui empêche d’afficher directement d’autres colonnes de l’enregistrement correspondant. Pour obtenir le produit le plus cher ainsi que ses autres attributs, on peut utiliser une sous-requête ou une jointure. Par exemple :\n\n```sql\nSELECT p.id, p.nom, p.prix\nFROM produit p\nJOIN (\n    SELECT MAX(prix) AS max_prix\n    FROM produit\n) AS m ON p.prix = m.max_prix;\n```\n\nCette requête sélectionne d’abord la valeur maximale de prix, puis joint la table principale sur cette valeur, récupérant ainsi toutes les colonnes de l’enregistrement correspondant. Si plusieurs produits partagent le même prix maximal, ils seront tous retournés. Alternativement, on peut utiliser la clause `ORDER BY prix DESC LIMIT 1` pour obtenir un seul enregistrement, mais cela ne garantit pas l’unicité en cas d’égalité.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1325,
+    "rerank_ms": 5921,
+    "generation_ms": 2881,
+    "total_ms": 10208
+   },
+   "usage": {
+    "input_tokens": 944,
+    "output_tokens": 302,
+    "total_tokens": 1246
+   },
+   "best_rerank_score": 1.9701581001281738,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     4
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     105
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.6666666666666666,
+    "correctness": 0.0,
+    "unsupported_claims": [
+     "The documents only show a query that displays id, nom, and the maximum price."
+    ]
+   }
+  },
+  {
+   "id": "multipart_01",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Indicateurs de surveillance d’un Process Group dans NiFi** \n- **Indicateur de Bulletin** : alerte lorsqu’un composant enfant émet un bulletin, montrant des avertissements ou erreurs [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n- **Tâches Actives** : nombre de tâches exécutées par les composants du Process Group, en cours d’exécution à travers le cluster [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n- **Statistiques** : \n - *En file d’attente* : nombre et taille des FlowFiles en attente dans le Process Group [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n - *Entrée (In)* : nombre et taille des FlowFiles reçus par les ports d’entrée dans les 5 dernières minutes [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n - *Lecture/Écriture* : taille des données lues/écrites sur disque [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n - *Sortie (Out)* : nombre de FlowFiles transférés par les ports de sortie dans les 5 dernières minutes [Technologies big data II_CH4-CH5-CH6.pdf, Page 77]. \n- **Barre de statut** : fournit des informations sur la santé globale du système [Technologies big data II_CH4-CH5-CH6.pdf, Page 75]. \n- **Détails granulaires** : les processeurs, groupes de processus et groupes de processus distants affichent des détails précis sur leurs opérations [Technologies big data II_CH4-CH5-CH6.pdf, Page 75]. \n- **État des connexions** : informations sur les volumes de données dans les files d’attente des connexions et des groupes de processus [Technologies big data II_CH4-CH5-CH6.pdf, Page 75]. \n- **Page de résumé** : affiche des informations sur tous les composants sous forme de tableau, avec des diagnostics système incluant l’utilisation du disque, du CPU, de la mémoire Java et la collecte des ordures [Technologies big data II_CH4-CH5-CH6.pdf, Page 75]. \n- **Environnement en cluster** : les informations peuvent être consultées par nœud ou sous forme d’agrégats sur l’ensemble du cluster [Technologies big data II_CH4-CH5-CH6.pdf, Page 75].\n\n**Objectifs majeurs de l’ordonnancement des processus dans un système d’exploitation** \nLes documents fournis ne couvrent pas cette partie.",
+   "raw_answer": "**Indicateurs de surveillance d’un Process Group dans NiFi**  \n- **Indicateur de Bulletin** : alerte lorsqu’un composant enfant émet un bulletin, montrant des avertissements ou erreurs [C1].  \n- **Tâches Actives** : nombre de tâches exécutées par les composants du Process Group, en cours d’exécution à travers le cluster [C1].  \n- **Statistiques** :  \n  - *En file d’attente* : nombre et taille des FlowFiles en attente dans le Process Group [C1].  \n  - *Entrée (In)* : nombre et taille des FlowFiles reçus par les ports d’entrée dans les 5 dernières minutes [C1].  \n  - *Lecture/Écriture* : taille des données lues/écrites sur disque [C1].  \n  - *Sortie (Out)* : nombre de FlowFiles transférés par les ports de sortie dans les 5 dernières minutes [C1].  \n- **Barre de statut** : fournit des informations sur la santé globale du système [C2].  \n- **Détails granulaires** : les processeurs, groupes de processus et groupes de processus distants affichent des détails précis sur leurs opérations [C2].  \n- **État des connexions** : informations sur les volumes de données dans les files d’attente des connexions et des groupes de processus [C2].  \n- **Page de résumé** : affiche des informations sur tous les composants sous forme de tableau, avec des diagnostics système incluant l’utilisation du disque, du CPU, de la mémoire Java et la collecte des ordures [C2].  \n- **Environnement en cluster** : les informations peuvent être consultées par nœud ou sous forme d’agrégats sur l’ensemble du cluster [C2].\n\n**Objectifs majeurs de l’ordonnancement des processus dans un système d’exploitation**  \nLes documents fournis ne couvrent pas cette partie.",
+   "plan": {
+    "standalone_question": "Quels indicateurs permettent de surveiller l’état d’un groupe de processus dans NiFi, et quels sont les objectifs majeurs à atteindre lors de l’ordonnancement des processus dans un système d’exploitation ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": "Dans Apache NiFi, l’état d’un groupe de processus est surveillé à l’aide d’indicateurs tels que le nombre de flux en cours, le temps de traitement moyen, le taux d’erreurs, la latence et l’utilisation des ressources (CPU, mémoire). Ces métriques sont exposées via le UI et les API REST. En ce qui concerne l’ordonnancement des processus dans un système d’exploitation, les objectifs majeurs sont d’assurer une répartition équitable des ressources, de minimiser la latence, d’optimiser l’utilisation du CPU, de garantir la priorité des tâches critiques et de maintenir la stabilité du système en évitant les blocages et les surcharges. Ces principes permettent d’obtenir un fonctionnement fluide et performant du système global.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1011,
+    "rerank_ms": 6255,
+    "generation_ms": 3581,
+    "total_ms": 10888
+   },
+   "usage": {
+    "input_tokens": 1005,
+    "output_tokens": 1064,
+    "total_tokens": 2069
+   },
+   "best_rerank_score": 5.066783905029297,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     75
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 11,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.21428571428571427,
+    "cited_relevant": 0.5454545454545454,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_02",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Principales raisons d’adopter le Big Data**\n\n- Optimisation des coûts et de l’infrastructure pour répondre au nombre croissant de données et de calculs [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Plateformes adaptables qui grandissent en fonction des besoins [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Augmentation de la quantité de données à traiter [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Utilisation de sources de données externes (démographiques, financières, sociales, …) [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Données accessibles facilement grâce aux mouvements d’Open Data et Open API [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Recherche d’informations à partir des données brutes, sans passer par des panels d’analyse [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Utilisation de techniques statistiques avancées [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Dimension prédictive des analyses [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Nouvelles architectures, enrichissement et meilleure valorisation des données [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n- Ambition de tirer un avantage économique de l’analyse quantitative des données internes et externes de l’entreprise avec l’aide de la technologie [2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf, Page 6].\n\n**Concernant les colonnes « key_len », « ref », « rows » et « Extra » du plan d’exécution d’une requête MySQL**\n\nLes documents fournis ne contiennent aucune information sur ces colonnes.",
+   "raw_answer": "**Principales raisons d’adopter le Big Data**\n\n- Optimisation des coûts et de l’infrastructure pour répondre au nombre croissant de données et de calculs [C1].\n- Plateformes adaptables qui grandissent en fonction des besoins [C1].\n- Augmentation de la quantité de données à traiter [C1].\n- Utilisation de sources de données externes (démographiques, financières, sociales, …) [C1].\n- Données accessibles facilement grâce aux mouvements d’Open Data et Open API [C1].\n- Recherche d’informations à partir des données brutes, sans passer par des panels d’analyse [C1].\n- Utilisation de techniques statistiques avancées [C1].\n- Dimension prédictive des analyses [C1].\n- Nouvelles architectures, enrichissement et meilleure valorisation des données [C1].\n- Ambition de tirer un avantage économique de l’analyse quantitative des données internes et externes de l’entreprise avec l’aide de la technologie [C1].\n\n**Concernant les colonnes « key_len », « ref », « rows » et « Extra » du plan d’exécution d’une requête MySQL**\n\nLes documents fournis ne contiennent aucune information sur ces colonnes.",
+   "plan": {
+    "standalone_question": "Quelles sont les principales raisons qui poussent les entreprises à adopter le Big Data, et que signifient les colonnes « key_len », « ref », « rows » et « Extra » lorsqu’on examine le plan d’exécution d’une requête MySQL ?",
+    "language": "fr",
+    "queries": [
+     "adoption Big Data raisons entreprises",
+     "MySQL execution plan key_len ref rows Extra meaning",
+     "Big Data benefits for companies"
+    ],
+    "hypothetical_passage": "Les entreprises adoptent le Big Data pour améliorer la prise de décision, optimiser les opérations, personnaliser l’expérience client et découvrir de nouvelles opportunités commerciales. Le Big Data permet de traiter des volumes massifs, des vitesses élevées et une variété de sources, offrant ainsi un avantage concurrentiel. Dans un plan d’exécution MySQL, la colonne « key_len » indique la longueur de l’index utilisé, « ref » montre la référence aux colonnes de l’index, « rows » estime le nombre de lignes examinées, et « Extra» fournit des informations supplémentaires sur l’optimisation, comme l’utilisation d’un index ou d’un scan complet.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1098,
+    "rerank_ms": 6740,
+    "generation_ms": 3833,
+    "total_ms": 11718
+   },
+   "usage": {
+    "input_tokens": 2732,
+    "output_tokens": 1088,
+    "total_tokens": 3820
+   },
+   "best_rerank_score": -1.0383098125457764,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     6
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     69
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     85
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     97
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     93
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     83
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     98
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     91
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     94
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6240505200038379
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 10,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.23076923076923078,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_03",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Exploration à coût uniforme** \nL’algorithme développe toujours le nœud non développé ayant le coût de chemin le plus faible : *g(n)* [IA _Exploration_non_informée_2.pdf, Page 2]. \nIl utilise une file d’attente prioritaire ordonnée par *g* : le nœud extrait est celui avec le coût le plus bas [IA _Exploration_non_informée_2.pdf, Page 6]. \nLorsque tous les poids d’arêtes sont non‑négatifs, le plus court chemin vers un nœud particulier est trouvé dès que ce nœud est extrait de la file : la garantie de l’algorithme [IA _Exploration_non_informée_2.pdf, Page 8]. \nDans le pire des cas, la complexité en temps et en espace est \\(O(b^{C^*/\\varepsilon})\\) (où \\(C^*\\) est le coût de la solution optimale et \\(\\varepsilon\\) le coût minimal d’une action) : cela peut être beaucoup plus grand que \\(b^d\\) [IA _Exploration_non_informée_2.pdf, Page 9].\n\n**Graphe d’attention** \nDans les modèles Transformer, le mécanisme d’attention constitue le cœur de l’architecture : le Transformer repose sur l’Attention [IA_Intro.pdf, Page 8]. \nUne phrase est représentée comme un graphe complet pondéré : chaque mot (nœud) est relié à tous les autres mots ; l’attention calcule le poids de chaque arête [IA_Intro.pdf, Page 8]. \nCette structure permet le *Self‑Attention*, où chaque mot s’« attache » à tous les autres pour produire des représentations contextuelles [IA_Intro.pdf, Page 8].",
+   "raw_answer": "**Exploration à coût uniforme**  \nL’algorithme développe toujours le nœud non développé ayant le coût de chemin le plus faible : *g(n)* [ C3 ].  \nIl utilise une file d’attente prioritaire ordonnée par *g* : le nœud extrait est celui avec le coût le plus bas [ C8 ].  \nLorsque tous les poids d’arêtes sont non‑négatifs, le plus court chemin vers un nœud particulier est trouvé dès que ce nœud est extrait de la file : la garantie de l’algorithme [ C4 ].  \nDans le pire des cas, la complexité en temps et en espace est \\(O(b^{C^*/\\varepsilon})\\) (où \\(C^*\\) est le coût de la solution optimale et \\(\\varepsilon\\) le coût minimal d’une action) : cela peut être beaucoup plus grand que \\(b^d\\) [ C6 ].\n\n**Graphe d’attention**  \nDans les modèles Transformer, le mécanisme d’attention constitue le cœur de l’architecture : le Transformer repose sur l’Attention [ C1 ].  \nUne phrase est représentée comme un graphe complet pondéré : chaque mot (nœud) est relié à tous les autres mots ; l’attention calcule le poids de chaque arête [ C1 ].  \nCette structure permet le *Self‑Attention*, où chaque mot s’« attache » à tous les autres pour produire des représentations contextuelles [ C1 ].",
+   "plan": {
+    "standalone_question": "Qu’est‑ce que l’exploration à coût uniforme et quel rôle joue le graphe d’attention dans les modèles Transformer ?",
+    "language": "fr",
+    "queries": [
+     "exploration à coût uniforme définition",
+     "uniform cost search algorithm",
+     "Transformer attention graph role"
+    ],
+    "hypothetical_passage": "L’exploration à coût uniforme (Uniform Cost Search, UCS) est un algorithme de recherche qui explore les nœuds d’un graphe en suivant l’ordre croissant de leur coût total depuis le point de départ. À chaque étape, UCS sélectionne le nœud avec le plus petit coût accumulé, garantissant ainsi l’optimalité lorsqu’il s’agit de trouver le chemin le moins cher. Dans les modèles Transformer, le graphe d’attention représente les connexions pondérées entre les positions d’une séquence. Chaque nœud (token) attend les autres via un mécanisme d’attention multi‑tête, créant un graphe dense où les poids indiquent l’importance relative des relations. Ce graphe permet au modèle de capturer les dépendances à longue portée et de réorganiser l’information de façon dynamique, ce qui est essentiel pour la compréhension contextuelle et la génération de texte. Ainsi, alors que UCS optimise un chemin dans un graphe de recherche, le graphe d’attention optimise la propagation d’information dans le Transformer.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 2310,
+    "rerank_ms": 5741,
+    "generation_ms": 4216,
+    "total_ms": 12337
+   },
+   "usage": {
+    "input_tokens": 1910,
+    "output_tokens": 832,
+    "total_tokens": 2742
+   },
+   "best_rerank_score": -0.35410958528518677,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     1
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     9
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     6
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5437713091520254
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8772153153380493
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 7,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.2222222222222222,
+    "cited_relevant": 0.5714285714285714,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_04",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "1) **Objectifs et étapes essentielles pour utiliser un curseur explicite en PL/SQL afin de parcourir et afficher les données d’une table :**\n\n- Déclarer le curseur avec un `SELECT` sur la table. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n- Ouvrir le curseur pour commencer la lecture. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n- Boucler avec `FETCH`, récupérer les colonnes souhaitées à chaque itération. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n- Afficher les valeurs récupérées, par exemple via `DBMS_OUTPUT.PUT_LINE`. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n- Fermer le curseur une fois tous les enregistrements lus. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n- Utiliser `EXIT WHEN c_prod%NOTFOUND` pour arrêter la boucle dès que toutes les lignes ont été lues. [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 28] \n\n2) Tes documents ne couvrent pas cette partie.",
+   "raw_answer": "1) **Objectifs et étapes essentielles pour utiliser un curseur explicite en PL/SQL afin de parcourir et afficher les données d’une table :**\n\n- Déclarer le curseur avec un `SELECT` sur la table. [C1]  \n- Ouvrir le curseur pour commencer la lecture. [C1]  \n- Boucler avec `FETCH`, récupérer les colonnes souhaitées à chaque itération. [C1]  \n- Afficher les valeurs récupérées, par exemple via `DBMS_OUTPUT.PUT_LINE`. [C1]  \n- Fermer le curseur une fois tous les enregistrements lus. [C1]  \n- Utiliser `EXIT WHEN c_prod%NOTFOUND` pour arrêter la boucle dès que toutes les lignes ont été lues. [C1]  \n\n2) NO_ANSWER",
+   "plan": {
+    "standalone_question": "Quels sont les objectifs et les étapes essentielles pour utiliser un curseur explicite en PL/SQL afin de parcourir et afficher les données d’une table ? Quels sont les principaux paramètres de la commande Unix find permettant de filtrer les fichiers par date, nom, profondeur ou type ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": "Un curseur explicite en PL/SQL sert à parcourir un jeu de résultats ligne par ligne, permettant de manipuler chaque enregistrement individuellement. Les étapes clés sont : 1) déclarer le curseur avec une clause SELECT ; 2) ouvrir le curseur (OPEN) ; 3) récupérer les lignes avec FETCH INTO ; 4) traiter les données ; 5) fermer le curseur (CLOSE). La commande Unix find filtre les fichiers selon plusieurs options : -name pour le nom, -mtime ou -ctime pour la date, -maxdepth et -mindepth pour la profondeur, et -type pour le type (f pour fichier, d pour répertoire). Ces paramètres combinés permettent de sélectionner précisément les fichiers souhaités.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1234,
+    "rerank_ms": 7878,
+    "generation_ms": 3375,
+    "total_ms": 12534
+   },
+   "usage": {
+    "input_tokens": 756,
+    "output_tokens": 798,
+    "total_tokens": 1554
+   },
+   "best_rerank_score": 7.274040699005127,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     28
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6052602440527057
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 6,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.14285714285714285,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.8571428571428571,
+    "correctness": 0.5,
+    "unsupported_claims": [
+     "Tes documents ne couvrent pas cette partie"
+    ]
+   }
+  },
+  {
+   "id": "multipart_05",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**1)** \n- L’utilisation incorrecte de sémaphores, comme l’inversion de l’ordre des deux instructions `down` dans le producteur, peut entraîner un **interblocage** où le producteur se bloque après `down(empty)` et le consommateur reste bloqué sur `down(mutex)` parce que le producteur n’a pas encore effectué `up(mutex)` [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 29]. \n- Pour éviter ce problème, l’alternative de haut niveau proposée est l’utilisation des primitives de synchronisation de haut niveau fournies par un langage de programmation, à savoir les **Moniteurs** [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 30].\n\n**2)** \nLes documents ne couvrent pas la question 2.",
+   "raw_answer": "**1)**  \n- L’utilisation incorrecte de sémaphores, comme l’inversion de l’ordre des deux instructions `down` dans le producteur, peut entraîner un **interblocage** où le producteur se bloque après `down(empty)` et le consommateur reste bloqué sur `down(mutex)` parce que le producteur n’a pas encore effectué `up(mutex)` [C2].  \n- Pour éviter ce problème, l’alternative de haut niveau proposée est l’utilisation des primitives de synchronisation de haut niveau fournies par un langage de programmation, à savoir les **Moniteurs** [C1].\n\n**2)**  \nLes documents ne couvrent pas la question 2.",
+   "plan": {
+    "standalone_question": "Pourquoi l’utilisation de sémaphores peut‑elle provoquer un interblocage dans le problème producteur‑consommateur, et quelle alternative de haut niveau est proposée pour éviter ce problème ? Quel est le principe de fonctionnement de l’algorithme IDA* et comment il contrôle la consommation de mémoire lors de la recherche d’une solution ?",
+    "language": "fr",
+    "queries": [
+     "sémaphores interblocage producteur consommateur alternative haut niveau",
+     "producer consumer semaphore deadlock avoidance high-level",
+     "IDA* algorithm memory usage control"
+    ],
+    "hypothetical_passage": "Dans le problème producteur‑consommateur, chaque thread attend sur un sémaphore qui indique la disponibilité d’un élément ou d’un espace libre. Si le producteur acquiert le sémaphore de l’espace libre puis attend le sémaphore d’élément avant d’avoir produit, tandis que le consommateur fait l’inverse, les deux threads se bloquent mutuellement : c’est un interblocage. Pour éviter ce problème, on peut utiliser des primitives de synchronisation de haut niveau comme les moniteurs, les sémaphores conditionnels ou les files de messages qui gèrent automatiquement l’ordre d’accès. L’algorithme IDA* (Iterative Deepening A*) combine la recherche en profondeur limitée avec la fonction heuristique h(n). À chaque itération, il fixe un seuil f‑limite (g(n)+h(n)) et explore les nœuds dont f(n)≤f‑limite. Si aucun nœud n’atteint l’objectif, le seuil est augmenté à la valeur minimale f(n) dépassée. Ainsi, la mémoire utilisée reste O(b·d) (profondeur maximale), car l’algorithme ne conserve qu’une seule branche à la fois, contrairement à A* qui peut stocker un grand nombre de nœuds en mémoire.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1458,
+    "rerank_ms": 6734,
+    "generation_ms": 3761,
+    "total_ms": 11991
+   },
+   "usage": {
+    "input_tokens": 966,
+    "output_tokens": 1258,
+    "total_tokens": 2224
+   },
+   "best_rerank_score": 2.9056708812713623,
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     30
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     29
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7039180890341347
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.3333333333333333,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.6666666666666666,
+    "correctness": 0.5,
+    "unsupported_claims": [
+     "L’utilisation incorrecte de sémaphores, comme l’inversion de l’ordre des deux instructions down dans le producteur, peut entraîner un interblocage où le producteur se bloque après down(empty) et le consommateur reste bloqué sur down(mutex) parce que le producteur n’a pas encore effectué up(mutex)"
+    ]
+   }
+  },
+  {
+   "id": "multipart_06",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Définition d’un i‑nœud**\n\n- Un **i‑nœud** est une structure associée à chaque fichier dans le système de fichiers. Il contient des informations de localisation, notamment 13 adresses disques (15 pour certaines versions), ainsi que des informations générales. [Chap2_SGF_Pr_Ouatik.pdf, Page 54] \n- Les blocs d’un fichier sont localisés par l’**i‑nœud** ; seuls les **i‑nœuds** des fichiers ouverts sont chargés en mémoire, et les premiers blocs sont adressés directement, avec des niveaux d’adressage indirect pour les fichiers de grande taille. [Chap2_SGF_Pr_Ouatik.pdf, Page 40] \n- La table **i‑liste** contient les **i‑nœuds** de tous les fichiers du SGF, indexée par un numéro attribué par le système et lié au nom donné par l’utilisateur. [Chap2_SGF_Pr_Ouatik.pdf, Page 60] \n\n**Rôle du rôle SYSDBA dans Oracle**\n\n- Le rôle **SYSDBA** est le rôle administratif le plus puissant dans Oracle. Il accorde un contrôle total sur la base de données, permettant de créer, ouvrir, fermer, sauvegarder, restaurer la base, gérer les utilisateurs et exécuter toutes les commandes administratives. [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 22] \n- Il est utilisé par les administrateurs principaux (DBA) pour la maintenance complète de la base de données, incluant l'installation, le démarrage et la récupération. [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 22]",
+   "raw_answer": "**Définition d’un i‑nœud**\n\n- Un **i‑nœud** est une structure associée à chaque fichier dans le système de fichiers. Il contient des informations de localisation, notamment 13 adresses disques (15 pour certaines versions), ainsi que des informations générales. [C5]  \n- Les blocs d’un fichier sont localisés par l’**i‑nœud** ; seuls les **i‑nœuds** des fichiers ouverts sont chargés en mémoire, et les premiers blocs sont adressés directement, avec des niveaux d’adressage indirect pour les fichiers de grande taille. [C3]  \n- La table **i‑liste** contient les **i‑nœuds** de tous les fichiers du SGF, indexée par un numéro attribué par le système et lié au nom donné par l’utilisateur. [C4]  \n\n**Rôle du rôle SYSDBA dans Oracle**\n\n- Le rôle **SYSDBA** est le rôle administratif le plus puissant dans Oracle. Il accorde un contrôle total sur la base de données, permettant de créer, ouvrir, fermer, sauvegarder, restaurer la base, gérer les utilisateurs et exécuter toutes les commandes administratives. [C2]  \n- Il est utilisé par les administrateurs principaux (DBA) pour la maintenance complète de la base de données, incluant l'installation, le démarrage et la récupération. [C2]",
+   "plan": {
+    "standalone_question": "Qu’est‑ce qu’un i‑nœud dans un système de fichiers et quel est le rôle du rôle SYSDBA dans Oracle ?",
+    "language": "fr",
+    "queries": [
+     "i-nœud système de fichiers définition",
+     "SYSDBA rôle Oracle",
+     "inode filesystem Oracle SYSDBA"
+    ],
+    "hypothetical_passage": "Un i‑nœud (inode) est une structure de données dans les systèmes de fichiers Unix/Linux qui stocke les métadonnées d’un fichier : son type, ses permissions, son propriétaire, sa taille, ses timestamps et les pointeurs vers les blocs de données. Il ne contient pas le nom du fichier, qui est enregistré dans le répertoire. Le rôle SYSDBA dans Oracle est l’autorité administrative suprême. Un utilisateur SYSDBA possède tous les privilèges, peut créer, modifier ou supprimer des bases de données, gérer les paramètres de configuration, restaurer des sauvegardes et exécuter des opérations de maintenance critiques. Il est indispensable pour les tâches d’administration système et de sécurité.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1072,
+    "rerank_ms": 6655,
+    "generation_ms": 3478,
+    "total_ms": 11286
+   },
+   "usage": {
+    "input_tokens": 1482,
+    "output_tokens": 1370,
+    "total_tokens": 2852
+   },
+   "best_rerank_score": 0.21958038210868835,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     40
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.5714285040141098
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 5,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.4444444444444444,
+    "cited_relevant": 0.6,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 1.0,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_07",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Différence fondamentale entre fonction et procédure en PL/SQL** \n- Une **fonction** retourne obligatoirement une valeur grâce au mot‑clé `RETURN`, alors qu’une **procédure** ne retourne pas de valeur. \n - Fonction : « Une fonction en PL/SQL est un bloc de code réutilisable qui retourne obligatoirement une valeur. » [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 17] \n - Procédure : « Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série d’instructions … ne retourne pas une valeur. » [3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 16] \n- En pratique, la syntaxe d’une fonction inclut le mot‑clé `RETURN` et la clause `RETURN (var_retour);`, alors qu’une procédure ne possède pas cette clause. [Ingenierie BD plsql.pdf, Page 31]\n\n**Les cinq éléments qui caractérisent un problème de recherche non informée pour un agent** \nLes documents fournis ne couvrent pas cette partie de la question.",
+   "raw_answer": "**Différence fondamentale entre fonction et procédure en PL/SQL**  \n- Une **fonction** retourne obligatoirement une valeur grâce au mot‑clé `RETURN`, alors qu’une **procédure** ne retourne pas de valeur.  \n  - Fonction : « Une fonction en PL/SQL est un bloc de code réutilisable qui retourne obligatoirement une valeur. » [C3]  \n  - Procédure : « Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série d’instructions … ne retourne pas une valeur. » [C2]  \n- En pratique, la syntaxe d’une fonction inclut le mot‑clé `RETURN` et la clause `RETURN (var_retour);`, alors qu’une procédure ne possède pas cette clause. [C1]\n\n**Les cinq éléments qui caractérisent un problème de recherche non informée pour un agent**  \nLes documents fournis ne couvrent pas cette partie de la question.",
+   "plan": {
+    "standalone_question": "Quelle différence fondamentale existe‑t‑il entre une fonction et une procédure en PL/SQL, et quels sont les cinq éléments qui caractérisent un problème de recherche non informée pour un agent ?",
+    "language": "fr",
+    "queries": [
+     "différence fonction procédure PL/SQL",
+     "non informed search problem elements",
+     "PL/SQL function vs procedure fundamentals"
+    ],
+    "hypothetical_passage": "En PL/SQL, une fonction est une unité de code qui retourne une valeur et peut être utilisée dans une expression SQL, tandis qu’une procédure ne retourne pas de valeur et est invoquée pour exécuter une action. Les cinq éléments qui caractérisent un problème de recherche non informée pour un agent sont : 1) l’état initial, 2) l’ensemble des actions possibles, 3) la fonction de transition d’état, 4) la fonction d’évaluation (ou heuristique) et 5) la condition de réussite (objectif).",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1116,
+    "rerank_ms": 8177,
+    "generation_ms": 3693,
+    "total_ms": 13040
+   },
+   "usage": {
+    "input_tokens": 944,
+    "output_tokens": 869,
+    "total_tokens": 1813
+   },
+   "best_rerank_score": 0.29799431562423706,
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     16
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     17
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8571428571428571,
+    "cited_relevant": 0.3333333333333333,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "multipart_08",
+   "type": "multipart",
+   "lang": "fr",
+   "answer": "**Arbre de décision** \nUn arbre de décision est une **méthode très connue et très utilisée en classification supervisée**. Il modélise graphiquement des règles de décision d’un ensemble de données, de façon facilement et rapidement interprétable. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 41] \n\n**Rôle en apprentissage automatique** \nEn apprentissage automatique, l’arbre de décision sert à **classer des exemples** en suivant un parcours de décisions basé sur les attributs du jeu de données. Il est construit par un apprentissage *top‑down greedy* et peut être validé par différentes techniques de validation. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 43][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 45][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 42] \n\n**Ajout des bibliothèques Spark SQL et Spark Hive dans un projet Maven** \nLes documents fournis ne couvrent pas cette partie.",
+   "raw_answer": "**Arbre de décision**  \nUn arbre de décision est une **méthode très connue et très utilisée en classification supervisée**. Il modélise graphiquement des règles de décision d’un ensemble de données, de façon facilement et rapidement interprétable. [C4]  \n\n**Rôle en apprentissage automatique**  \nEn apprentissage automatique, l’arbre de décision sert à **classer des exemples** en suivant un parcours de décisions basé sur les attributs du jeu de données. Il est construit par un apprentissage *top‑down greedy* et peut être validé par différentes techniques de validation. [C1][C2][C5]  \n\n**Ajout des bibliothèques Spark SQL et Spark Hive dans un projet Maven**  \nLes documents fournis ne couvrent pas cette partie.",
+   "plan": {
+    "standalone_question": "Qu’est‑ce qu’un arbre de décision et quel est son rôle en apprentissage automatique, et comment ajouter les bibliothèques Spark SQL et Spark Hive dans un projet Maven ?",
+    "language": "fr",
+    "queries": [
+     "arbre de décision apprentissage automatique rôle",
+     "decision tree machine learning purpose",
+     "add Spark SQL Hive Maven dependencies"
+    ],
+    "hypothetical_passage": "Un arbre de décision est un modèle d’apprentissage supervisé qui sépare les données en fonction de critères de décision successifs, formant ainsi une structure arborescente. Son rôle principal est de prédire une variable cible en suivant des chemins de nœuds jusqu’à des feuilles, ce qui permet une interprétation intuitive et une prise de décision rapide. En apprentissage automatique, il est utilisé pour la classification et la régression, offrant une bonne performance avec peu de prétraitement. Pour intégrer Spark SQL et Spark Hive dans un projet Maven, il suffit d’ajouter les dépendances correspondantes dans le fichier pom.xml : <dependency> <groupId>org.apache.spark</groupId> <artifactId>spark-sql_2.12</artifactId> <version>3.5.0</version> </dependency> et <dependency> <groupId>org.apache.spark</groupId> <artifactId>spark-hive_2.12</artifactId> <version>3.5.0</version> </dependency>. Ces dépendances permettent d’utiliser les APIs SQL et HiveContext de Spark dans votre application Java ou Scala.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1462,
+    "rerank_ms": 8604,
+    "generation_ms": 3060,
+    "total_ms": 13158
+   },
+   "usage": {
+    "input_tokens": 1524,
+    "output_tokens": 537,
+    "total_tokens": 2061
+   },
+   "best_rerank_score": -0.6067174673080444,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     44
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9828920819566879
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8048099750039491
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 4,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.7142857142857143,
+    "cited_relevant": 0.75,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": 0.5,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_01",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole BGP et comment est‑il utilisé pour l'échange de routes entre fournisseurs d'accès Internet ?",
+    "language": "fr",
+    "queries": [
+     "BGP fonctionnement fournisseurs Internet",
+     "Border Gateway Protocol routing exchange",
+     "BGP Internet service provider routing"
+    ],
+    "hypothetical_passage": "Le protocole BGP (Border Gateway Protocol) est le protocole de routage inter-domaines utilisé sur Internet. Il fonctionne en échangeant des mises à jour de routes entre les routeurs de différents fournisseurs d’accès (AS – Autonomous Systems). Chaque AS annonce les préfixes IP qu’il possède, ainsi que des attributs (AS‑path, MED, local‑pref, etc.) qui influencent le choix du meilleur chemin. Les routeurs BGP maintiennent une table de routage globale, sélectionnent le chemin optimal selon les politiques de l’AS, et diffusent les routes approuvées aux voisins BGP. Ce mécanisme permet aux fournisseurs d’accès de partager leurs routes, de gérer la redondance et d’assurer la connectivité globale d’Internet. BGP est donc essentiel pour l’échange de routes entre les fournisseurs d’accès Internet, garantissant la stabilité et la scalabilité du réseau mondial.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1276,
+    "rerank_ms": 7227,
+    "total_ms": 8579
+   },
+   "usage": null,
+   "best_rerank_score": -5.756025791168213,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     96
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     70
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     40
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     72
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     88
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     68
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     69
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_02",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": "NO_ANSWER",
+   "plan": {
+    "standalone_question": "Quelles sont les étapes principales de la compilation d'un programme C++ du code source au code machine ?",
+    "language": "fr",
+    "queries": [
+     "compilation C++ étapes source machine",
+     "C++ compilation process source to machine code",
+     "C++ compiler stages source to binary"
+    ],
+    "hypothetical_passage": "La compilation d’un programme C++ se décompose en plusieurs phases clés. Tout d’abord, le préprocesseur traite les directives #include, #define, etc., générant un fichier source prétraité. Ensuite, le compilateur traduit ce code prétraité en code intermédiaire (souvent du code assembleur ou du byte‑code). Le linker (éditeur de liens) rassemble les modules compilés, résout les références externes et produit un exécutable ou une bibliothèque. Enfin, le loader charge le binaire en mémoire, effectue les ajustements d’adressage et lance le programme. Ces étapes assurent la transformation du code source lisible par l’humain en code machine exécutable par le processeur.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1178,
+    "rerank_ms": 5226,
+    "generation_ms": 2536,
+    "total_ms": 9017
+   },
+   "usage": {
+    "input_tokens": 2032,
+    "output_tokens": 163,
+    "total_tokens": 2195
+   },
+   "best_rerank_score": -1.620078206062317,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     40
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     25
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     63
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     65
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     7
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     42
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     9
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     21
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_03",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Quelle différence y a‑t‑il entre les architectures monolithiques et micro‑services dans le développement d'applications web ?",
+    "language": "fr",
+    "queries": [
+     "architecture monolithique vs microservices",
+     "differences between monolithic and microservices architecture",
+     "monolithic architecture microservices comparison"
+    ],
+    "hypothetical_passage": "Dans le développement d’applications web, une architecture monolithique regroupe toutes les fonctionnalités dans un seul processus exécutable. Elle est simple à déployer mais devient difficile à maintenir à mesure que le code grandit, car toute modification nécessite de recompiler et redéployer l’ensemble. En revanche, une architecture micro‑services découpe l’application en services indépendants, chacun déployé et évolué séparément. Chaque micro‑service possède son propre modèle de données et communique via des API légères (REST, gRPC). Cette modularité facilite la scalabilité, la résilience et le déploiement continu, mais introduit une complexité supplémentaire liée à la gestion des services, à la communication inter‑services et à la surveillance. Ainsi, le choix entre monolithique et micro‑services dépend du contexte, de la taille de l’équipe et des exigences de scalabilité et de maintenance.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1145,
+    "rerank_ms": 6045,
+    "total_ms": 7271
+   },
+   "usage": null,
+   "best_rerank_score": -4.679869651794434,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     6
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     3
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     92
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     4
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_04",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Comment implémenter un algorithme de consensus Paxos dans un système distribué tolérant aux pannes ?",
+    "language": "fr",
+    "queries": [
+     "implémentation Paxos système distribué tolérance panne",
+     "Paxos consensus algorithm distributed fault tolerance",
+     "Paxos distributed system fault tolerance implementation"
+    ],
+    "hypothetical_passage": "Pour implémenter Paxos, on commence par définir trois rôles : le proposer, le résolveur (acceptor) et le récepteur (learner). Le proposer envoie un numéro de proposition (n) et un candidat de valeur (v) aux acceptors. Chaque acceptor répond avec un numéro de proposition accepté ou refuse. Si un quorum d’acceptors accepte, le proposer envoie un message de commit aux learners. Les learners, une fois qu’ils reçoivent des confirmations d’un quorum, considèrent la valeur comme acceptée. La tolérance aux pannes est assurée car Paxos ne requiert qu’un quorum (majorité) d’acceptors actifs ; les nœuds défaillants peuvent être remplacés sans compromettre le consensus. En pratique, on utilise souvent un protocole de transport fiable (TCP) et un mécanisme de réessai avec back‑off exponentiel pour gérer les pertes de messages. Les bibliothèques comme Apache ZooKeeper ou etcd fournissent des implémentations de Paxos ou de variantes (Raft) prêtes à l’emploi.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1352,
+    "rerank_ms": 6714,
+    "total_ms": 8147
+   },
+   "usage": null,
+   "best_rerank_score": -4.916988849639893,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     66
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     65
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     52
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     12
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_05",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Quelles sont les bonnes pratiques de gestion de configuration (CI/CD) dans un projet logiciel agile ?",
+    "language": "fr",
+    "queries": [
+     "pratiques CI/CD agile",
+     "best practices continuous integration continuous delivery",
+     "gestion configuration logiciel agile"
+    ],
+    "hypothetical_passage": "Dans un projet logiciel agile, la gestion de configuration CI/CD repose sur plusieurs bonnes pratiques. Tout d’abord, l’intégration continue (CI) doit être automatisée : chaque commit déclenche un build, des tests unitaires et d’intégration, et un rapport de qualité est généré. Ensuite, la livraison continue (CD) exige un pipeline de déploiement automatisé vers des environnements de test, staging et production, avec des validations manuelles ou automatisées à chaque étape. Le versioning doit suivre un schéma sémantique (MAJOR.MINOR.PATCH) et être lié aux branches Git (feature, develop, release, hotfix). Les artefacts doivent être stockés dans un registre (Docker Hub, Nexus, Artifactory) et référencés par des hash immuables. Enfin, la gouvernance de configuration inclut la revue de code, la gestion des secrets via des outils comme Vault, et la surveillance des pipelines pour détecter les défaillances rapidement. Ces pratiques assurent la traçabilité, la reproductibilité et la rapidité de livraison dans un cadre agile.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1225,
+    "rerank_ms": 5878,
+    "total_ms": 7182
+   },
+   "usage": null,
+   "best_rerank_score": -3.2700228691101074,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     135
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     92
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     90
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     30
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     32
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_06",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "PostgreSQL est un système de gestion de bases de données (SGBD) auquel on peut se connecter et interagir via le **PostgresHook** ; ce hook permet d’extraire ou d’insérer des données dans une base PostgreSQL. [Technologies big data II_CH4-CH5-CH6.pdf, Page 126] \n\nLes documents fournis ne mentionnent pas les principales extensions de PostgreSQL.",
+   "raw_answer": "PostgreSQL est un système de gestion de bases de données (SGBD) auquel on peut se connecter et interagir via le **PostgresHook** ; ce hook permet d’extraire ou d’insérer des données dans une base PostgreSQL. [C2]  \n\nLes documents fournis ne mentionnent pas les principales extensions de PostgreSQL.",
+   "plan": {
+    "standalone_question": "Comment fonctionne le système de gestion de bases de données PostgreSQL et quelles sont ses principales extensions ?",
+    "language": "fr",
+    "queries": [
+     "PostgreSQL fonctionnement architecture extensions",
+     "PostgreSQL database system architecture and extensions",
+     "PostgreSQL core features and popular extensions"
+    ],
+    "hypothetical_passage": "PostgreSQL est un système de gestion de bases de données relationnelles (SGBDR) open‑source, basé sur le modèle client‑serveur. Il utilise un moteur de requêtes SQL standard, un planificateur de requêtes, un gestionnaire de transactions ACID et un système de verrouillage MVCC (Multi‑Version Concurrency Control). Les données sont stockées dans des tables, indexées par B‑tree, hash ou GIN, et les requêtes sont optimisées par un planificateur qui choisit le meilleur chemin d’accès. Parmi ses extensions les plus courantes, on trouve :\n• **PostGIS** pour le traitement géospatial, ajoutant des types géométriques et des fonctions spatiales;\n• **pg_stat_statements** pour la collecte de statistiques d’exécution de requêtes;\n• **hstore** pour stocker des paires clé/valeur;\n• **pg_partman** pour la gestion automatique de la partition de tables;\n• **pg_trgm** pour la recherche de similarité de texte. Ces extensions étendent les capacités de PostgreSQL sans modifier le noyau, permettant aux développeurs d’ajouter des fonctionnalités spécialisées tout en conservant la stabilité et la performance du système.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1328,
+    "rerank_ms": 6925,
+    "generation_ms": 3424,
+    "total_ms": 11756
+   },
+   "usage": {
+    "input_tokens": 1307,
+    "output_tokens": 524,
+    "total_tokens": 1831
+   },
+   "best_rerank_score": -0.959635317325592,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     30
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     126
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     4
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     64
+    ]
+   ],
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_07",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Quel est le principe de l'algorithme de Kruskal pour le problème du plus court arbre couvrant et comment l'implémenter en Python ?",
+    "language": "fr",
+    "queries": [
+     "algorithme de Kruskal arbre couvrant minimum",
+     "Kruskal algorithm minimum spanning tree python",
+     "Kruskal MST implementation"
+    ],
+    "hypothetical_passage": "L’algorithme de Kruskal construit un arbre couvrant minimum en triant d’abord toutes les arêtes du graphe par poids croissant. Il initialise chaque sommet comme un composant distinct. Ensuite, il parcourt la liste triée et ajoute une arête si ses deux extrémités appartiennent à des composantes différentes, en fusionnant ces composantes via une structure Union‑Find. Ce processus se poursuit jusqu’à ce que le nombre d’arêtes ajoutées soit n‑1, où n est le nombre de sommets. En Python, on peut représenter le graphe sous forme de liste d’arêtes, trier cette liste, puis utiliser une classe UnionFind pour gérer les unions et les recherches de racines, ajoutant les arêtes valides à la liste de résultat.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1128,
+    "rerank_ms": 7701,
+    "total_ms": 8907
+   },
+   "usage": null,
+   "best_rerank_score": -4.6742682456970215,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_08",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Comment le moteur de recherche Elasticsearch indexe‑t‑il les documents et gère‑t‑il les requêtes full‑text ?",
+    "language": "fr",
+    "queries": [
+     "Elasticsearch indexing process",
+     "Elasticsearch full-text search handling",
+     "Elasticsearch document indexing and query"
+    ],
+    "hypothetical_passage": "Elasticsearch indexe les documents en les découpant en tokens grâce à un analyseur (analyzer) qui applique des filtres tels que la normalisation, la suppression de stop‑words et la lemmatisation. Chaque token est stocké dans un champ d’index inversé, accompagné d’informations de position et de fréquence. Lorsqu’une requête full‑text est soumise, Elasticsearch utilise le même analyseur pour transformer la requête en tokens, puis recherche ces tokens dans l’index inversé. Les résultats sont pondérés par des scores de similarité (TF‑IDF ou BM25) et triés en fonction de la pertinence. Les filtres de requête (booléens, plages, géospatiales) peuvent être combinés avec les requêtes full‑text pour affiner les résultats. Cette architecture permet un indexation rapide et une recherche en temps réel sur de grands volumes de données.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1252,
+    "rerank_ms": 10904,
+    "total_ms": 12234
+   },
+   "usage": null,
+   "best_rerank_score": -4.067866802215576,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     75
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     4
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     70
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     70
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     30
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     71
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     95
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_09",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": "NO_ANSWER",
+   "plan": {
+    "standalone_question": "Quelles sont les principales différences entre le modèle de programmation MapReduce et le framework Apache Flink pour le traitement de flux ?",
+    "language": "fr",
+    "queries": [
+     "MapReduce vs Flink différences",
+     "Apache Flink streaming vs MapReduce",
+     "Flink MapReduce comparison"
+    ],
+    "hypothetical_passage": "MapReduce est un modèle de programmation batch qui traite les données en lots, en exécutant une phase de map suivie d’une phase de reduce, et en stockant les résultats intermédiaires sur disque. Apache Flink, quant à lui, est un moteur de traitement de flux et de batch qui exécute les opérations en continu, en conservant l’état en mémoire et en offrant un modèle de temps d’événement. Flink fournit un API de haut niveau pour les transformations de flux, un support natif pour les fenêtres temporelles et un mécanisme de checkpointing pour la tolérance aux pannes, ce qui le rend plus adapté aux applications temps réel que MapReduce. En résumé, MapReduce est orienté batch, écrit sur disque, et plus simple, tandis que Flink est orienté streaming, maintient l’état en mémoire, et offre une latence plus faible et une meilleure résilience.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1377,
+    "rerank_ms": 6716,
+    "generation_ms": 2438,
+    "total_ms": 10608
+   },
+   "usage": {
+    "input_tokens": 1409,
+    "output_tokens": 113,
+    "total_tokens": 1522
+   },
+   "best_rerank_score": 1.8419252634048462,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     66
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     71
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     57
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_10",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole TLS 1.3 et quelles sont les améliorations de sécurité par rapport à TLS 1.2 ?",
+    "language": "fr",
+    "queries": [
+     "TLS 1.3 fonctionnement sécurité",
+     "TLS 1.3 improvements over TLS 1.2",
+     "TLS 1.3 protocol details"
+    ],
+    "hypothetical_passage": "TLS 1.3 est la dernière version du protocole de sécurité TLS, introduisant un échange de clés simplifié et plus rapide. Le handshake se fait en une seule étape (1‑RTT) grâce à la prise en charge de la cryptographie moderne (ChaCha20‑Poly1305, AES‑GCM) et à l’utilisation de la fonction de dérivation de clés HKDF. Les certificats sont vérifiés via la signature X.509, mais la vérification de la chaîne de confiance est optimisée. TLS 1.3 supprime les suites de chiffrement obsolètes (RC4, DES, 3DES) et les mécanismes de négociation de version, réduisant ainsi les attaques de downgrade. Il introduit également la protection contre les attaques de type “cryptojacking” grâce à la mise en place de la “0‑RTT” qui permet de transmettre des données dès le premier paquet, tout en garantissant la confidentialité via la clé de session pré‑partagée. En résumé, TLS 1.3 offre un handshake plus court, des suites de chiffrement plus robustes et une meilleure résistance aux attaques de downgrade et de fuite d’information.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1344,
+    "rerank_ms": 10869,
+    "total_ms": 12255
+   },
+   "usage": null,
+   "best_rerank_score": -3.6133010387420654,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     40
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     14
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     27
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     72
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  },
+  {
+   "id": "unanswerable_11",
+   "type": "unanswerable",
+   "lang": "fr",
+   "answer": "Je ne trouve pas cette information dans tes documents.",
+   "raw_answer": null,
+   "plan": {
+    "standalone_question": "Quelle est la méthode de l'algorithme de Louvain pour la détection de communautés dans les graphes massifs ?",
+    "language": "fr",
+    "queries": [
+     "algorithme Louvain détection communautés",
+     "Louvain method community detection",
+     "Louvain algorithm large graphs"
+    ],
+    "hypothetical_passage": "L'algorithme de Louvain est une méthode itérative de détection de communautés qui maximise la modularité d'un graphe. Il commence par attribuer chaque nœud à sa propre communauté. À chaque étape, il examine les voisins d'un nœud et déplace ce nœud vers la communauté qui augmente le plus la modularité, ou le laisse dans sa communauté actuelle si aucune amélioration n'est possible. Après avoir stabilisé les communautés, l'algorithme agrège les nœuds de chaque communauté en un super-nœud et reconstruit le graphe agrégé. Ce processus est répété jusqu'à ce que la modularité ne puisse plus être améliorée. La simplicité de cette approche et son efficacité en temps linéaire le rendent adapté aux graphes massifs, permettant de découvrir des structures communautaires à grande échelle sans nécessiter de paramètres initiaux complexes.",
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1323,
+    "rerank_ms": 6521,
+    "total_ms": 7924
+   },
+   "usage": null,
+   "best_rerank_score": -5.75519323348999,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     34
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     35
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     36
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     31
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     103
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     43
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ]
+   ],
+   "refused": true,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": null
+   },
+   "judge": {
+    "faithfulness": null,
+    "correctness": null,
+    "unsupported_claims": []
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 28,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.5049019607843137,
+   "recall@5": 0.7647058823529411,
+   "recall@10": 0.8431372549019608,
+   "hit@5": 0.9411764705882353,
+   "mrr": 0.7696078431372549,
+   "ndcg@10": 0.7421263954266208
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.5833333333333333,
+   "recall@5": 0.7499999999999999,
+   "recall@10": 0.7499999999999999,
+   "hit@5": 0.9411764705882353,
+   "mrr": 0.9117647058823529,
+   "ndcg@10": 0.7647166575286275
+  },
+  "refusal": {
+   "refusal_precision": 1.0,
+   "refusal_recall": 0.9090909090909091,
+   "refusal_f1": 0.9523809523809523,
+   "false_refusal_rate": 0.0
+  },
+  "citations": {
+   "invalid_rate": 0.0,
+   "uncited_rate": 0.30746336996337,
+   "cited_relevant": 0.8117774382480265,
+   "unsourced": 0.0
+  },
+  "judge": {
+   "faithfulness": 0.9272486772486772,
+   "correctness": 0.7058823529411765
+  },
+  "latency_ms": {
+   "generation_ms": {
+    "p50": 3060,
+    "p95": 3833
+   },
+   "rerank_ms": {
+    "p50": 6740,
+    "p95": 11053
+   },
+   "retrieval_ms": {
+    "p50": 1244,
+    "p95": 2310
+   },
+   "total_ms": {
+    "p50": 11206,
+    "p95": 14535
+   }
+  },
+  "planner": {
+   "llm_call_rate": 1.0,
+   "rewritten_rate": 0.17857142857142858,
+   "errors": 0
+  },
+  "generation_tokens_mean": {
+   "input_tokens": 1218.65,
+   "output_tokens": 574.8,
+   "total_tokens": 1793.45
+  },
+  "by_type": {
+   "followup": {
+    "n": 9,
+    "recall@10": 0.8518518518518519,
+    "mrr": 0.8055555555555556,
+    "mrr_reranked": 0.8333333333333334,
+    "refusal_rate": 0.0,
+    "best_rerank_score_p50": 2.8309590816497803
+   },
+   "multipart": {
+    "n": 8,
+    "recall@10": 0.8333333333333334,
+    "mrr": 0.7291666666666666,
+    "mrr_reranked": 1.0,
+    "refusal_rate": 0.0,
+    "best_rerank_score_p50": 0.21958038210868835
+   },
+   "unanswerable": {
+    "n": 11,
+    "recall@10": null,
+    "mrr": null,
+    "mrr_reranked": null,
+    "refusal_rate": 0.9090909090909091,
+    "best_rerank_score_p50": -4.067866802215576
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-10-31T16:43:04"
+}

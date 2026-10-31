@@ -99,7 +99,13 @@ def judge(item: dict, answer: str, contexts: list[str]) -> dict:
     if m.is_refusal(answer):
         return scores  # un refus n'affirme rien : la fidelite n'a pas de sens
     numbered = "\n\n".join(f"[{i}] {c}" for i, c in enumerate(contexts, start=1))
-    claims = chat_json(JUDGE_SYSTEM, FAITHFULNESS_PROMPT.format(contexts=numbered, answer=answer)).get("claims", [])
+    # La note "partie non couverte" ajoutee par le code n'est pas un fait a
+    # verifier (le juge la comptait comme affirmation non soutenue)
+    from src.generation.llm_chain import PARTIAL_MESSAGES
+    claims_text = answer
+    for note in PARTIAL_MESSAGES.values():
+        claims_text = claims_text.replace(note, "")
+    claims = chat_json(JUDGE_SYSTEM, FAITHFULNESS_PROMPT.format(contexts=numbered, answer=claims_text)).get("claims", [])
     if claims:
         scores["faithfulness"] = sum(bool(c.get("supported")) for c in claims) / len(claims)
         scores["unsupported_claims"] = [c.get("claim") for c in claims if not c.get("supported")]
