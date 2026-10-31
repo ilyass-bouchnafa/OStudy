@@ -15,17 +15,19 @@ scores observes) :
     faux refus = questions AVEC reponse refusees / questions avec reponse
 
 Seuil recommande : meilleur F1 parmi ceux dont le taux de faux refus reste
-sous MAX_FALSE_REFUSAL (refuser une question qui a une reponse est pire que
-laisser le LLM refuser lui-meme une question sans reponse : le prompt reste
-un second filet). Avec 11 questions sans reponse, le seuil est indicatif :
-le relire a chaque nouveau reranker, embedder ou chunking.
+sous MAX_FALSE_REFUSAL. Par defaut 0 % : la baseline montre que le prompt
+refuse deja 100 % des questions sans reponse, donc la porte ne corrige pas
+d'erreur, elle economise un appel LLM et plusieurs secondes. Refuser a tort
+une question qui a une reponse serait pire que laisser le prompt refuser
+lui-meme les questions restantes. Avec 11 questions sans reponse, le seuil
+est indicatif : le relire a chaque nouveau reranker, embedder ou chunking.
 """
 
 import json
 import sys
 from pathlib import Path
 
-MAX_FALSE_REFUSAL = 0.05
+MAX_FALSE_REFUSAL = 0.0
 
 
 def scores_by_class(report: dict) -> tuple[list[float], list[float]]:

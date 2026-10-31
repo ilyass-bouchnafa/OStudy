@@ -12,7 +12,7 @@ def test_separable_scores_give_a_perfect_threshold():
 def test_false_refusals_are_capped():
     # un "quasi-voisin" sans reponse a un score eleve : l'attraper couterait trop de faux refus
     answerable = [-1.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
-    best, _ = calibrate(answerable, unanswerable=[-5.0, 1.5], max_false_refusal=0.0)
+    best, _ = calibrate(answerable, unanswerable=[-5.0, 1.5])  # defaut : 0 faux refus
     assert best["false_refusal_rate"] == 0.0 and best["recall"] == 0.5
 
 

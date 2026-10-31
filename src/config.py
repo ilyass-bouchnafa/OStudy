@@ -70,7 +70,11 @@ MULTI_QUERY_COUNT = 3  # Number of query reformulations
 # consigne de prompt, et gratuit). Valeur calibree par
 # evaluation/calibrate_refusal.py sur les questions avec / sans reponse du
 # jeu de test ; vide = porte desactivee (le prompt decide seul).
-_REFUSAL = os.getenv("REFUSAL_THRESHOLD", "")
+# Calibre le 31/10/2026 sur driverag_v2 + e5-small + reecriture, reranker
+# mmarco-mMiniLMv2 : 82 % des questions sans reponse refusees, 0 faux refus
+# (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). A recalibrer a
+# chaque changement de reranker, d'embedder ou de chunking.
+_REFUSAL = os.getenv("REFUSAL_THRESHOLD", "-2.25")
 REFUSAL_THRESHOLD = float(_REFUSAL) if _REFUSAL else None
 
 # ─── Supported file types ────────────────────────────────
