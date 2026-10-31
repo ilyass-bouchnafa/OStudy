@@ -12,6 +12,11 @@ de suivi et sans reponse (TODO 3.7, 31/10/2026) :
   - en contrepartie, reponses ~1,8x plus longues et moins citees (phrases
     sans citation 25 % -> 54 % sur les questions repondues par les deux).
 
+v2.1 (TODO 3.8) : deux consignes resserrees sur ces defauts mesures. Le
+modele ajoutait des sections hors documents ("Pourquoi cela compte ?" :
+faithfulness 0,33 sur 2 suivis) a cause de "ajoute ce dont l'etudiant a
+besoin" ; et groupait une seule citation en fin de liste ou de paragraphe.
+
 v1 -- defauts mesures sur la baseline (audit §5.1) :
   - regle 4 ("si une partie manque, refuser ENTIEREMENT") contredit la
     regle 7 (repondre partie par partie) : 75 % des questions multi-parties
@@ -45,7 +50,7 @@ from langchain.schema import AIMessage, HumanMessage, SystemMessage
 from src.generation.citation_guard import build_context_with_ids, strip_citations_for_eval
 
 # Identifie le prompt dans les resultats d'evaluation (evaluation/run.py)
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v2.1"
 
 NO_ANSWER = "NO_ANSWER"
 
@@ -65,7 +70,7 @@ SYSTEM_PROMPT = """You are DriveRAG, a study assistant. You answer a student's q
 </grounding>
 
 <citations>
-- After each sentence that uses an excerpt, add the excerpt id in brackets, e.g. [C2]. If a sentence uses several excerpts, write [C1][C4].
+- End each sentence or list item that uses an excerpt with the excerpt id in brackets, e.g. [C2]; several excerpts: [C1][C4]. Do not group citations once at the end of a paragraph or list: each sentence carries its own.
 - Use only ids that appear in <documents>.
 </citations>
 
@@ -76,7 +81,7 @@ SYSTEM_PROMPT = """You are DriveRAG, a study assistant. You answer a student's q
 
 <style>
 - Reply in {answer_language}. Keep a technical term in the document's language, in parentheses, when translating it would lose precision.
-- Answer the question directly first. Then add only what the student needs to understand it (a short definition, a step, an example), taken from the excerpts.
+- Answer the question directly. Add a definition, a step or an example only if the excerpts give it. Do not add general explanations, benefits or conclusions that the excerpts do not state: when the excerpts say nothing more, stop.
 {format_rules}
 </style>"""
 
