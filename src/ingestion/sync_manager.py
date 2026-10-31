@@ -26,6 +26,7 @@ from src.ingestion import file_registry
 from src.ingestion.gdrive_loader import list_files_recursive, download_file
 from src.ingestion.file_router import extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
+from src.generation.injection_guard import score_chunks
 
 from src.retrieval.qdrant_store import (
     index_chunks,
@@ -105,6 +106,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
         page["drive_modified_time"] = file_meta.get("modifiedTime", "")
 
     chunks = chunk_pages(pages)
+    score_chunks(chunks)  # score anti-injection, stocke avec le chunk
     index_chunks(chunks)
     file_registry.record(file_meta, n_chunks=len(chunks))
     return [c["metadata"]["chunk_uid"] for c in chunks]

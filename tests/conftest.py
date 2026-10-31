@@ -9,6 +9,13 @@ def isolated_file_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
 
 
+@pytest.fixture(autouse=True)
+def no_injection_classifier(monkeypatch):
+    """Aucun test n'appelle le classifieur d'injection (Groq) a l'ingestion."""
+    from src.generation import injection_guard
+    monkeypatch.setattr(injection_guard, "INJECTION_CLASSIFIER", False)
+
+
 def make_chunk(uid: str, text: str = "texte", **meta) -> dict:
     """Chunk au format produit par qdrant_store.hybrid_search()."""
     metadata = {

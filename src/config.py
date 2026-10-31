@@ -44,6 +44,15 @@ BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
 # ─── LLM ─────────────────────────────────────────────────
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 
+# ─── Anti-injection (src/generation/injection_guard.py) ──
+# Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
+# 15 000 tokens/min) applique a chaque chunk A L'INGESTION ; le score est
+# stocke dans le payload Qdrant, la requete ne fait aucun appel en plus.
+# Scores bimodaux (pieges explicites > 0,99, texte de cours < 0,02) : 0,5.
+INJECTION_CLASSIFIER = os.getenv("INJECTION_CLASSIFIER", "1") == "1"
+INJECTION_CLASSIFIER_MODEL = os.getenv("INJECTION_CLASSIFIER_MODEL", "meta-llama/llama-prompt-guard-2-86m")
+INJECTION_THRESHOLD = float(os.getenv("INJECTION_THRESHOLD", "0.5"))
+
 # ─── Embeddings ──────────────────────────────────────────
 # multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
 # tokens (MiniLM, l'ancien modele, tronquait 42 a 50 % des chunks a 128 tokens).
