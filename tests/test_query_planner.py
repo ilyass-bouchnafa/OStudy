@@ -123,3 +123,42 @@ def test_whitespace_normalisation_is_not_counted_as_a_rewrite(groq):
     groq({"standalone_question": "Quel processus s'active a chaque COMMIT ?"})
     plan = asyncio.run(plan_query("Quel processus s'active a chaque COMMIT\xa0?", HISTORY, False, False))
     assert plan.rewritten is False
+
+
+class JsonValidateFailed(Exception):
+    """Erreur 400 de Groq : la sortie refusee est dans body.error.failed_generation."""
+
+    def __init__(self, failed_generation):
+        super().__init__("json_validate_failed")
+        self.body = {"error": {"code": "json_validate_failed", "failed_generation": failed_generation}}
+
+
+def failing_groq(monkeypatch, failed_generation):
+    class Completions:
+        async def create(self, **kwargs):
+            raise JsonValidateFailed(failed_generation)
+
+    class Client:
+        class chat:
+            completions = Completions()
+
+    monkeypatch.setattr(query_planner, "_get_client", lambda: Client())
+
+
+# Sorties reelles (followup_11 aux deux executions de l'A/B, multipart_03) :
+# le passage HyDE est ferme par '"]' ou '.}}'
+@pytest.mark.parametrize("ending", ['"]', '.}}'])
+def test_badly_closed_json_is_salvaged(monkeypatch, ending):
+    failing_groq(monkeypatch, '{"standalone_question":"Quels sont les inconvénients du DFS ?","language":"fr",'
+                              '"queries":["DFS inconvénients","DFS disadvantages"],'
+                              '"hypothetical_passage":"Le DFS consomme\nde la mémoire.' + ending)
+    plan = asyncio.run(plan_query("Et ses inconvenients ?", HISTORY, True, True))
+    assert plan.standalone_question == "Quels sont les inconvénients du DFS ?"
+    assert plan.language == "fr" and plan.queries == ["DFS inconvénients", "DFS disadvantages"]
+    assert plan.salvaged and plan.rewritten and plan.error is None
+
+
+def test_unsalvageable_output_falls_back_to_the_raw_question(monkeypatch):
+    failing_groq(monkeypatch, '{"language":"fr"')
+    plan = asyncio.run(plan_query("Et ses inconvenients ?", HISTORY, True, True))
+    assert plan.standalone_question == "Et ses inconvenients ?" and plan.error

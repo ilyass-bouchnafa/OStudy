@@ -23,24 +23,25 @@ retire de la reponse plutot que de laisser une fausse reference.
 import re
 from typing import List, Dict, Tuple
 
-# Une citation [C1] ou un groupe [C1, C3] / [C1; C3] (forme frequente chez les LLM)
-_CITATION_RE = re.compile(r"\[(C\d+(?:\s*[,;]\s*C\d+)*)\]")
+# Une citation [C1] ou un groupe [C1, C3] / [C1; C3] (forme frequente chez les
+# LLM), espaces tolerees dans les crochets : gpt-oss ecrit parfois "[ C4 ]",
+# qui restait affiche brut a l'utilisateur.
+_CITATION_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
 
 
 def _attr(value) -> str:
     return str(value).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
 
 
-def build_context_with_ids(chunks: List[dict], style: str = "xml") -> Tuple[str, Dict[str, dict]]:
+def build_context_with_ids(chunks: List[dict]) -> Tuple[str, Dict[str, dict]]:
     """
     Construit le contexte textuel envoye au LLM, avec un identifiant
     court C1, C2, ... par chunk, et retourne la table de mapping
     id -> metadata pour le remapping apres generation.
 
-    style="xml" (prompt v2) : <document id="C1" source="..." page="12">texte</document>.
+    Format : <document id="C1" source="..." page="12">texte</document>.
     Une balise fermante </document> presente dans le texte d'un fichier est
     neutralisee : un document ne doit pas pouvoir "sortir" de son bloc.
-    style="plain" (prompt v1) : en-tete [C1] (source: ..., page ...).
 
     Returns
     -------
@@ -55,17 +56,12 @@ def build_context_with_ids(chunks: List[dict], style: str = "xml") -> Tuple[str,
         cid = f"C{i}"
         id_to_chunk[cid] = chunk
         meta = chunk["metadata"]
-        if style == "xml":
-            section = f' section="{_attr(meta["section_title"])}"' if meta.get("section_title") else ""
-            text = re.sub(r"</\s*document", "</ document", chunk["text"], flags=re.IGNORECASE)
-            parts.append(f'<document id="{cid}" source="{_attr(meta["source"])}" page="{_attr(meta["page"])}"'
-                         f"{section}>\n{text}\n</document>")
-        else:
-            section = f" — {meta['section_title']}" if meta.get("section_title") else ""
-            parts.append(f"[{cid}] (source: {meta['source']}, page {meta['page']}{section})\n{chunk['text']}")
+        section = f' section="{_attr(meta["section_title"])}"' if meta.get("section_title") else ""
+        text = re.sub(r"</\s*document", "</ document", chunk["text"], flags=re.IGNORECASE)
+        parts.append(f'<document id="{cid}" source="{_attr(meta["source"])}" page="{_attr(meta["page"])}"'
+                     f"{section}>\n{text}\n</document>")
 
-    separator = "\n" if style == "xml" else "\n\n" + "─" * 40 + "\n\n"
-    return separator.join(parts), id_to_chunk
+    return "\n".join(parts), id_to_chunk
 
 
 def _reference(meta: dict) -> str:
@@ -160,7 +156,7 @@ def strip_citations_for_eval(answer: str) -> str:
     clean = _CITATION_LABEL_RE.sub("", answer)
     return re.sub(r"[ \t]{2,}", " ", clean).strip()
 
-_CX_RE = re.compile(r"\s*\[C\d+(?:\s*[,;]\s*C\d+)*\]")
+_CX_RE = re.compile(r"\s*\[\s*C\d+(?:\s*[,;]\s*C\d+)*\s*\]")
 
 def strip_cx_for_eval(raw_answer: str) -> str:
     """

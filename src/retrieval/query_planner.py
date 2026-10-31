@@ -21,8 +21,9 @@ condensation de l'historique :
     (si HyDE) -- utilise en recherche DENSE uniquement : 100 mots inventes
     n'ont rien a faire dans un index lexical BM25.
 
-Aucun appel quand il n'y a ni historique ni expansion demandee. En cas
-d'echec (reseau, JSON invalide), repli sur la question telle quelle : la
+Aucun appel quand il n'y a ni historique ni expansion demandee. JSON
+invalide : les champs sont recuperes dans la sortie refusee (_salvage). En
+cas d'echec (reseau, rien de recuperable), repli sur la question telle quelle : la
 recherche fonctionne toujours, en mode degrade ; l'erreur est conservee
 dans le plan (visible dans la trace d'evaluation).
 """
@@ -54,6 +55,7 @@ class QueryPlan:
     rewritten: bool = False          # la question a ete reecrite grace a l'historique
     llm_called: bool = False
     error: Optional[str] = None
+    salvaged: bool = False           # JSON invalide, champs recuperes (voir _salvage)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -141,8 +143,11 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         )
         data = json.loads(response.choices[0].message.content)
     except Exception as e:  # repli : la recherche doit fonctionner meme sans LLM
-        logger.warning(f"planification de requete en echec, question brute utilisee : {e}")
-        return QueryPlan(standalone_question=question, llm_called=True, error=f"{type(e).__name__}: {e}")
+        data = _salvage(e)
+        if data is None:
+            logger.warning(f"planification de requete en echec, question brute utilisee : {e}")
+            return QueryPlan(standalone_question=question, llm_called=True, error=f"{type(e).__name__}: {e}")
+        logger.info("JSON de planification invalide, champs recuperes dans failed_generation")
 
     standalone = data.get("standalone_question")
     standalone = standalone.strip() if isinstance(standalone, str) and standalone.strip() else question
@@ -154,7 +159,50 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         hypothetical_passage=passage.strip() if isinstance(passage, str) and passage.strip() else None,
         rewritten=bool(history_text) and _normalized(standalone) != _normalized(question),
         llm_called=True,
+        salvaged=bool(data.get("_salvaged")),
     )
+
+
+_JSON_STRING = r'"((?:[^"\\]|\\.)*)"'
+
+
+def _decode(json_string_body: str) -> str:
+    return json.loads(f'"{json_string_body}"', strict=False)
+
+
+def _salvage(error: Exception) -> Optional[dict]:
+    """
+    Groq refuse une sortie JSON mal formee (400 json_validate_failed) mais
+    la renvoie dans `failed_generation`. Mesure (A/B prompt du 31/10/2026) :
+    gpt-oss-20b ferme parfois le long passage HyDE par '"]' ou '.}}' ; tout
+    ce qui precede est valide. Sur followup_11, cela arrivait aux DEUX
+    executions : question de suivi non reecrite -> mauvais passages -> refus
+    a tort. On recupere chaque champ separement ; sans standalone_question
+    recuperable, c'est un echec (None).
+    """
+    body = getattr(error, "body", None)
+    if not isinstance(body, dict):
+        return None
+    generation = (body.get("error") or body).get("failed_generation")
+    if not isinstance(generation, str):
+        return None
+    try:
+        data = json.loads(generation)
+        return {**data, "_salvaged": True} if isinstance(data, dict) else None
+    except ValueError:
+        pass
+
+    def string_field(key: str) -> Optional[str]:
+        match = re.search(rf'"{key}"\s*:\s*{_JSON_STRING}', generation)
+        return _decode(match.group(1)) if match else None
+
+    data = {key: string_field(key) for key in ("standalone_question", "language", "hypothetical_passage")}
+    if not data["standalone_question"]:
+        return None
+    queries = re.search(r'"queries"\s*:\s*\[((?:\s*' + _JSON_STRING + r'\s*,?)*)\]', generation)
+    data["queries"] = [_decode(q) for q in re.findall(_JSON_STRING, queries.group(1))] if queries else []
+    data["_salvaged"] = True
+    return data
 
 
 def _normalized(text: str) -> str:
