@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from langchain.schema import AIMessage, HumanMessage
 
-from src.generation import llm_chain, prompts
+from src.generation import groq_llm, llm_chain, prompts
 from src.retrieval.query_planner import QueryPlan
 from src.retrieval.query_processor import RetrievalResult
 from tests.conftest import make_chunk
@@ -118,11 +118,11 @@ def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkey
                                     completion_tokens_details=SimpleNamespace(reasoning_tokens=120))
             return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content="Ok [C1]."))])
 
-    monkeypatch.setattr(llm_chain, "_client", SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
-    monkeypatch.setattr(llm_chain, "LLM_REASONING_EFFORT", "low")
+    monkeypatch.setattr(groq_llm, "_client", SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
+    monkeypatch.setattr(groq_llm, "LLM_REASONING_EFFORT", "low")
     history = [HumanMessage(content="Le filtre median ?"), AIMessage(content="Un filtre.")]
     messages, _ = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
-    content, usage = asyncio.run(llm_chain.call_llm(messages))
+    content, usage = asyncio.run(groq_llm.call_llm(messages))
     assert content == "Ok [C1]."
     assert [m["role"] for m in sent["messages"]] == ["system", "user", "assistant", "user"]
     assert sent["reasoning_effort"] == "low"

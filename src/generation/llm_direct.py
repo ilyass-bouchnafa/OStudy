@@ -28,12 +28,11 @@ par l'etudiant, sans risque de contamination dans l'autre sens.
 """
 
 import logging
-from langchain_groq import ChatGroq
 from langchain.schema import HumanMessage, SystemMessage
 from langsmith import traceable
 
-from src.config import GROQ_API_KEY, LLM_MODEL
 from src.generation.citation_guard import strip_citations_for_eval
+from src.generation.groq_llm import call_llm
 from src.generation.conversation_store import get_history, append_message
 from src.generation.prompts import FORMAT_RULES
 
@@ -83,12 +82,10 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     messages.extend(direct_history)
     messages.append(HumanMessage(content=question))
 
-    llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.7)
-
     try:
-        # ainvoke : l'appel reseau ne bloque pas la boucle d'evenements FastAPI
-        response = await llm.ainvoke(messages)
-        answer = response.content
+        # Appel async : ne bloque pas la boucle d'evenements FastAPI.
+        # Temperature 0,7 (connaissances generales), non mesuree.
+        answer, _ = await call_llm(messages, temperature=0.7)
 
         append_message(direct_thread_id, "human", question)
         append_message(direct_thread_id, "ai", answer)

@@ -21,24 +21,12 @@ from src.ingestion import sync_manager
 from tests.conftest import make_chunk
 
 
-async def fake_call_llm(messages):
+async def fake_call_llm(messages, temperature=None):
     return "Le filtre median supprime le bruit [C1].", None
 
 
 async def forbidden_call_llm(messages):
     raise AssertionError("le LLM ne doit pas etre appele")
-
-
-class FakeLLM:
-    """N'implemente que ainvoke : un appel synchrone invoke() ferait echouer le test."""
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-    async def ainvoke(self, messages):
-        class Response:
-            content = "Le filtre median supprime le bruit [C1]."
-        return Response()
 
 
 @pytest.fixture
@@ -105,7 +93,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
 
 
 def test_direct_mode_uses_the_async_llm_call(monkeypatch):
-    monkeypatch.setattr(llm_direct, "ChatGroq", FakeLLM)
+    monkeypatch.setattr(llm_direct, "call_llm", fake_call_llm)
     monkeypatch.setattr(llm_direct, "get_history", lambda *args, **kwargs: [])
     monkeypatch.setattr(llm_direct, "append_message", lambda *args: None)
 

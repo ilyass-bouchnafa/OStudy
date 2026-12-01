@@ -22,6 +22,9 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-10-31_1801_retrieval_full` | bb44d68 | ecbc9c1cefa5 · 82/82 · 0 | 0.948 | 0.815 | 0.833 | 0.918 | — | — | — | — | — | — | — | 4832 / 9276 | 0 |
 | `2026-10-31_1827_retrieval_no_hyde` | bb44d68 | ecbc9c1cefa5 · 82/82 · 0 | 0.880 | 0.723 | 0.738 | 0.911 | — | — | — | — | — | — | — | 4523 / 8856 | 0 |
 | `2026-10-31_1848_retrieval_no_multi_query` | bb44d68 | ecbc9c1cefa5 · 80/82 ⏸ partiel · 0 | 0.932 | 0.840 | 0.830 | 0.901 | — | — | — | — | — | — | — | 4298 / 6358 | 0 |
+| `2026-12-01_1525_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.952 | 0.000 | 0.000 | 0.494 | 0.056 | 0.868 | 0.735 | 3423 / 5993 | 0 |
+| `2026-12-01_1531_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.870 | 0.118 | 0.000 | 0.535 | 0.062 | 0.853 | 0.800 | 3073 / 4092 | 0 |
+| `2026-12-01_1536_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.800 | 0.235 | 0.000 | 0.321 | 0.000 | 0.936 | 0.808 | 3561 / 16973 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -86,6 +89,16 @@ Latence par étape (ms, p50 / p95) : rerank 3945 / 8274 · retrieval 572 / 792 �
 | unanswerable | 11 | — | — | — | — | -4.07 |
 
 Latence par étape (ms, p50 / p95) : rerank 3608 / 5522 · retrieval 660 / 980 · total 4298 / 6358
+
+## Détail par type — `no_expansion` (dernière exécution : `2026-12-01_1536_no_expansion_judge`)
+
+| Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
+|---|---|---|---|---|---|---|
+| followup | 9 | 0.852 | 0.675 | 0.852 | 0.333 | 2.83 |
+| multipart | 8 | 0.771 | 0.760 | 0.875 | 0.125 | 0.22 |
+| unanswerable | 11 | — | — | — | 0.909 | -4.67 |
+
+Latence par étape (ms, p50 / p95) : generation 1116 / 21012 · rerank 2404 / 3480 · retrieval 74 / 570 · total 3561 / 16973
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 

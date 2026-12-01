@@ -20,11 +20,10 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from groq import AsyncGroq
 from langsmith import traceable
 
-from src.config import (GROQ_API_KEY, LLM_MODEL, LLM_REASONING_EFFORT, LLM_TEMPERATURE, REFUSAL_THRESHOLD,
-                        TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE, USE_MULTI_QUERY)
+from src.config import REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE, USE_MULTI_QUERY
+from src.generation.groq_llm import call_llm
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
@@ -60,33 +59,6 @@ PARTIAL_MESSAGES = {
 
 def partial_message(language: str | None) -> str:
     return PARTIAL_MESSAGES.get((language or "fr")[:2].lower(), PARTIAL_MESSAGES["fr"])
-
-
-_ROLES = {"system": "system", "human": "user", "ai": "assistant"}
-_client = None
-
-
-async def call_llm(messages: list) -> tuple[str, dict]:
-    """
-    Appel de generation par le SDK groq (TODO 3.10) : langchain-groq 0.2.0,
-    anterieur a gpt-oss, ne transmettait pas reasoning_effort. Retourne le
-    texte et l'usage, tokens de raisonnement compris (factures en sortie).
-    """
-    global _client
-    if _client is None:
-        _client = AsyncGroq(api_key=GROQ_API_KEY)
-    response = await _client.chat.completions.create(
-        model=LLM_MODEL, temperature=LLM_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
-        messages=[{"role": _ROLES[m.type], "content": m.content} for m in messages],
-    )
-    usage = response.usage
-    details = getattr(usage, "completion_tokens_details", None)
-    return response.choices[0].message.content or "", {
-        "input_tokens": usage.prompt_tokens,
-        "output_tokens": usage.completion_tokens,
-        "total_tokens": usage.total_tokens,
-        "reasoning_tokens": getattr(details, "reasoning_tokens", None),
-    }
 
 
 @dataclass
