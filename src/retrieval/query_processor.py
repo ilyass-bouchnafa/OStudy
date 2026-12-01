@@ -21,11 +21,11 @@ Le reranker doit recevoir plan.standalone_question, pas la question brute :
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from src.config import TOP_K_RETRIEVAL
+from src.config import TOP_K_RETRIEVAL, USE_DECOMPOSITION
 from src.retrieval.qdrant_store import hybrid_search
-from src.retrieval.query_planner import QueryPlan, plan_query
+from src.retrieval.query_planner import QueryPlan, looks_multipart, plan_query
 from src.retrieval.rrf import reciprocal_rank_fusion
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 class RetrievalResult:
     chunks: list[dict]
     plan: QueryPlan
+    # Question a plusieurs parties : (sous-question, ses candidats) ; chaque
+    # groupe est reranke contre SA sous-question (llm_chain.rerank_retrieval).
+    # chunks = union des groupes (metriques de candidats).
+    groups: list[tuple[str, list[dict]]] = field(default_factory=list)
 
 
 async def advanced_retrieve_async(
@@ -43,14 +47,25 @@ async def advanced_retrieve_async(
     use_multi_query: bool = True,
     use_hyde: bool = True,
     history=None,
+    use_decomposition: bool = USE_DECOMPOSITION,
 ) -> RetrievalResult:
     """
     history : derniers messages de la conversation (resolution des
     references dans les questions de suivi) ; None = pas de reecriture.
     use_multi_query / use_hyde : desactivables pour les ablations ; sans
     historique ni expansion, aucun appel LLM et une seule recherche.
+    use_decomposition : question detectee multi-parties -> sous-questions,
+    une recherche par sous-question (TODO 3.13).
     """
-    plan = await plan_query(question, history, use_multi_query, use_hyde)
+    decompose = use_decomposition and looks_multipart(question)
+    plan = await plan_query(question, history, use_multi_query, use_hyde, decompose)
+
+    if plan.sub_questions:
+        per_sub = await asyncio.gather(*(asyncio.to_thread(hybrid_search, sub, k) for sub in plan.sub_questions))
+        groups = list(zip(plan.sub_questions, per_sub, strict=True))
+        fused = reciprocal_rank_fusion(list(per_sub), top_n=k * len(per_sub))
+        logger.info(f"advanced_retrieve: {len(groups)} sous-questions, {len(fused)} chunks")
+        return RetrievalResult(chunks=fused, plan=plan, groups=groups)
 
     searches = [asyncio.to_thread(hybrid_search, plan.standalone_question, k)]
     searches += [asyncio.to_thread(hybrid_search, query, k) for query in plan.queries]

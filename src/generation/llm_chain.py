@@ -116,6 +116,26 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
     )
 
 
+def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
+    """
+    Rerank partage par ask_async et l'evaluation. Question a plusieurs
+    parties (TODO 3.13) : chaque groupe est reranke contre SA sous-question
+    (filtre relatif compris), puis les groupes sont entrelaces rang par rang
+    (le 1er de chaque sous-question, puis les 2es...) : chaque partie a ses
+    meilleures pages dans le contexte, sans doublon, dans la limite de top_k.
+    """
+    if not retrieval.groups:
+        return rerank(retrieval.plan.standalone_question, retrieval.chunks, top_k)
+    ranked = [rerank(sub_question, chunks, top_k) for sub_question, chunks in retrieval.groups]
+    merged, seen = [], set()
+    for rank in range(max(len(group) for group in ranked)):
+        for group in ranked:
+            if rank < len(group) and group[rank]["metadata"].get("chunk_uid") not in seen:
+                seen.add(group[rank]["metadata"].get("chunk_uid"))
+                merged.append(group[rank])
+    return merged[:top_k]
+
+
 def _chunk_ref(chunk: dict) -> dict:
     """Reference compacte d'un chunk pour la trace d'evaluation (sans le texte)."""
     meta = chunk["metadata"]
@@ -197,17 +217,19 @@ async def ask_async(
 
     # ETAPE 2 : reranking a seuil relatif, par rapport a la question AUTONOME
     # (le cross-encoder ne peut pas juger un passage contre "Et ses
-    # inconvenients ?"). Cross-encoder sur CPU : dans un thread, sinon il
-    # gele la boucle d'evenements (toutes les autres requetes attendent).
+    # inconvenients ?") ou, question a plusieurs parties, par sous-question.
+    # Cross-encoder sur CPU : dans un thread, sinon il gele la boucle
+    # d'evenements (toutes les autres requetes attendent).
     step = time.perf_counter()
-    final_chunks = await asyncio.to_thread(rerank, plan.standalone_question, candidates, TOP_K_RERANKED)
+    final_chunks = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
 
     # ETAPE 2 bis : refus decide par le code. Si meme le meilleur passage est
     # sous le seuil calibre, aucun n'est pertinent : refus localise SANS
     # appel au LLM (deterministe, instantane, gratuit) au lieu d'esperer que
-    # le prompt le fasse refuser.
-    best_score = final_chunks[0].get("rerank_score") if final_chunks else None
+    # le prompt le fasse refuser. Sous-questions : une seule partie couverte
+    # suffit a repondre (reponse partielle).
+    best_score = max((c.get("rerank_score") for c in final_chunks), default=None)
     if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
         message = refusal_message(plan.language)
         append_message(thread_id, "human", question)

@@ -99,6 +99,11 @@ RERANK_MARGIN = float(os.getenv("RERANK_MARGIN", "4"))
 USE_MULTI_QUERY = os.getenv("USE_MULTI_QUERY", "0") == "1"
 USE_HYDE = os.getenv("USE_HYDE", "0") == "1"
 MULTI_QUERY_COUNT = 3  # Number of query reformulations
+# Questions a plusieurs parties (TODO 3.13) : sous-questions du planificateur,
+# recherche et rerank PAR sous-question. Planificateur appele seulement si
+# query_planner.looks_multipart() se declenche.
+USE_DECOMPOSITION = os.getenv("USE_DECOMPOSITION", "1") == "1"
+MAX_SUB_QUESTIONS = 4
 
 # ─── Refus decide par le code (TODO 3.6) ─────────────────
 # Si le meilleur score du reranker est sous ce seuil, aucun passage n'est

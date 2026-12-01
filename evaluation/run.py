@@ -169,9 +169,8 @@ def _raise_if_rate_limited(plan) -> None:
 
 async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.config import TOP_K_RERANKED, TOP_K_RETRIEVAL
-    from src.generation.llm_chain import _chunk_ref
+    from src.generation.llm_chain import _chunk_ref, rerank_retrieval
     from src.retrieval.query_processor import advanced_retrieve_async
-    from src.retrieval.reranker import rerank
 
     async def retrieve():
         retrieval = await advanced_retrieve_async(
@@ -186,7 +185,7 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     candidates, plan = retrieval.chunks, retrieval.plan
     retrieval_ms = round((time.perf_counter() - start) * 1000)
     step = time.perf_counter()
-    final = await asyncio.to_thread(rerank, plan.standalone_question, candidates, TOP_K_RERANKED)
+    final = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     rerank_ms = round((time.perf_counter() - step) * 1000)
     return {
         "plan": plan.to_dict(),
@@ -226,6 +225,7 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
     result["usage"] = trace.get("usage")
     final = trace["final_chunks"]
     result["best_rerank_score"] = max((c["rerank_score"] for c in final), default=None)
+    result["sub_questions"] = (result["plan"] or {}).get("sub_questions") or []
     result["final_pages"] = [[c["drive_id"], c["page"]] for c in final]
 
     if item.get("relevant"):
@@ -333,7 +333,8 @@ def _settings_snapshot() -> dict:
     return {
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
         "llm_model": config.LLM_MODEL, "llm_temperature": config.LLM_TEMPERATURE,
-        "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "embedding_model": config.EMBEDDING_MODEL,
+        "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "use_decomposition": config.USE_DECOMPOSITION,
+        "embedding_model": config.EMBEDDING_MODEL,
         "reranker_model": config.RERANKER_MODEL, "top_k_retrieval": config.TOP_K_RETRIEVAL,
         "top_k_reranked": config.TOP_K_RERANKED, "rerank_margin": config.RERANK_MARGIN,
         "chunk_size": config.CHUNK_SIZE,

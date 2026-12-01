@@ -30,6 +30,7 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-12-01_1929_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 82/82 · 0 | 0.932 | 0.798 | 0.806 | 0.906 | — | — | — | — | — | — | — | 6377 / 8664 | 0 |
 | `2026-12-01_1939_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 31/82 · 0 | 0.968 | 0.828 | 0.852 | 0.968 | — | — | — | — | — | — | — | 6434 / 11185 | 0 |
 | `2026-12-01_1945_no_expansion_judge` | 4bbbc98* | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.952 | 0.000 | 0.000 | 0.347 | 0.000 | 0.931 | 0.765 | 3147 / 5098 | 0 |
+| `2026-12-01_1958_retrieval_rewrite` | 717e0bc* | 2e25d70775ef · 22/22 · 0 | 0.782 | 0.622 | 0.633 | 0.889 | — | — | — | — | — | — | — | 7204 / 12485 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -51,13 +52,15 @@ Latence par étape (ms, p50 / p95) : rerank 3471 / 5493 · retrieval 76 / 99 · 
 
 Latence par étape (ms, p50 / p95) : generation 3060 / 3833 · rerank 6740 / 11053 · retrieval 1244 / 2310 · total 11206 / 14535
 
-## Détail par type — `retrieval_rewrite` (dernière exécution : `2026-12-01_1939_retrieval_rewrite`)
+## Détail par type — `retrieval_rewrite` (dernière exécution : `2026-12-01_1958_retrieval_rewrite`)
 
 | Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
 |---|---|---|---|---|---|---|
-| single | 31 | 0.968 | 0.828 | 0.968 | — | 4.87 |
+| multipart | 8 | 0.729 | 0.473 | 0.875 | — | 6.07 |
+| single | 10 | 0.825 | 0.741 | 0.900 | — | 7.16 |
+| unanswerable | 4 | — | — | — | — | -3.62 |
 
-Latence par étape (ms, p50 / p95) : rerank 6251 / 11067 · retrieval 123 / 184 · total 6434 / 11185
+Latence par étape (ms, p50 / p95) : rerank 6244 / 10361 · retrieval 794 / 1003 · total 7204 / 12485
 
 ## Détail par type — `retrieval_full` (dernière exécution : `2026-10-31_1801_retrieval_full`)
 

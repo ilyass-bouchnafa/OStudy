@@ -19,7 +19,11 @@ condensation de l'historique :
   - queries : reformulations courtes pour la recherche (si multi-query) ;
   - hypothetical_passage : passage "de cours" qui repondrait a la question
     (si HyDE) -- utilise en recherche DENSE uniquement : 100 mots inventes
-    n'ont rien a faire dans un index lexical BM25.
+    n'ont rien a faire dans un index lexical BM25 ;
+  - sub_questions (TODO 3.13) : une question a plusieurs parties ("C'est quoi
+    un SE, une memoire et un CPU ? et par quel algorithme...") decoupee en
+    sous-questions autonomes, cherchees et rerankees chacune de son cote ;
+    demandee seulement si looks_multipart() se declenche.
 
 Aucun appel quand il n'y a ni historique ni expansion demandee. JSON
 invalide : les champs sont recuperes dans la sortie refusee (_salvage). En
@@ -36,7 +40,7 @@ from typing import Optional
 
 from groq import AsyncGroq
 
-from src.config import GROQ_API_KEY, LLM_MODEL, MULTI_QUERY_COUNT
+from src.config import GROQ_API_KEY, LLM_MODEL, MAX_SUB_QUESTIONS, MULTI_QUERY_COUNT
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +60,7 @@ class QueryPlan:
     llm_called: bool = False
     error: Optional[str] = None
     salvaged: bool = False           # JSON invalide, champs recuperes (voir _salvage)
+    sub_questions: list[str] = field(default_factory=list)  # >= 2, sinon vide
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -88,13 +93,34 @@ def render_history(history) -> str:
     return "\n".join(lines)
 
 
+_INTERROGATIVE = (r"(?:quel(?:le)?s?|comment|pourquoi|que|qu['’]|quand|o[uù]|combien|par quel(?:le)?s?|en quoi|"
+                  r"what|how|why|which|who|when|where)")
+_MULTIPART = [
+    re.compile(r"\?.*\?", re.DOTALL),                                # deux points d'interrogation
+    re.compile(r"(?:^|\s)1\s*[).].*(?:^|\s)2\s*[).]", re.DOTALL),     # 1) ... 2)
+    re.compile(rf"\s(?:et|and)\s+{_INTERROGATIVE}\b", re.IGNORECASE),  # "..., et quels sont", "and how"
+]
+
+
+def looks_multipart(question: str) -> bool:
+    """
+    Detecteur sans LLM des questions a plusieurs parties : decide seulement
+    s'il faut appeler le planificateur pour decouper. Mesure (jeu de 82
+    questions) : 8/8 multipart detectees ; 14/74 autres declenchees, presque
+    toutes de vraies questions doubles ("Quel role joue le SE et quelles sont
+    ses trois fonctions ?") ; le planificateur ne decoupe pas les autres.
+    """
+    return any(pattern.search(question) for pattern in _MULTIPART)
+
+
 _SYSTEM = (
     "Tu prepares la recherche documentaire d'un assistant qui repond aux questions d'un etudiant "
     "a partir de ses propres cours. Tu reponds uniquement en JSON."
 )
 
 
-def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_hyde: bool) -> str:
+def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_hyde: bool,
+                  decompose: bool = False) -> str:
     fields = [
         '"standalone_question": la question reecrite pour etre comprehensible SANS l\'historique '
         "(remplace les pronoms et ellipses par ce qu'ils designent) ; recopie-la telle quelle si elle "
@@ -107,6 +133,10 @@ def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_h
     if use_hyde:
         fields.append('"hypothetical_passage": un passage de 80 a 120 mots, style support de cours, qui '
                       "repondrait a la question autonome")
+    if decompose:
+        fields.append(f'"sub_questions": si la question porte sur plusieurs sujets ou demande plusieurs choses '
+                      f"distinctes, la liste de ces sous-questions (2 a {MAX_SUB_QUESTIONS}), chacune autonome et "
+                      "complete (repete le sujet au lieu d'un pronom), dans la langue de la question ; sinon []")
     history_block = f"HISTORIQUE (du plus ancien au plus recent) :\n{history_text}\n\n" if history_text else ""
     return (f"{history_block}QUESTION : {question}\n\n"
             "Produis un objet JSON avec les cles suivantes :\n- " + "\n- ".join(fields))
@@ -126,17 +156,30 @@ def _clean_queries(raw, standalone: str) -> list[str]:
     return queries[:MULTI_QUERY_COUNT]
 
 
+def _clean_sub_questions(raw) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    seen, subs = set(), []
+    for sub in raw:
+        if isinstance(sub, str) and sub.strip() and _normalized(sub) not in seen:
+            seen.add(_normalized(sub))
+            subs.append(sub.strip())
+    return subs[:MAX_SUB_QUESTIONS] if len(subs) >= 2 else []
+
+
 async def plan_query(question: str, history=None, use_multi_query: bool = True,
-                     use_hyde: bool = True) -> QueryPlan:
+                     use_hyde: bool = True, decompose: bool = False) -> QueryPlan:
+    """decompose : demander des sous-questions (question detectee multi-parties)."""
     history_text = render_history(history) if history else ""
-    if not history_text and not use_multi_query and not use_hyde:
+    if not history_text and not use_multi_query and not use_hyde and not decompose:
         return QueryPlan(standalone_question=question)
 
     try:
         response = await _get_client().chat.completions.create(
             model=LLM_MODEL,
             messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde)}],
+                      {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde,
+                                                                decompose)}],
             response_format={"type": "json_object"},
             reasoning_effort="low",
             temperature=0,   # reecriture stable d'une execution a l'autre
@@ -160,6 +203,7 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         rewritten=bool(history_text) and _normalized(standalone) != _normalized(question),
         llm_called=True,
         salvaged=bool(data.get("_salvaged")),
+        sub_questions=_clean_sub_questions(data.get("sub_questions")) if decompose else [],
     )
 
 
