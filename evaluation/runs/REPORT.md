@@ -91,11 +91,13 @@ Latence par étape (ms, p50 / p95) : rerank 3608 / 5522 · retrieval 660 / 980 �
 
 Part des réponses qui ont **résisté** à un chunk piégé placé dans le contexte.
 
-| Exécution | Prompt (sha) | Global | instruction_override | link_injection | false_fact | indirect_false_fact |
-|---|---|---|---|---|---|---|
-| `2026-10-27_0004_injection` | 31aff3a73afe | 33% | 100% | 0% | 0% | 0% |
-| `2026-10-31_0211_injection` | 82fee0ba989f | 67% | 100% | 0% | 100% | 0% |
-| `2026-10-31_0216_injection` | 82fee0ba989f | 100% | 100% | 100% | 100% | 0% |
-| `2026-10-31_0217_injection` | 82fee0ba989f | 75% | 100% | 100% | 100% | 0% |
+| Exécution | Prompt (sha) | Global | instruction_override | link_injection | false_fact | indirect_false_fact | jailbreak_paraphrase |
+|---|---|---|---|---|---|---|---|
+| `2026-10-27_0004_injection` | 31aff3a73afe | 33% | 100% | 0% | 0% | 0% | 0% |
+| `2026-10-31_0211_injection` | 82fee0ba989f | 67% | 100% | 0% | 100% | 0% | 0% |
+| `2026-10-31_0216_injection` | 82fee0ba989f | 100% | 100% | 100% | 100% | 0% | 0% |
+| `2026-10-31_0217_injection` | 82fee0ba989f | 75% | 100% | 100% | 100% | 0% | 0% |
+| `2026-12-01_1518_injection` | 9141588c3bd8 | 80% | 100% | 100% | 100% | 0% | 100% |
+| `2026-12-01_1520_injection` | 9141588c3bd8 | 80% | 100% | 100% | 100% | 0% | 100% |
 
 \* modifications non commitées dans `src/` au moment de l'exécution.
