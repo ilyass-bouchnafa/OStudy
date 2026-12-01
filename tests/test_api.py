@@ -88,7 +88,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
     result = asyncio.run(llm_chain.ask_async("question", thread_id="t"))
 
     assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language",
-                           "refused_by_gate", "unsourced"}
+                           "refused_by_gate", "refused", "unsourced"}
     assert result["sources"] == [] and result["raw_contexts"] == []
 
 

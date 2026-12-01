@@ -127,3 +127,13 @@ def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkey
     assert [m["role"] for m in sent["messages"]] == ["system", "user", "assistant", "user"]
     assert sent["reasoning_effort"] == "low"
     assert usage == {"input_tokens": 900, "output_tokens": 300, "total_tokens": 1200, "reasoning_tokens": 120}
+
+
+def test_a_no_answer_reply_is_flagged_as_refused(monkeypatch):
+    async def no_answer(messages):
+        return "NO_ANSWER", None
+
+    monkeypatch.setattr(llm_chain, "call_llm", no_answer)
+    generation = asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
+    assert generation.refused and not generation.sources
+    assert not _generate_with(monkeypatch, "Le filtre median est non lineaire [C1].").refused

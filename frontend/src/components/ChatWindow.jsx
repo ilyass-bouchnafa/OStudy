@@ -1,16 +1,58 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import MessageBubble from "./MessageBubble";
 import { Sparkles, Database } from "lucide-react";
 
-const EMPTY_SUGGESTIONS = [
-  { icon: "01", title: "Document summary", text: "Summarize all my indexed documents" },
-  { icon: "02", title: "Key insights",     text: "What are the most important points in my files?" },
-  { icon: "03", title: "Project status",   text: "Which of my projects needs the most attention?" },
-  { icon: "04", title: "Deep dive",        text: "Find any risks or issues mentioned in my documents" },
+const FALLBACK_SUGGESTIONS = [
+  { title: "Une définition", text: "Qu'est-ce qu'un système d'exploitation ?" },
+  { title: "Une comparaison", text: "Quelle est la différence entre un processus et un thread ?" },
+  { title: "Un algorithme", text: "Quels sont les algorithmes d'ordonnancement et leur principe ?" },
+  { title: "Une méthode", text: "Quelles sont les étapes pour utiliser un curseur explicite en PL/SQL ?" },
 ];
 
-export default function ChatWindow({ messages, loading, fileCount, onSuggestion }) {
+const TEMPLATES = [
+  (topic) => `Quelles sont les notions clés du cours « ${topic} » ?`,
+  (topic) => `Quelles définitions retenir dans « ${topic} » ?`,
+  (topic) => `Quels sont les points importants de « ${topic} » ?`,
+  (topic) => `Explique-moi les idées principales de « ${topic} »`,
+];
+
+// "Chap3_Les processus_Partie I_Pr_Ouatik.pdf" -> "Les processus Partie I"
+function courseTopic(fileName) {
+  return fileName
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/_removed$/i, "")
+    .replace(/\(\d+\)|\[\d+\]/g, " ")
+    .replace(/[_]+/g, " ")
+    .replace(/\bpr[-.\s]+(?:[a-z]\.)?[a-z]+\b-?/gi, " ")
+    .replace(/\b(?:chap(?:itre)?\s*[ivx\d]+(?:-[ivx\d]+)?|ch\d+(?:-ch\d+)*|partie\s+\d+)\b/gi, " ")
+    .replace(/\b(?:19|20)\d{2}(?:\s*-\s*(?:19|20)?\d{2})?\b/g, " ")
+    .replace(/^[\s\d.-]+|[\s\d.-]+$/g, "")
+    .replace(/\s+[-–]\s+|\s{2,}/g, " ")
+    .trim();
+}
+
+// Names that say nothing about the content ("Version Final", "Livrable seance3")
+const GENERIC = /\b(?:version|livrable|final|classroom|s[ée]ance|copie|untitled|sans titre)\b/i;
+
+// Suggestions built from the indexed courses, so they hit real content
+function suggestionsFrom(files) {
+  const topics = [];
+  for (const f of files) {
+    if (f.status !== "indexed") continue;
+    const topic = courseTopic(f.name || "");
+    const usable = topic.length >= 10 && topic.length <= 48 && topic.includes(" ") && !GENERIC.test(topic);
+    if (usable && !topics.some(t => t.toLowerCase() === topic.toLowerCase())) topics.push(topic);
+  }
+  if (topics.length < 4) return FALLBACK_SUGGESTIONS;
+  const picked = [...topics].sort(() => Math.random() - 0.5).slice(0, 4);
+  return picked.map((topic, i) => ({ title: topic, text: TEMPLATES[i](topic) }));
+}
+
+export default function ChatWindow({ messages, loading, files, onSuggestion, onAskDirect }) {
   const bottomRef = useRef(null);
+  const indexedCount = files.filter(f => f.status === "indexed").length;
+  // Drawn once per file list: the cards do not reshuffle on every render
+  const suggestions = useMemo(() => suggestionsFrom(files), [files]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -25,26 +67,26 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
           </div>
           <h1 className="empty-title">DriveRAG</h1>
           <p className="empty-sub">
-            Ask anything about your Google Drive documents
+            Pose tes questions sur tes cours : chaque réponse cite le document et la page d'où elle vient.
           </p>
 
-          {fileCount > 0 && (
+          {indexedCount > 0 && (
             <div className="empty-badge">
               <Database size={12} />
-              {fileCount} document{fileCount > 1 ? "s" : ""} ready
+              {indexedCount} document{indexedCount > 1 ? "s" : ""} prêt{indexedCount > 1 ? "s" : ""}
             </div>
           )}
         </div>
 
         <div className="empty-cards">
-          {EMPTY_SUGGESTIONS.map((s, i) => (
+          {suggestions.map((s, i) => (
             <button
-              key={i}
+              key={s.text}
               className="empty-card"
               onClick={() => onSuggestion(s.text)}
               style={{ animationDelay: `${i * 0.06}s` }}
             >
-              <span className="empty-card-num">{s.icon}</span>
+              <span className="empty-card-num">{String(i + 1).padStart(2, "0")}</span>
               <div className="empty-card-body">
                 <div className="empty-card-title">{s.title}</div>
                 <div className="empty-card-text">{s.text}</div>
@@ -60,8 +102,8 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 48px;
-            padding: 40px 20px;
+            gap: 44px;
+            padding: 40px 0;
           }
           .empty-hero {
             display: flex;
@@ -98,32 +140,32 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
             letter-spacing: -0.02em;
           }
           .empty-sub {
-            font-size: 16px;
+            font-size: 15.5px;
             color: var(--text-2);
-            max-width: 340px;
-            line-height: 1.5;
+            max-width: 420px;
+            line-height: 1.55;
           }
           .empty-badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             padding: 5px 12px;
-            background: rgba(62,207,142,0.08);
-            border: 1px solid rgba(62,207,142,0.2);
+            background: rgba(22,163,74,0.08);
+            border: 1px solid rgba(22,163,74,0.2);
             border-radius: 999px;
             font-size: 12px;
             color: var(--green);
             font-weight: 500;
           }
 
-          /* Cards grid */
           .empty-cards {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 10px;
             width: 100%;
-            max-width: 560px;
+            max-width: 600px;
           }
+          @media (max-width: 560px) { .empty-cards { grid-template-columns: 1fr; } }
           .empty-card {
             display: flex;
             align-items: flex-start;
@@ -133,8 +175,6 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
             border: 1px solid var(--border);
             border-radius: 12px;
             text-align: left;
-            font-family: var(--font-body);
-            cursor: pointer;
             transition: all 0.18s;
             animation: cardIn 0.4s cubic-bezier(0.16,1,0.3,1) both;
           }
@@ -144,14 +184,21 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
           }
           .empty-card:hover {
             border-color: var(--accent);
-            background: rgba(124,107,255,0.05);
+            background: rgba(79,70,229,0.04);
             transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            box-shadow: 0 8px 24px rgba(79,70,229,0.08);
           }
-          .empty-card-icon { font-size: 22px; flex-shrink: 0; line-height: 1; margin-top: 2px; }
-          .empty-card-body { display: flex; flex-direction: column; gap: 3px; }
+          .empty-card-num {
+            font-family: var(--font-display);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-2);
+            opacity: 0.7;
+            margin-top: 1px;
+          }
+          .empty-card-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
           .empty-card-title { font-size: 13px; font-weight: 600; color: var(--text); }
-          .empty-card-text  { font-size: 12px; color: var(--text-2); line-height: 1.45; }
+          .empty-card-text  { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
         `}</style>
       </div>
     );
@@ -160,7 +207,7 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
   return (
     <div className="chat-window">
       {messages.map((msg, i) => (
-        <MessageBubble key={msg.id || i} message={msg} />
+        <MessageBubble key={msg.id || i} message={msg} onAskDirect={onAskDirect} disabled={Boolean(loading)} />
       ))}
 
       {loading && (
@@ -170,6 +217,9 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
           </div>
           <div className="typing-bubble">
             <span className="dot" /><span className="dot" /><span className="dot" />
+            <span className="typing-label">
+              {loading === "rag" ? "Recherche dans tes documents…" : "Réflexion…"}
+            </span>
           </div>
         </div>
       )}
@@ -180,7 +230,7 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
         .chat-window {
           display: flex;
           flex-direction: column;
-          gap: 20px;
+          gap: 22px;
           padding: 24px 0 8px;
         }
         .typing-row {
@@ -211,17 +261,19 @@ export default function ChatWindow({ messages, loading, fileCount, onSuggestion 
           border: 1px solid var(--border);
           border-radius: 4px 14px 14px 14px;
         }
+        .typing-label { margin-left: 8px; font-size: 12.5px; color: var(--text-2); }
         .dot {
           width: 6px; height: 6px;
           border-radius: 50%;
-          background: var(--text-3);
+          background: var(--accent-2);
+          opacity: 0.5;
           animation: dotBounce 1.2s ease-in-out infinite;
         }
         .dot:nth-child(2) { animation-delay: 0.15s; }
         .dot:nth-child(3) { animation-delay: 0.3s; }
         @keyframes dotBounce {
           0%,60%,100% { transform: translateY(0); opacity:0.4; }
-          30% { transform: translateY(-6px); opacity:1; }
+          30% { transform: translateY(-5px); opacity:1; }
         }
       `}</style>
     </div>

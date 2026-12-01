@@ -120,6 +120,7 @@ def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, L
                 seen_ids.add(cid)
                 cited_sources.append({
                     "file": meta["source"],
+                    "drive_id": meta.get("drive_id"),   # lien vers le fichier dans l'interface
                     "path": meta.get("drive_path", meta["source"]),
                     "page": meta["page"],
                     "section_title": meta.get("section_title"),

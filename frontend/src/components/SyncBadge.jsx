@@ -6,7 +6,12 @@ export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
   const isError   = status === "error";
 
   return (
-    <div className="sync-badge" data-status={status} onClick={!isRunning ? onSync : undefined}>
+    <div
+      className="sync-badge"
+      data-status={status}
+      onClick={!isRunning ? onSync : undefined}
+      title={isRunning ? "Synchronisation avec Google Drive en cours" : "Synchroniser avec Google Drive"}
+    >
       <span className="sync-dot" />
 
       {isRunning ? (
@@ -19,10 +24,10 @@ export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
 
       <span className="sync-text">
         {isRunning
-          ? "Syncing…"
+          ? "Synchronisation…"
           : isError
-          ? "Sync failed"
-          : `${fileCount} file${fileCount !== 1 ? "s" : ""} — ${lastSync ? `synced ${lastSync}` : "not synced yet"}`}
+          ? "Échec de la synchronisation"
+          : `${fileCount} fichier${fileCount > 1 ? "s" : ""} · ${lastSync ? `synchro ${lastSync.slice(0, 5)}` : "pas encore synchronisé"}`}
       </span>
 
       {!isRunning && (

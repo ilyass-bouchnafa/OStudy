@@ -2,13 +2,6 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, Plus, X, FolderSync, Cpu, Database, Trash2, ChevronDown } from "lucide-react";
 import { api } from "../api";
 
-const SUGGESTIONS = [
-  "What can you tell me about my documents?",
-  "Summarize the key points from my files",
-  "Which project should I focus on right now?",
-  "What are the main topics covered?",
-];
-
 export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, onUpload, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
@@ -57,9 +50,10 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
     setMenuOpen(false);
     try {
       const result = await onUpload(file);
-      setUploadMsg({ type: "ok", text: `"${file.name}" imported — ${result.chunks} chunks indexed` });
+      const n = Array.isArray(result.chunks) ? result.chunks.length : result.chunks;
+      setUploadMsg({ type: "ok", text: `« ${file.name} » importé : ${n} passages indexés` });
     } catch (err) {
-      setUploadMsg({ type: "err", text: `Error: ${err.message}` });
+      setUploadMsg({ type: "err", text: `Erreur : ${err.message}` });
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -77,12 +71,8 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
       mr.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        
-        // Debug — vérifie la taille
-        console.log("Audio blob size:", blob.size, "bytes");
-        
         if (blob.size < 100) {
-          setUploadMsg({ type: "err", text: "Recording too short or empty" });
+          setUploadMsg({ type: "err", text: "Enregistrement trop court ou vide" });
           setTimeout(() => setUploadMsg(null), 4000);
           return;
         }
@@ -92,7 +82,7 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
           const result = await api.transcribe(blob);
           if (result.text) setValue(prev => (prev + " " + result.text).trim());
         } catch (err) {
-          setUploadMsg({ type: "err", text: `Transcription error: ${err.message}` });
+          setUploadMsg({ type: "err", text: `Erreur de transcription : ${err.message}` });
           setTimeout(() => setUploadMsg(null), 4000);
         } finally {
           setTranscribing(false);
@@ -101,7 +91,7 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
       mr.start();
       setRecording(true);
     } catch (err) {
-      setUploadMsg({ type: "err", text: "Microphone access denied" });
+      setUploadMsg({ type: "err", text: "Accès au micro refusé" });
       setTimeout(() => setUploadMsg(null), 4000);
     }
   };
@@ -114,50 +104,45 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
       <input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,.md,.pptx" style={{ display: "none" }} onChange={handleUpload} />
 
       {uploadMsg && <div className={`upload-msg upload-msg--${uploadMsg.type}`}>{uploadMsg.text}</div>}
-      {transcribing && <div className="upload-msg upload-msg--ok">Transcribing audio…</div>}
-
-      {/* {!value && (
-        <div className="suggestions">
-          <span className="suggestions-label">Suggestions</span>
-          <div className="chips">
-            {SUGGESTIONS.map((s, i) => <button key={i} className="chip" onClick={() => setValue(s)}>{s}</button>)}
-          </div>
-        </div>
-      )} */}
+      {transcribing && <div className="upload-msg upload-msg--ok">Transcription en cours…</div>}
 
       <div className="inputbar">
         <div className="menu-wrap" ref={menuRef}>
-          <button className={`icon-btn ${menuOpen ? "active" : ""}`} onClick={() => setMenuOpen(v => !v)}>
+          <button className={`icon-btn ${menuOpen ? "active" : ""}`} onClick={() => setMenuOpen(v => !v)} title="Plus d'options">
             {menuOpen ? <X size={16} /> : <Plus size={16} />}
           </button>
           {menuOpen && (
             <div className="floating-menu">
-              <div className="menu-section-label">Import</div>
+              <div className="menu-section-label">Importer</div>
               <button className="menu-item" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
                   <line x1="12" y1="11" x2="12" y2="17"/>
                   <line x1="9" y1="14" x2="15" y2="14"/>
                 </svg>
-                {uploading ? "Uploading…" : "Import a file"}
+                {uploading ? "Import en cours…" : "Importer un fichier"}
                 <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--text-3)" }}>PDF · DOCX · TXT</span>
               </button>
               <div className="menu-divider" />
               <div className="menu-section-label">Mode</div>
               <button className={`menu-item ${mode === "rag" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("rag"); setMenuOpen(false); }}>
-                <Database size={14} />RAG — Search documents{mode === "rag" && <span className="menu-check">✓</span>}
+                <Database size={14} />RAG : dans mes documents{mode === "rag" && <span className="menu-check">✓</span>}
               </button>
               <button className={`menu-item ${mode === "direct" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("direct"); setMenuOpen(false); }}>
-                <Cpu size={14} />Direct — LLM only{mode === "direct" && <span className="menu-check">✓</span>}
+                <Cpu size={14} />Direct : connaissances générales{mode === "direct" && <span className="menu-check">✓</span>}
               </button>
               <div className="menu-divider" />
-              <button className="menu-item" onClick={() => { onSync(); setMenuOpen(false); }}><FolderSync size={14} />Sync Google Drive</button>
-              <button className="menu-item menu-item--danger" onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />Clear conversation</button>
+              <button className="menu-item" onClick={() => { onSync(); setMenuOpen(false); }}><FolderSync size={14} />Synchroniser Google Drive</button>
+              <button className="menu-item menu-item--danger" onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />Effacer la conversation</button>
             </div>
           )}
         </div>
 
-        <button className={`mode-pill ${mode === "rag" ? "mode-pill--rag" : "mode-pill--direct"}`} onClick={() => onModeChange(mode === "rag" ? "direct" : "rag")}>
+        <button
+          className={`mode-pill ${mode === "rag" ? "mode-pill--rag" : "mode-pill--direct"}`}
+          onClick={() => onModeChange(mode === "rag" ? "direct" : "rag")}
+          title={mode === "rag" ? "Réponses tirées de tes documents (cliquer pour le mode Direct)" : "Réponses de connaissances générales (cliquer pour le mode RAG)"}
+        >
           {mode === "rag" ? <Database size={10} /> : <Cpu size={10} />}
           {mode === "rag" ? "RAG" : "Direct"}
           <ChevronDown size={10} />
@@ -167,14 +152,14 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
           ref={textareaRef}
           className="input-textarea"
           rows={1}
-          placeholder={recording ? "Recording… click mic to stop" : transcribing ? "Transcribing…" : mode === "rag" ? "Ask anything about your documents…" : "Ask the AI directly…"}
+          placeholder={recording ? "Enregistrement… clique sur le micro pour arrêter" : transcribing ? "Transcription…" : mode === "rag" ? "Pose une question sur tes cours…" : "Pose une question générale…"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKey}
           disabled={disabled || transcribing}
         />
 
-        <button className={`send-btn ${value.trim() && !disabled ? "send-btn--ready" : ""}`} onClick={submit} disabled={!value.trim() || disabled}>
+        <button className={`send-btn ${value.trim() && !disabled ? "send-btn--ready" : ""}`} onClick={submit} disabled={!value.trim() || disabled} title="Envoyer (Entrée)">
           <Send size={15} />
         </button>
 
@@ -182,7 +167,7 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
           className={`mic-btn ${recording ? "mic-btn--recording" : ""} ${transcribing ? "mic-btn--transcribing" : ""}`}
           onClick={toggleMic}
           disabled={disabled || transcribing}
-          title={recording ? "Stop recording" : "Start voice input"}
+          title={recording ? "Arrêter l'enregistrement" : "Dicter la question"}
         >
           {transcribing ? (
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{animation:"spin 1s linear infinite"}}>
@@ -199,19 +184,17 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
         </button>
       </div>
 
-      {fileCount > 0 && <p className="inputbar-hint">{fileCount} document{fileCount > 1 ? "s" : ""} indexed · Enter to send, Shift+Enter for new line</p>}
+      <p className="inputbar-hint">
+        {mode === "rag" ? `Réponses tirées de ${fileCount} document${fileCount > 1 ? "s" : ""}, avec la page citée` : "Mode Direct : sans tes documents, sans sources"}
+        {" · "}Entrée pour envoyer, Maj+Entrée pour un saut de ligne
+      </p>
 
       <style>{`
         .inputbar-shell { width: 100%; display: flex; flex-direction: column; gap: 10px; }
         .upload-msg { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; }
         .upload-msg--ok  { background: rgba(22,163,74,0.08);  border: 1px solid rgba(22,163,74,0.2);  color: var(--green); }
         .upload-msg--err { background: rgba(220,38,38,0.08);  border: 1px solid rgba(220,38,38,0.2);  color: var(--red); }
-        .suggestions { display: flex; flex-direction: column; gap: 8px; }
-        .suggestions-label { font-size: 11px; color: var(--text-3); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
-        .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-        .chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--text-2); font-family: var(--font-body); transition: all 0.15s; cursor: pointer; }
-        .chip:hover { border-color: var(--accent); color: var(--accent-2); background: rgba(79,70,229,0.05); }
-        .inputbar { display: flex; align-items: flex-end; gap: 8px; background: var(--surface-2); border: 1px solid var(--border-hi); border-radius: 14px; padding: 10px; transition: border-color 0.2s; }
+        .inputbar { display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 16px; padding: 10px; box-shadow: 0 6px 24px rgba(79,70,229,0.07); transition: border-color 0.2s, box-shadow 0.2s; }
         .inputbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
         .menu-wrap { position: relative; flex-shrink: 0; }
         .icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-2); transition: all 0.15s; cursor: pointer; }

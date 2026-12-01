@@ -73,6 +73,7 @@ class Generation:
     dropped_chunks: list           # ecartes comme tentatives d'injection
     usage: Optional[dict]
     unsourced: bool = False        # reponse (pas un refus) sans aucune citation valide
+    refused: bool = False          # refus (NO_ANSWER ou tous les extraits ecartes)
 
 
 async def generate_answer(question: str, chunks: list[dict], history: list,
@@ -92,14 +93,14 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
     kept, dropped = filter_chunks(chunks)
     if not kept:
         message = refusal_message(language)
-        return Generation(message, message, [], None, [], [], dropped, None)
+        return Generation(message, message, [], None, [], [], dropped, None, refused=True)
 
     messages, id_to_chunk = build_messages(question, kept, history, language)
     raw_answer, usage = await call_llm(messages)
 
     if is_no_answer(raw_answer):
         message = refusal_message(language)
-        return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage)
+        return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage, refused=True)
 
     trusted = [c["text"] for c in kept]
     content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(language)))
@@ -178,7 +179,7 @@ async def ask_async(
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
-    refused_by_gate, unsourced
+    refused_by_gate, refused (porte OU refus du LLM), unsourced
     (+ trace si with_trace).
     """
     timings = {}
@@ -208,6 +209,7 @@ async def ask_async(
             "raw_contexts": [],
             "dominant_doc_language": "unknown",
             "refused_by_gate": False,
+            "refused": False,
             "unsourced": False,
         }
         if with_trace:
@@ -241,6 +243,7 @@ async def ask_async(
             "raw_contexts": [c["text"] for c in final_chunks],
             "dominant_doc_language": detect_dominant_language(final_chunks),
             "refused_by_gate": True,
+            "refused": True,
             "unsourced": False,
         }
         if with_trace:
@@ -268,6 +271,7 @@ async def ask_async(
         "raw_contexts": [c["text"] for c in generation.kept_chunks],
         "dominant_doc_language": detect_dominant_language(final_chunks),
         "refused_by_gate": False,
+        "refused": generation.refused,
         "unsourced": generation.unsourced,
     }
     if with_trace:

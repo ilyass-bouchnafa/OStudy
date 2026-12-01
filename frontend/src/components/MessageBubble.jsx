@@ -1,31 +1,102 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, ChevronDown, ChevronUp, FileText, Sparkles, User, Copy, Check } from "lucide-react";
+import { AlertTriangle, Check, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, User } from "lucide-react";
+import { driveUrl } from "../api";
 
-function SourceCard({ src, index }) {
+// One chip per cited page (two excerpts of the same page give one chip)
+function uniquePages(sources) {
+  const seen = new Set();
+  return sources.filter(s => {
+    const key = `${s.drive_id || s.file}:${s.page}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// "[Cours.pdf, Page 12]" written by the backend after each sentence -> numbered marker
+// rendered as a small badge (the full reference stays in the copied text)
+const CITATION_RE = /\[([^[\]]+?), (?:Page|Slide) (\d+)\]/g;
+
+function withCitationMarkers(content, pages) {
+  if (!pages.length) return content;
+  const index = new Map(pages.map((s, i) => [`${s.file}:${s.page}`, i + 1]));
+  return content.replace(CITATION_RE, (match, file, page) => {
+    const n = index.get(`${file}:${page}`);
+    return n ? `[${n}](#source-${n})` : match;
+  });
+}
+
+function SourceChip({ src, n }) {
+  const unit = src.format === "pptx" || src.format === "gslides" ? "diapo" : "p.";
+  const label = (src.file || "Document").replace(/\.[a-z0-9]+$/i, "");
+  const open = src.drive_id ? () => window.open(driveUrl(src.drive_id), "_blank", "noopener") : undefined;
   return (
-    <div className="source-card">
-      <FileText size={12} />
-      <div className="source-info">
-        <span className="source-file">{src.file || "Document"}</span>
-        {src.page && <span className="source-page">p.{src.page}</span>}
-      </div>
-    </div>
+    <button
+      className={`source-chip ${open ? "" : "source-chip--static"}`}
+      onClick={open}
+      title={src.drive_id ? `Ouvrir « ${src.file} » dans Google Drive (${unit} ${src.page})` : src.file}
+    >
+      <span className="source-num">{n}</span>
+      <FileText size={12} className="source-chip-icon" />
+      <span className="source-file">{label}</span>
+      {src.page != null && <span className="source-page">{unit} {src.page}</span>}
+      {open && <ExternalLink size={10} className="source-open" />}
+    </button>
   );
 }
 
-export default function MessageBubble({ message }) {
-  const [showSources, setShowSources] = useState(false);
+const BASE_COMPONENTS = {
+  // react-markdown 9 no longer passes `inline` : a block is a <pre>, everything else is inline code
+  pre({ children }) { return <pre className="code-block">{children}</pre>; },
+  code({ className, children }) { return <code className={className || "inline-code"}>{children}</code>; },
+  table({ children }) { return <div className="md-table-wrap"><table className="md-table">{children}</table></div>; },
+  p({ children }) { return <p className="md-p">{children}</p>; },
+  ul({ children }) { return <ul className="md-ul">{children}</ul>; },
+  ol({ children }) { return <ol className="md-ol">{children}</ol>; },
+  li({ children }) { return <li className="md-li">{children}</li>; },
+  strong({ children }) { return <strong className="md-strong">{children}</strong>; },
+  blockquote({ children }) { return <blockquote className="md-quote">{children}</blockquote>; },
+  h1({ children }) { return <h1 className="md-h">{children}</h1>; },
+  h2({ children }) { return <h2 className="md-h md-h2">{children}</h2>; },
+  h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
+};
+
+export default function MessageBubble({ message, onAskDirect, disabled }) {
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
-  const hasSources = message.sources && message.sources.length > 0;
+  const pages = useMemo(() => uniquePages(message.sources || []), [message.sources]);
+  const canAskDirect = message.refused && message.mode === "rag" && message.question && onAskDirect;
+  const content = useMemo(() => withCitationMarkers(message.content, pages), [message.content, pages]);
+  const components = useMemo(() => ({
+    ...BASE_COMPONENTS,
+    a({ href, children }) {
+      const n = href?.startsWith("#source-") ? Number(href.slice(8)) : null;
+      if (!n) return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+      const src = pages[n - 1];
+      return (
+        <button
+          className="cite"
+          title={`${src.file}, ${src.format === "pptx" || src.format === "gslides" ? "diapo" : "page"} ${src.page}`}
+          onClick={src.drive_id ? () => window.open(driveUrl(src.drive_id), "_blank", "noopener") : undefined}
+        >
+          {n}
+        </button>
+      );
+    },
+  }), [pages]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const bubbleClass = isUser ? "msg-bubble--user"
+    : message.error ? "msg-bubble--ai msg-bubble--error"
+    : message.refused ? "msg-bubble--ai msg-bubble--refused"
+    : "msg-bubble--ai";
 
   return (
     <div className={`msg-row ${isUser ? "msg-row--user" : "msg-row--ai"}`}>
@@ -36,63 +107,51 @@ export default function MessageBubble({ message }) {
       )}
 
       <div className="msg-body">
-        <div className={`msg-bubble ${isUser ? "msg-bubble--user" : "msg-bubble--ai"}`}>
+        <div className={`msg-bubble ${bubbleClass}`}>
           {isUser ? (
             <p>{message.content}</p>
+          ) : message.refused ? (
+            <div className="refused">
+              <SearchX size={16} className="refused-icon" />
+              <div className="refused-body">
+                <p>{message.content}</p>
+                {canAskDirect && (
+                  <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
+                    <Cpu size={12} /> Demander en mode Direct (connaissances générales)
+                  </button>
+                )}
+              </div>
+            </div>
           ) : (
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                code({ inline, children }) {
-                  return inline
-                    ? <code className="inline-code">{children}</code>
-                    : <pre className="code-block"><code>{children}</code></pre>;
-                },
-                p({ children }) { return <p className="md-p">{children}</p>; },
-                ul({ children }) { return <ul className="md-ul">{children}</ul>; },
-                ol({ children }) { return <ol className="md-ol">{children}</ol>; },
-                li({ children }) { return <li className="md-li">{children}</li>; },
-                strong({ children }) { return <strong className="md-strong">{children}</strong>; },
-                h1({ children }) { return <h1 className="md-h">{children}</h1>; },
-                h2({ children }) { return <h2 className="md-h md-h2">{children}</h2>; },
-                h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
-              }}
-            >
-              {message.content}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+              {content}
             </ReactMarkdown>
           )}
         </div>
 
+        {pages.length > 0 && (
+          <div className="sources-list">
+            <span className="sources-label">Sources</span>
+            {pages.map((src, i) => <SourceChip key={i} src={src} n={i + 1} />)}
+          </div>
+        )}
+
         <div className="msg-meta">
-          <span className="msg-time">{message.timestamp}</span>
-          {!isUser && message.mode && (
-            <span className={`msg-mode-badge ${message.mode === "rag" ? "badge--rag" : "badge--direct"}`}>
-              {message.mode === "rag" ? "RAG" : "Direct"}
-            </span>
+          {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
+          {!isUser && message.mode === "direct" && (
+            <span className="msg-badge msg-badge--direct" title="Réponse sans tes documents">Direct</span>
           )}
           {!isUser && message.unsourced && (
-            <span className="msg-unsourced-badge" title="Aucune citation valide : vérifie cette réponse dans tes documents">
+            <span className="msg-badge msg-badge--unsourced" title="Aucune citation valide : vérifie cette réponse dans tes documents">
               <AlertTriangle size={11} /> Non sourcée
             </span>
           )}
-          {hasSources && (
-            <button className="sources-toggle" onClick={() => setShowSources(v => !v)}>
-              {showSources ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              {message.sources.length} source{message.sources.length > 1 ? "s" : ""}
+          {!message.error && (
+            <button className="copy-btn" onClick={handleCopy} title="Copier le message">
+              {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
           )}
-          <button className="sources-toggle copy-btn-hover" onClick={handleCopy} title="Copier le message" style={{ marginLeft: "4px" }}>
-            {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
-          </button>
         </div>
-
-        {hasSources && showSources && (
-          <div className="sources-list">
-            {message.sources.map((src, i) => (
-              <SourceCard key={i} src={src} index={i} />
-            ))}
-          </div>
-        )}
       </div>
 
       {isUser && (
@@ -139,18 +198,20 @@ export default function MessageBubble({ message }) {
         .msg-row--user .msg-body { align-items: flex-end; }
 
         .msg-bubble {
-          max-width: 78%;
+          max-width: 82%;
           padding: 12px 16px;
           border-radius: 14px;
           word-break: break-word;
           line-height: 1.65;
           font-size: 14.5px;
         }
+        .msg-row--ai .msg-bubble { max-width: 100%; }
         .msg-bubble--user {
           background: linear-gradient(135deg, var(--accent), #9b8cff);
           color: white;
           border-radius: 14px 4px 14px 14px;
           box-shadow: 0 4px 24px var(--accent-glow);
+          white-space: pre-wrap;
         }
         .msg-bubble--ai {
           background: var(--surface-2);
@@ -158,108 +219,170 @@ export default function MessageBubble({ message }) {
           border-radius: 4px 14px 14px 14px;
           color: var(--text);
         }
+        .msg-bubble--refused { background: var(--surface); border-style: dashed; color: var(--text-2); }
+        .msg-bubble--error { background: rgba(220,38,38,0.05); border-color: rgba(220,38,38,0.25); color: var(--red); }
+
+        .refused { display: flex; gap: 10px; align-items: flex-start; }
+        .refused-icon { color: var(--text-3); flex-shrink: 0; margin-top: 3px; }
+        .refused-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+        .ask-direct-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 12px;
+          border-radius: 8px;
+          border: 1px solid rgba(22,163,74,0.3);
+          background: rgba(22,163,74,0.06);
+          color: var(--green);
+          font-size: 12.5px;
+          font-weight: 500;
+          transition: all 0.15s;
+        }
+        .ask-direct-btn:hover:not(:disabled) { background: rgba(22,163,74,0.12); border-color: var(--green); }
+        .ask-direct-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .sources-list {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        .sources-label {
+          font-size: 10.5px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.07em;
+          color: var(--text-3);
+          margin-right: 2px;
+        }
+        .source-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          max-width: 100%;
+          padding: 4px 10px;
+          background: var(--surface);
+          border: 1px solid var(--border-hi);
+          border-radius: 8px;
+          font-size: 12px;
+          color: var(--text-2);
+          transition: all 0.15s;
+        }
+        .source-chip:hover { border-color: var(--accent); color: var(--accent-2); box-shadow: 0 2px 10px var(--accent-glow); }
+        .source-chip--static { cursor: default; }
+        .source-chip--static:hover { border-color: var(--border-hi); color: var(--text-2); box-shadow: none; }
+        .source-chip-icon { color: var(--accent-2); flex-shrink: 0; }
+        .source-num, .cite {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 16px;
+          height: 16px;
+          padding: 0 4px;
+          border-radius: 8px;
+          background: var(--accent);
+          color: white;
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 1;
+          flex-shrink: 0;
+        }
+        .cite {
+          border: none;
+          margin: 0 1px 0 3px;
+          vertical-align: 2px;
+          background: var(--surface-3);
+          color: var(--accent);
+          transition: all 0.12s;
+        }
+        .cite:hover { background: var(--accent); color: white; }
+        .source-file { font-weight: 500; color: var(--text); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .source-page {
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--accent-2);
+          background: var(--surface-3);
+          border-radius: 5px;
+          padding: 0 6px;
+          white-space: nowrap;
+        }
+        .source-open { opacity: 0; transition: opacity 0.15s; flex-shrink: 0; }
+        .source-chip:hover .source-open { opacity: 0.8; }
 
         .msg-meta {
           display: flex;
           align-items: center;
           gap: 8px;
           flex-wrap: wrap;
+          min-height: 20px;
         }
         .msg-time { font-size: 11px; color: var(--text-3); }
-
-        .msg-mode-badge {
-          font-size: 10px;
-          font-weight: 600;
-          letter-spacing: 0.06em;
-          text-transform: uppercase;
-          padding: 2px 7px;
-          border-radius: 5px;
-        }
-        .badge--rag   { background: rgba(124,107,255,0.15); color: var(--accent-2); border: 1px solid rgba(124,107,255,0.3); }
-        .badge--direct { background: rgba(62,207,142,0.1);  color: var(--green);    border: 1px solid rgba(62,207,142,0.2); }
-        .msg-unsourced-badge {
+        .msg-badge {
           display: inline-flex; align-items: center; gap: 4px;
           font-size: 10px; font-weight: 600;
+          letter-spacing: 0.04em;
           padding: 2px 7px; border-radius: 5px;
-          color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3);
         }
+        .msg-badge--direct { color: var(--green); background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.2); text-transform: uppercase; }
+        .msg-badge--unsourced { color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3); }
 
-        .sources-toggle {
+        .copy-btn {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
           background: none;
           border: 1px solid var(--border);
           border-radius: 5px;
-          padding: 2px 8px;
-          font-size: 11px;
+          padding: 2px 6px;
           color: var(--text-3);
-          transition: all 0.15s;
-        }
-        .sources-toggle:hover { border-color: var(--accent); color: var(--accent-2); }
-
-        .copy-btn-hover {
           opacity: 0;
           pointer-events: none;
-          transition: opacity 0.2s;
+          transition: all 0.15s;
         }
-        .msg-row:hover .copy-btn-hover {
-          opacity: 1;
-          pointer-events: auto;
-        }
+        .msg-row:hover .copy-btn { opacity: 1; pointer-events: auto; }
+        .copy-btn:hover { border-color: var(--accent); color: var(--accent-2); }
 
-        .sources-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-          max-width: 78%;
-        }
-        .source-card {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 4px 10px;
-          background: var(--surface-3);
-          border: 1px solid var(--border);
-          border-radius: 7px;
-          font-size: 12px;
-          color: var(--text-2);
-        }
-        .source-card svg { color: var(--text-3); flex-shrink: 0; }
-        .source-info { display: flex; align-items: center; gap: 6px; }
-        .source-file { font-weight: 500; color: var(--text); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .source-page { font-size: 11px; color: var(--text-3); }
-
-        /* Markdown styles */
+        /* Markdown */
         .md-p { margin-bottom: 10px; }
         .md-p:last-child { margin-bottom: 0; }
-        .md-ul, .md-ol { margin: 8px 0 10px 20px; }
+        .md-ul, .md-ol { margin: 6px 0 10px 20px; }
+        .md-ul:last-child, .md-ol:last-child { margin-bottom: 0; }
         .md-li { margin-bottom: 4px; }
+        .md-li > .md-ul, .md-li > .md-ol { margin-top: 4px; margin-bottom: 4px; }
         .md-strong { color: var(--text); font-weight: 600; }
-        .md-h { font-family: var(--font-display); margin: 14px 0 8px; color: var(--text); }
+        .md-h { font-family: var(--font-display); margin: 16px 0 8px; color: var(--text); line-height: 1.3; }
+        .md-h:first-child { margin-top: 0; }
         .md-h2 { font-size: 16px; }
-        .md-h3 { font-size: 14px; }
+        .md-h3 { font-size: 14.5px; }
+        .md-quote { border-left: 3px solid var(--accent-glow); padding: 2px 0 2px 12px; margin: 8px 0; color: var(--text-2); }
+        .msg-bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
         .inline-code {
           background: var(--surface-3);
           border: 1px solid var(--border-hi);
           border-radius: 4px;
           padding: 1px 6px;
           font-size: 13px;
-          font-family: 'JetBrains Mono', 'Fira Code', monospace;
-          color: var(--accent-2);
+          font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+          color: var(--accent);
         }
         .code-block {
-          background: var(--surface-3);
+          background: #f3f3fb;
           border: 1px solid var(--border-hi);
           border-radius: 8px;
           padding: 12px 14px;
           margin: 10px 0;
           overflow-x: auto;
           font-size: 13px;
-          font-family: 'JetBrains Mono', 'Fira Code', monospace;
+          font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
           color: var(--text);
           line-height: 1.5;
         }
+        .code-block code, .code-block .inline-code {
+          background: none; border: none; padding: 0; color: inherit; font-size: inherit; font-family: inherit;
+        }
+        .md-table-wrap { overflow-x: auto; margin: 10px 0; }
+        .md-table { border-collapse: collapse; font-size: 13.5px; min-width: 50%; }
+        .md-table th, .md-table td { border: 1px solid var(--border-hi); padding: 6px 10px; text-align: left; vertical-align: top; }
+        .md-table th { background: var(--surface-3); font-weight: 600; }
       `}</style>
     </div>
   );

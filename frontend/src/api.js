@@ -3,7 +3,7 @@ const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
 const handle = async (res) => {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Request failed");
+    throw new Error(err.detail || "La requête a échoué");
   }
   return res.json();
 };
@@ -44,5 +44,8 @@ export const api = {
     }).then(handle),
 
   getThreads: () => fetch(`${BASE}/threads`).then(handle),
-  getHistory: (threadId) => fetch(`${BASE}/history/${threadId}`).then(handle),
+  getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),
 };
+
+// Link to a file in Google Drive (the Drive viewer opens at the first page)
+export const driveUrl = (driveId) => `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view`;

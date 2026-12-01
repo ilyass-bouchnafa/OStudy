@@ -1,35 +1,54 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { api } from "./api";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { FileText, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { api, driveUrl } from "./api";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
 import SyncBadge from "./components/SyncBadge";
 
-// Track cursor position for background glow effect
+const NARROW = 820;   // below this width the sidebar overlays the chat
+
+const now = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+// Background glow following the cursor, at most one style write per frame
 function useCursorGlow() {
   useEffect(() => {
+    let frame = null;
     const move = (e) => {
-      document.body.style.setProperty("--cx", e.clientX + "px");
-      document.body.style.setProperty("--cy", e.clientY + "px");
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        document.body.style.setProperty("--cx", e.clientX + "px");
+        document.body.style.setProperty("--cy", e.clientY + "px");
+        frame = null;
+      });
     };
     window.addEventListener("mousemove", move);
-    return () => window.removeEventListener("mousemove", move);
+    return () => {
+      window.removeEventListener("mousemove", move);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 }
 
 export default function App() {
-  // State
-  const [messages, setMessages]     = useState([]);
-  const [loading, setLoading]       = useState(false);
-  const [mode, setMode]             = useState("rag");
-  const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | error
-  const [files, setFiles]           = useState([]);
-  const [online, setOnline]         = useState(true);
+  const [messages, setMessages]       = useState([]);
+  const [loading, setLoading]         = useState(false);
+  const [mode, setMode]               = useState("rag");
+  const [syncStatus, setSyncStatus]   = useState("idle"); // idle | syncing | error
+  const [files, setFiles]             = useState([]);
+  const [online, setOnline]           = useState(true);
   // Sync state reported by the backend (its own auto-sync thread is the only scheduler)
   const [backendSync, setBackendSync] = useState({ syncing: false, last_time: null });
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [threadId, setThreadId]     = useState(() => crypto.randomUUID());
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > NARROW);
+  const [threadId, setThreadId]       = useState(() => crypto.randomUUID());
   const [pastThreads, setPastThreads] = useState([]);
+  const [fileFilter, setFileFilter]   = useState("");
+  const loadingRef = useRef(false);
 
+  useCursorGlow();
+
+  const closeSidebarIfNarrow = () => { if (window.innerWidth <= NARROW) setSidebarOpen(false); };
+
+  // ── Conversations ─────────────────────────────────────────────────────────
   const loadThreads = useCallback(async () => {
     try {
       const data = await api.getThreads();
@@ -42,19 +61,19 @@ export default function App() {
   const handleNewConversation = useCallback(() => {
     setThreadId(crypto.randomUUID());
     setMessages([]);
+    closeSidebarIfNarrow();
   }, []);
 
   const handleSelectThread = useCallback(async (selectedThreadId) => {
     setThreadId(selectedThreadId);
+    closeSidebarIfNarrow();
     try {
       const history = await api.getHistory(selectedThreadId);
-      setMessages(history);
+      setMessages(history.map(m => ({ ...m, id: crypto.randomUUID() })));
     } catch {
       setMessages([]);
     }
   }, []);
-
-  useCursorGlow();
 
   // ── Online check + backend sync state ─────────────────────────────────────
   useEffect(() => {
@@ -72,7 +91,7 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
-  // ── Load files ────────────────────────────────────────────────────────────
+  // ── Files ─────────────────────────────────────────────────────────────────
   const loadFiles = useCallback(async () => {
     try {
       const data = await api.getFiles();
@@ -81,6 +100,12 @@ export default function App() {
   }, []);
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
+
+  const indexedCount = files.filter(f => f.status === "indexed").length;
+  const visibleFiles = useMemo(() => {
+    const q = fileFilter.trim().toLowerCase();
+    return q ? files.filter(f => (f.path || f.name || "").toLowerCase().includes(q)) : files;
+  }, [files, fileFilter]);
 
   // ── Manual sync (scheduled syncs run in the backend, not here) ────────────
   const handleSync = useCallback(async () => {
@@ -105,67 +130,64 @@ export default function App() {
   }, [syncStatus, backendSync.syncing, loadFiles]);
 
   // ── Send message ──────────────────────────────────────────────────────────
-  const handleSend = useCallback(async (text) => {
-    if (!text.trim() || loading) return;
+  // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode
+  const handleSend = useCallback(async (text, modeOverride) => {
+    if (!text.trim() || loadingRef.current) return;
+    const sendMode = modeOverride || mode;
 
-    const userMsg = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: text,
-      timestamp: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-    };
-
-    setMessages(prev => [...prev, userMsg]);
-    setLoading(true);
+    setMessages(prev => [...prev, { id: crypto.randomUUID(), role: "user", content: text, timestamp: now() }]);
+    loadingRef.current = true;
+    setLoading(sendMode);
 
     try {
-      const result = await api.chat({
-        message: text,
-        mode,
-        thread_id: threadId,
-      });
-
-      const aiMsg = {
+      const result = await api.chat({ message: text, mode: sendMode, thread_id: threadId });
+      setMessages(prev => [...prev, {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: result.answer || "No response",
+        content: result.answer || "Pas de réponse.",
         sources: result.sources || [],
+        refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
-        mode: result.mode || mode,
-        timestamp: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-      };
-
-      setMessages(prev => [...prev, aiMsg]);
+        mode: result.mode || sendMode,
+        question: text,
+        timestamp: now(),
+      }]);
     } catch (err) {
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: `⚠️ Error: ${err.message}`,
-        timestamp: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+        error: true,
+        content: `Erreur : ${err.message}`,
+        timestamp: now(),
       }]);
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
-  }, [messages, mode, loading, threadId]);
+  }, [mode, threadId]);
 
-  // ── Upload ────────────────────────────────────────────────────────────────
+  const handleAskDirect = useCallback((question) => handleSend(question, "direct"), [handleSend]);
+
+  // ── Upload / clear ────────────────────────────────────────────────────────
   const handleUpload = useCallback(async (file) => {
     const result = await api.upload(file);
     await loadFiles();
     return result;
   }, [loadFiles]);
+
   const handleClear = useCallback(async () => {
     setMessages([]);
     try { await api.clearMemory(threadId); } catch {}
   }, [threadId]);
 
-  // ── Sidebar content ───────────────────────────────────────────────────────
-  const [showAllFiles, setShowAllFiles] = useState(false);
-  const recentFiles = showAllFiles ? files : files.slice(0, 8);
+  const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
+    || messages.find(m => m.role === "user")?.content
+    || "Nouvelle conversation";
 
   return (
     <div className="app">
       {/* ── Sidebar ───────────────────────────────────────────── */}
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? "sidebar--open" : "sidebar--closed"}`}>
         <div className="sidebar-header">
           {sidebarOpen && (
@@ -174,128 +196,119 @@ export default function App() {
               <span className="logo-text">DriveRAG</span>
             </div>
           )}
-          <button className="sidebar-toggle" onClick={() => setSidebarOpen(v => !v)}>
-            {sidebarOpen ? "←" : "→"}
+          <button
+            className="sidebar-toggle"
+            onClick={() => setSidebarOpen(v => !v)}
+            title={sidebarOpen ? "Masquer le panneau" : "Afficher le panneau"}
+          >
+            {sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
         </div>
 
-        {sidebarOpen && (
-          <>
-            <nav className="sidebar-nav">
-              <button className="nav-item nav-item--active">
-                <span>Chat</span>
-              </button>
-              <button className="nav-item">
-                <span>Documents</span>
-                {files.length > 0 && <span className="nav-count">{files.length}</span>}
-              </button>
-            </nav>
+        {!sidebarOpen && (
+          <button className="sidebar-icon-btn" onClick={handleNewConversation} title="Nouvelle conversation">
+            <Plus size={16} />
+          </button>
+        )}
 
+        {sidebarOpen && (
+          <div className="sidebar-body">
             <div className="sidebar-section">
-              <div className="sidebar-section-header">Conversations</div>
               <button className="new-conv-btn" onClick={handleNewConversation}>
-                + Nouvelle conversation
+                <Plus size={14} /> Nouvelle conversation
               </button>
+              <div className="sidebar-section-header">Conversations</div>
               <div className="thread-list">
+                {pastThreads.length === 0 && <p className="sidebar-empty">Aucune conversation pour l'instant.</p>}
                 {pastThreads.map((t) => (
                   <button
                     key={t.thread_id}
                     className={`thread-item ${t.thread_id === threadId ? "thread-item--active" : ""}`}
                     onClick={() => handleSelectThread(t.thread_id)}
+                    title={t.preview}
                   >
-                    {t.preview || "Nouvelle conversation"}
+                    <MessageSquare size={12} className="thread-icon" />
+                    <span className="thread-text">{t.preview || "Nouvelle conversation"}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="sidebar-section">
-              <div className="sidebar-section-header">Indexed Files</div>
+            <div className="sidebar-section sidebar-section--grow">
+              <div className="sidebar-section-header">
+                Mes documents
+                {files.length > 0 && <span className="nav-count">{indexedCount}</span>}
+              </div>
+              {files.length > 6 && (
+                <label className="file-search">
+                  <Search size={12} />
+                  <input
+                    value={fileFilter}
+                    onChange={(e) => setFileFilter(e.target.value)}
+                    placeholder="Filtrer…"
+                  />
+                </label>
+              )}
               <div className="file-list">
-                {recentFiles.length === 0 ? (
-                  <p className="file-empty">No files indexed yet. Click Sync to load your Drive.</p>
+                {files.length === 0 ? (
+                  <p className="sidebar-empty">Aucun document indexé. Lance une synchronisation de ton Drive.</p>
+                ) : visibleFiles.length === 0 ? (
+                  <p className="sidebar-empty">Aucun document ne correspond.</p>
                 ) : (
-                  recentFiles.map((f, i) => (
-                    <div
-                      key={i}
-                      className="file-item file-item--clickable"
-                      onClick={() => window.open(`https://drive.google.com/file/d/${f.drive_id}/view`, "_blank")}
+                  visibleFiles.map((f) => (
+                    <button
+                      key={f.drive_id}
+                      className={`file-item file-item--${f.status}`}
+                      onClick={() => window.open(driveUrl(f.drive_id), "_blank", "noopener")}
+                      title={f.status === "empty" ? `${f.path} : aucun texte extrait (PDF scanné ?)`
+                        : f.status === "error" ? `${f.path} : erreur d'indexation`
+                        : `${f.path} · ${f.n_chunks} passages`}
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color:"var(--text-3)",flexShrink:0}}>
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                        <polyline points="14 2 14 8 20 8"/>
-                      </svg>
-                      <span className="file-name" title={f.name || f.file_name}>
-                        {f.name || f.file_name || "Document"}
-                      </span>
-                    </div>
+                      <FileText size={12} className="file-icon" />
+                      <span className="file-name">{f.name}</span>
+                      {f.status !== "indexed" && <span className="file-status" />}
+                    </button>
                   ))
                 )}
-                {files.length > 8 && (
-                  <button
-                    className="show-more-btn"
-                    onClick={() => setShowAllFiles(v => !v)}
-                  >
-                    {showAllFiles
-                      ? "Show less"
-                      : `+ ${files.length - 8} more files`}
-                  </button>
-                )}
               </div>
             </div>
-
-            <div className="sidebar-section">
-              <div className="sidebar-section-header">Session</div>
-              <div className="session-info">
-                <div className="session-row">
-                  <span>Messages</span>
-                  <span className="session-val">{messages.length}</span>
-                </div>
-                <div className="session-row">
-                  <span>Mode</span>
-                  <span className={`session-val mode-val--${mode}`}>
-                    {mode === "rag" ? "RAG" : "Direct"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </>
+          </div>
         )}
       </aside>
 
       {/* ── Main ──────────────────────────────────────────────── */}
       <main className="main">
-        {/* Topbar */}
         <header className="topbar">
           <div className="topbar-left">
-            <div className={`status-dot ${online ? "status-dot--online" : "status-dot--offline"}`} />
-            <span className="status-label">
-              {online ? "Connected" : "Offline"}
-            </span>
+            <div
+              className={`status-dot ${online ? "status-dot--online" : "status-dot--offline"}`}
+              title={online ? "Serveur connecté" : "Serveur injoignable"}
+            />
+            <span className="topbar-title">{messages.length ? currentTitle : "Nouvelle conversation"}</span>
           </div>
           <div className="topbar-right">
+            {!online && <span className="offline-label">Hors ligne</span>}
             <SyncBadge
               status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
               lastSync={backendSync.last_time}
-              fileCount={files.length}
+              fileCount={indexedCount}
               onSync={handleSync}
             />
           </div>
         </header>
 
-        {/* Scroll area */}
         <div className="scroll-area">
           <div className="chat-container">
             <ChatWindow
               messages={messages}
               loading={loading}
-              fileCount={files.length}
+              files={files}
               onSuggestion={handleSend}
+              onAskDirect={handleAskDirect}
             />
           </div>
         </div>
 
-        {/* Fixed input */}
         <div className="input-area">
           <div className="input-container">
             <InputBar
@@ -305,8 +318,8 @@ export default function App() {
               onSync={handleSync}
               onClear={handleClear}
               onUpload={handleUpload}
-              disabled={loading || !online}
-              fileCount={files.length}
+              disabled={Boolean(loading) || !online}
+              fileCount={indexedCount}
             />
           </div>
         </div>
@@ -319,6 +332,7 @@ export default function App() {
           height: 100vh;
           overflow: hidden;
           background: var(--bg);
+          position: relative;
         }
 
         /* ── Sidebar ────────────────────────────────────────── */
@@ -330,19 +344,24 @@ export default function App() {
           transition: width 0.25s cubic-bezier(0.16,1,0.3,1);
           overflow: hidden;
           flex-shrink: 0;
+          z-index: 20;
         }
-        .sidebar--open  { width: 240px; }
-        .sidebar--closed { width: 52px; }
+        .sidebar--open  { width: 260px; }
+        .sidebar--closed { width: 52px; align-items: center; }
+        .sidebar-backdrop { display: none; }
 
         .sidebar-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 16px 12px;
+          gap: 8px;
+          padding: 14px 12px;
           border-bottom: 1px solid var(--border);
           min-height: 56px;
+          width: 100%;
           flex-shrink: 0;
         }
+        .sidebar--closed .sidebar-header { justify-content: center; }
         .sidebar-logo { display: flex; align-items: center; gap: 10px; overflow: hidden; }
         .logo-mark {
           width: 28px;
@@ -366,7 +385,7 @@ export default function App() {
           color: var(--text);
           white-space: nowrap;
         }
-        .sidebar-toggle {
+        .sidebar-toggle, .sidebar-icon-btn {
           width: 28px; height: 28px;
           display: flex; align-items: center; justify-content: center;
           border-radius: 7px;
@@ -376,49 +395,18 @@ export default function App() {
           flex-shrink: 0;
           transition: all 0.15s;
         }
-        .sidebar-toggle:hover { border-color: var(--accent); color: var(--accent-2); }
+        .sidebar-icon-btn { margin-top: 12px; color: var(--text-2); }
+        .sidebar-toggle:hover, .sidebar-icon-btn:hover { border-color: var(--accent); color: var(--accent-2); }
 
-        .sidebar-nav {
+        .sidebar-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .sidebar-section {
+          padding: 14px 10px;
+          border-bottom: 1px solid var(--border);
           display: flex;
           flex-direction: column;
-          gap: 2px;
-          padding: 12px 8px;
-          border-bottom: 1px solid var(--border);
+          min-height: 0;
         }
-        .nav-item {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 8px 10px;
-          border-radius: 8px;
-          border: none;
-          background: none;
-          font-family: var(--font-body);
-          font-size: 13.5px;
-          color: var(--text-2);
-          cursor: pointer;
-          transition: all 0.12s;
-          text-align: left;
-          width: 100%;
-        }
-        .nav-item:hover { background: var(--surface-2); color: var(--text); }
-        .nav-item--active { background: rgba(124,107,255,0.12); color: var(--accent-2); }
-        .nav-item--active:hover { background: rgba(124,107,255,0.18); }
-        .nav-count {
-          margin-left: auto;
-          background: var(--surface-3);
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          padding: 1px 7px;
-          font-size: 11px;
-          color: var(--text-2);
-        }
-
-        .sidebar-section {
-          padding: 16px 8px;
-          border-bottom: 1px solid var(--border);
-          overflow: hidden;
-        }
+        .sidebar-section--grow { flex: 1; border-bottom: none; }
         .sidebar-section-header {
           display: flex;
           align-items: center;
@@ -428,55 +416,30 @@ export default function App() {
           text-transform: uppercase;
           letter-spacing: 0.07em;
           color: var(--text-3);
-          padding: 0 6px 10px;
+          padding: 0 6px 8px;
         }
-
-        .file-list { display: flex; flex-direction: column; gap: 2px; }
-        .file-item {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 6px 8px;
-          border-radius: 6px;
-          font-size: 12.5px;
+        .nav-count {
+          margin-left: auto;
+          background: var(--surface-3);
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          padding: 0 7px;
+          font-size: 11px;
+          letter-spacing: 0;
           color: var(--text-2);
-          transition: all 0.12s;
-          cursor: default;
         }
-        .file-item:hover { background: var(--surface-2); color: var(--text); }
-        .file-icon { color: var(--text-3); flex-shrink: 0; }
-        .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .file-empty { font-size: 12px; color: var(--text-3); padding: 4px 8px; line-height: 1.5; }
-        .file-more  { font-size: 11px; color: var(--text-3); padding: 4px 8px; }
-        .show-more-btn {
-          width: 100%;
-          padding: 6px 8px;
-          border-radius: 6px;
-          border: 1px dashed var(--border-hi);
-          background: none;
-          font-family: var(--font-body);
-          font-size: 12px;
-          color: var(--accent-2);
-          cursor: pointer;
-          text-align: center;
-          margin-top: 4px;
-          transition: all 0.15s;
-        }
-        .show-more-btn:hover { background: var(--accent-glow); border-color: var(--accent); }
+        .sidebar-empty { font-size: 12px; color: var(--text-3); padding: 2px 8px; line-height: 1.5; }
 
-        /* Conversations sidebar section styles */
         .new-conv-btn {
           width: 100%;
           padding: 8px 12px;
-          border-radius: 8px;
-          border: 1px solid var(--border);
+          border-radius: 9px;
+          border: 1px solid var(--border-hi);
           background: var(--surface-2);
           color: var(--text);
-          font-family: var(--font-body);
           font-size: 13px;
           font-weight: 500;
-          cursor: pointer;
-          margin-bottom: 10px;
+          margin-bottom: 14px;
           transition: all 0.15s ease;
           display: flex;
           align-items: center;
@@ -484,63 +447,68 @@ export default function App() {
           gap: 6px;
         }
         .new-conv-btn:hover {
-          background: rgba(124, 107, 255, 0.1);
+          background: rgba(79, 70, 229, 0.08);
           border-color: var(--accent);
           color: var(--accent-2);
         }
+
         .thread-list {
           display: flex;
           flex-direction: column;
-          gap: 4px;
-          max-height: 200px;
+          gap: 2px;
+          max-height: 220px;
           overflow-y: auto;
         }
-        .thread-item {
-          display: block;
+        .thread-item, .file-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
           width: 100%;
-          padding: 8px 10px;
-          border-radius: 6px;
+          padding: 7px 8px;
+          border-radius: 7px;
           border: none;
+          background: none;
+          font-size: 12.5px;
+          color: var(--text-2);
+          text-align: left;
+          transition: all 0.12s ease;
+        }
+        .thread-item:hover, .file-item:hover { background: var(--surface-2); color: var(--text); }
+        .thread-item--active { background: rgba(79, 70, 229, 0.1); color: var(--accent-2); font-weight: 500; }
+        .thread-item--active:hover { background: rgba(79, 70, 229, 0.14); color: var(--accent-2); }
+        .thread-icon, .file-icon { flex-shrink: 0; opacity: 0.6; }
+        .thread-text, .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .file-search {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin: 0 2px 8px;
+          padding: 6px 9px;
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          background: var(--surface-2);
+          color: var(--text-3);
+          transition: border-color 0.15s;
+        }
+        .file-search:focus-within { border-color: var(--accent); }
+        .file-search input {
+          flex: 1;
+          min-width: 0;
+          border: none;
+          outline: none;
           background: none;
           font-family: var(--font-body);
           font-size: 12.5px;
-          color: var(--text-2);
-          cursor: pointer;
-          text-align: left;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          transition: all 0.12s ease;
-        }
-        .thread-item:hover {
-          background: var(--surface-2);
           color: var(--text);
         }
-        .thread-item--active {
-          background: rgba(124, 107, 255, 0.12) !important;
-          color: var(--accent-2) !important;
-          font-weight: 500;
-        }
-        .file-item--clickable {
-          cursor: pointer !important;
-        }
-        .file-item--clickable:hover {
-          color: var(--accent-2) !important;
-        }
-
-        .session-info { display: flex; flex-direction: column; gap: 4px; }
-        .session-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 5px 8px;
-          border-radius: 6px;
-          font-size: 12.5px;
-          color: var(--text-2);
-        }
-        .session-val { font-weight: 600; color: var(--text); }
-        .mode-val--rag    { color: var(--accent-2) !important; }
-        .mode-val--direct { color: var(--green) !important; }
+        .file-search input::placeholder { color: var(--text-3); }
+        .file-list { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; }
+        .file-item:hover .file-icon { color: var(--accent-2); opacity: 1; }
+        .file-status { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+        .file-item--empty { color: var(--text-3); }
+        .file-item--empty .file-status { background: var(--amber); }
+        .file-item--error .file-status { background: var(--red); }
 
         /* ── Main ───────────────────────────────────────────── */
         .main {
@@ -551,18 +519,27 @@ export default function App() {
           min-width: 0;
         }
 
-        /* Topbar */
         .topbar {
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 16px;
           padding: 10px 24px;
           border-bottom: 1px solid var(--border);
-          background: var(--surface);
+          background: rgba(255,255,255,0.8);
+          backdrop-filter: blur(8px);
           flex-shrink: 0;
           min-height: 56px;
         }
-        .topbar-left { display: flex; align-items: center; gap: 8px; }
+        .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .topbar-title {
+          font-size: 13.5px;
+          font-weight: 500;
+          color: var(--text);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
         .status-dot {
           width: 8px; height: 8px;
           border-radius: 50%;
@@ -574,10 +551,9 @@ export default function App() {
           0%,100% { opacity:1; }
           50% { opacity:0.5; }
         }
-        .status-label { font-size: 12.5px; color: var(--text-2); }
-        .topbar-right { display: flex; align-items: center; gap: 10px; }
+        .offline-label { font-size: 12px; font-weight: 500; color: var(--red); }
+        .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
-        /* Scroll area */
         .scroll-area {
           flex: 1;
           overflow-y: auto;
@@ -591,16 +567,33 @@ export default function App() {
           flex-direction: column;
         }
 
-        /* Fixed input */
         .input-area {
-          border-top: 1px solid var(--border);
           background: linear-gradient(to top, var(--bg) 80%, transparent);
-          padding: 16px 24px 20px;
+          padding: 12px 24px 18px;
           flex-shrink: 0;
         }
         .input-container {
           max-width: 780px;
           margin: 0 auto;
+        }
+
+        /* ── Narrow screens: the sidebar overlays the chat ─── */
+        @media (max-width: ${NARROW}px) {
+          .sidebar--open {
+            position: absolute;
+            top: 0; bottom: 0; left: 0;
+            box-shadow: 8px 0 32px rgba(15,15,26,0.12);
+          }
+          .sidebar-backdrop {
+            display: block;
+            position: absolute;
+            inset: 0;
+            background: rgba(15,15,26,0.2);
+            z-index: 15;
+          }
+          .topbar { padding: 10px 16px; }
+          .scroll-area { padding: 0 16px; }
+          .input-area { padding: 10px 16px 14px; }
         }
       `}</style>
     </div>
