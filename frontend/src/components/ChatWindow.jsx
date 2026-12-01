@@ -48,7 +48,7 @@ function suggestionsFrom(files) {
   return picked.map((topic, i) => ({ title: topic, text: TEMPLATES[i](topic) }));
 }
 
-export default function ChatWindow({ messages, loading, files, onSuggestion, onAskDirect, onDelete }) {
+export default function ChatWindow({ messages, loading, files, onSuggestion, onAskDirect, onEditQuestion }) {
   const bottomRef = useRef(null);
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
@@ -211,7 +211,8 @@ export default function ChatWindow({ messages, loading, files, onSuggestion, onA
           key={msg.id || i}
           message={msg}
           onAskDirect={onAskDirect}
-          onDelete={onDelete}
+          onEditQuestion={onEditQuestion}
+          hasFollowUps={i < messages.length - 2}
           disabled={Boolean(loading)}
         />
       ))}

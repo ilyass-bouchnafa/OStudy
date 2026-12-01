@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, Trash2, User,
+  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Pencil, SearchX, Sparkles, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
 
@@ -67,9 +67,11 @@ const BASE_COMPONENTS = {
   h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
 };
 
-export default function MessageBubble({ message, onAskDirect, onDelete, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onEditQuestion, hasFollowUps, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(message.content);
   const [highlighted, setHighlighted] = useState(null);
   const isUser = message.role === "user";
   const pages = useMemo(() => uniquePages(message.sources || []), [message.sources]);
@@ -95,13 +97,26 @@ export default function MessageBubble({ message, onAskDirect, onDelete, disabled
     },
   }), [pages]);
 
+  const startEdit = () => { setDraft(message.content); setEditing(true); };
+  const saveEdit = () => {
+    const text = draft.trim();
+    if (!text || disabled) return;
+    setEditing(false);
+    if (text !== message.content) onEditQuestion(message, text);
+  };
+  const handleEditKey = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+    if (e.key === "Escape") setEditing(false);
+  };
+
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const bubbleClass = isUser ? "msg-bubble--user"
+  const bubbleClass = isUser && editing ? "msg-bubble--editing"
+    : isUser ? "msg-bubble--user"
     : message.error ? "msg-bubble--ai msg-bubble--error"
     : message.refused ? "msg-bubble--ai msg-bubble--refused"
     : "msg-bubble--ai";
@@ -116,7 +131,27 @@ export default function MessageBubble({ message, onAskDirect, onDelete, disabled
 
       <div className="msg-body">
         <div className={`msg-bubble ${bubbleClass}`}>
-          {isUser ? (
+          {isUser && editing ? (
+            <div className="edit-box">
+              <textarea
+                className="edit-textarea"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleEditKey}
+                rows={Math.min(8, Math.max(2, draft.split("\n").length))}
+                autoFocus
+              />
+              {hasFollowUps && (
+                <p className="edit-warning">The answer and the messages after this question will be replaced.</p>
+              )}
+              <div className="edit-actions">
+                <button className="edit-btn" onClick={() => setEditing(false)}>Cancel</button>
+                <button className="edit-btn edit-btn--primary" onClick={saveEdit} disabled={!draft.trim() || disabled}>
+                  Save &amp; send
+                </button>
+              </div>
+            </div>
+          ) : isUser ? (
             <p>{message.content}</p>
           ) : message.refused ? (
             <div className="refused">
@@ -158,14 +193,9 @@ export default function MessageBubble({ message, onAskDirect, onDelete, disabled
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
           )}
-          {onDelete && (
-            <button
-              className="copy-btn delete-btn"
-              onClick={() => onDelete(message)}
-              disabled={disabled}
-              title="Delete this question and its answer"
-            >
-              <Trash2 size={12} />
+          {isUser && onEditQuestion && !editing && (
+            <button className="copy-btn" onClick={startEdit} disabled={disabled} title="Edit question">
+              <Pencil size={12} />
             </button>
           )}
         </div>
@@ -369,8 +399,45 @@ export default function MessageBubble({ message, onAskDirect, onDelete, disabled
         }
         .msg-row:hover .copy-btn { opacity: 1; pointer-events: auto; }
         .copy-btn:hover { border-color: var(--accent); color: var(--accent-2); }
-        .delete-btn:hover { border-color: var(--red); color: var(--red); }
-        .delete-btn:disabled { cursor: not-allowed; opacity: 0.4 !important; }
+        .copy-btn:disabled { cursor: not-allowed; opacity: 0.4 !important; }
+
+        .msg-bubble--editing {
+          width: 100%;
+          max-width: 82%;
+          padding: 10px;
+          background: var(--surface);
+          border: 1px solid var(--accent);
+          border-radius: 14px;
+          box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .edit-box { display: flex; flex-direction: column; gap: 8px; }
+        .edit-textarea {
+          width: 100%;
+          resize: vertical;
+          border: none;
+          outline: none;
+          background: none;
+          font-family: var(--font-body);
+          font-size: 14.5px;
+          line-height: 1.55;
+          color: var(--text);
+        }
+        .edit-warning { font-size: 11.5px; color: var(--amber); }
+        .edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+        .edit-btn {
+          padding: 5px 12px;
+          border-radius: 8px;
+          border: 1px solid var(--border-hi);
+          background: var(--surface-2);
+          font-size: 12.5px;
+          font-weight: 500;
+          color: var(--text-2);
+          transition: all 0.15s;
+        }
+        .edit-btn:hover { border-color: var(--accent); color: var(--accent-2); }
+        .edit-btn--primary { background: var(--accent); border-color: var(--accent); color: white; }
+        .edit-btn--primary:hover { color: white; box-shadow: 0 4px 16px var(--accent-glow); }
+        .edit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
         /* Markdown */
         .md-p { margin-bottom: 10px; }

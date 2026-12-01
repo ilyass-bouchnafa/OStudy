@@ -186,24 +186,24 @@ export default function App() {
     return result;
   }, [loadFiles]);
 
-  // ── Delete ────────────────────────────────────────────────────────────────
-  // A question and its answer go together: a question without its answer (or
-  // the reverse) would be sent to the model as history
-  const handleDeleteTurn = useCallback(async (message) => {
+  // ── Edit a question ───────────────────────────────────────────────────────
+  // The edited question replaces its answer and everything after it: later
+  // turns depended on the old answer and would give the model an
+  // inconsistent history. They are deleted on the server before re-asking.
+  const handleEditQuestion = useCallback(async (message, text) => {
     const i = messages.findIndex(m => m.id === message.id);
-    if (i < 0) return;
-    const start = message.role === "user" ? i : (messages[i - 1]?.role === "user" ? i - 1 : i);
-    const end = messages[start + 1] && messages[start + 1].role === "assistant" ? start + 1 : start;
-    if (!window.confirm("Delete this question and its answer?")) return;
-    const turn = messages.slice(start, end + 1);
-    setMessages(prev => prev.filter(m => !turn.some(t => t.id === m.id)));
-    const ids = turn.map(m => m.dbId).filter(id => id != null);
+    if (i < 0 || loadingRef.current) return;
+    const tail = messages.slice(i);
+    const answerMode = messages[i + 1]?.role === "assistant" ? messages[i + 1].mode : undefined;
+    setMessages(messages.slice(0, i));
+    const ids = tail.map(m => m.dbId).filter(id => id != null);
     if (ids.length) {
       try { await api.deleteMessages(threadId, ids); } catch {}
     }
-    loadThreads();
-  }, [messages, threadId, loadThreads]);
+    handleSend(text, answerMode);
+  }, [messages, threadId, handleSend]);
 
+  // ── Delete ────────────────────────────────────────────────────────────────
   const handleDeleteThread = useCallback(async (thread) => {
     if (!window.confirm(`Delete the conversation "${thread.preview || "New conversation"}"?`)) return;
     try { await api.clearMemory(thread.thread_id); } catch {}
@@ -379,7 +379,7 @@ export default function App() {
               files={files}
               onSuggestion={handleSend}
               onAskDirect={handleAskDirect}
-              onDelete={handleDeleteTurn}
+              onEditQuestion={handleEditQuestion}
             />
           </div>
         </div>
