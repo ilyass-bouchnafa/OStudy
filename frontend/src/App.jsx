@@ -7,7 +7,7 @@ import SyncBadge from "./components/SyncBadge";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
 
-const now = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const now = () => new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
 // Background glow following the cursor, at most one style write per frame
 function useCursorGlow() {
@@ -144,7 +144,7 @@ export default function App() {
       setMessages(prev => [...prev, {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: result.answer || "Pas de réponse.",
+        content: result.answer || "No response.",
         sources: result.sources || [],
         refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
@@ -157,7 +157,7 @@ export default function App() {
         id: crypto.randomUUID(),
         role: "assistant",
         error: true,
-        content: `Erreur : ${err.message}`,
+        content: `Error: ${err.message}`,
         timestamp: now(),
       }]);
     } finally {
@@ -182,7 +182,7 @@ export default function App() {
 
   const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
     || messages.find(m => m.role === "user")?.content
-    || "Nouvelle conversation";
+    || "New conversation";
 
   return (
     <div className="app">
@@ -199,14 +199,14 @@ export default function App() {
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(v => !v)}
-            title={sidebarOpen ? "Masquer le panneau" : "Afficher le panneau"}
+            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
           >
             {sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
         </div>
 
         {!sidebarOpen && (
-          <button className="sidebar-icon-btn" onClick={handleNewConversation} title="Nouvelle conversation">
+          <button className="sidebar-icon-btn" onClick={handleNewConversation} title="New conversation">
             <Plus size={16} />
           </button>
         )}
@@ -215,11 +215,11 @@ export default function App() {
           <div className="sidebar-body">
             <div className="sidebar-section">
               <button className="new-conv-btn" onClick={handleNewConversation}>
-                <Plus size={14} /> Nouvelle conversation
+                <Plus size={14} /> New conversation
               </button>
               <div className="sidebar-section-header">Conversations</div>
               <div className="thread-list">
-                {pastThreads.length === 0 && <p className="sidebar-empty">Aucune conversation pour l'instant.</p>}
+                {pastThreads.length === 0 && <p className="sidebar-empty">No conversations yet.</p>}
                 {pastThreads.map((t) => (
                   <button
                     key={t.thread_id}
@@ -228,7 +228,7 @@ export default function App() {
                     title={t.preview}
                   >
                     <MessageSquare size={12} className="thread-icon" />
-                    <span className="thread-text">{t.preview || "Nouvelle conversation"}</span>
+                    <span className="thread-text">{t.preview || "New conversation"}</span>
                   </button>
                 ))}
               </div>
@@ -236,7 +236,7 @@ export default function App() {
 
             <div className="sidebar-section sidebar-section--grow">
               <div className="sidebar-section-header">
-                Mes documents
+                Documents
                 {files.length > 0 && <span className="nav-count">{indexedCount}</span>}
               </div>
               {files.length > 6 && (
@@ -245,24 +245,24 @@ export default function App() {
                   <input
                     value={fileFilter}
                     onChange={(e) => setFileFilter(e.target.value)}
-                    placeholder="Filtrer…"
+                    placeholder="Filter…"
                   />
                 </label>
               )}
               <div className="file-list">
                 {files.length === 0 ? (
-                  <p className="sidebar-empty">Aucun document indexé. Lance une synchronisation de ton Drive.</p>
+                  <p className="sidebar-empty">No documents indexed yet. Sync your Drive to get started.</p>
                 ) : visibleFiles.length === 0 ? (
-                  <p className="sidebar-empty">Aucun document ne correspond.</p>
+                  <p className="sidebar-empty">No matching documents.</p>
                 ) : (
                   visibleFiles.map((f) => (
                     <button
                       key={f.drive_id}
                       className={`file-item file-item--${f.status}`}
                       onClick={() => window.open(driveUrl(f.drive_id), "_blank", "noopener")}
-                      title={f.status === "empty" ? `${f.path} : aucun texte extrait (PDF scanné ?)`
-                        : f.status === "error" ? `${f.path} : erreur d'indexation`
-                        : `${f.path} · ${f.n_chunks} passages`}
+                      title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
+                        : f.status === "error" ? `${f.path}: indexing error`
+                        : `${f.path} · ${f.n_chunks} chunks`}
                     >
                       <FileText size={12} className="file-icon" />
                       <span className="file-name">{f.name}</span>
@@ -282,12 +282,12 @@ export default function App() {
           <div className="topbar-left">
             <div
               className={`status-dot ${online ? "status-dot--online" : "status-dot--offline"}`}
-              title={online ? "Serveur connecté" : "Serveur injoignable"}
+              title={online ? "Server connected" : "Server unreachable"}
             />
-            <span className="topbar-title">{messages.length ? currentTitle : "Nouvelle conversation"}</span>
+            <span className="topbar-title">{messages.length ? currentTitle : "New conversation"}</span>
           </div>
           <div className="topbar-right">
-            {!online && <span className="offline-label">Hors ligne</span>}
+            {!online && <span className="offline-label">Offline</span>}
             <SyncBadge
               status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
               lastSync={backendSync.last_time}

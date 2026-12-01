@@ -3,17 +3,17 @@ import MessageBubble from "./MessageBubble";
 import { Sparkles, Database } from "lucide-react";
 
 const FALLBACK_SUGGESTIONS = [
-  { title: "Une définition", text: "Qu'est-ce qu'un système d'exploitation ?" },
-  { title: "Une comparaison", text: "Quelle est la différence entre un processus et un thread ?" },
-  { title: "Un algorithme", text: "Quels sont les algorithmes d'ordonnancement et leur principe ?" },
-  { title: "Une méthode", text: "Quelles sont les étapes pour utiliser un curseur explicite en PL/SQL ?" },
+  { title: "A definition", text: "What is an operating system?" },
+  { title: "A comparison", text: "What is the difference between a process and a thread?" },
+  { title: "An algorithm", text: "What are the scheduling algorithms and how do they work?" },
+  { title: "A method", text: "What are the steps to use an explicit cursor in PL/SQL?" },
 ];
 
 const TEMPLATES = [
-  (topic) => `Quelles sont les notions clés du cours « ${topic} » ?`,
-  (topic) => `Quelles définitions retenir dans « ${topic} » ?`,
-  (topic) => `Quels sont les points importants de « ${topic} » ?`,
-  (topic) => `Explique-moi les idées principales de « ${topic} »`,
+  (topic) => `What are the key concepts of the course "${topic}"?`,
+  (topic) => `Which definitions should I remember from "${topic}"?`,
+  (topic) => `What are the most important points of "${topic}"?`,
+  (topic) => `Explain the main ideas of "${topic}"`,
 ];
 
 // "Chap3_Les processus_Partie I_Pr_Ouatik.pdf" -> "Les processus Partie I"
@@ -67,13 +67,13 @@ export default function ChatWindow({ messages, loading, files, onSuggestion, onA
           </div>
           <h1 className="empty-title">DriveRAG</h1>
           <p className="empty-sub">
-            Pose tes questions sur tes cours : chaque réponse cite le document et la page d'où elle vient.
+            Ask anything about your course documents: every answer cites the file and page it comes from.
           </p>
 
           {indexedCount > 0 && (
             <div className="empty-badge">
               <Database size={12} />
-              {indexedCount} document{indexedCount > 1 ? "s" : ""} prêt{indexedCount > 1 ? "s" : ""}
+              {indexedCount} document{indexedCount > 1 ? "s" : ""} ready
             </div>
           )}
         </div>
@@ -218,7 +218,7 @@ export default function ChatWindow({ messages, loading, files, onSuggestion, onA
           <div className="typing-bubble">
             <span className="dot" /><span className="dot" /><span className="dot" />
             <span className="typing-label">
-              {loading === "rag" ? "Recherche dans tes documents…" : "Réflexion…"}
+              {loading === "rag" ? "Searching your documents…" : "Thinking…"}
             </span>
           </div>
         </div>

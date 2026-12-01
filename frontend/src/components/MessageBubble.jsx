@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, Check, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, User } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, User } from "lucide-react";
 import { driveUrl } from "../api";
 
 // One chip per cited page (two excerpts of the same page give one chip)
@@ -28,15 +28,17 @@ function withCitationMarkers(content, pages) {
   });
 }
 
-function SourceChip({ src, n }) {
-  const unit = src.format === "pptx" || src.format === "gslides" ? "diapo" : "p.";
+const unitOf = (src) => (src.format === "pptx" || src.format === "gslides" ? "slide" : "page");
+
+function SourceChip({ src, n, highlighted }) {
+  const unit = unitOf(src) === "slide" ? "slide" : "p.";
   const label = (src.file || "Document").replace(/\.[a-z0-9]+$/i, "");
   const open = src.drive_id ? () => window.open(driveUrl(src.drive_id), "_blank", "noopener") : undefined;
   return (
     <button
-      className={`source-chip ${open ? "" : "source-chip--static"}`}
+      className={`source-chip ${open ? "" : "source-chip--static"} ${highlighted ? "source-chip--flash" : ""}`}
       onClick={open}
-      title={src.drive_id ? `Ouvrir « ${src.file} » dans Google Drive (${unit} ${src.page})` : src.file}
+      title={src.drive_id ? `Open "${src.file}" in Google Drive (${unitOf(src)} ${src.page})` : src.file}
     >
       <span className="source-num">{n}</span>
       <FileText size={12} className="source-chip-icon" />
@@ -65,6 +67,8 @@ const BASE_COMPONENTS = {
 
 export default function MessageBubble({ message, onAskDirect, disabled }) {
   const [copied, setCopied] = useState(false);
+  const [showSources, setShowSources] = useState(false);
+  const [highlighted, setHighlighted] = useState(null);
   const isUser = message.role === "user";
   const pages = useMemo(() => uniquePages(message.sources || []), [message.sources]);
   const canAskDirect = message.refused && message.mode === "rag" && message.question && onAskDirect;
@@ -75,12 +79,14 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
       const n = href?.startsWith("#source-") ? Number(href.slice(8)) : null;
       if (!n) return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
       const src = pages[n - 1];
+      // Reveal the source list and point at the matching chip (the chip opens the file)
+      const reveal = () => {
+        setShowSources(true);
+        setHighlighted(n);
+        setTimeout(() => setHighlighted(h => (h === n ? null : h)), 1600);
+      };
       return (
-        <button
-          className="cite"
-          title={`${src.file}, ${src.format === "pptx" || src.format === "gslides" ? "diapo" : "page"} ${src.page}`}
-          onClick={src.drive_id ? () => window.open(driveUrl(src.drive_id), "_blank", "noopener") : undefined}
-        >
+        <button className="cite" title={`${src.file}, ${unitOf(src)} ${src.page}`} onClick={reveal}>
           {n}
         </button>
       );
@@ -117,7 +123,7 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
                 <p>{message.content}</p>
                 {canAskDirect && (
                   <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
-                    <Cpu size={12} /> Demander en mode Direct (connaissances générales)
+                    <Cpu size={12} /> Ask in Direct mode (general knowledge)
                   </button>
                 )}
               </div>
@@ -129,29 +135,33 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
           )}
         </div>
 
-        {pages.length > 0 && (
-          <div className="sources-list">
-            <span className="sources-label">Sources</span>
-            {pages.map((src, i) => <SourceChip key={i} src={src} n={i + 1} />)}
-          </div>
-        )}
-
         <div className="msg-meta">
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
           {!isUser && message.mode === "direct" && (
-            <span className="msg-badge msg-badge--direct" title="Réponse sans tes documents">Direct</span>
+            <span className="msg-badge msg-badge--direct" title="Answered without your documents">Direct</span>
           )}
           {!isUser && message.unsourced && (
-            <span className="msg-badge msg-badge--unsourced" title="Aucune citation valide : vérifie cette réponse dans tes documents">
-              <AlertTriangle size={11} /> Non sourcée
+            <span className="msg-badge msg-badge--unsourced" title="No valid citation: check this answer against your documents">
+              <AlertTriangle size={11} /> Unsourced
             </span>
           )}
+          {pages.length > 0 && (
+            <button className="sources-toggle" onClick={() => setShowSources(v => !v)}>
+              {showSources ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              {pages.length} source{pages.length > 1 ? "s" : ""}
+            </button>
+          )}
           {!message.error && (
-            <button className="copy-btn" onClick={handleCopy} title="Copier le message">
+            <button className="copy-btn" onClick={handleCopy} title="Copy message">
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
           )}
         </div>
+        {showSources && pages.length > 0 && (
+          <div className="sources-list">
+            {pages.map((src, k) => <SourceChip key={k} src={src} n={k + 1} highlighted={highlighted === k + 1} />)}
+          </div>
+        )}
       </div>
 
       {isUser && (
@@ -247,14 +257,21 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
           align-items: center;
           gap: 6px;
         }
-        .sources-label {
-          font-size: 10.5px;
-          font-weight: 600;
-          text-transform: uppercase;
-          letter-spacing: 0.07em;
+        .sources-toggle {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          background: none;
+          border: 1px solid var(--border);
+          border-radius: 5px;
+          padding: 2px 8px;
+          font-size: 11px;
           color: var(--text-3);
-          margin-right: 2px;
+          transition: all 0.15s;
         }
+        .sources-toggle:hover { border-color: var(--accent); color: var(--accent-2); }
+        .sources-list { animation: slideUp 0.2s cubic-bezier(0.16,1,0.3,1) both; }
+        .source-chip--flash { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); color: var(--accent-2); }
         .source-chip {
           display: inline-flex;
           align-items: center;

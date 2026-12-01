@@ -3,7 +3,7 @@ const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
 const handle = async (res) => {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "La requête a échoué");
+    throw new Error(err.detail || "Request failed");
   }
   return res.json();
 };
