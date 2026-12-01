@@ -43,6 +43,19 @@ export const api = {
       body: JSON.stringify({ thread_id: threadId }),
     }).then(handle),
 
+  // Deletes a question and its answer (ids from /chat or /history)
+  deleteMessages: (threadId, ids) =>
+    fetch(`${BASE}/messages/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: threadId, ids }),
+    }).then(handle),
+
+  // Removes a file from the index and from later syncs (it stays in Drive)
+  excludeFile: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
+  restoreFile: (driveId) =>
+    fetch(`${BASE}/files/${encodeURIComponent(driveId)}/restore`, { method: "POST" }).then(handle),
+
   getThreads: () => fetch(`${BASE}/threads`).then(handle),
   getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),
 };

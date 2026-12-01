@@ -43,3 +43,14 @@ def test_remove_clear_and_counts():
     assert registry.known_ids() == {"b"}
     registry.clear()
     assert registry.is_empty()
+
+
+def test_excluded_file_leaves_the_registry_until_restored():
+    registry.record(_meta("a"), n_chunks=3)
+    assert registry.exclude("a") is True
+    assert registry.known_ids() == set() and registry.excluded_ids() == {"a"}
+    assert [(f["drive_id"], f["status"]) for f in registry.list_files()] == [("a", "excluded")]
+
+    assert registry.restore("a") is True
+    assert registry.excluded_ids() == set() and registry.list_files() == []
+    assert registry.exclude("unknown") is False and registry.restore("a") is False

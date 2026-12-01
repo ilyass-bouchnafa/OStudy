@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { FileText, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { FileText, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
@@ -69,7 +69,7 @@ export default function App() {
     closeSidebarIfNarrow();
     try {
       const history = await api.getHistory(selectedThreadId);
-      setMessages(history.map(m => ({ ...m, id: crypto.randomUUID() })));
+      setMessages(history.map(m => ({ ...m, dbId: m.id, id: crypto.randomUUID() })));
     } catch {
       setMessages([]);
     }
@@ -101,7 +101,15 @@ export default function App() {
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
 
+  // A sync started elsewhere (auto-sync, restored file) just finished: refresh the list
+  const wasSyncing = useRef(false);
+  useEffect(() => {
+    if (wasSyncing.current && !backendSync.syncing) loadFiles();
+    wasSyncing.current = Boolean(backendSync.syncing);
+  }, [backendSync.syncing, loadFiles]);
+
   const indexedCount = files.filter(f => f.status === "indexed").length;
+  const excludedCount = files.filter(f => f.status === "excluded").length;
   const visibleFiles = useMemo(() => {
     const q = fileFilter.trim().toLowerCase();
     return q ? files.filter(f => (f.path || f.name || "").toLowerCase().includes(q)) : files;
@@ -135,14 +143,17 @@ export default function App() {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
 
-    setMessages(prev => [...prev, { id: crypto.randomUUID(), role: "user", content: text, timestamp: now() }]);
+    const userId = crypto.randomUUID();
+    setMessages(prev => [...prev, { id: userId, role: "user", content: text, timestamp: now() }]);
     loadingRef.current = true;
     setLoading(sendMode);
 
     try {
       const result = await api.chat({ message: text, mode: sendMode, thread_id: threadId });
-      setMessages(prev => [...prev, {
+      const [questionId, answerId] = result.message_ids || [];
+      setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, dbId: questionId } : m)), {
         id: crypto.randomUUID(),
+        dbId: answerId,
         role: "assistant",
         content: result.answer || "No response.",
         sources: result.sources || [],
@@ -173,6 +184,54 @@ export default function App() {
     const result = await api.upload(file);
     await loadFiles();
     return result;
+  }, [loadFiles]);
+
+  // ── Delete ────────────────────────────────────────────────────────────────
+  // A question and its answer go together: a question without its answer (or
+  // the reverse) would be sent to the model as history
+  const handleDeleteTurn = useCallback(async (message) => {
+    const i = messages.findIndex(m => m.id === message.id);
+    if (i < 0) return;
+    const start = message.role === "user" ? i : (messages[i - 1]?.role === "user" ? i - 1 : i);
+    const end = messages[start + 1] && messages[start + 1].role === "assistant" ? start + 1 : start;
+    if (!window.confirm("Delete this question and its answer?")) return;
+    const turn = messages.slice(start, end + 1);
+    setMessages(prev => prev.filter(m => !turn.some(t => t.id === m.id)));
+    const ids = turn.map(m => m.dbId).filter(id => id != null);
+    if (ids.length) {
+      try { await api.deleteMessages(threadId, ids); } catch {}
+    }
+    loadThreads();
+  }, [messages, threadId, loadThreads]);
+
+  const handleDeleteThread = useCallback(async (thread) => {
+    if (!window.confirm(`Delete the conversation "${thread.preview || "New conversation"}"?`)) return;
+    try { await api.clearMemory(thread.thread_id); } catch {}
+    if (thread.thread_id === threadId) {
+      setThreadId(crypto.randomUUID());
+      setMessages([]);
+    }
+    loadThreads();
+  }, [threadId, loadThreads]);
+
+  const handleExcludeFile = useCallback(async (file) => {
+    if (!window.confirm(`Remove "${file.name}" from the index?\n\nIt stays in your Google Drive, but its pages will no longer be searched or synced until you restore it.`)) return;
+    try {
+      await api.excludeFile(file.drive_id);
+    } catch (err) {
+      window.alert(err.message);
+    }
+    loadFiles();
+  }, [loadFiles]);
+
+  const handleRestoreFile = useCallback(async (file) => {
+    try {
+      await api.restoreFile(file.drive_id);
+      setBackendSync(prev => ({ ...prev, syncing: true }));   // re-indexed by a background sync
+    } catch (err) {
+      window.alert(err.message);
+    }
+    loadFiles();
   }, [loadFiles]);
 
   const handleClear = useCallback(async () => {
@@ -221,15 +280,15 @@ export default function App() {
               <div className="thread-list">
                 {pastThreads.length === 0 && <p className="sidebar-empty">No conversations yet.</p>}
                 {pastThreads.map((t) => (
-                  <button
-                    key={t.thread_id}
-                    className={`thread-item ${t.thread_id === threadId ? "thread-item--active" : ""}`}
-                    onClick={() => handleSelectThread(t.thread_id)}
-                    title={t.preview}
-                  >
-                    <MessageSquare size={12} className="thread-icon" />
-                    <span className="thread-text">{t.preview || "New conversation"}</span>
-                  </button>
+                  <div key={t.thread_id} className={`list-row ${t.thread_id === threadId ? "list-row--active" : ""}`}>
+                    <button className="thread-item" onClick={() => handleSelectThread(t.thread_id)} title={t.preview}>
+                      <MessageSquare size={12} className="thread-icon" />
+                      <span className="thread-text">{t.preview || "New conversation"}</span>
+                    </button>
+                    <button className="row-action row-action--danger" onClick={() => handleDeleteThread(t)} title="Delete conversation">
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -237,7 +296,11 @@ export default function App() {
             <div className="sidebar-section sidebar-section--grow">
               <div className="sidebar-section-header">
                 Documents
-                {files.length > 0 && <span className="nav-count">{indexedCount}</span>}
+                {files.length > 0 && (
+                  <span className="nav-count" title={excludedCount ? `${excludedCount} removed from the index` : undefined}>
+                    {indexedCount}
+                  </span>
+                )}
               </div>
               {files.length > 6 && (
                 <label className="file-search">
@@ -256,18 +319,29 @@ export default function App() {
                   <p className="sidebar-empty">No matching documents.</p>
                 ) : (
                   visibleFiles.map((f) => (
-                    <button
-                      key={f.drive_id}
-                      className={`file-item file-item--${f.status}`}
-                      onClick={() => window.open(driveUrl(f.drive_id), "_blank", "noopener")}
-                      title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
-                        : f.status === "error" ? `${f.path}: indexing error`
-                        : `${f.path} · ${f.n_chunks} chunks`}
-                    >
-                      <FileText size={12} className="file-icon" />
-                      <span className="file-name">{f.name}</span>
-                      {f.status !== "indexed" && <span className="file-status" />}
-                    </button>
+                    <div key={f.drive_id} className={`list-row list-row--${f.status}`}>
+                      <button
+                        className={`file-item file-item--${f.status}`}
+                        onClick={() => window.open(driveUrl(f.drive_id), "_blank", "noopener")}
+                        title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
+                          : f.status === "error" ? `${f.path}: indexing error`
+                          : f.status === "excluded" ? `${f.path}: removed from the index`
+                          : `${f.path} · ${f.n_chunks} chunks`}
+                      >
+                        <FileText size={12} className="file-icon" />
+                        <span className="file-name">{f.name}</span>
+                        {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
+                      </button>
+                      {f.status === "excluded" ? (
+                        <button className="row-action row-action--visible" onClick={() => handleRestoreFile(f)} title="Restore: index this file again">
+                          <RotateCcw size={12} />
+                        </button>
+                      ) : (
+                        <button className="row-action row-action--danger" onClick={() => handleExcludeFile(f)} title="Remove from the index">
+                          <Trash2 size={12} />
+                        </button>
+                      )}
+                    </div>
                   ))
                 )}
               </div>
@@ -305,6 +379,7 @@ export default function App() {
               files={files}
               onSuggestion={handleSend}
               onAskDirect={handleAskDirect}
+              onDelete={handleDeleteTurn}
             />
           </div>
         </div>
@@ -471,11 +546,40 @@ export default function App() {
           font-size: 12.5px;
           color: var(--text-2);
           text-align: left;
-          transition: all 0.12s ease;
+          transition: color 0.12s ease;
         }
-        .thread-item:hover, .file-item:hover { background: var(--surface-2); color: var(--text); }
-        .thread-item--active { background: rgba(79, 70, 229, 0.1); color: var(--accent-2); font-weight: 500; }
-        .thread-item--active:hover { background: rgba(79, 70, 229, 0.14); color: var(--accent-2); }
+        .list-row {
+          display: flex;
+          align-items: center;
+          border-radius: 7px;
+          transition: background 0.12s ease;
+        }
+        .list-row:hover { background: var(--surface-2); }
+        .list-row .thread-item, .list-row .file-item { flex: 1; min-width: 0; }
+        .list-row:hover .thread-item, .list-row:hover .file-item { color: var(--text); }
+        .list-row--active { background: rgba(79, 70, 229, 0.1); }
+        .list-row--active:hover { background: rgba(79, 70, 229, 0.14); }
+        .list-row--active .thread-item, .list-row--active:hover .thread-item { color: var(--accent-2); font-weight: 500; }
+        .row-action {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 24px;
+          height: 24px;
+          margin-right: 4px;
+          border-radius: 6px;
+          border: none;
+          background: none;
+          color: var(--text-3);
+          flex-shrink: 0;
+          opacity: 0;
+          transition: all 0.12s;
+        }
+        .list-row:hover .row-action, .row-action--visible { opacity: 1; }
+        .row-action:hover { background: var(--surface-3); color: var(--accent-2); }
+        .row-action--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
+        .list-row--excluded .file-name { text-decoration: line-through; }
+        .file-item--excluded { color: var(--text-3); }
         .thread-icon, .file-icon { flex-shrink: 0; opacity: 0.6; }
         .thread-text, .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

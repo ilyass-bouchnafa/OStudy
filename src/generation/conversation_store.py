@@ -73,14 +73,41 @@ def init_db():
         conn.commit()
 
 
-def append_message(thread_id: str, role: str, content: str):
-    """Ajoute un message a l'historique d'un thread donne."""
+def append_message(thread_id: str, role: str, content: str) -> int:
+    """Ajoute un message a l'historique d'un thread donne ; retourne son id."""
     with _connect() as conn:
-        conn.execute(
+        cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at) VALUES (?, ?, ?, ?)",
             (thread_id, role, content, time.time()),
         )
         conn.commit()
+        return cursor.lastrowid
+
+
+def get_messages(thread_id: str) -> List[Dict]:
+    """Tout l'historique d'un thread avec les ids (affichage, suppression d'un message)."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT id, role, content FROM messages WHERE thread_id = ? ORDER BY id",
+                            (thread_id,)).fetchall()
+    return [{"id": r[0], "role": r[1], "content": r[2]} for r in rows]
+
+
+def delete_messages(thread_id: str, ids: List[int]) -> int:
+    """
+    Supprime des messages d'une conversation (mode RAG ou Direct de ce
+    thread) : ils ne sont plus affiches ni renvoyes au LLM comme historique.
+    Un id d'un autre thread est ignore. Retourne le nombre supprime.
+    """
+    if not ids:
+        return 0
+    placeholders = ",".join("?" * len(ids))
+    with _connect() as conn:
+        deleted = conn.execute(
+            f"DELETE FROM messages WHERE thread_id IN (?, ?) AND id IN ({placeholders})",
+            (thread_id, f"direct:{thread_id}", *ids),
+        ).rowcount
+        conn.commit()
+    return deleted
 
 
 def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[BaseMessage]:
@@ -120,9 +147,9 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[B
 
 
 def clear_thread(thread_id: str):
-    """Efface l'historique d'UN thread specifique (pas tous les threads)."""
+    """Efface l'historique d'UN thread specifique (pas tous les threads), mode Direct compris."""
     with _connect() as conn:
-        conn.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
+        conn.execute("DELETE FROM messages WHERE thread_id IN (?, ?)", (thread_id, f"direct:{thread_id}"))
         conn.commit()
 
 

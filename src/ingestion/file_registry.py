@@ -14,7 +14,10 @@ que Qdrant ne peut pas savoir :
     status "empty" -> plus retelecharges a chaque sync tant qu'ils ne
     changent pas ;
   - les fichiers en erreur, avec le message (status "error") -> retentes
-    au sync suivant.
+    au sync suivant ;
+  - les fichiers EXCLUS par l'utilisateur (supprimes depuis l'interface) :
+    table a part, ignores par le sync jusqu'a leur restauration (sinon le
+    sync automatique les reindexerait depuis Drive dans les 30 minutes).
 
 Qdrant reste la source de verite des chunks ; le registre est un index de
 fichiers, resynchronise depuis Qdrant s'il est vide (voir
@@ -35,7 +38,7 @@ from src.config import QDRANT_COLLECTION
 _REGISTRY_NAME = "file_registry.db" if QDRANT_COLLECTION == "driverag" else f"file_registry_{QDRANT_COLLECTION}.db"
 DB_PATH = Path(__file__).parent.parent.parent / "data" / _REGISTRY_NAME
 
-INDEXED, EMPTY, ERROR = "indexed", "empty", "error"
+INDEXED, EMPTY, ERROR, EXCLUDED = "indexed", "empty", "error", "excluded"
 
 
 @contextmanager
@@ -54,6 +57,16 @@ def _connect():
                 n_chunks INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT,
                 updated_at REAL NOT NULL
+            )
+        """)
+        # Table a part : la contrainte CHECK de la table files ne connait pas ce statut
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS excluded_files (
+                drive_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                format TEXT NOT NULL,
+                excluded_at REAL NOT NULL
             )
         """)
         yield conn
@@ -124,6 +137,28 @@ def sync_state() -> Dict[str, str]:
     return dict(rows)
 
 
+def exclude(drive_id: str) -> bool:
+    """Le fichier sort du registre et n'est plus synchronise. False s'il etait inconnu."""
+    with _connect() as conn:
+        row = conn.execute("SELECT name, path, format FROM files WHERE drive_id = ?", (drive_id,)).fetchone()
+        if row is None:
+            return False
+        conn.execute("INSERT OR REPLACE INTO excluded_files VALUES (?, ?, ?, ?, ?)", (drive_id, *row, time.time()))
+        conn.execute("DELETE FROM files WHERE drive_id = ?", (drive_id,))
+    return True
+
+
+def restore(drive_id: str) -> bool:
+    """Le fichier redevient synchronisable (reindexe au prochain sync). False s'il n'etait pas exclu."""
+    with _connect() as conn:
+        return conn.execute("DELETE FROM excluded_files WHERE drive_id = ?", (drive_id,)).rowcount > 0
+
+
+def excluded_ids() -> set:
+    with _connect() as conn:
+        return {row[0] for row in conn.execute("SELECT drive_id FROM excluded_files")}
+
+
 def known_ids() -> set:
     """Tous les fichiers connus, quel que soit leur statut (detection des suppressions)."""
     with _connect() as conn:
@@ -131,13 +166,16 @@ def known_ids() -> set:
 
 
 def list_files() -> List[dict]:
-    """Fichiers connus, tries par chemin, pour /files."""
+    """Fichiers connus, tries par chemin, pour /files ; les exclus a la fin (status "excluded")."""
     with _connect() as conn:
         rows = conn.execute(
             "SELECT drive_id, name, path, format, status, n_chunks, last_error FROM files ORDER BY path"
         ).fetchall()
+        excluded = conn.execute("SELECT drive_id, name, path, format FROM excluded_files ORDER BY path").fetchall()
     keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error")
-    return [dict(zip(keys, row, strict=True)) for row in rows]
+    return ([dict(zip(keys, row, strict=True)) for row in rows]
+            + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
+               for d, n, p, f in excluded])
 
 
 def count_indexed() -> int:

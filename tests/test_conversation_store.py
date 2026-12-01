@@ -59,3 +59,27 @@ def test_default_history_window_is_three_turns():
         store.append_message("t1", "human", f"q{i}")
         store.append_message("t1", "ai", f"r{i}")
     assert [m.content for m in store.get_history("t1")] == ["q2", "r2", "q3", "r3", "q4", "r4"]
+
+
+def test_messages_have_ids_and_a_turn_can_be_deleted():
+    ids = [store.append_message("t1", role, text) for role, text in
+           (("human", "q1"), ("ai", "r1"), ("human", "q2"), ("ai", "r2"))]
+    assert [m["id"] for m in store.get_messages("t1")] == ids
+
+    assert store.delete_messages("t1", ids[:2]) == 2
+    assert [m.content for m in store.get_history("t1")] == ["q2", "r2"]   # plus renvoye au LLM
+
+
+def test_deleting_ignores_ids_of_another_thread():
+    other = store.append_message("t2", "human", "a moi")
+    assert store.delete_messages("t1", [other]) == 0
+    assert [m["content"] for m in store.get_messages("t2")] == ["a moi"]
+
+
+def test_direct_mode_messages_of_the_thread_can_be_deleted_and_are_cleared_with_it():
+    direct = store.append_message("direct:t1", "human", "question directe")
+    store.append_message("t1", "human", "question rag")
+    assert store.delete_messages("t1", [direct]) == 1
+    store.append_message("direct:t1", "human", "autre")
+    store.clear_thread("t1")
+    assert store.get_messages("t1") == [] and store.get_messages("direct:t1") == []

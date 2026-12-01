@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, User } from "lucide-react";
+import {
+  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, SearchX, Sparkles, Trash2, User,
+} from "lucide-react";
 import { driveUrl } from "../api";
 
 // One chip per cited page (two excerpts of the same page give one chip)
@@ -65,7 +67,7 @@ const BASE_COMPONENTS = {
   h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
 };
 
-export default function MessageBubble({ message, onAskDirect, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onDelete, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [highlighted, setHighlighted] = useState(null);
@@ -154,6 +156,16 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
           {!message.error && (
             <button className="copy-btn" onClick={handleCopy} title="Copy message">
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
+            </button>
+          )}
+          {onDelete && (
+            <button
+              className="copy-btn delete-btn"
+              onClick={() => onDelete(message)}
+              disabled={disabled}
+              title="Delete this question and its answer"
+            >
+              <Trash2 size={12} />
             </button>
           )}
         </div>
@@ -357,6 +369,8 @@ export default function MessageBubble({ message, onAskDirect, disabled }) {
         }
         .msg-row:hover .copy-btn { opacity: 1; pointer-events: auto; }
         .copy-btn:hover { border-color: var(--accent); color: var(--accent-2); }
+        .delete-btn:hover { border-color: var(--red); color: var(--red); }
+        .delete-btn:disabled { cursor: not-allowed; opacity: 0.4 !important; }
 
         /* Markdown */
         .md-p { margin-bottom: 10px; }

@@ -41,6 +41,9 @@ from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.ingestion import file_registry
 from src.ingestion.sync_manager import (
+    SyncInProgress,
+    exclude_file,
+    restore_file,
     start_auto_sync,
     get_auto_sync_status,
     start_background_sync,
@@ -125,6 +128,7 @@ async def chat(req: ChatRequest):
             "sources": result.get("sources", []),
             "refused": result.get("refused", False),   # porte de refus ou NO_ANSWER
             "unsourced": result.get("unsourced", False),
+            "message_ids": result.get("message_ids", []),
             "mode": req.mode,
             "thread_id": thread_id,
         }
@@ -225,9 +229,46 @@ def list_conversation_threads():
 
 @app.get("/history/{thread_id}")
 def get_thread_history(thread_id: str):
-    from src.generation.conversation_store import get_history
-    history = get_history(thread_id, max_turns=1000)  # tout l'historique, pas la limite LLM
+    """Tout l'historique (pas la limite LLM), avec l'id de chaque message pour la suppression."""
+    from src.generation.conversation_store import get_messages
     return [
-        {"role": "user" if m.type == "human" else "assistant", "content": m.content}
-        for m in history
+        {"id": m["id"], "role": "user" if m["role"] == "human" else "assistant", "content": m["content"]}
+        for m in get_messages(thread_id)
     ]
+
+
+class DeleteMessagesRequest(BaseModel):
+    thread_id: str
+    ids: list[int]
+
+
+@app.post("/messages/delete")
+def delete_conversation_messages(req: DeleteMessagesRequest):
+    """
+    Supprime des messages d'une conversation (l'interface envoie une
+    question et sa reponse) : ils ne sont plus renvoyes au LLM comme historique.
+    """
+    from src.generation.conversation_store import delete_messages
+    return {"deleted": delete_messages(req.thread_id, req.ids)}
+
+
+@app.delete("/files/{drive_id}")
+def exclude_indexed_file(drive_id: str):
+    """
+    Retire un fichier de l'index et l'exclut des syncs suivants (il reste
+    sur Drive). 409 pendant un sync, 404 si le fichier est inconnu.
+    """
+    try:
+        if not exclude_file(drive_id):
+            raise HTTPException(status_code=404, detail="Unknown file")
+    except SyncInProgress as e:
+        raise HTTPException(status_code=409, detail="A sync is running, try again when it is done") from e
+    return {"status": "excluded", "drive_id": drive_id}
+
+
+@app.post("/files/{drive_id}/restore")
+def restore_indexed_file(drive_id: str):
+    """Leve l'exclusion ; un sync en arriere-plan reindexe le fichier."""
+    if not restore_file(drive_id):
+        raise HTTPException(status_code=404, detail="File is not excluded")
+    return {"status": "restored", "drive_id": drive_id}

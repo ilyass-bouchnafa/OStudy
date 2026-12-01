@@ -179,7 +179,7 @@ async def ask_async(
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
-    refused_by_gate, refused (porte OU refus du LLM), unsourced
+    refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids
     (+ trace si with_trace).
     """
     timings = {}
@@ -211,6 +211,7 @@ async def ask_async(
             "refused_by_gate": False,
             "refused": False,
             "unsourced": False,
+            "message_ids": [],
         }
         if with_trace:
             result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
@@ -234,8 +235,7 @@ async def ask_async(
     best_score = max((c.get("rerank_score") for c in final_chunks), default=None)
     if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
         message = refusal_message(plan.language)
-        append_message(thread_id, "human", question)
-        append_message(thread_id, "ai", message)
+        message_ids = [append_message(thread_id, "human", question), append_message(thread_id, "ai", message)]
         result = {
             "answer": message,
             "answer_for_eval": message,
@@ -245,6 +245,7 @@ async def ask_async(
             "refused_by_gate": True,
             "refused": True,
             "unsourced": False,
+            "message_ids": message_ids,
         }
         if with_trace:
             timings["total_ms"] = _elapsed_ms(start)
@@ -261,8 +262,7 @@ async def ask_async(
     timings["generation_ms"] = _elapsed_ms(step)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
-    append_message(thread_id, "human", question)
-    append_message(thread_id, "ai", generation.answer)
+    message_ids = [append_message(thread_id, "human", question), append_message(thread_id, "ai", generation.answer)]
 
     result = {
         "answer": generation.answer,
@@ -273,6 +273,7 @@ async def ask_async(
         "refused_by_gate": False,
         "refused": generation.refused,
         "unsourced": generation.unsourced,
+        "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
     }
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)

@@ -184,3 +184,33 @@ def test_download_cache_hits_until_the_file_changes(tmp_path, monkeypatch):
     v2 = _drive_file("a", "2026-10-31T09:00:00.000Z")         # fichier modifie
     assert sync_manager.download_cached(v2) == b"v2"
     assert len(list(tmp_path.glob("a_*.bin"))) == 1           # l'ancienne version est purgee
+
+
+def test_excluded_file_is_removed_from_the_index_and_not_synced_again(fake):
+    _already_indexed("keep", "drop")
+    fake["drive"] = [_drive_file("keep"), _drive_file("drop", "t2")]   # modifie sur Drive
+
+    assert sync_manager.exclude_file("drop") is True
+    stats = sync_manager.smart_sync()
+
+    assert ("delete", "drop") in fake["calls"]
+    assert ("index", "drop") not in fake["calls"]
+    assert stats["deleted"] == 0 and "drop" not in file_registry.sync_state()
+
+
+def test_excluding_a_file_is_refused_while_a_sync_runs(fake):
+    _already_indexed("a")
+    with sync_manager._sync_lock:
+        with pytest.raises(sync_manager.SyncInProgress):
+            sync_manager.exclude_file("a")
+    assert file_registry.known_ids() == {"a"}
+
+
+def test_restored_file_is_synced_again(fake, monkeypatch):
+    _already_indexed("a")
+    started = []
+    monkeypatch.setattr(sync_manager, "start_background_sync", lambda: started.append(True))
+    sync_manager.exclude_file("a")
+    assert sync_manager.restore_file("a") is True and started == [True]
+    fake["drive"] = [_drive_file("a")]
+    assert sync_manager.smart_sync()["new"] == 1

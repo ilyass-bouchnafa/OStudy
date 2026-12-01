@@ -192,10 +192,14 @@ def _run_sync(force_all: bool) -> dict:
     # les fichiers en erreur n'y figurent pas et sont donc retentes.
     up_to_date = file_registry.sync_state()
     known = file_registry.known_ids()
+    excluded = file_registry.excluded_ids()
 
     for file in drive_files:
         drive_id = file["id"]
         drive_mod_time = file.get("modifiedTime", "")
+        if drive_id in excluded:   # retire de l'index par l'utilisateur
+            stats["skipped"] += 1
+            continue
 
         stored_timestamp = up_to_date.get(drive_id)
         if stored_timestamp and stored_timestamp == drive_mod_time and not force_all:
@@ -238,6 +242,35 @@ def _run_sync(force_all: bool) -> dict:
 
     logger.info(f"Sync termine: {stats}")
     return stats
+
+
+class SyncInProgress(RuntimeError):
+    """Un sync est en cours : il pourrait reindexer le fichier pendant sa suppression."""
+
+
+def exclude_file(drive_id: str) -> bool:
+    """
+    Retire un fichier de l'index (chunks Qdrant) et l'exclut des syncs
+    suivants. Le fichier reste sur Drive. Refuse pendant un sync.
+    False si le fichier est inconnu du registre.
+    """
+    if not _sync_lock.acquire(blocking=False):
+        raise SyncInProgress("synchronisation en cours")
+    try:
+        if not file_registry.exclude(drive_id):
+            return False
+        delete_chunks_by_drive_id(drive_id)
+        return True
+    finally:
+        _sync_lock.release()
+
+
+def restore_file(drive_id: str) -> bool:
+    """Leve l'exclusion et lance un sync en arriere-plan pour reindexer le fichier."""
+    if not file_registry.restore(drive_id):
+        return False
+    start_background_sync()
+    return True
 
 
 # =========================================================
