@@ -20,10 +20,16 @@ def _chunks(*scores):
     return [make_chunk(f"c{i}", str(s)) for i, s in enumerate(scores)]
 
 
-def test_chunks_are_sorted_and_filtered_relative_to_the_best_score():
+def test_chunks_are_sorted_and_filtered_relative_to_the_best_score(monkeypatch):
+    monkeypatch.setattr(reranker, "RELATIVE_MARGIN", 2.5)
     result = reranker.rerank("q", _chunks(-1.0, 3.0, 0.4, 0.6))
     # meilleur = 3.0, marge 2.5 -> seuil 0.5
     assert [c["rerank_score"] for c in result] == [3.0, 0.6]
+
+
+def test_an_infinite_margin_keeps_the_top_k(monkeypatch):
+    monkeypatch.setattr(reranker, "RELATIVE_MARGIN", float("inf"))
+    assert [c["rerank_score"] for c in reranker.rerank("q", _chunks(3.0, -1.0, -7.0))] == [3.0, -1.0, -7.0]
 
 
 def test_top_k_limits_the_result():
