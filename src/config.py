@@ -43,6 +43,11 @@ BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
 
 # ─── LLM ─────────────────────────────────────────────────
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
+# Generation RAG (TODO 3.10). gpt-oss est un modele de raisonnement : la
+# carte du modele recommande temperature 1.0 ; reasoning_effort low / medium
+# (defaut Groq) / high regle les tokens de raisonnement factures.
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "medium")
 
 # ─── Anti-injection (src/generation/injection_guard.py) ──
 # Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,

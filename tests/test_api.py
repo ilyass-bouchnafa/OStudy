@@ -21,6 +21,14 @@ from src.ingestion import sync_manager
 from tests.conftest import make_chunk
 
 
+async def fake_call_llm(messages):
+    return "Le filtre median supprime le bruit [C1].", None
+
+
+async def forbidden_call_llm(messages):
+    raise AssertionError("le LLM ne doit pas etre appele")
+
+
 class FakeLLM:
     """N'implemente que ainvoke : un appel synchrone invoke() ferait echouer le test."""
 
@@ -48,7 +56,7 @@ def fake_rag(monkeypatch):
 
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", fake_retrieve)
     monkeypatch.setattr(llm_chain, "rerank", slow_rerank)
-    monkeypatch.setattr(llm_chain, "ChatGroq", FakeLLM)
+    monkeypatch.setattr(llm_chain, "call_llm", fake_call_llm)
     monkeypatch.setattr(llm_chain, "get_history", lambda thread_id: [])
     monkeypatch.setattr(llm_chain, "append_message", lambda *args: None)
     monkeypatch.setattr(main.file_registry, "count_indexed", lambda: 0)
@@ -87,7 +95,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
         return RetrievalResult([], QueryPlan(question))
 
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", no_candidates)
-    monkeypatch.setattr(llm_chain, "ChatGroq", None)  # tout appel au LLM leverait TypeError
+    monkeypatch.setattr(llm_chain, "call_llm", forbidden_call_llm)
 
     result = asyncio.run(llm_chain.ask_async("question", thread_id="t"))
 
@@ -184,7 +192,7 @@ def scored_rag(fake_rag, monkeypatch):
 def test_low_rerank_score_is_refused_by_code_without_calling_the_llm(scored_rag, monkeypatch):
     scored_rag(score=-6.0, language="en")
     monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", -3.0)
-    monkeypatch.setattr(llm_chain, "ChatGroq", None)  # tout appel au LLM leverait TypeError
+    monkeypatch.setattr(llm_chain, "call_llm", forbidden_call_llm)
 
     result = asyncio.run(llm_chain.ask_async("What is BGP?", thread_id="t", with_trace=True))
 

@@ -20,11 +20,11 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-from langchain_groq import ChatGroq
+from groq import AsyncGroq
 from langsmith import traceable
 
-from src.config import (GROQ_API_KEY, LLM_MODEL, REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL,
-                        USE_HYDE, USE_MULTI_QUERY)
+from src.config import (GROQ_API_KEY, LLM_MODEL, LLM_REASONING_EFFORT, LLM_TEMPERATURE, REFUSAL_THRESHOLD,
+                        TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE, USE_MULTI_QUERY)
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
@@ -62,6 +62,33 @@ def partial_message(language: str | None) -> str:
     return PARTIAL_MESSAGES.get((language or "fr")[:2].lower(), PARTIAL_MESSAGES["fr"])
 
 
+_ROLES = {"system": "system", "human": "user", "ai": "assistant"}
+_client = None
+
+
+async def call_llm(messages: list) -> tuple[str, dict]:
+    """
+    Appel de generation par le SDK groq (TODO 3.10) : langchain-groq 0.2.0,
+    anterieur a gpt-oss, ne transmettait pas reasoning_effort. Retourne le
+    texte et l'usage, tokens de raisonnement compris (factures en sortie).
+    """
+    global _client
+    if _client is None:
+        _client = AsyncGroq(api_key=GROQ_API_KEY)
+    response = await _client.chat.completions.create(
+        model=LLM_MODEL, temperature=LLM_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
+        messages=[{"role": _ROLES[m.type], "content": m.content} for m in messages],
+    )
+    usage = response.usage
+    details = getattr(usage, "completion_tokens_details", None)
+    return response.choices[0].message.content or "", {
+        "input_tokens": usage.prompt_tokens,
+        "output_tokens": usage.completion_tokens,
+        "total_tokens": usage.total_tokens,
+        "reasoning_tokens": getattr(details, "reasoning_tokens", None),
+    }
+
+
 @dataclass
 class Generation:
     answer: str                    # reponse finale, citations resolues
@@ -94,21 +121,19 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         return Generation(message, message, [], None, [], [], dropped, None)
 
     messages, id_to_chunk = build_messages(question, kept, history, language)
-    llm = ChatGroq(model=LLM_MODEL, api_key=GROQ_API_KEY, temperature=0.1)
-    response = await llm.ainvoke(messages)
-    usage = getattr(response, "usage_metadata", None)
+    raw_answer, usage = await call_llm(messages)
 
-    if is_no_answer(response.content):
+    if is_no_answer(raw_answer):
         message = refusal_message(language)
-        return Generation(message, message, [], response.content, list(id_to_chunk), kept, dropped, usage)
+        return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage)
 
     trusted = [c["text"] for c in kept]
-    content = replace_inline_no_answer(response.content, partial_message(language))
+    content = replace_inline_no_answer(raw_answer, partial_message(language))
     clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
         answer=strip_untrusted_urls(clean_answer, trusted),
         answer_for_eval=strip_untrusted_urls(strip_cx_for_eval(content), trusted),
-        sources=cited_sources, raw_answer=response.content, context_ids=list(id_to_chunk),
+        sources=cited_sources, raw_answer=raw_answer, context_ids=list(id_to_chunk),
         kept_chunks=kept, dropped_chunks=dropped, usage=usage,
         # Pas de relance : apres la correction des citations "[ C4 ]", 0 cas
         # sur les 15 reponses du volet v2 ; une relance couterait un appel

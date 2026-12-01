@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from langchain.schema import AIMessage, HumanMessage
@@ -56,16 +57,10 @@ def test_no_answer_becomes_a_localized_refusal(monkeypatch):
             chunk["rerank_score"] = 5.0
         return chunks
 
-    class NoAnswerLLM:
-        def __init__(self, *args, **kwargs):
-            pass
+    async def no_answer(messages):
+        return "NO_ANSWER", None
 
-        async def ainvoke(self, messages):
-            class Response:
-                content = "NO_ANSWER"
-            return Response()
-
-    for name, value in {"advanced_retrieve_async": retrieve, "rerank": rerank, "ChatGroq": NoAnswerLLM,
+    for name, value in {"advanced_retrieve_async": retrieve, "rerank": rerank, "call_llm": no_answer,
                         "get_history": lambda thread_id: [], "append_message": lambda *a: None}.items():
         monkeypatch.setattr(llm_chain, name, value)
 
@@ -88,16 +83,10 @@ def test_inline_no_answer_is_replaced_by_a_note(raw, expected):
 
 
 def test_partial_answer_never_shows_the_marker(monkeypatch):
-    class PartialLLM:
-        def __init__(self, *args, **kwargs):
-            pass
+    async def partial(messages):
+        return "1) Filtre non lineaire [C1].\n2) NO_ANSWER", None
 
-        async def ainvoke(self, messages):
-            class Response:
-                content = "1) Filtre non lineaire [C1].\n2) NO_ANSWER"
-            return Response()
-
-    monkeypatch.setattr(llm_chain, "ChatGroq", PartialLLM)
+    monkeypatch.setattr(llm_chain, "call_llm", partial)
     generation = asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
     assert "NO_ANSWER" not in generation.answer + generation.answer_for_eval
     assert generation.answer.endswith("2) Tes documents ne couvrent pas cette partie.")
@@ -105,18 +94,10 @@ def test_partial_answer_never_shows_the_marker(monkeypatch):
 
 
 def _generate_with(monkeypatch, content):
-    class FakeLLM:
-        def __init__(self, *args, **kwargs):
-            pass
+    async def fake(messages):
+        return content, None
 
-        async def ainvoke(self, messages):
-            class Response:
-                pass
-            response = Response()
-            response.content = content
-            return response
-
-    monkeypatch.setattr(llm_chain, "ChatGroq", FakeLLM)
+    monkeypatch.setattr(llm_chain, "call_llm", fake)
     return asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
 
 
@@ -125,3 +106,24 @@ def test_answer_without_any_valid_citation_is_flagged_unsourced(monkeypatch):
     assert _generate_with(monkeypatch, "Le filtre median est non lineaire [C7].").unsourced  # id invente
     assert not _generate_with(monkeypatch, "Le filtre median est non lineaire [C1].").unsourced
     assert not _generate_with(monkeypatch, "NO_ANSWER").unsourced  # un refus n'est pas une reponse non sourcee
+
+
+def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkeypatch):
+    sent = {}
+
+    class Completions:
+        async def create(self, **kwargs):
+            sent.update(kwargs)
+            usage = SimpleNamespace(prompt_tokens=900, completion_tokens=300, total_tokens=1200,
+                                    completion_tokens_details=SimpleNamespace(reasoning_tokens=120))
+            return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content="Ok [C1]."))])
+
+    monkeypatch.setattr(llm_chain, "_client", SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
+    monkeypatch.setattr(llm_chain, "LLM_REASONING_EFFORT", "low")
+    history = [HumanMessage(content="Le filtre median ?"), AIMessage(content="Un filtre.")]
+    messages, _ = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
+    content, usage = asyncio.run(llm_chain.call_llm(messages))
+    assert content == "Ok [C1]."
+    assert [m["role"] for m in sent["messages"]] == ["system", "user", "assistant", "user"]
+    assert sent["reasoning_effort"] == "low"
+    assert usage == {"input_tokens": 900, "output_tokens": 300, "total_tokens": 1200, "reasoning_tokens": 120}

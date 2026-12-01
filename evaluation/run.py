@@ -280,8 +280,11 @@ def summarize(results: list[dict]) -> dict:
         }
     tokens = [r["usage"] for r in ok if r.get("usage")]
     if tokens:
-        summary["generation_tokens_mean"] = {k: m.mean(t.get(k) for t in tokens)
-                                             for k in ("input_tokens", "output_tokens", "total_tokens")}
+        # reasoning_tokens : absent des executions anterieures a 3.10 (langchain-groq)
+        summary["generation_tokens_mean"] = {k: m.mean(t[k] for t in tokens if t.get(k) is not None)
+                                             for k in ("input_tokens", "output_tokens", "total_tokens",
+                                                       "reasoning_tokens")
+                                             if any(t.get(k) is not None for t in tokens)}
     by_type = {}
     for item_type in sorted({r["type"] for r in ok}):
         subset = [r for r in ok if r["type"] == item_type]
@@ -329,7 +332,8 @@ def _settings_snapshot() -> dict:
         commit, dirty = None, None
     return {
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
-        "llm_model": config.LLM_MODEL, "embedding_model": config.EMBEDDING_MODEL,
+        "llm_model": config.LLM_MODEL, "llm_temperature": config.LLM_TEMPERATURE,
+        "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "embedding_model": config.EMBEDDING_MODEL,
         "reranker_model": config.RERANKER_MODEL, "top_k_retrieval": config.TOP_K_RETRIEVAL,
         "top_k_reranked": config.TOP_K_RERANKED, "chunk_size": config.CHUNK_SIZE,
         "chunk_overlap": config.CHUNK_OVERLAP, "bm25_avgdl": config.BM25_AVGDL,
