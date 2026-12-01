@@ -26,7 +26,8 @@ from src.config import REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_H
 from src.generation.groq_llm import call_llm
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
-from src.generation.citation_guard import resolve_citations, detect_dominant_language, strip_cx_for_eval
+from src.generation.citation_guard import (bracket_bare_ids, detect_dominant_language, resolve_citations,
+                                           strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import build_messages, is_no_answer, replace_inline_no_answer
@@ -83,7 +84,8 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
       1. chunks qui donnent des ordres a l'assistant ecartes (injection_guard) ;
       2. prompt + contexte etiquete C1, C2... + historique + langue imposee ;
       3. "NO_ANSWER" -> refus localise ; NO_ANSWER en ligne (reponse
-         partielle) -> "partie non couverte" localise ; citations [Cx] resolues ;
+         partielle) -> "partie non couverte" localise ; ids cites en clair
+         ("document C1") mis entre crochets ; citations [Cx] resolues ;
       4. URL absentes des extraits conserves retirees (filet de securite) ;
       5. reponse sans aucune citation valide -> marquee `unsourced`.
     """
@@ -100,7 +102,7 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage)
 
     trusted = [c["text"] for c in kept]
-    content = replace_inline_no_answer(raw_answer, partial_message(language))
+    content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(language)))
     clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
         answer=strip_untrusted_urls(clean_answer, trusted),

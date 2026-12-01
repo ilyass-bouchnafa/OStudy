@@ -1,0 +1,5107 @@
+{
+ "run_id": "2026-12-01_1919_retrieval_rewrite",
+ "config_name": "retrieval_rewrite",
+ "config": {
+  "generate": false,
+  "use_multi_query": false,
+  "use_hyde": false,
+  "use_rewrite": true
+ },
+ "judge": false,
+ "started_at": "2026-12-01T19:19:22",
+ "settings": {
+  "git_commit": "4bbbc98",
+  "src_uncommitted_changes": true,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "openai/gpt-oss-20b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "medium",
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "rerank_margin": 4.0,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "9141588c3bd8"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset.jsonl",
+  "sha256": "ecbc9c1cefa5",
+  "n_items": 82,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "single_01",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence y a-t-il entre les options -c n et +c n de la commande tail ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 18270,
+    "rerank_ms": 18167,
+    "total_ms": 36437
+   },
+   "usage": null,
+   "best_rerank_score": -2.04158353805542,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     38
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     46
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     41
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     87
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     37
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_02",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence fait-on entre l'amélioration d'images et la restauration d'images ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 167,
+    "rerank_ms": 6395,
+    "total_ms": 6562
+   },
+   "usage": null,
+   "best_rerank_score": 6.372745037078857,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     60
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_03",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles techniques d'intelligence artificielle ont été développées à partir des années 1980 et quels principes les sous-tendent ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 128,
+    "rerank_ms": 7597,
+    "total_ms": 7725
+   },
+   "usage": null,
+   "best_rerank_score": 8.551826477050781,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_04",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel rôle jouent les fichiers Archive Log Files (.arc) dans Oracle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 123,
+    "rerank_ms": 6690,
+    "total_ms": 6813
+   },
+   "usage": null,
+   "best_rerank_score": 5.505688190460205,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     11
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_05",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le rôle des graphes de connaissances dans le Retrieval‑Augmented Generation (RAG) pour les grands modèles de langage ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 197,
+    "rerank_ms": 6740,
+    "total_ms": 6937
+   },
+   "usage": null,
+   "best_rerank_score": 8.086750984191895,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_06",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel découpage est proposé pour la séquence « Avant de partir » et quelles actions concrètes comprend-il ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 171,
+    "rerank_ms": 7257,
+    "total_ms": 7428
+   },
+   "usage": null,
+   "best_rerank_score": 0.9148581624031067,
+   "final_pages": [
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_07",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles conditions assurent la complétude de l'exploration à coût uniforme ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 157,
+    "rerank_ms": 5725,
+    "total_ms": 5882
+   },
+   "usage": null,
+   "best_rerank_score": 4.867930889129639,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_08",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les étapes principales de l'algorithme général d'exploration de graphes pour résoudre un problème ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 128,
+    "rerank_ms": 5978,
+    "total_ms": 6106
+   },
+   "usage": null,
+   "best_rerank_score": 1.9732286930084229,
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     5
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     10
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     21
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     16
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     12
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     18
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     23
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     5
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     34
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_09",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Combien de blocs libres un nœud de la liste chaînée peut‑il référencer lorsque la taille d’un bloc est de 1 Ko et que les adresses sont codées sur 32 bits ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 145,
+    "rerank_ms": 6632,
+    "total_ms": 6777
+   },
+   "usage": null,
+   "best_rerank_score": 8.845081329345703,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_10",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence existe‑t‑il entre le mode utilisateur et le mode noyau d’un processus ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 150,
+    "rerank_ms": 6712,
+    "total_ms": 6862
+   },
+   "usage": null,
+   "best_rerank_score": 5.290433406829834,
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     9
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_11",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel rôle central joue le système d'exploitation et quelles sont les trois fonctions principales qu'il assure ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 134,
+    "rerank_ms": 5470,
+    "total_ms": 5604
+   },
+   "usage": null,
+   "best_rerank_score": 1.539801836013794,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     39
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     38
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     36
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     37
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8547529378296287
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_12",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment la variable verrou est‑elle utilisée pour garantir l'exclusion mutuelle avec attente active ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 116,
+    "rerank_ms": 5497,
+    "total_ms": 5613
+   },
+   "usage": null,
+   "best_rerank_score": 6.427690505981445,
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     15
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     16
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     20
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_13",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence y a‑t‑il entre l'opération union et l'opération subtract sur des RDDs dans Spark ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 125,
+    "rerank_ms": 6913,
+    "total_ms": 7038
+   },
+   "usage": null,
+   "best_rerank_score": 8.195876121520996,
+   "final_pages": [
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_14",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels sont les principes de conception de Hadoop décrits dans le cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 111,
+    "rerank_ms": 6341,
+    "total_ms": 6452
+   },
+   "usage": null,
+   "best_rerank_score": 1.5646605491638184,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     15
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     43
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     35
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     26
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_15",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment définit‑on un cryptosystème en cryptographie ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 155,
+    "rerank_ms": 6481,
+    "total_ms": 6636
+   },
+   "usage": null,
+   "best_rerank_score": 1.5049431324005127,
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     4
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     7
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     11
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "single_16",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la différence entre une adresse logique et une adresse physique, et quel composant matériel assure leur conversion ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 126,
+    "rerank_ms": 6271,
+    "total_ms": 6397
+   },
+   "usage": null,
+   "best_rerank_score": 2.439443826675415,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     8
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_17",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le rôle du test qui compare p_quantite au stock et lève l'exception ex_stock_insuffisant dans la procédure ajouter_ligne ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 129,
+    "rerank_ms": 7046,
+    "total_ms": 7175
+   },
+   "usage": null,
+   "best_rerank_score": 0.6389601826667786,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     24
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     21
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     23
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     32
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     20
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9709286432396583
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9558295932317544
+   }
+  },
+  {
+   "id": "single_18",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les exigences essentielles qu'une sauvegarde doit respecter selon la politique de sauvegarde ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 115,
+    "rerank_ms": 6068,
+    "total_ms": 6183
+   },
+   "usage": null,
+   "best_rerank_score": 2.79042649269104,
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     30
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_19",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel avantage les tables externes offrent‑elles concernant la gestion des fichiers de données ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 119,
+    "rerank_ms": 5920,
+    "total_ms": 6039
+   },
+   "usage": null,
+   "best_rerank_score": 8.808838844299316,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     8
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_20",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles limites les bases de données relationnelles présentent‑elles pour modéliser le monde réel et traiter les requêtes des utilisateurs ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 136,
+    "rerank_ms": 6286,
+    "total_ms": 6422
+   },
+   "usage": null,
+   "best_rerank_score": 1.8570795059204102,
+   "final_pages": [
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     5
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_21",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Pourquoi les positions de départ et d'arrivée fixées par Sam Loyd ne peuvent pas être reliées par un chemin dans le graphe des configurations du jeu de quinze pièces ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 130,
+    "rerank_ms": 4738,
+    "total_ms": 4868
+   },
+   "usage": null,
+   "best_rerank_score": 10.804963111877441,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_22",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la définition d’un mode opératoire pour un algorithme de chiffrement par bloc ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 137,
+    "rerank_ms": 4467,
+    "total_ms": 4604
+   },
+   "usage": null,
+   "best_rerank_score": 10.023012161254883,
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     37
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_23",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment l’ordre des paramètres de la fonction DATEDIFF diffère‑t‑il entre MySQL et SQL Server, et quel impact cela a‑t‑il sur le signe du résultat ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 148,
+    "rerank_ms": 7923,
+    "total_ms": 8071
+   },
+   "usage": null,
+   "best_rerank_score": 6.555684566497803,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     127
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     127
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "single_24",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel comportement la commande useradd adopte-t-elle avec l'option -f et quelles sont les valeurs particulières acceptées ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 123,
+    "rerank_ms": 7299,
+    "total_ms": 7422
+   },
+   "usage": null,
+   "best_rerank_score": 0.3340952396392822,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     52
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     53
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.07692307692307693,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_25",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le principe commun des filtres Prewitt, Roberts et Sobel pour la détection de contours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 117,
+    "rerank_ms": 5259,
+    "total_ms": 5376
+   },
+   "usage": null,
+   "best_rerank_score": 5.58640718460083,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     94
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_26",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels sont les types de raisonnement évoqués dans le cours d'initiation à l'intelligence artificielle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 126,
+    "rerank_ms": 7148,
+    "total_ms": 7274
+   },
+   "usage": null,
+   "best_rerank_score": 7.020091533660889,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     11
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     13
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     10
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8838242945899706
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_01",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "What conditions guarantee the completeness of A* and what does it mean that A* prunes subtrees?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 122,
+    "rerank_ms": 11031,
+    "total_ms": 11153
+   },
+   "usage": null,
+   "best_rerank_score": 1.5730128288269043,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     35
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     36
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     38
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     35
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_02",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "What are the distinguishing characteristics of cache memory, main memory, and secondary memory regarding size, speed, and cost?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 119,
+    "rerank_ms": 6504,
+    "total_ms": 6623
+   },
+   "usage": null,
+   "best_rerank_score": -0.9180157780647278,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_03",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "What components does a utility‑based agent use to choose its actions?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 114,
+    "rerank_ms": 3954,
+    "total_ms": 4068
+   },
+   "usage": null,
+   "best_rerank_score": 3.933011293411255,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     41
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     42
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     40
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     38
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     39
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_04",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "How do you insert a new row into a nested table column in Oracle?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 121,
+    "rerank_ms": 6793,
+    "total_ms": 6914
+   },
+   "usage": null,
+   "best_rerank_score": 3.028270721435547,
+   "final_pages": [
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     39
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     37
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     40
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     47
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     41
+    ],
+    [
+     "1J2YuB9X-1D42IlaRgrnKw5UAlb0ejVL-",
+     38
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     47
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     49
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_05",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "What is the Operate Palette in NiFi and what actions can you perform with it?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 111,
+    "rerank_ms": 7450,
+    "total_ms": 7561
+   },
+   "usage": null,
+   "best_rerank_score": 8.467864036560059,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     59
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_06",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "When is a file extension considered mandatory, and can you give an example?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 129,
+    "rerank_ms": 11086,
+    "total_ms": 11215
+   },
+   "usage": null,
+   "best_rerank_score": -0.19508035480976105,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     10
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     28
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     66
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_07",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "How can you list the contents of a tar archive using the tar command?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 164,
+    "rerank_ms": 10967,
+    "total_ms": 11131
+   },
+   "usage": null,
+   "best_rerank_score": 6.690967082977295,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     44
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     43
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "single_en_08",
+   "type": "single",
+   "lang": "en",
+   "plan": {
+    "standalone_question": "What criterion does uniform-cost search use to choose the next node to expand?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 151,
+    "rerank_ms": 7283,
+    "total_ms": 7434
+   },
+   "usage": null,
+   "best_rerank_score": 0.3385871648788452,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     9
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.2960819109658652
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_01",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel processus s'active à chaque COMMIT ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 2827,
+    "rerank_ms": 6120,
+    "total_ms": 8947
+   },
+   "usage": null,
+   "best_rerank_score": 2.830960512161255,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_03",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Que se passe-t-il lorsque la parité de la permutation n’est pas identique à celle de la case vide ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 911,
+    "rerank_ms": 7665,
+    "total_ms": 8576
+   },
+   "usage": null,
+   "best_rerank_score": 2.123401403427124,
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     7
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_04",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Et quels sujets sont abordés dans cette partie dédiée aux réseaux de neurones ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1015,
+    "rerank_ms": 5749,
+    "total_ms": 6764
+   },
+   "usage": null,
+   "best_rerank_score": -1.1412560939788818,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     2
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     16
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     5
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     32
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_05",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment Hadoop permet-il de tirer parti de ces données ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1327,
+    "rerank_ms": 6500,
+    "total_ms": 7827
+   },
+   "usage": null,
+   "best_rerank_score": 2.441138505935669,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     13
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     34
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     26
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     63
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     38
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     24
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     29
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     25
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.045454545454545456,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.16666666666666666,
+    "ndcg@10": 0.3562071871080222
+   }
+  },
+  {
+   "id": "followup_07",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels ont été les progrès qui ont suivi le premier système expert commercial à succès ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1335,
+    "rerank_ms": 6178,
+    "total_ms": 7513
+   },
+   "usage": null,
+   "best_rerank_score": 5.426214218139648,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     20
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_08",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles ressources matérielles le système d'exploitation gère-t-il ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1086,
+    "rerank_ms": 5361,
+    "total_ms": 6447
+   },
+   "usage": null,
+   "best_rerank_score": 5.814909934997559,
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     4
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_10",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels sont les avantages d'un package PL/SQL en matière de performance ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 948,
+    "rerank_ms": 6398,
+    "total_ms": 7346
+   },
+   "usage": null,
+   "best_rerank_score": 8.893470764160156,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     18
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_11",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels sont les inconvénients de l'exploration en profondeur d'abord ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 779,
+    "rerank_ms": 5246,
+    "total_ms": 6025
+   },
+   "usage": null,
+   "best_rerank_score": 7.073973178863525,
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     34
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     36
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     26
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "followup_12",
+   "type": "followup",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est‑il possible d’afficher d’autres colonnes du même enregistrement en même temps ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 1298,
+    "rerank_ms": 6380,
+    "total_ms": 7678
+   },
+   "usage": null,
+   "best_rerank_score": 2.02016282081604,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     4
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     105
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     66
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     47
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "multipart_01",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels indicateurs permettent de surveiller l’état d’un groupe de processus dans NiFi, et quels sont les objectifs majeurs à atteindre lors de l’ordonnancement des processus dans un système d’exploitation ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 187,
+    "rerank_ms": 5974,
+    "total_ms": 6161
+   },
+   "usage": null,
+   "best_rerank_score": 5.066783905029297,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     75
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     61
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     77
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7977228895450266
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "multipart_02",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les principales raisons qui poussent les entreprises à adopter le Big Data, et que signifient les colonnes « key_len », « ref », « rows » et « Extra » lorsqu’on examine le plan d’exécution d’une requête MySQL ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 154,
+    "rerank_ms": 6853,
+    "total_ms": 7007
+   },
+   "usage": null,
+   "best_rerank_score": -1.5145721435546875,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     85
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     97
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     93
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     83
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     98
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     91
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     94
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     12
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     96
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "multipart_03",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu’est‑ce que l’exploration à coût uniforme et quel rôle joue le graphe d’attention dans les modèles Transformer ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 174,
+    "rerank_ms": 5763,
+    "total_ms": 5937
+   },
+   "usage": null,
+   "best_rerank_score": -0.35410958528518677,
+   "final_pages": [
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     7
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     1
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     9
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     6
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8315546295836225
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8772153153380493
+   }
+  },
+  {
+   "id": "multipart_04",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "1) Quels sont les objectifs et les étapes essentielles pour utiliser un curseur explicite en PL/SQL afin de parcourir et afficher les données d’une table ? 2) Quels sont les principaux paramètres de la commande Unix find permettant de filtrer les fichiers par date, nom, profondeur ou type ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 204,
+    "rerank_ms": 6772,
+    "total_ms": 6976
+   },
+   "usage": null,
+   "best_rerank_score": 6.812263488769531,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     28
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     26
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "multipart_05",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "1) Pourquoi l’utilisation de sémaphores peut‑elle provoquer un interblocage dans le problème producteur‑consommateur, et quelle alternative de haut niveau est proposée pour éviter ce problème ? 2) Quel est le principe de fonctionnement de l’algorithme IDA* et comment il contrôle la consommation de mémoire lors de la recherche d’une solution ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 174,
+    "rerank_ms": 5994,
+    "total_ms": 6168
+   },
+   "usage": null,
+   "best_rerank_score": 2.823495864868164,
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     30
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     29
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     24
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.4776237035032179
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   }
+  },
+  {
+   "id": "multipart_06",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu’est‑ce qu’un i‑nœud dans un système de fichiers et quel est le rôle du rôle SYSDBA dans Oracle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 160,
+    "rerank_ms": 6640,
+    "total_ms": 6800
+   },
+   "usage": null,
+   "best_rerank_score": 0.21958038210868835,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     40
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     59
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     37
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     53
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     27
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.48247555939075504
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "multipart_07",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence fondamentale existe‑t‑il entre une fonction et une procédure en PL/SQL, et quels sont les cinq éléments qui caractérisent un problème de recherche non informée pour un agent ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 147,
+    "rerank_ms": 6647,
+    "total_ms": 6794
+   },
+   "usage": null,
+   "best_rerank_score": 0.29799044132232666,
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     16
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     61
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.3065735963827292
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "multipart_08",
+   "type": "multipart",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu’est‑ce qu’un arbre de décision et quel est son rôle en apprentissage automatique, et comment ajouter les bibliothèques Spark SQL et Spark Hive dans un projet Maven ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 173,
+    "rerank_ms": 7803,
+    "total_ms": 7976
+   },
+   "usage": null,
+   "best_rerank_score": -0.6067174673080444,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8838242945899706
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8318724637288826
+   }
+  },
+  {
+   "id": "unanswerable_01",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole BGP et comment est‑il utilisé pour l'échange de routes entre fournisseurs d'accès Internet ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 124,
+    "rerank_ms": 6759,
+    "total_ms": 6883
+   },
+   "usage": null,
+   "best_rerank_score": -5.75602388381958,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     17
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     18
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     134
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     50
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     48
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     68
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_02",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les étapes principales de la compilation d'un programme C++ du code source au code machine ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 118,
+    "rerank_ms": 5257,
+    "total_ms": 5375
+   },
+   "usage": null,
+   "best_rerank_score": -2.4584760665893555,
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     25
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     63
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     65
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     7
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     50
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     44
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     83
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     2
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_03",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence y a‑t‑il entre les architectures monolithiques et micro‑services dans le développement d'applications web ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 135,
+    "rerank_ms": 5933,
+    "total_ms": 6068
+   },
+   "usage": null,
+   "best_rerank_score": -5.73732852935791,
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     3
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     36
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     2
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     2
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     66
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     50
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_04",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment implémenter un algorithme de consensus Paxos dans un système distribué tolérant aux pannes ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 120,
+    "rerank_ms": 6551,
+    "total_ms": 6671
+   },
+   "usage": null,
+   "best_rerank_score": -4.916988849639893,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     22
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     66
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     65
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     6
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     26
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     23
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_05",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les bonnes pratiques de gestion de configuration (CI/CD) dans un projet logiciel agile ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 115,
+    "rerank_ms": 5678,
+    "total_ms": 5793
+   },
+   "usage": null,
+   "best_rerank_score": -4.805419445037842,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     92
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     90
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     30
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     63
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     32
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     50
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     17
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     9
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_06",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment fonctionne le système de gestion de bases de données PostgreSQL et quelles sont ses principales extensions ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 116,
+    "rerank_ms": 6720,
+    "total_ms": 6836
+   },
+   "usage": null,
+   "best_rerank_score": -1.8284416198730469,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     126
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     33
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     51
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     64
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     2
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     37
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     4
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     50
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     19
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     52
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_07",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le principe de l'algorithme de Kruskal pour le problème du plus court arbre couvrant et comment l'implémenter en Python ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 167,
+    "rerank_ms": 5690,
+    "total_ms": 5857
+   },
+   "usage": null,
+   "best_rerank_score": -4.674269199371338,
+   "final_pages": [
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     10
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     35
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     33
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     23
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     103
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     21
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     33
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_08",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment le moteur de recherche Elasticsearch indexe‑t‑il les documents et gère‑t‑il les requêtes full‑text ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 135,
+    "rerank_ms": 5942,
+    "total_ms": 6077
+   },
+   "usage": null,
+   "best_rerank_score": -4.1995320320129395,
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     75
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     70
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     43
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     5
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     71
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     134
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     17
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_09",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les principales différences entre le modèle de programmation MapReduce et le framework Apache Flink pour le traitement de flux ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 157,
+    "rerank_ms": 6570,
+    "total_ms": 6727
+   },
+   "usage": null,
+   "best_rerank_score": 1.8419252634048462,
+   "final_pages": [
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     66
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     71
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     57
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     48
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_10",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole TLS 1.3 et quelles sont les améliorations de sécurité par rapport à TLS 1.2 ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 159,
+    "rerank_ms": 6329,
+    "total_ms": 6488
+   },
+   "usage": null,
+   "best_rerank_score": -3.6133010387420654,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     40
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     120
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     72
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     74
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     73
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     40
+    ]
+   ]
+  },
+  {
+   "id": "unanswerable_11",
+   "type": "unanswerable",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la méthode de l'algorithme de Louvain pour la détection de communautés dans les graphes massifs ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 140,
+    "rerank_ms": 6277,
+    "total_ms": 6417
+   },
+   "usage": null,
+   "best_rerank_score": -6.241922378540039,
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     103
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     43
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     64
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     51
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     52
+    ]
+   ]
+  },
+  {
+   "id": "legacy_01",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "À quoi sert le privilège RESOURCE accordé à un utilisateur Oracle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 152,
+    "rerank_ms": 5547,
+    "total_ms": 5699
+   },
+   "usage": null,
+   "best_rerank_score": 5.684406280517578,
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     37
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     22
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "legacy_02",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est l'avantage d'utiliser NUMBER(10,2) pour le champ prix de la table Produit en PL/SQL ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 135,
+    "rerank_ms": 6993,
+    "total_ms": 7128
+   },
+   "usage": null,
+   "best_rerank_score": 4.581610679626465,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     5
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_03",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Que fait l'instruction EXIT WHEN c_prod%NOTFOUND dans une boucle de curseur PL/SQL ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 164,
+    "rerank_ms": 6828,
+    "total_ms": 6992
+   },
+   "usage": null,
+   "best_rerank_score": 8.956513404846191,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     28
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     29
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_04",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu'est-ce qu'un BLOB en base de données ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 115,
+    "rerank_ms": 5516,
+    "total_ms": 5631
+   },
+   "usage": null,
+   "best_rerank_score": 10.077643394470215,
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     33
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_05",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Selon l'article d'Alan Turing en 1950, quel est le but principal de l'intelligence artificielle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 121,
+    "rerank_ms": 6922,
+    "total_ms": 7043
+   },
+   "usage": null,
+   "best_rerank_score": 3.7543351650238037,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     3
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_06",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la principale différence de capacité entre une IA faible et une IA forte ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 161,
+    "rerank_ms": 6745,
+    "total_ms": 6906
+   },
+   "usage": null,
+   "best_rerank_score": 2.56630277633667,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     16
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_07",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le principe de l'algorithme K Plus Proches Voisins (KNN) pour classer une nouvelle donnée ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 125,
+    "rerank_ms": 5530,
+    "total_ms": 5655
+   },
+   "usage": null,
+   "best_rerank_score": 3.4197733402252197,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_08",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le rôle de la fonction noyau dans les Machines à Vecteur de Support (SVM) ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 118,
+    "rerank_ms": 5068,
+    "total_ms": 5186
+   },
+   "usage": null,
+   "best_rerank_score": 3.3670265674591064,
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     48
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     49
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_09",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "En traitement d'image, à quoi correspond l'échantillonnage numérique ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 139,
+    "rerank_ms": 5259,
+    "total_ms": 5398
+   },
+   "usage": null,
+   "best_rerank_score": -0.0313294380903244,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     46
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     47
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     2
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     48
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     5
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     3
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     26
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     18
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "legacy_10",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la différence fondamentale de structure entre une image vectorielle et une image matricielle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 119,
+    "rerank_ms": 6198,
+    "total_ms": 6317
+   },
+   "usage": null,
+   "best_rerank_score": 2.30696177482605,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     24
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     25
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_11",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quel est le but et le résultat principal d'une égalisation d'histogramme sur une image ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 120,
+    "rerank_ms": 5154,
+    "total_ms": 5274
+   },
+   "usage": null,
+   "best_rerank_score": 6.357143402099609,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     55
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_12",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les caractéristiques principales du filtre médian en analyse d'image ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 109,
+    "rerank_ms": 3480,
+    "total_ms": 3589
+   },
+   "usage": null,
+   "best_rerank_score": 0.6486830711364746,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     87
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     64
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     75
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     59
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     78
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     74
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     61
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     60
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   }
+  },
+  {
+   "id": "legacy_13",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles solutions existent pour traiter les effets de bord lors de l'application d'un filtre de convolution ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 115,
+    "rerank_ms": 5663,
+    "total_ms": 5778
+   },
+   "usage": null,
+   "best_rerank_score": 7.183273792266846,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     70
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_14",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "De quelles couleurs de base est composé le système de représentation RGB ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 109,
+    "rerank_ms": 5384,
+    "total_ms": 5493
+   },
+   "usage": null,
+   "best_rerank_score": 1.5874888896942139,
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     37
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     38
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     40
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     39
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     32
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     18
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     41
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   }
+  },
+  {
+   "id": "legacy_15",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu'est-ce que le système de gestion de fichiers (SGF) et quel est son rôle global ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 115,
+    "rerank_ms": 5872,
+    "total_ms": 5987
+   },
+   "usage": null,
+   "best_rerank_score": 9.371140480041504,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     7
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     3
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     6
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_16",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Que contient le super bloc d'une partition de disque sous Unix ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 153,
+    "rerank_ms": 5033,
+    "total_ms": 5186
+   },
+   "usage": null,
+   "best_rerank_score": 1.9940917491912842,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     30
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_17",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Dans l'en-tête d'un fichier binaire exécutable, à quoi sert le 'Nombre magique' ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 132,
+    "rerank_ms": 6055,
+    "total_ms": 6187
+   },
+   "usage": null,
+   "best_rerank_score": 1.5338300466537476,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     16
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_18",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles sont les informations contenues dans un i-nœud ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 107,
+    "rerank_ms": 5930,
+    "total_ms": 6037
+   },
+   "usage": null,
+   "best_rerank_score": 2.7490432262420654,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     59
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     28
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     57
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_19",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Que se passe-t-il pour un lien symbolique lorsque le fichier original est supprimé ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 119,
+    "rerank_ms": 5383,
+    "total_ms": 5502
+   },
+   "usage": null,
+   "best_rerank_score": 7.504226207733154,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     28
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "legacy_20",
+   "type": "single",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment fonctionne l'allocation physique de fichiers par liste chaînée de blocs ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false
+   },
+   "timings_ms": {
+    "retrieval_ms": 113,
+    "rerank_ms": 4516,
+    "total_ms": 4629
+   },
+   "usage": null,
+   "best_rerank_score": 3.5641777515411377,
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     36
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     37
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     38
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     42
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 82,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.5657276995305164,
+   "recall@5": 0.8931924882629106,
+   "recall@10": 0.9319248826291079,
+   "hit@5": 0.971830985915493,
+   "mrr": 0.7977330181555535,
+   "ndcg@10": 0.8058512295069099
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.7230046948356808,
+   "recall@5": 0.9143192488262909,
+   "recall@10": 0.9284037558685445,
+   "hit@5": 0.9436619718309859,
+   "mrr": 0.9061032863849766,
+   "ndcg@10": 0.8946298033155787
+  },
+  "latency_ms": {
+   "rerank_ms": {
+    "p50": 6277,
+    "p95": 7923
+   },
+   "retrieval_ms": {
+    "p50": 135,
+    "p95": 1298
+   },
+   "total_ms": {
+    "p50": 6488,
+    "p95": 8947
+   }
+  },
+  "planner": {
+   "llm_call_rate": 0.10975609756097561,
+   "rewritten_rate": 0.04878048780487805,
+   "errors": 0
+  },
+  "by_type": {
+   "followup": {
+    "n": 9,
+    "recall@10": 0.8518518518518519,
+    "mrr": 0.6754208754208754,
+    "mrr_reranked": 0.8518518518518517,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 2.830960512161255
+   },
+   "multipart": {
+    "n": 8,
+    "recall@10": 0.7708333333333333,
+    "mrr": 0.7604166666666666,
+    "mrr_reranked": 0.875,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 0.21958038210868835
+   },
+   "single": {
+    "n": 54,
+    "recall@10": 0.9691358024691359,
+    "mrr": 0.8236467236467236,
+    "mrr_reranked": 0.9197530864197532,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 3.5641777515411377
+   },
+   "unanswerable": {
+    "n": 11,
+    "recall@10": null,
+    "mrr": null,
+    "mrr_reranked": null,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -4.674269199371338
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-12-01T19:29:48"
+}

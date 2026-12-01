@@ -36,7 +36,7 @@ jamais ete).
 import logging
 import threading
 from sentence_transformers import CrossEncoder
-from src.config import RERANKER_MODEL, TOP_K_RERANKED
+from src.config import RERANK_MARGIN, RERANKER_MODEL, TOP_K_RERANKED
 from src.retrieval.document_text import retrieval_text
 
 logger = logging.getLogger(__name__)
@@ -45,8 +45,9 @@ _reranker = None
 _lock = threading.Lock()
 
 # Marge relative : on garde tout chunk dont le score est a moins de
-# RELATIVE_MARGIN points du meilleur score de la requete courante.
-RELATIVE_MARGIN = 2.5
+# RELATIVE_MARGIN points du meilleur score de la requete courante
+# (src/config.py, RERANK_MARGIN).
+RELATIVE_MARGIN = RERANK_MARGIN
 
 # Plancher absolu : si MEME le meilleur chunk est sous ce seuil, la liste
 # est consideree hors sujet (voir docstring du module). Valeur choisie a

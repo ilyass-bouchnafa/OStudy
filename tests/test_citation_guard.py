@@ -1,6 +1,7 @@
 import pytest
 
 from src.generation.citation_guard import (
+    bracket_bare_ids,
     build_context_with_ids,
     resolve_citations,
     strip_cx_for_eval,
@@ -75,3 +76,21 @@ def test_citations_with_spaces_inside_the_brackets_are_resolved(id_to_chunk):
     answer, sources = resolve_citations("Deux filtres [ C1 ][ C2 ].", id_to_chunk)
     assert answer == "Deux filtres [TI.pdf, Page 12][TI.pdf, Page 13]."
     assert strip_cx_for_eval("Il lisse l'image [ C1 ].") == "Il lisse l'image."
+
+
+@pytest.mark.parametrize("raw, expected", [
+    # formes reelles : evaluation du 01/12 et conversation de l'utilisateur
+    ("Algorithmes (extraits du document C1)", "Algorithmes (extraits du document [C1])"),
+    ("*Source : C1, C2*", "*Source : [C1][C2]*"),
+    ("presentes dans les documents : C6 (capteurs)", "presentes dans les documents : [C6] (capteurs)"),
+    # "C1" sans mot introducteur : peut etre un nom du cours, laisse tel quel
+    ("Le condensateur C1 se charge.", "Le condensateur C1 se charge."),
+    ("Deja cite [C2].", "Deja cite [C2]."),
+])
+def test_bare_ids_after_a_source_word_are_bracketed(raw, expected):
+    assert bracket_bare_ids(raw) == expected
+
+
+def test_bare_ids_end_up_as_readable_references(id_to_chunk):
+    answer, sources = resolve_citations(bracket_bare_ids("Liste (extraits du document C1)."), id_to_chunk)
+    assert "C1" not in answer and sources

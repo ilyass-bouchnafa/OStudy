@@ -78,6 +78,14 @@ RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "30"))
 # Chunks gardes apres rerank (contexte du LLM)
 TOP_K_RERANKED = int(os.getenv("TOP_K_RERANKED", "10"))
+# Marge du filtre relatif apres rerank (src/retrieval/reranker.py) : on garde
+# les chunks a moins de RERANK_MARGIN points du meilleur score. "inf" = les
+# TOP_K_RERANKED meilleurs sans filtre. Echelle propre au reranker.
+# 4 (TODO 3.13, 01/12/2026) : 2,5 ecartait des pages trouvees (54 % des
+# questions avec une seule page, 10/50 pages perdues sur les questions a
+# plusieurs pages) ; Recall@10 apres rerank 0,912 -> 0,928 (6 : identique,
+# 1,7 page de plus) ; faithfulness 0,88 -> 0,94, 13 % de tokens en plus.
+RERANK_MARGIN = float(os.getenv("RERANK_MARGIN", "4"))
 
 # ─── Expansion de requete (TODO 3.4) ─────────────────────
 # Desactivee par defaut. Ablation sur 82 items (31/10/2026) : apres rerank,

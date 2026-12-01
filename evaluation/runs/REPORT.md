@@ -25,6 +25,11 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-12-01_1525_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.952 | 0.000 | 0.000 | 0.494 | 0.056 | 0.868 | 0.735 | 3423 / 5993 | 0 |
 | `2026-12-01_1531_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.870 | 0.118 | 0.000 | 0.535 | 0.062 | 0.853 | 0.800 | 3073 / 4092 | 0 |
 | `2026-12-01_1536_no_expansion_judge` | 0ebb2e1 | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.800 | 0.235 | 0.000 | 0.321 | 0.000 | 0.936 | 0.808 | 3561 / 16973 | 0 |
+| `2026-12-01_1909_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 82/82 · 0 | 0.932 | 0.798 | 0.806 | 0.906 | — | — | — | — | — | — | — | 6455 / 8761 | 0 |
+| `2026-12-01_1919_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 82/82 · 0 | 0.932 | 0.798 | 0.806 | 0.906 | — | — | — | — | — | — | — | 6488 / 8947 | 0 |
+| `2026-12-01_1929_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 82/82 · 0 | 0.932 | 0.798 | 0.806 | 0.906 | — | — | — | — | — | — | — | 6377 / 8664 | 0 |
+| `2026-12-01_1939_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 31/82 · 0 | 0.968 | 0.828 | 0.852 | 0.968 | — | — | — | — | — | — | — | 6434 / 11185 | 0 |
+| `2026-12-01_1945_no_expansion_judge` | 4bbbc98* | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.952 | 0.000 | 0.000 | 0.347 | 0.000 | 0.931 | 0.765 | 3147 / 5098 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -46,16 +51,13 @@ Latence par étape (ms, p50 / p95) : rerank 3471 / 5493 · retrieval 76 / 99 · 
 
 Latence par étape (ms, p50 / p95) : generation 3060 / 3833 · rerank 6740 / 11053 · retrieval 1244 / 2310 · total 11206 / 14535
 
-## Détail par type — `retrieval_rewrite` (dernière exécution : `2026-10-31_0151_retrieval_rewrite`)
+## Détail par type — `retrieval_rewrite` (dernière exécution : `2026-12-01_1939_retrieval_rewrite`)
 
 | Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
 |---|---|---|---|---|---|---|
-| followup | 9 | 0.852 | 0.675 | 0.852 | — | 2.83 |
-| multipart | 8 | 0.771 | 0.760 | 0.875 | — | 0.22 |
-| single | 54 | 0.969 | 0.824 | 0.920 | — | 3.56 |
-| unanswerable | 11 | — | — | — | — | -4.67 |
+| single | 31 | 0.968 | 0.828 | 0.968 | — | 4.87 |
 
-Latence par étape (ms, p50 / p95) : rerank 6215 / 8577 · retrieval 124 / 648 · total 6370 / 9748
+Latence par étape (ms, p50 / p95) : rerank 6251 / 11067 · retrieval 123 / 184 · total 6434 / 11185
 
 ## Détail par type — `retrieval_full` (dernière exécution : `2026-10-31_1801_retrieval_full`)
 
@@ -90,15 +92,15 @@ Latence par étape (ms, p50 / p95) : rerank 3945 / 8274 · retrieval 572 / 792 �
 
 Latence par étape (ms, p50 / p95) : rerank 3608 / 5522 · retrieval 660 / 980 · total 4298 / 6358
 
-## Détail par type — `no_expansion` (dernière exécution : `2026-12-01_1536_no_expansion_judge`)
+## Détail par type — `no_expansion` (dernière exécution : `2026-12-01_1945_no_expansion_judge`)
 
 | Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
 |---|---|---|---|---|---|---|
-| followup | 9 | 0.852 | 0.675 | 0.852 | 0.333 | 2.83 |
-| multipart | 8 | 0.771 | 0.760 | 0.875 | 0.125 | 0.22 |
+| followup | 9 | 0.852 | 0.675 | 0.852 | 0.000 | 2.83 |
+| multipart | 8 | 0.771 | 0.760 | 0.875 | 0.000 | 0.22 |
 | unanswerable | 11 | — | — | — | 0.909 | -4.67 |
 
-Latence par étape (ms, p50 / p95) : generation 1116 / 21012 · rerank 2404 / 3480 · retrieval 74 / 570 · total 3561 / 16973
+Latence par étape (ms, p50 / p95) : generation 947 / 1658 · rerank 2102 / 3375 · retrieval 77 / 1105 · total 3147 / 5098
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 

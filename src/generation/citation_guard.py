@@ -29,6 +29,23 @@ from typing import List, Dict, Tuple
 _CITATION_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
 
 
+# Identifiant ecrit en clair apres un mot comme "document" ou "Source :"
+# ("(extraits du document C1)", "*Source : C1, C2*") : environ 1 reponse sur
+# 18 dans les evaluations du 01/12, affiche tel quel a l'utilisateur. Le mot
+# qui precede est exige : "C1" seul peut etre un nom du cours (condensateur).
+_BARE_ID_RE = re.compile(
+    r"\b(documents?|extraits?|sources?|passages?|excerpts?)(\s*:?\s*)"
+    r"(C\d+(?:\s*(?:,|;|&|et|and)\s*C\d+)*)\b", re.IGNORECASE)
+
+
+def bracket_bare_ids(answer: str) -> str:
+    """Met entre crochets les identifiants cites en clair, pour qu'ils soient resolus comme les autres."""
+    def _bracket(match: re.Match) -> str:
+        ids = re.findall(r"C\d+", match.group(3))
+        return match.group(1) + match.group(2) + "".join(f"[{cid}]" for cid in ids)
+    return _BARE_ID_RE.sub(_bracket, answer)
+
+
 def _attr(value) -> str:
     return str(value).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
 
