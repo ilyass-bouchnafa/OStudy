@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { FileText, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
@@ -42,6 +42,8 @@ export default function App() {
   const [threadId, setThreadId]       = useState(() => crypto.randomUUID());
   const [pastThreads, setPastThreads] = useState([]);
   const [fileFilter, setFileFilter]   = useState("");
+  // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
+  const [pendingUploads, setPendingUploads] = useState([]);
   const loadingRef = useRef(false);
 
   useCursorGlow();
@@ -181,9 +183,15 @@ export default function App() {
 
   // ── Upload / clear ────────────────────────────────────────────────────────
   const handleUpload = useCallback(async (file) => {
-    const result = await api.upload(file);
-    await loadFiles();
-    return result;
+    const pending = { id: crypto.randomUUID(), name: file.name };
+    setPendingUploads(prev => [pending, ...prev]);
+    try {
+      const result = await api.upload(file);
+      await loadFiles();   // refresh first, so the file never vanishes from the list
+      return result;
+    } finally {
+      setPendingUploads(prev => prev.filter(p => p.id !== pending.id));
+    }
   }, [loadFiles]);
 
   // ── Edit a question ───────────────────────────────────────────────────────
@@ -313,9 +321,18 @@ export default function App() {
                 </label>
               )}
               <div className="file-list">
-                {files.length === 0 ? (
+                {pendingUploads.map((p) => (
+                  <div key={p.id} className="list-row list-row--pending" title={`${p.name}: uploading to Drive and indexing…`}>
+                    <div className="file-item file-item--pending" role="status">
+                      <FileText size={12} className="file-icon" />
+                      <span className="file-name">{p.name}</span>
+                      <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
+                    </div>
+                  </div>
+                ))}
+                {files.length === 0 && pendingUploads.length === 0 ? (
                   <p className="sidebar-empty">No documents indexed yet. Sync your Drive to get started.</p>
-                ) : visibleFiles.length === 0 ? (
+                ) : files.length > 0 && visibleFiles.length === 0 ? (
                   <p className="sidebar-empty">No matching documents.</p>
                 ) : (
                   visibleFiles.map((f) => (
@@ -613,6 +630,11 @@ export default function App() {
         .file-item--empty { color: var(--text-3); }
         .file-item--empty .file-status { background: var(--amber); }
         .file-item--error .file-status { background: var(--red); }
+        .list-row--pending:hover { background: none; }
+        .file-item--pending, .list-row--pending:hover .file-item--pending { color: var(--text-3); cursor: progress; }
+        .file-spinner { margin-left: auto; margin-right: 6px; flex-shrink: 0; color: var(--accent-2); animation: fileSpin 0.9s linear infinite; }
+        @keyframes fileSpin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .file-spinner { animation-duration: 2.4s; } }
 
         /* ── Main ───────────────────────────────────────────── */
         .main {
