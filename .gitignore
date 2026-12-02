@@ -294,3 +294,6 @@ docs/
 
 # Evaluation : conversations jetables de chaque execution (les resultats .json, eux, sont versionnes)
 evaluation/runs/*.conversations.db
+
+# Cle de chiffrement des reglages (ne jamais publier)
+secret.key
