@@ -53,10 +53,10 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     # du LLM remonte a l'API (code HTTP et message generique), au lieu d'etre
     # renvoyee comme une reponse.
     # Temperature 0,7 (connaissances generales), non mesuree.
-    answer, _ = await call_llm(messages, temperature=0.7, role="direct")
+    answer, usage = await call_llm(messages, temperature=0.7, role="direct")
 
     message_ids = [append_message(thread_id, "human", question, mode="direct"),
                    append_message(thread_id, "ai", answer, mode="direct")]
 
     logger.info(f"Direct mode: reponse generee pour '{question[:60]}'")
-    return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids}
+    return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids, "usage": usage}

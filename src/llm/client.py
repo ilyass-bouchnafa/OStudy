@@ -12,6 +12,13 @@ fournisseur, un par fournisseur et par mode (synchrone / asynchrone). Les
 parametres que le modele ne gere pas (effort de raisonnement, mode JSON)
 sont omis d'apres ses capacites (src/llm/providers.py) au lieu de provoquer
 une erreur 400.
+
+Bascule : si le fournisseur d'un role de l'interface (rag, planner, direct)
+a epuise son quota du JOUR, l'appel passe au fournisseur suivant de l'ordre
+choisi (avec le meme modele s'il y existe) et la reponse le signale. Le
+quota par minute, lui, est rejoue par le SDK apres le delai indique. Le juge
+et le classifieur ne basculent jamais : une evaluation mesure un modele fixe.
+Chaque appel reussi est compte (src/usage_store.py).
 """
 
 import json
@@ -25,8 +32,8 @@ from typing import Optional, Union
 import openai
 from openai import AsyncOpenAI, OpenAI
 
-from src import config, settings_store
-from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref
+from src import config, settings_store, usage_store
+from src.llm.providers import PROVIDERS, ModelRef, equivalent_model, parse_model_ref
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +51,10 @@ USER_ROLES = ("rag", "planner", "direct")
 
 class ProviderNotConfigured(RuntimeError):
     """Fournisseur choisi sans cle API : message ecrit par nous, montrable tel quel."""
+
+
+class QuotaExhausted(RuntimeError):
+    """Quota du jour epuise et aucun fournisseur de repli n'a repondu."""
 
 
 def stored_model(role: str) -> Optional[ModelRef]:
@@ -135,13 +146,6 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
     return kwargs
 
 
-@dataclass
-class Completion:
-    content: str
-    usage: dict
-    model: ModelRef
-
-
 def _usage(response) -> dict:
     """Tokens consommes ; reasoning_tokens (factures en sortie) quand le fournisseur les donne."""
     usage = getattr(response, "usage", None)
@@ -156,30 +160,133 @@ def _usage(response) -> dict:
     }
 
 
-def _prepare(role_or_ref: Union[str, ModelRef], asynchronous: bool, max_retries: Optional[int],
-             timeout: Optional[float]):
-    ref = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
+# ─── Bascule sur quota epuise ────────────────────────────
+
+DEFAULT_FALLBACK_ORDER = ["groq", "openrouter", "nvidia", "ollama"]
+_fallback_enabled = True
+_exhausted: dict[ModelRef, float] = {}   # modele -> instant (time.time) ou le reessayer
+_DEFAULT_PAUSE_S = 600
+_TRY_AGAIN = re.compile(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?", re.IGNORECASE)
+
+
+def set_fallback_enabled(enabled: bool) -> None:
+    """L'evaluation la coupe : un repli changerait le modele mesure sans le dire."""
+    global _fallback_enabled
+    _fallback_enabled = enabled
+
+
+def fallback_order() -> list[str]:
+    stored = settings_store.get_preference("fallback_order") or []
+    order = [p for p in stored if p in PROVIDERS]
+    return order + [p for p in DEFAULT_FALLBACK_ORDER if p not in order]
+
+
+def is_daily_quota(error: Exception) -> bool:
+    """429 du quota JOURNALIER (Groq : TPD / RPD ; OpenRouter : free-models-per-day)."""
+    text = str(error).lower()
+    return any(marker in text for marker in ("per day", "per-day", "(tpd)", "(rpd)", "daily"))
+
+
+def _pause_s(error: Exception) -> float:
+    """Delai avant de reessayer un modele epuise : celui annonce par le fournisseur, sinon 10 min."""
+    match = _TRY_AGAIN.search(str(error))
+    if match and any(match.groups()):
+        h, m, sec = match.groups()
+        return int(h or 0) * 3600 + int(m or 0) * 60 + float(sec or 0)
+    response = getattr(error, "response", None)
+    retry_after = response.headers.get("retry-after") if response is not None else None
+    try:
+        return float(retry_after) if retry_after else _DEFAULT_PAUSE_S
+    except ValueError:
+        return _DEFAULT_PAUSE_S
+
+
+def _available(ref: ModelRef) -> bool:
+    until = _exhausted.get(ref)
+    if until is None or until <= time.time():
+        _exhausted.pop(ref, None)
+        return True
+    return False
+
+
+def _candidates(role, ref: ModelRef) -> list[ModelRef]:
+    """Le modele du role, puis un modele par fournisseur de repli qui a une cle."""
+    candidates = [ref] if _available(ref) else []
+    if _fallback_enabled and role in USER_ROLES:
+        for provider in fallback_order():
+            if provider != ref.provider and key_source(provider) is not None:
+                other = equivalent_model(ref, provider)
+                if _available(other):
+                    candidates.append(other)
+    return candidates or [ref]
+
+
+# ─── Appels ──────────────────────────────────────────────
+
+@dataclass
+class Completion:
+    content: str
+    usage: dict
+    model: ModelRef
+    fallback_from: Optional[ModelRef] = None   # modele du role, si un autre a repondu a sa place
+
+
+def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], timeout: Optional[float]):
     client = get_client(ref.provider, asynchronous)
     options = {k: v for k, v in (("max_retries", max_retries), ("timeout", timeout)) if v is not None}
-    return ref, client.with_options(**options) if options else client
+    return client.with_options(**options) if options else client
+
+
+def _finish(role, ref: ModelRef, primary: ModelRef, raw) -> Completion:
+    response = raw.parse()
+    fallback_from = primary if ref != primary else None
+    usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None}
+    usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
+                       headers=raw.headers, fallback=fallback_from is not None)
+    return Completion(response.choices[0].message.content or "", usage, ref, fallback_from)
+
+
+def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception, last: bool) -> None:
+    """Erreur d'un candidat : relancee si on ne peut pas basculer, sinon notee et on passe au suivant."""
+    if is_daily_quota(error):
+        _exhausted[ref] = time.time() + _pause_s(error)
+        logger.warning("daily quota used up for %s; trying the next provider", ref)
+    elif ref == primary:
+        raise error                      # erreur ordinaire du modele choisi : pas de bascule
+    else:
+        logger.warning("fallback %s failed (%s)", ref, type(error).__name__)
+    if last:
+        if ref == primary:
+            raise error
+        raise QuotaExhausted(f"The daily quota of {primary} is used up and no other provider answered.") from error
 
 
 async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,
                reasoning_effort: Optional[str] = None, json_mode: bool = False,
                max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
-    ref, client = _prepare(role_or_ref, True, max_retries, timeout)
-    response = await client.chat.completions.create(**request_kwargs(
-        ref, messages, temperature=temperature, reasoning_effort=reasoning_effort, json_mode=json_mode))
-    return Completion(response.choices[0].message.content or "", _usage(response), ref)
+    primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
+    candidates = _candidates(role_or_ref, primary)
+    for i, ref in enumerate(candidates):
+        try:
+            raw = await _client_for(ref, True, max_retries, timeout).chat.completions.with_raw_response.create(
+                **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
+                                 json_mode=json_mode))
+        except Exception as e:
+            _on_failure(ref, primary, e, last=i == len(candidates) - 1)
+            continue
+        return _finish(role_or_ref, ref, primary, raw)
+    raise AssertionError("unreachable")
 
 
 def chat_sync(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,
               reasoning_effort: Optional[str] = None, json_mode: bool = False,
               max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
-    ref, client = _prepare(role_or_ref, False, max_retries, timeout)
-    response = client.chat.completions.create(**request_kwargs(
-        ref, messages, temperature=temperature, reasoning_effort=reasoning_effort, json_mode=json_mode))
-    return Completion(response.choices[0].message.content or "", _usage(response), ref)
+    """Sans bascule : sert au juge et au classifieur, qui doivent rester sur leur modele."""
+    ref = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
+    raw = _client_for(ref, False, max_retries, timeout).chat.completions.with_raw_response.create(
+        **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
+                         json_mode=json_mode))
+    return _finish(role_or_ref, ref, ref, raw)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)

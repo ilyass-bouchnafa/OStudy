@@ -1,0 +1,143 @@
+"""Daily-quota fallback to the next provider, and the usage dashboard."""
+
+import asyncio
+
+import httpx
+import openai
+import pytest
+from fastapi.testclient import TestClient
+
+import backend.main as main
+from src import config, usage_store
+from src.llm import client as llm
+from src.llm.providers import ModelRef
+
+MESSAGES = [{"role": "user", "content": "C'est quoi un thread ?"}]
+TPD = ("Rate limit reached for model `openai/gpt-oss-20b` in organization `org_x` on tokens per day (TPD): "
+       "Limit 200000, Used 199801, Requested 1200. Please try again in 7m12.5s.")
+TPM = "Rate limit reached for model `openai/gpt-oss-20b` on tokens per minute (TPM): Limit 8000"
+
+
+def _error(cls, status, message):
+    request = httpx.Request("POST", "https://api.example/v1/chat/completions")
+    return cls(message, response=httpx.Response(status, request=request), body=None)
+
+
+@pytest.fixture
+def keys(monkeypatch):
+    """Groq et OpenRouter ont une cle, NVIDIA non ; Ollama passe en dernier."""
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test")
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "sk-or-test")
+    monkeypatch.setattr(config, "NVIDIA_API_KEY", None)
+
+
+def _chat(role="rag"):
+    return asyncio.run(llm.chat(role, MESSAGES))
+
+
+def test_daily_quota_moves_to_the_next_provider_with_the_same_model(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD)).reply("Un fil d'execution.")
+    completion = _chat()
+    assert completion.content == "Un fil d'execution."
+    assert completion.model == ModelRef("openrouter", "openai/gpt-oss-20b")
+    assert completion.fallback_from == ModelRef("groq", "openai/gpt-oss-20b")
+    assert completion.usage["fallback_from"] == "groq:openai/gpt-oss-20b"
+    assert [r["provider"] for r in fake_llm.requests] == ["groq", "openrouter"]
+
+
+def test_an_exhausted_model_is_skipped_until_its_quota_comes_back(fake_llm, keys, monkeypatch):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    _chat()
+    _chat()
+    assert [r["provider"] for r in fake_llm.requests] == ["groq", "openrouter", "openrouter"]
+    pause = llm._exhausted[ModelRef("groq", "openai/gpt-oss-20b")] - llm.time.time()
+    assert 425 < pause <= 432.5                      # "try again in 7m12.5s"
+    monkeypatch.setitem(llm._exhausted, ModelRef("groq", "openai/gpt-oss-20b"), 0)   # quota revenu
+    fake_llm.provider_replies.clear()
+    _chat()
+    assert fake_llm.requests[-1]["provider"] == "groq"
+
+
+def test_the_chosen_order_is_followed(fake_llm, keys, monkeypatch):
+    monkeypatch.setattr(config, "NVIDIA_API_KEY", "nvapi-test")
+    llm.settings_store.set_preference("fallback_order", ["groq", "nvidia", "openrouter"])
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    assert _chat().model.provider == "nvidia"
+
+
+@pytest.mark.parametrize("error", [
+    _error(openai.RateLimitError, 429, TPM),                      # quota par minute : le SDK a deja rejoue
+    _error(openai.InternalServerError, 500, "upstream error"),
+])
+def test_other_errors_do_not_switch_provider(fake_llm, keys, error):
+    fake_llm.reply_for("groq", error)
+    with pytest.raises(type(error)):
+        _chat()
+    assert [r["provider"] for r in fake_llm.requests] == ["groq"]
+
+
+def test_when_no_other_provider_answers_the_error_says_so(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    fake_llm.reply_for("openrouter", _error(openai.RateLimitError, 429, "Rate limit exceeded: free-models-per-day"))
+    fake_llm.reply_for("ollama", openai.APIConnectionError(request=httpx.Request("POST", "http://localhost:11434")))
+    with pytest.raises(llm.QuotaExhausted):
+        _chat()
+    assert [r["provider"] for r in fake_llm.requests] == ["groq", "openrouter", "ollama"]
+
+
+def test_evaluation_and_judge_never_switch(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    with pytest.raises(openai.RateLimitError):
+        llm.chat_sync("judge", MESSAGES)
+    llm.set_fallback_enabled(False)
+    with pytest.raises(openai.RateLimitError):
+        _chat()
+    assert {r["provider"] for r in fake_llm.requests} == {"groq"}
+
+
+def test_the_answer_says_which_provider_replied(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD)).reply("Bonjour !")
+    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct"}).json()
+    assert body["answer"] == "Bonjour !" and body["model"] == "openrouter:openai/gpt-oss-20b"
+    assert body["notice"] == ("Groq has used up its daily quota: this answer comes from OpenRouter "
+                              "(openai/gpt-oss-20b).")
+
+
+def test_no_fallback_means_a_429_with_a_plain_message(fake_llm, keys, monkeypatch):
+    async def exhausted(question, thread_id):
+        raise llm.QuotaExhausted("used up")
+
+    monkeypatch.setattr(main, "ask_async", exhausted)
+    response = TestClient(main.app).post("/chat", json={"message": "q"})
+    assert response.status_code == 429 and "Settings" in response.json()["detail"]
+
+
+# ─── Consommation ────────────────────────────────────────
+
+def test_usage_and_announced_quotas_are_shown(fake_llm, keys):
+    fake_llm.headers = {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "998",
+                        "x-ratelimit-reset-requests": "2m52s", "x-ratelimit-limit-tokens": "8000",
+                        "x-ratelimit-remaining-tokens": "7950", "x-ratelimit-reset-tokens": "0.4s"}
+    _chat()
+    _chat("planner")
+    fake_llm.headers = {}
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    _chat()
+
+    usage = TestClient(main.app).get("/settings/usage").json()
+    rows = {(r["provider"], r["model"]): r for r in usage["days"]}
+    assert rows[("groq", "openai/gpt-oss-20b")]["requests"] == 2
+    assert rows[("groq", "openai/gpt-oss-20b")]["input_tokens"] == 20
+    assert rows[("openrouter", "openai/gpt-oss-20b")] | {"day": None} == {
+        "day": None, "provider": "openrouter", "model": "openai/gpt-oss-20b", "requests": 1,
+        "input_tokens": 10, "output_tokens": 5, "fallbacks": 1}
+    (limits,) = usage["rate_limits"]
+    assert limits["provider"] == "groq" and limits["remaining_requests"] == 998 and limits["limit_tokens"] == 8000
+
+
+def test_a_usage_write_failure_never_breaks_the_answer(fake_llm, keys, monkeypatch):
+    def broken():
+        raise OSError("disk full")
+
+    monkeypatch.setattr(usage_store, "_connect", broken)
+    assert _chat().content == "ok"

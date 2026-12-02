@@ -45,9 +45,15 @@ class FakeLLM:
     def __init__(self):
         self.requests: list[dict] = []
         self.replies: list = ["ok"]
+        self.provider_replies: dict[str, object] = {}   # reponse fixe d'un fournisseur (bascule)
+        self.headers: dict[str, str] = {}               # en-tetes renvoyes (quotas)
 
     def reply(self, *replies):
         self.replies = list(replies)
+        return self
+
+    def reply_for(self, provider: str, reply):
+        self.provider_replies[provider] = reply
         return self
 
     @property
@@ -56,7 +62,7 @@ class FakeLLM:
 
     def _answer(self, provider: str, kwargs: dict):
         self.requests.append({"provider": provider, **kwargs})
-        reply = self.replies[min(len(self.requests), len(self.replies)) - 1]
+        reply = self.provider_replies.get(provider, self.replies[min(len(self.requests), len(self.replies)) - 1])
         if isinstance(reply, Exception):
             raise reply
         content = reply if isinstance(reply, str) else json.dumps(reply)
@@ -67,7 +73,21 @@ class FakeLLM:
     def client_for(self, provider: str, asynchronous: bool, api_key=None):
         fake = self
 
+        def raw(kwargs):
+            response = fake._answer(provider, kwargs)
+            return SimpleNamespace(headers=dict(fake.headers), parse=lambda: response)
+
+        class Raw:
+            if asynchronous:
+                async def create(self, **kwargs):
+                    return raw(kwargs)
+            else:
+                def create(self, **kwargs):
+                    return raw(kwargs)
+
         class Completions:
+            with_raw_response = Raw()
+
             if asynchronous:
                 async def create(self, **kwargs):
                     return fake._answer(provider, kwargs)
@@ -93,6 +113,8 @@ def no_real_llm(monkeypatch):
         raise RuntimeError(f"a test tried to call the real {provider} API; use the fake_llm fixture")
 
     monkeypatch.setattr(client, "_make_client", refuse)
+    monkeypatch.setattr(client, "_exhausted", {})
+    monkeypatch.setattr(client, "_fallback_enabled", True)
     client.reset_clients()
     yield
     client.reset_clients()

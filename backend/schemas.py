@@ -44,6 +44,8 @@ class ChatResponse(BaseModel):
     message_ids: list[int] = Field(description="Stored [question, answer] ids, used to delete them")
     mode: Mode
     thread_id: str
+    model: Optional[str] = Field(default=None, description='"provider:model" that wrote the answer (none if refused)')
+    notice: Optional[str] = Field(default=None, description="Set when another provider answered (quota fallback)")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -217,3 +219,31 @@ class RoleModelsRequest(BaseModel):
 
 class FallbackRequest(BaseModel):
     order: list[ProviderName] = Field(min_length=1, max_length=4)
+
+
+class UsageRow(BaseModel):
+    day: str
+    provider: str
+    model: str
+    requests: int
+    input_tokens: int
+    output_tokens: int
+    fallbacks: int               # answers served here because another provider's quota was used up
+
+
+class RateLimitRow(BaseModel):
+    """Last quota state announced by the provider (Groq sends it with every answer)."""
+    provider: str
+    model: str
+    observed_at: str
+    limit_requests: Optional[int] = None       # per day on Groq
+    remaining_requests: Optional[int] = None
+    reset_requests: Optional[str] = None
+    limit_tokens: Optional[int] = None         # per minute on Groq
+    remaining_tokens: Optional[int] = None
+    reset_tokens: Optional[str] = None
+
+
+class UsageView(BaseModel):
+    days: list[UsageRow]
+    rate_limits: list[RateLimitRow]

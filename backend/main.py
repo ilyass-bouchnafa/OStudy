@@ -65,7 +65,8 @@ from src.ingestion.sync_manager import (
     start_background_sync,
     stop_auto_sync,
 )
-from src.llm.client import ProviderNotConfigured
+from src.llm.client import ProviderNotConfigured, QuotaExhausted
+from src.llm.providers import PROVIDERS, parse_model_ref
 from src.retrieval.embedder import get_embedder
 from src.retrieval.reranker import get_reranker
 from src.transcription.whisper_service import transcribe_audio
@@ -90,6 +91,9 @@ def _http_error(action: str, exc: Exception) -> HTTPException:
         return HTTPException(403, detail=str(exc))
     if isinstance(exc, ProviderNotConfigured):
         return HTTPException(503, detail=str(exc))   # message ecrit par nous : la variable a definir
+    if isinstance(exc, QuotaExhausted):
+        return HTTPException(429, detail="The daily quota of the language model is used up and no other provider "
+                                         "answered. Add a key for another provider in Settings, or try tomorrow.")
     if isinstance(exc, openai.RateLimitError):
         return HTTPException(429, detail="The language model's rate limit is reached. "
                                          "Try again in a minute, or tomorrow if the daily quota is used up.")
@@ -209,6 +213,7 @@ async def chat(req: ChatRequest):
             result = await ask_direct(req.message, thread_id=thread_id)
     except Exception as e:
         raise _http_error("Answering", e) from e
+    usage = result.get("usage") or {}
     return {
         "answer": result.get("answer", ""),
         "sources": result.get("sources", []),
@@ -217,7 +222,18 @@ async def chat(req: ChatRequest):
         "message_ids": result.get("message_ids", []),
         "mode": req.mode,
         "thread_id": thread_id,
+        "model": usage.get("model"),
+        "notice": _fallback_notice(usage),
     }
+
+
+def _fallback_notice(usage: dict):
+    """Reponse servie par un autre fournisseur que celui choisi (quota du jour epuise) : on le dit."""
+    if not usage.get("fallback_from"):
+        return None
+    used, wanted = parse_model_ref(usage["model"]), parse_model_ref(usage["fallback_from"])
+    return (f"{PROVIDERS[wanted.provider].label} has used up its daily quota: this answer comes from "
+            f"{PROVIDERS[used.provider].label} ({used.model}).")
 
 
 @app.get("/files", response_model=list[FileEntry])

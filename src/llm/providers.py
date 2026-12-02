@@ -121,3 +121,23 @@ def parse_model_ref(spec: str) -> ModelRef:
     if provider not in PROVIDERS:
         raise ValueError(f"unknown provider {provider!r} (expected one of: {', '.join(PROVIDERS)})")
     return ModelRef(provider, model.strip())
+
+
+# Meme modele chez plusieurs fournisseurs : c'est lui qu'on prend en priorite
+# quand un fournisseur a epuise son quota du jour (src/llm/client.py), pour que
+# la reponse reste comparable. Sans equivalent, le premier modele du fournisseur.
+EQUIVALENT_MODELS: list[dict[str, str]] = [
+    {"groq": "openai/gpt-oss-20b", "openrouter": "openai/gpt-oss-20b", "nvidia": "openai/gpt-oss-20b",
+     "ollama": "gpt-oss:20b"},
+    {"groq": "openai/gpt-oss-120b", "openrouter": "openai/gpt-oss-120b", "nvidia": "openai/gpt-oss-120b"},
+    {"groq": "llama-3.3-70b-versatile", "openrouter": "meta-llama/llama-3.3-70b-instruct",
+     "nvidia": "meta/llama-3.3-70b-instruct"},
+]
+
+
+def equivalent_model(ref: ModelRef, provider: str) -> ModelRef:
+    """Le modele de `ref` chez `provider`, sinon le modele par defaut de ce fournisseur."""
+    for group in EQUIVALENT_MODELS:
+        if group.get(ref.provider) == ref.model and provider in group:
+            return ModelRef(provider, group[provider])
+    return ModelRef(provider, next(iter(PROVIDERS[provider].models)))

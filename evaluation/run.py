@@ -365,7 +365,11 @@ def _settings_snapshot() -> dict:
 async def run(config_name: str, use_judge: bool, limit: int | None, types: set | None,
               resume: Path | None, dataset_path: Path = DATASET_PATH) -> Path:
     from src.generation import conversation_store
+    from src.llm import client as llm
 
+    # Un repli sur un autre fournisseur changerait le modele mesure : le quota
+    # epuise arrete l'execution (DailyQuotaExhausted), il ne bascule pas.
+    llm.set_fallback_enabled(False)
     config = CONFIGS[config_name]
     items = load_dataset(dataset_path)
     if types:

@@ -9,7 +9,7 @@ restart; whatever is not set here comes from .env.
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from backend.schemas import (
     AdvancedSetting,
@@ -22,8 +22,9 @@ from backend.schemas import (
     RoleModel,
     RoleModelsRequest,
     SettingsView,
+    UsageView,
 )
-from src import config, settings_store
+from src import config, settings_store, usage_store
 from src.llm import client
 from src.llm.providers import PROVIDERS, parse_model_ref
 
@@ -36,7 +37,6 @@ ROLE_LABELS = {
     "planner": "Search planning (follow-ups, multi-part questions)",
     "direct": "Direct mode (no documents)",
 }
-DEFAULT_FALLBACK = ["groq", "openrouter", "nvidia", "ollama"]
 
 
 def _provider_status(name: str) -> ProviderStatus:
@@ -60,12 +60,6 @@ def _roles() -> list[RoleModel]:
             for role in client.USER_ROLES]
 
 
-def _fallback_order() -> list[str]:
-    stored = settings_store.get_preference("fallback_order") or []
-    order = [p for p in stored if p in PROVIDERS]
-    return order + [p for p in DEFAULT_FALLBACK if p not in order]
-
-
 def _advanced() -> list[AdvancedSetting]:
     note_index = "Changing it requires re-indexing every document."
     note_cal = "Measured on the test set; changing it changes when the assistant refuses."
@@ -86,7 +80,7 @@ def _advanced() -> list[AdvancedSetting]:
 @router.get("", response_model=SettingsView)
 def get_settings():
     return SettingsView(providers=[_provider_status(name) for name in PROVIDERS], roles=_roles(),
-                        fallback_order=_fallback_order(), advanced=_advanced())
+                        fallback_order=client.fallback_order(), advanced=_advanced())
 
 
 @router.put("/keys/{provider}", response_model=ProviderStatus)
@@ -129,4 +123,9 @@ def save_fallback(body: FallbackRequest):
     if len(set(body.order)) != len(body.order):
         raise HTTPException(422, detail="Each provider can appear only once.")
     settings_store.set_preference("fallback_order", body.order)
-    return _fallback_order()
+    return client.fallback_order()
+
+
+@router.get("/usage", response_model=UsageView)
+def get_usage(days: int = Query(7, ge=1, le=90)):
+    return UsageView(days=usage_store.daily_usage(days), rate_limits=usage_store.rate_limits())
