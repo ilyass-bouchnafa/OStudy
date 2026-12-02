@@ -240,7 +240,11 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         # Reponse sans aucune citation valide (refus exclus), signalee a l'utilisateur
         result["citations"]["unsourced"] = None if result["refused"] else float(out.get("unsourced", False))
         if use_judge:
+            from evaluation import llm as judge_llm
+            before = dict(judge_llm.usage)
             result["judge"] = await asyncio.to_thread(judge, item, answer, contexts)
+            # Tokens du juge (quota separe, gpt-oss-120b) : pour planifier les prochaines executions
+            result["judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
     return result
 
 
@@ -267,6 +271,9 @@ def summarize(results: list[dict]) -> dict:
         judged = [r for r in generated if r.get("judge")]
         if judged:
             summary["judge"] = {k: _mean_of(judged, "judge", k) for k in ("faithfulness", "correctness")}
+        judge_usage = [r["judge_usage"] for r in generated if r.get("judge_usage")]
+        if judge_usage:
+            summary["judge_tokens_total"] = sum(u["prompt_tokens"] + u["completion_tokens"] for u in judge_usage)
     stages = sorted({s for r in ok for s in r.get("timings_ms", {})})
     summary["latency_ms"] = {s: {"p50": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 50),
                                  "p95": m.percentile([r["timings_ms"][s] for r in ok if s in r["timings_ms"]], 95)}
@@ -330,7 +337,13 @@ def _settings_snapshot() -> dict:
                                     cwd=EVAL_DIR.parent).stdout.strip())
     except OSError:
         commit, dirty = None, None
+    try:  # un sync (fichier ajoute sur Drive) change le corpus : visible ici
+        from src.retrieval.qdrant_store import get_client
+        points = get_client().count(config.QDRANT_COLLECTION, exact=True).count
+    except Exception:
+        points = None
     return {
+        "qdrant_points": points,
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
         "llm_model": config.LLM_MODEL, "llm_temperature": config.LLM_TEMPERATURE,
         "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "use_decomposition": config.USE_DECOMPOSITION,
@@ -391,7 +404,16 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
         if item["id"] in done:
             continue
         try:
-            result = await evaluate_item(item, config, report["run_id"], use_judge)
+            try:
+                result = await evaluate_item(item, config, report["run_id"], use_judge)
+            except Exception as e:
+                # Le juge (SDK groq synchrone, evaluation/llm.py) ne passe pas par
+                # _with_retry : son quota journalier arrive ici comme une erreur
+                # ordinaire. Sans ce test, l'execution continuait en consommant le
+                # quota du generateur pour des items tous en erreur.
+                if not isinstance(e, DailyQuotaExhausted) and _is_daily_quota(e):
+                    raise DailyQuotaExhausted(str(e)) from e
+                raise
         except DailyQuotaExhausted as e:
             report["stopped_reason"] = f"quota journalier Groq epuise avant {item['id']} : {e}"[:400]
             logger.error(f"Quota JOURNALIER Groq epuise : arret. Reprendre plus tard avec --resume {out_path}")
