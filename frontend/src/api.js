@@ -73,6 +73,7 @@ export const api = {
   testKey: (provider, apiKey) => sendJson("POST", `/settings/keys/${provider}/test`, apiKey ? { api_key: apiKey } : {}),
   saveModels: (models) => sendJson("PUT", "/settings/models", { models }),
   saveFallback: (order) => sendJson("PUT", "/settings/fallback", { order }),
+  getUsage: (days = 7) => fetch(`${BASE}/settings/usage?days=${days}`).then(handle),
 
   getThreads: () => fetch(`${BASE}/threads`).then(handle),
   getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),

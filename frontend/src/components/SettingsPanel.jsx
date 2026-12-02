@@ -195,7 +195,8 @@ function FallbackOrder({ settings, onChanged }) {
   return (
     <div className="st-card">
       <p className="st-note">
-        Order in which providers will be tried when one runs out of quota. Automatic switching is not active yet.
+        When a provider has used up its daily quota, the question goes to the next provider that has a key, with
+        the same model when it offers it. Such answers are marked "Other provider".
       </p>
       <ol className="st-order">
         {order.map((name, i) => (
@@ -213,6 +214,63 @@ function FallbackOrder({ settings, onChanged }) {
       </div>
       {result && (
         <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`}>{result.message}</p>
+      )}
+    </div>
+  );
+}
+
+const fmt = (n) => (n === null || n === undefined ? "?" : n.toLocaleString());
+
+function UsageSection({ providers }) {
+  const [usage, setUsage] = useState(null);
+  const [error, setError] = useState(null);
+  const labels = Object.fromEntries(providers.map(p => [p.name, p.label]));
+
+  useEffect(() => {
+    api.getUsage(7).then(setUsage).catch(err => setError(err.message));
+  }, []);
+
+  if (error) return <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>;
+  if (!usage) return <p className="st-note"><Loader2 size={13} className="st-spin" /> Loading…</p>;
+  return (
+    <div className="st-card">
+      {usage.rate_limits.map(r => (
+        <div key={`${r.provider}:${r.model}`} className="st-quota">
+          <div className="st-quota-title">{labels[r.provider] || r.provider} · {r.model}</div>
+          {r.limit_requests !== null && (
+            <div className="st-quota-line">
+              <span>Requests left today</span>
+              <span><b>{fmt(r.remaining_requests)}</b> / {fmt(r.limit_requests)}</span>
+            </div>
+          )}
+          {r.limit_tokens !== null && (
+            <div className="st-quota-line">
+              <span>Tokens left this minute</span>
+              <span><b>{fmt(r.remaining_tokens)}</b> / {fmt(r.limit_tokens)}</span>
+            </div>
+          )}
+          <div className="st-note">As announced by the provider at {new Date(r.observed_at).toLocaleTimeString()}.</div>
+        </div>
+      ))}
+      {usage.days.length === 0 ? (
+        <p className="st-note">No calls recorded in the last 7 days.</p>
+      ) : (
+        <table className="st-table st-table--usage">
+          <thead>
+            <tr><th>Day</th><th>Model</th><th>Requests</th><th>Tokens</th></tr>
+          </thead>
+          <tbody>
+            {usage.days.map(d => (
+              <tr key={`${d.day}:${d.provider}:${d.model}`}
+                  title={d.fallbacks ? `${d.fallbacks} answer(s) served here because another provider's quota was used up` : undefined}>
+                <td>{d.day.slice(5)}</td>
+                <td>{labels[d.provider] || d.provider} · {d.model}{d.fallbacks ? " ↺" : ""}</td>
+                <td>{fmt(d.requests)}</td>
+                <td>{fmt(d.input_tokens + d.output_tokens)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </div>
   );
@@ -265,6 +323,11 @@ export default function SettingsPanel({ onClose }) {
               <section>
                 <h3>Fallback order</h3>
                 <FallbackOrder key={settings.fallback_order.join("|")} settings={settings} onChanged={load} />
+              </section>
+
+              <section>
+                <h3>Usage (last 7 days)</h3>
+                <UsageSection providers={settings.providers} />
               </section>
 
               <section>
@@ -370,6 +433,15 @@ export default function SettingsPanel({ onClose }) {
         .st-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
         .st-table td:last-child { text-align: right; }
         .st-table code { font-size: 12px; color: var(--text-2); }
+        .st-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 4px;
+                       border-bottom: 1px solid var(--border-hi); }
+        .st-table--usage td:last-child, .st-table--usage th:last-child,
+        .st-table--usage td:nth-child(3), .st-table--usage th:nth-child(3) { text-align: right; white-space: nowrap; }
+        .st-table--usage td:nth-child(2) { word-break: break-word; }
+        .st-table--usage td:first-child { text-align: left; white-space: nowrap; color: var(--text-2); }
+        .st-quota { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+        .st-quota-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+        .st-quota-line { display: flex; justify-content: space-between; font-size: 13px; }
         .st-spin { animation: stSpin 0.9s linear infinite; }
         @keyframes stSpin { to { transform: rotate(360deg); } }
         @media (max-width: 560px) {

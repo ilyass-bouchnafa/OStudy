@@ -169,6 +169,7 @@ export default function App() {
         sources: result.sources || [],
         refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
+        notice: result.notice || null,   // another provider answered (daily quota used up)
         mode: result.mode || sendMode,
         question: text,
         timestamp: now(),

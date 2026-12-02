@@ -182,6 +182,11 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
               <AlertTriangle size={11} /> Unsourced
             </span>
           )}
+          {!isUser && message.notice && (
+            <span className="msg-badge msg-badge--fallback" title={message.notice} role="note">
+              <AlertTriangle size={11} /> Other provider
+            </span>
+          )}
           {pages.length > 0 && (
             <button className="sources-toggle" onClick={() => setShowSources(v => !v)}>
               {showSources ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -384,6 +389,7 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
         }
         .msg-badge--direct { color: var(--green); background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.2); text-transform: uppercase; }
         .msg-badge--unsourced { color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3); }
+        .msg-badge--fallback { color: var(--accent-2); background: var(--accent-glow); border: 1px solid var(--border-hi); cursor: help; }
 
         .copy-btn {
           display: inline-flex;
