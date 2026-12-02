@@ -97,6 +97,11 @@ _INTERROGATIVE = (r"(?:quel(?:le)?s?|comment|pourquoi|que|qu['’]|quand|o[uù]|
                   r"what|how|why|which|who|when|where)")
 _MULTIPART = [
     re.compile(r"\?.*\?", re.DOTALL),                                # deux points d'interrogation
+    # Une question puis une 2e demande sans "?" : "C'est quoi une memoire ? les
+    # types de memoire etudies avec explication". Non decoupee, le reranker
+    # note la phrase entiere sous le seuil de refus alors que les bonnes pages
+    # sont trouvees.
+    re.compile(r"\?\s*\S+(?:\s+\S+){2,}"),
     re.compile(r"(?:^|\s)1\s*[).].*(?:^|\s)2\s*[).]", re.DOTALL),     # 1) ... 2)
     re.compile(rf"\s(?:et|and)\s+{_INTERROGATIVE}\b", re.IGNORECASE),  # "..., et quels sont", "and how"
 ]

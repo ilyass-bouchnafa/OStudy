@@ -171,6 +171,9 @@ def test_unsalvageable_output_falls_back_to_the_raw_question(monkeypatch):
     ("Qu'est-ce qu'un i-noeud et quel est le role du SYSDBA dans Oracle ?", True),
     ("1) Objectifs d'un curseur explicite ? 2) Parametres de la commande find ?", True),
     ("What is the Operate Palette in NiFi and what actions can you perform with it?", True),
+    ("C'est quoi une mémoire ? les types de mémoire étudier avec explication", True),
+    ("C'est quoi une mémoire ?  ", False),
+    ("Qu'est-ce qu'un thread ? Merci", False),
     ("Quels sont les algorithmes d'ordonnancement et leur explication ?", False),
     ("Quelle est la difference entre un processus et un thread ?", False),
 ])
