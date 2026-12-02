@@ -1,6 +1,21 @@
-import pytest
+import os
+import tempfile
 
-from src.ingestion import file_registry
+# Avant tout import de src.* : llm_chain cree (et migre) la base des
+# conversations a l'import ; les tests ne doivent jamais toucher la vraie.
+os.environ["CONVERSATIONS_DB"] = os.path.join(tempfile.mkdtemp(prefix="driverag_tests_"), "conversations.db")
+
+import pytest  # noqa: E402
+
+from src.ingestion import file_registry  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def isolated_conversations(tmp_path, monkeypatch):
+    """Aucun test n'ecrit dans la vraie base data/conversations.db."""
+    from src.generation import conversation_store
+    monkeypatch.setattr(conversation_store, "DB_PATH", tmp_path / "conversations.db")
+    conversation_store.init_db()
 
 
 @pytest.fixture(autouse=True)

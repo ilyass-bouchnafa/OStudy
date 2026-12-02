@@ -1,34 +1,24 @@
 """
 src/generation/llm_direct.py
 
-Continuite asymetrique RAG <-> Direct, par choix delibere :
+Mode Direct : reponse de connaissances generales, sans les documents, dans le
+MEME fil que le mode RAG (conversation_store). Continuite asymetrique, voulue :
 
-  RAG -> Direct : le mode Direct LIT le contenu de la conversation RAG
-                  precedente (pas juste un signal "il y a eu du RAG avant").
-                  Permet "explique-moi encore" de fonctionner naturellement
-                  apres un switch de mode.
+  RAG -> Direct : le mode Direct lit les derniers tours de la conversation,
+                  RAG compris (citations retirees) : "explique-moi encore"
+                  fonctionne apres un changement de mode.
 
-  Direct -> RAG : AUCUNE lecture, dans aucun sens. Le mode RAG ne voit
-                  JAMAIS le contenu Direct, meme apres switch.
+  Direct -> RAG : le mode RAG ne lit JAMAIS les messages Direct
+                  (get_history(modes=("rag",)) dans llm_chain).
 
-Pourquoi l'asymetrie est volontaire (et pas un compromis bancal) :
-----------------------------------------------------------------------
-Le mode RAG a une garantie stricte : "Answer ONLY using information
-explicitly present in the DOCUMENTS section". Si l'historique Direct
-(reponses non sourcees, non verifiees contre les documents) s'infiltrait
-dans le contexte du RAG, le LLM RAG pourrait traiter une affirmation
-Direct non verifiee comme un fait acquis -- ca casserait la garantie de
-tracabilite qui fait toute la valeur ajoutee du mode RAG par rapport a
-un chatbot generaliste.
-
-Le mode Direct, lui, n'a AUCUNE contrainte de tracabilite (il dit lui
-meme "answer from general knowledge"). Lui faire lire le contexte RAG
-n'affaiblit aucune garantie : ca ameliore juste la continuite percue
-par l'etudiant, sans risque de contamination dans l'autre sens.
+Le mode RAG garantit que la reponse vient des documents. Une reponse Direct
+(non sourcee, non verifiee) dans son historique pourrait etre reprise comme
+un fait acquis et casserait cette garantie. Le mode Direct n'en donne
+aucune : lui faire lire le contexte RAG n'affaiblit rien.
 """
 
 import logging
-from langchain.schema import HumanMessage, SystemMessage
+from langchain.schema import AIMessage, HumanMessage, SystemMessage
 from langsmith import traceable
 
 from src.generation.citation_guard import strip_citations_for_eval
@@ -48,38 +38,15 @@ SYSTEM_PROMPT_DIRECT = f"""You are DriveRAG in Direct mode: an academic assistan
 {FORMAT_RULES}
 """
 
-_RAG_CONTEXT_PREFIX = (
-    "CONTEXT FROM A PREVIOUS DOCUMENT-GROUNDED CONVERSATION (for continuity only — "
-    "this came from a different mode that only used the student's course documents. "
-    "Treat it as conversational context, not as verified fact; if the student asks "
-    "to continue or clarify something from it, you may use general knowledge to do so):"
-)
-
-RAG_CONTEXT_TURNS = 3
-
-
-def _direct_thread_key(thread_id: str) -> str:
-    return f"direct:{thread_id}"
-
 
 @traceable(run_type="chain", name="Direct LLM Query")
 async def ask_direct(question: str, thread_id: str) -> dict:
-    direct_thread_id = _direct_thread_key(thread_id)
-    direct_history = get_history(direct_thread_id)
-
     messages = [SystemMessage(content=SYSTEM_PROMPT_DIRECT)]
-
-    if not direct_history:
-        rag_history = get_history(thread_id, max_turns=RAG_CONTEXT_TURNS)
-        if rag_history:
+    for message in get_history(thread_id):
+        if message.type == "ai":
             # Citations [Fichier, Page X] retirees : ce mode ne doit pas citer de fichiers
-            rag_transcript = "\n".join(
-                f"{'Student' if m.type == 'human' else 'Assistant (RAG mode)'}: {strip_citations_for_eval(m.content)}"
-                for m in rag_history
-            )
-            messages.append(SystemMessage(content=f"{_RAG_CONTEXT_PREFIX}\n\n{rag_transcript}"))
-
-    messages.extend(direct_history)
+            message = AIMessage(content=strip_citations_for_eval(message.content))
+        messages.append(message)
     messages.append(HumanMessage(content=question))
 
     # Appel async : ne bloque pas la boucle d'evenements FastAPI. Une erreur
@@ -88,8 +55,8 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     # Temperature 0,7 (connaissances generales), non mesuree.
     answer, _ = await call_llm(messages, temperature=0.7)
 
-    message_ids = [append_message(direct_thread_id, "human", question),
-                   append_message(direct_thread_id, "ai", answer)]
+    message_ids = [append_message(thread_id, "human", question, mode="direct"),
+                   append_message(thread_id, "ai", answer, mode="direct")]
 
     logger.info(f"Direct mode: reponse generee pour '{question[:60]}'")
     return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids}

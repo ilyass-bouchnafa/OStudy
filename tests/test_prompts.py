@@ -61,7 +61,7 @@ def test_no_answer_becomes_a_localized_refusal(monkeypatch):
         return "NO_ANSWER", None
 
     for name, value in {"advanced_retrieve_async": retrieve, "rerank": rerank, "call_llm": no_answer,
-                        "get_history": lambda thread_id: [], "append_message": lambda *a: None}.items():
+                        "get_history": lambda *a, **k: [], "append_message": lambda *a, **k: None}.items():
         monkeypatch.setattr(llm_chain, name, value)
 
     result = asyncio.run(llm_chain.ask_async("What is BGP?", thread_id="t"))

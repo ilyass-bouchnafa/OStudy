@@ -142,3 +142,24 @@ def test_every_route_declares_a_response_model():
     routes = [r for r in main.app.routes if isinstance(r, APIRoute)]
     assert routes and all(r.response_model is not None for r in routes), \
         [r.path for r in routes if r.response_model is None]
+
+
+def test_reopened_conversation_has_both_modes_with_sources_and_flags(client, tmp_path, monkeypatch):
+    from src.generation import conversation_store as store
+
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "conversations.db")
+    store.init_db()
+    source = {"file": "TI.pdf", "drive_id": "d1", "path": "S1/TI.pdf", "page": 3, "score": 2.5}
+    store.append_message("t1", "human", "filtre median ?")
+    store.append_message("t1", "ai", "Un filtre [TI.pdf, Page 3].", sources=[source])
+    store.append_message("t1", "human", "et le BGP ?")
+    store.append_message("t1", "ai", "Je ne trouve pas.", refused=True)
+    store.append_message("t1", "human", "explique le BGP", mode="direct")
+    store.append_message("t1", "ai", "BGP est...", mode="direct")
+
+    history = client.get("/history/t1").json()
+    assert [(m["role"], m["mode"]) for m in history] == [
+        ("user", "rag"), ("assistant", "rag"), ("user", "rag"), ("assistant", "rag"),
+        ("user", "direct"), ("assistant", "direct")]
+    assert history[1]["sources"][0]["page"] == 3 and history[3]["refused"] is True
+    assert [t["thread_id"] for t in client.get("/threads").json()] == ["t1"]

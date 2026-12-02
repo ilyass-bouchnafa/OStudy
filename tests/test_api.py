@@ -45,8 +45,8 @@ def fake_rag(monkeypatch):
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", fake_retrieve)
     monkeypatch.setattr(llm_chain, "rerank", slow_rerank)
     monkeypatch.setattr(llm_chain, "call_llm", fake_call_llm)
-    monkeypatch.setattr(llm_chain, "get_history", lambda thread_id: [])
-    monkeypatch.setattr(llm_chain, "append_message", lambda *args: 1)
+    monkeypatch.setattr(llm_chain, "get_history", lambda *args, **kwargs: [])
+    monkeypatch.setattr(llm_chain, "append_message", lambda *args, **kwargs: 1)
     monkeypatch.setattr(main.file_registry, "count_indexed", lambda: 0)
     return calls
 
@@ -95,7 +95,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
 def test_direct_mode_uses_the_async_llm_call(monkeypatch):
     monkeypatch.setattr(llm_direct, "call_llm", fake_call_llm)
     monkeypatch.setattr(llm_direct, "get_history", lambda *args, **kwargs: [])
-    monkeypatch.setattr(llm_direct, "append_message", lambda *args: 1)
+    monkeypatch.setattr(llm_direct, "append_message", lambda *args, **kwargs: 1)
 
     response = TestClient(main.app).post("/chat", json={"message": "bonjour", "mode": "direct"})
 

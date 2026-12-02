@@ -26,11 +26,12 @@ outil de travail academique sur plusieurs semaines (cf. NotebookLM, qui
 garde l'historique des "notebooks").
 """
 
+import json
 import os
 import sqlite3
 import time
 from pathlib import Path
-from typing import List, Dict
+from typing import Dict, Iterable, List, Optional
 from contextlib import contextmanager
 
 from langchain.schema import HumanMessage, AIMessage, BaseMessage
@@ -57,8 +58,22 @@ def _connect():
         conn.close()
 
 
+# Un seul fil par conversation : chaque message porte son mode ("rag" ou
+# "direct"), et la reponse RAG ses sources et ses indicateurs (refus, reponse
+# sans citation), pour reafficher une conversation rouverte telle qu'elle a eu
+# lieu. Les modes ne se melangent qu'a la LECTURE (get_history(modes=...)).
+_ADDED_COLUMNS = {
+    "mode": "TEXT NOT NULL DEFAULT 'rag'",
+    "sources_json": "TEXT",
+    "refused": "INTEGER NOT NULL DEFAULT 0",
+    "unsourced": "INTEGER NOT NULL DEFAULT 0",
+}
+# Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
+_LEGACY_DIRECT_PREFIX = "direct:"
+
+
 def init_db():
-    """Cree les tables si elles n'existent pas. A appeler au demarrage de l'app."""
+    """Cree la table, ou migre une base existante (idempotent). A appeler au demarrage."""
     with _connect() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS messages (
@@ -69,33 +84,53 @@ def init_db():
                 created_at REAL NOT NULL
             )
         """)
+        existing = {row[1] for row in conn.execute("PRAGMA table_info(messages)")}
+        for column, definition in _ADDED_COLUMNS.items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE messages ADD COLUMN {column} {definition}")
+        # Les ids sont globaux et croissants : une fois fusionnes, les messages
+        # RAG et Direct d'une conversation restent dans l'ordre chronologique.
+        conn.execute(
+            "UPDATE messages SET thread_id = substr(thread_id, ?), mode = 'direct' WHERE thread_id LIKE ?",
+            (len(_LEGACY_DIRECT_PREFIX) + 1, _LEGACY_DIRECT_PREFIX + "%"),
+        )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_thread_id ON messages(thread_id)")
         conn.commit()
 
 
-def append_message(thread_id: str, role: str, content: str) -> int:
-    """Ajoute un message a l'historique d'un thread donne ; retourne son id."""
+def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
+                   sources: Optional[list] = None, refused: bool = False, unsourced: bool = False) -> int:
+    """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
-            "INSERT INTO messages (thread_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-            (thread_id, role, content, time.time()),
+            "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (thread_id, role, content, time.time(), mode,
+             json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced)),
         )
         conn.commit()
         return cursor.lastrowid
 
 
 def get_messages(thread_id: str) -> List[Dict]:
-    """Tout l'historique d'un thread avec les ids (affichage, suppression d'un message)."""
+    """Tout le fil d'une conversation, les deux modes, avec ids, sources et indicateurs (affichage)."""
     with _connect() as conn:
-        rows = conn.execute("SELECT id, role, content FROM messages WHERE thread_id = ? ORDER BY id",
-                            (thread_id,)).fetchall()
-    return [{"id": r[0], "role": r[1], "content": r[2]} for r in rows]
+        rows = conn.execute(
+            "SELECT id, role, content, mode, sources_json, refused, unsourced FROM messages "
+            "WHERE thread_id = ? ORDER BY id",
+            (thread_id,),
+        ).fetchall()
+    return [
+        {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
+         "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6])}
+        for r in rows
+    ]
 
 
 def delete_messages(thread_id: str, ids: List[int]) -> int:
     """
-    Supprime des messages d'une conversation (mode RAG ou Direct de ce
-    thread) : ils ne sont plus affiches ni renvoyes au LLM comme historique.
+    Supprime des messages d'une conversation : ils ne sont plus affiches
+    ni renvoyes au LLM comme historique.
     Un id d'un autre thread est ignore. Retourne le nombre supprime.
     """
     if not ids:
@@ -103,17 +138,19 @@ def delete_messages(thread_id: str, ids: List[int]) -> int:
     placeholders = ",".join("?" * len(ids))
     with _connect() as conn:
         deleted = conn.execute(
-            f"DELETE FROM messages WHERE thread_id IN (?, ?) AND id IN ({placeholders})",
-            (thread_id, f"direct:{thread_id}", *ids),
+            f"DELETE FROM messages WHERE thread_id = ? AND id IN ({placeholders})",
+            (thread_id, *ids),
         ).rowcount
         conn.commit()
     return deleted
 
 
-def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[BaseMessage]:
+def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
+                modes: Optional[Iterable[str]] = None) -> List[BaseMessage]:
     """
     Recupere l'historique d'un thread, converti en objets langchain
-    (HumanMessage/AIMessage), limite aux N derniers tours.
+    (HumanMessage/AIMessage), limite aux N derniers tours. modes : modes
+    gardes (None = tous) ; le mode RAG ne lit que ("rag",), voir llm_direct.
 
     Ordre par id (ordre d'insertion), pas par created_at : sous Windows,
     deux time.time() consecutifs (question puis reponse) peuvent etre egaux
@@ -124,17 +161,19 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[B
     liste globale.
     """
     limit = max_turns * 2  # un tour = 1 message humain + 1 message IA
+    modes = list(modes) if modes is not None else None
+    mode_filter = f"AND mode IN ({','.join('?' * len(modes))})" if modes else ""
     with _connect() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT role, content FROM (
                 SELECT id, role, content FROM messages
-                WHERE thread_id = ?
+                WHERE thread_id = ? {mode_filter}
                 ORDER BY id DESC
                 LIMIT ?
             ) ORDER BY id ASC
             """,
-            (thread_id, limit),
+            (thread_id, *(modes or []), limit),
         ).fetchall()
 
     messages: List[BaseMessage] = []
@@ -147,17 +186,16 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT) -> List[B
 
 
 def clear_thread(thread_id: str):
-    """Efface l'historique d'UN thread specifique (pas tous les threads), mode Direct compris."""
+    """Efface le fil d'UNE conversation (les deux modes), pas les autres."""
     with _connect() as conn:
-        conn.execute("DELETE FROM messages WHERE thread_id IN (?, ?)", (thread_id, f"direct:{thread_id}"))
+        conn.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
         conn.commit()
 
 
 def list_threads() -> List[Dict]:
     """
-    Liste les threads existants avec un apercu (premiere question, date),
-    utile pour un futur historique de conversations dans l'UI (a la
-    NotebookLM : liste des conversations passees).
+    Conversations existantes avec un apercu (premiere question, date), y
+    compris celles commencees en mode Direct.
     """
     # Premier message humain de chaque thread = plus petit id. (MIN(content)
     # renvoyait le message le plus petit dans l'ordre ALPHABETIQUE.)

@@ -188,7 +188,9 @@ async def ask_async(
     # Historique lu AVANT la recherche : il sert a rendre la question
     # autonome ("Et ses inconvenients ?") avant de chercher, pas seulement a
     # la generation.
-    history = get_history(thread_id)
+    # Messages RAG seulement : une reponse du mode Direct (non sourcee) ne
+    # doit jamais servir de base a une reponse tiree des documents.
+    history = get_history(thread_id, modes=("rag",))
 
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
     retrieval = await advanced_retrieve_async(
@@ -235,7 +237,8 @@ async def ask_async(
     best_score = max((c.get("rerank_score") for c in final_chunks), default=None)
     if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
         message = refusal_message(plan.language)
-        message_ids = [append_message(thread_id, "human", question), append_message(thread_id, "ai", message)]
+        message_ids = [append_message(thread_id, "human", question),
+                       append_message(thread_id, "ai", message, refused=True)]
         result = {
             "answer": message,
             "answer_for_eval": message,
@@ -262,7 +265,9 @@ async def ask_async(
     timings["generation_ms"] = _elapsed_ms(step)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
-    message_ids = [append_message(thread_id, "human", question), append_message(thread_id, "ai", generation.answer)]
+    message_ids = [append_message(thread_id, "human", question),
+                   append_message(thread_id, "ai", generation.answer, sources=generation.sources,
+                                  refused=generation.refused, unsourced=generation.unsourced)]
 
     result = {
         "answer": generation.answer,

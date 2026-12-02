@@ -196,7 +196,7 @@ Current index: 23 documents, 1,555 chunks.
 
 ### 5. Direct Mode and Conversations
 
-- **Direct mode** (`llm_direct.py`) answers from general knowledge at temperature 0.7, without documents or citations. It can read the RAG history for continuity. RAG mode **never** reads Direct history, so an unverified Direct answer can't leak into a grounded one.
+- **Direct mode** (`llm_direct.py`) answers from general knowledge at temperature 0.7, without documents or citations. Both modes write to the same conversation thread, each message tagged with its mode; Direct reads the whole thread for continuity, while RAG mode **never** reads Direct messages, so an unverified Direct answer can't leak into a grounded one.
 - **Conversations** (`conversation_store.py`) are stored in SQLite and scoped by `thread_id`. Messages carry IDs, so the UI can edit a question and delete the turns after it.
 
 ---
@@ -318,7 +318,7 @@ On Groq's free tier, each model gets 200k tokens per day. When that daily quota 
 
 ### 6. Asymmetric mode bridging
 **Problem**: should the RAG and Direct modes share history?
-**Decision**: Direct reads the RAG history, for continuity; RAG never reads the Direct history.
+**Decision**: one thread per conversation, each message tagged with its mode; the asymmetry is applied when history is read: Direct reads everything, RAG reads only RAG messages.
 **Trade-off**: in RAG mode, a student can't build on something said in Direct mode. This is intentional: RAG's value is strict grounding in the documents.
 
 ---
@@ -438,7 +438,7 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 240 tests, no API key needed (LLM calls are faked)
+pytest          # 244 tests, no API key needed (LLM calls are faked)
 ruff check .
 ```
 
@@ -458,7 +458,7 @@ ruff check .
 | `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX, max `MAX_UPLOAD_MB` = 50 MB) to Drive and index it |
 | `POST` | `/transcribe` | Transcribe audio with Whisper (max `MAX_AUDIO_MB` = 25 MB) |
 | `GET` | `/threads` | List conversations |
-| `GET` | `/history/{thread_id}` | Full history of a conversation, with message IDs |
+| `GET` | `/history/{thread_id}` | Full conversation (both modes) with message IDs, and for each answer its mode, sources and refusal flags |
 | `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
 | `POST` | `/clear` | Delete a conversation |
 

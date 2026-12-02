@@ -67,6 +67,10 @@ class HistoryMessage(BaseModel):
     id: int
     role: Literal["user", "assistant"]
     content: str
+    mode: Mode
+    sources: list[Source] = []
+    refused: bool = False
+    unsourced: bool = False
 
 
 class DeleteMessagesRequest(BaseModel):

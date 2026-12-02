@@ -71,7 +71,13 @@ export default function App() {
     closeSidebarIfNarrow();
     try {
       const history = await api.getHistory(selectedThreadId);
-      setMessages(history.map(m => ({ ...m, dbId: m.id, id: crypto.randomUUID() })));
+      // Each answer keeps its question: "Ask in Direct mode" after a refusal re-asks it
+      setMessages(history.map((m, i) => ({
+        ...m,
+        dbId: m.id,
+        id: crypto.randomUUID(),
+        question: m.role === "assistant" && history[i - 1]?.role === "user" ? history[i - 1].content : undefined,
+      })));
     } catch {
       setMessages([]);
     }

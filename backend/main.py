@@ -291,17 +291,18 @@ def transcribe(audio: UploadFile = File(...)):
 
 @app.get("/threads", response_model=list[ThreadSummary])
 def list_conversation_threads():
-    """Conversations passees ; les threads du mode direct (prefixe 'direct:') sont exclus."""
-    return [t for t in list_threads() if not t["thread_id"].startswith("direct:")]
+    """Conversations passees, les plus recentes d'abord."""
+    return list_threads()
 
 
 @app.get("/history/{thread_id}", response_model=list[HistoryMessage])
 def get_thread_history(thread_id: str):
-    """Tout l'historique (pas la limite LLM), avec l'id de chaque message pour la suppression."""
-    return [
-        {"id": m["id"], "role": "user" if m["role"] == "human" else "assistant", "content": m["content"]}
-        for m in get_messages(thread_id)
-    ]
+    """
+    Tout le fil (pas la limite LLM), les deux modes, avec l'id de chaque
+    message (suppression), et pour les reponses leur mode, leurs sources et
+    leurs indicateurs : une conversation rouverte s'affiche comme a l'origine.
+    """
+    return [{**m, "role": "user" if m["role"] == "human" else "assistant"} for m in get_messages(thread_id)]
 
 
 @app.post("/messages/delete", response_model=DeleteMessagesResponse)
