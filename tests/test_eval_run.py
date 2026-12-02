@@ -156,6 +156,19 @@ def test_daily_quota_stops_the_run_and_resume_finishes_it(tmp_runs, monkeypatch)
     assert report["complete"] is True and "stopped_reason" not in report
 
 
+def test_judge_daily_quota_also_stops_the_run(tmp_runs, monkeypatch):
+    # Le juge appelle le SDK groq hors de _with_retry : son erreur de quota
+    # journalier arrive brute ; elle doit arreter l'execution, pas marquer
+    # tous les items suivants en erreur (quota du generateur gaspille)
+    tpd = RuntimeError("Error code: 429 - Rate limit reached for model `openai/gpt-oss-120b` "
+                       "on tokens per day (TPD): Limit 200000")
+    monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", tpd))
+    path = asyncio.run(runner.run("baseline", True, None, None, None, dataset_path=tmp_runs))
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert [i["id"] for i in report["items"]] == ["q1"]
+    assert report["complete"] is False and "quota" in report["stopped_reason"]
+
+
 def test_resume_retries_items_that_failed(tmp_runs, monkeypatch):
     monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", RuntimeError("boom")))
     path = asyncio.run(runner.run("baseline", False, None, None, None, dataset_path=tmp_runs))
