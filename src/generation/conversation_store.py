@@ -27,18 +27,18 @@ garde l'historique des "notebooks").
 """
 
 import json
-import os
 import sqlite3
 import time
-from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 from contextlib import contextmanager
 
 from langchain.schema import HumanMessage, AIMessage, BaseMessage
 
-# Surchargeable (CONVERSATIONS_DB) : l'evaluation utilise sa propre base pour
-# ne jamais polluer ni lire les conversations reelles.
-DB_PATH = Path(os.getenv("CONVERSATIONS_DB") or Path(__file__).parent.parent.parent / "data" / "conversations.db")
+from src.config import CONVERSATIONS_DB
+
+# Surchargeable (CONVERSATIONS_DB) : l'evaluation et les tests utilisent leur
+# propre base pour ne jamais polluer ni lire les conversations reelles.
+DB_PATH = CONVERSATIONS_DB
 
 # Nombre de tours (paires question/reponse) gardes comme contexte envoye
 # au LLM. 3 (TODO 3.12) : le planificateur, qui resout les references avant

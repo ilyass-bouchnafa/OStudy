@@ -28,10 +28,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from qdrant_client.http.exceptions import ResponseHandlingException
 
-ffmpeg_path = r"C:\ffmpeg-8.1\bin"
-if os.path.exists(ffmpeg_path):
-    os.environ["PATH"] = ffmpeg_path + os.pathsep + os.environ.get("PATH", "")
-
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -53,7 +49,7 @@ from backend.schemas import (
     Transcription,
     UploadResponse,
 )
-from src.config import MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS
+from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS
 from src.generation.conversation_store import delete_messages, get_messages, list_threads
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
@@ -73,6 +69,10 @@ from src.retrieval.reranker import get_reranker
 from src.transcription.whisper_service import transcribe_audio
 
 logger = logging.getLogger("driverag.api")
+
+# Whisper appelle ffmpeg par le PATH
+if FFMPEG_DIR and os.path.isdir(FFMPEG_DIR):
+    os.environ["PATH"] = FFMPEG_DIR + os.pathsep + os.environ.get("PATH", "")
 
 
 # ─── Erreurs ─────────────────────────────────────────────

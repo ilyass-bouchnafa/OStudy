@@ -11,18 +11,16 @@ retry-after ; on monte le nombre de tentatives pour absorber les pauses.
 """
 
 import json
-import os
 import threading
 
-from dotenv import load_dotenv
 from groq import Groq
 
-load_dotenv()
+from src.config import EVAL_JUDGE_MODEL, GROQ_API_KEY
 
 # Modele "fort" pour generer le jeu de test et juger : different du
 # generateur evalue (gpt-oss-20b), avec son propre quota. Biais connu :
 # meme famille que le generateur (alternative : qwen/qwen3.8-27b).
-EVAL_MODEL = os.getenv("EVAL_JUDGE_MODEL", "openai/gpt-oss-120b")
+EVAL_MODEL = EVAL_JUDGE_MODEL
 
 _client = None
 _lock = threading.Lock()
@@ -33,7 +31,7 @@ def _get_client() -> Groq:
     global _client
     with _lock:
         if _client is None:
-            _client = Groq(api_key=os.getenv("GROQ_API_KEY"), max_retries=10, timeout=180)
+            _client = Groq(api_key=GROQ_API_KEY, max_retries=10, timeout=180)
         return _client
 
 

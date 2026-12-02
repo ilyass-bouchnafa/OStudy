@@ -1,136 +1,260 @@
-import os
+"""
+src/config.py
+
+Reglages de l'application, lus et VALIDES une seule fois au demarrage
+(pydantic-settings) depuis les variables d'environnement et le fichier .env
+a la racine. Une valeur invalide arrete le demarrage avec un message qui
+nomme la variable, au lieu d'une erreur au milieu d'une requete.
+
+Trois familles :
+  - environnement : ou tourne l'application (URL, chemins, secrets, limites) ;
+  - calibre : valeurs MESUREES sur le jeu d'evaluation ; les changer est une
+    nouvelle experience (et souvent une reindexation), jamais un simple choix ;
+  - choix de l'utilisateur : modifiables sans re-mesure. Ils seront aussi
+    reglables depuis l'interface (base de parametres), au-dessus de .env.
+
+Les noms en MAJUSCULES exportes en bas du fichier restent l'interface du
+reste du code (from src.config import TOP_K_RETRIEVAL).
+"""
+
+import math
+from pathlib import Path
+from typing import Literal, Optional
+
 from dotenv import load_dotenv
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-load_dotenv()
+ROOT_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = ROOT_DIR / ".env"
 
-# ─── APIs ────────────────────────────────────────────────
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GOOGLE_DRIVE_FOLDER_ID = os.getenv("GOOGLE_DRIVE_FOLDER_ID")
-
-# ─── Qdrant ──────────────────────────────────────────────
-QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
-# Collections VERSIONNEES : un changement de chunking ou d'embedder cree une
-# nouvelle collection (indexation complete) au lieu d'ecraser l'ancienne ;
-# revenir en arriere = changer cette valeur. Historique :
-#   driverag     chunker v1 + MiniLM (baseline de la phase 2)
-#   driverag_v2  chunker v2 + multilingual-e5-small (adopte le 31/10/2026, TODO 3.1/3.2)
-QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "driverag_v2")
-# Secondes. Le defaut du client (5 s) est trop court pour les ecritures
-# lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
-QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
-
-# ─── Cache des telechargements Drive ─────────────────────
-# Copie locale de chaque fichier, cle = (drive_id, modifiedTime) : une
-# reindexation (changement de chunking, d'embedder...) ne retelecharge que
-# les fichiers modifies. Vide = desactive.
-DRIVE_CACHE_DIR = os.getenv("DRIVE_CACHE_DIR", "data/drive_cache")
+# Les bibliotheques tierces (LangSmith, Hugging Face) lisent leurs propres
+# variables dans os.environ : .env y est charge sans ecraser l'environnement.
+# Aucune valeur par defaut n'y est ecrite d'ici.
+load_dotenv(ENV_FILE)
 
 
-# ─── Limites de l'API ────────────────────────────────────
-# Taille maximale d'un fichier envoye a /upload et d'un audio envoye a
-# /transcribe ; au-dela, 413 avant toute lecture du corps de la requete.
-MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
-MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", "25"))
-# Longueur maximale d'une question envoyee a /chat (caracteres) ; au-dela, 422.
-MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "8000"))
-# Charge l'embedder et le reranker au demarrage du serveur, en arriere-plan :
-# la premiere question n'attend plus leur chargement.
-PRELOAD_MODELS = os.getenv("PRELOAD_MODELS", "1") == "1"
+class ConfigError(ValueError):
+    """Configuration invalide : le message liste chaque variable fautive."""
 
 
-# ─── Chunking ────────────────────────────────────────────
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 200
-# En-tete "dossier/fichier — section" ajoute au texte vu par l'embedding, BM25
-# et le reranker (src/retrieval/document_text.py). Changer => reindexer.
-CONTEXTUAL_HEADER = os.getenv("CONTEXTUAL_HEADER", "0") == "1"
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8",
+                                      extra="ignore", case_sensitive=False)
 
-# ─── BM25 (sparse) ───────────────────────────────────────
-# Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.
-# Valeur fixe (mesuree : 64 tokens avec le chunker v1, 76,5 avec le v2) : une
-# petite erreur ne casse rien, contrairement a un vocabulaire desynchronise.
-# Garde a 64 : c'est la valeur avec laquelle la configuration adoptee a ete
-# evaluee ; l'ajuster = nouvelle experience (reindexation des vecteurs sparse).
-BM25_AVGDL = float(os.getenv("BM25_AVGDL", "64"))
+    # ─── Environnement ───────────────────────────────────
+    groq_api_key: Optional[SecretStr] = None
+    google_drive_folder_id: Optional[str] = None
 
-# ─── LLM ─────────────────────────────────────────────────
-LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
-# Generation RAG (TODO 3.10). gpt-oss est un modele de raisonnement : la
-# carte du modele recommande temperature 1.0 ; reasoning_effort low / medium
-# (defaut Groq) / high regle les tokens de raisonnement factures.
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))
-LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "medium")
+    qdrant_url: str = "http://localhost:6333"
+    # Collections VERSIONNEES : un changement de chunking ou d'embedder cree une
+    # nouvelle collection (indexation complete) au lieu d'ecraser l'ancienne ;
+    # revenir en arriere = changer cette valeur. Historique :
+    #   driverag     chunker v1 + MiniLM (premiere baseline)
+    #   driverag_v2  chunker v2 + multilingual-e5-small (adopte le 31/10/2026)
+    qdrant_collection: str = Field("driverag_v2", min_length=1)
+    # Secondes. Le defaut du client (5 s) est trop court pour les ecritures
+    # lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
+    qdrant_timeout: int = Field(60, ge=1)
 
-# ─── Anti-injection (src/generation/injection_guard.py) ──
-# Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
-# 15 000 tokens/min) : si active, chaque chunk est score A L'INGESTION (score
-# stocke dans le payload Qdrant, aucun appel a la requete) et les chunks au
-# seuil sont ecartes. DESACTIVE par defaut (TODO 3.7b) : 5/10 jailbreaks
-# detectes, mais 11 des 1 555 chunks reels (0,7 %) au-dessus du seuil, tous
-# du vrai cours (syntaxe PL/SQL, commandes shell, OCR bruite ; 4 a > 0,99,
-# donc aucun seuil ne les separe) ; et ~30 min d'ingestion en plus par
-# reindexation complete (limite de tokens/min).
-INJECTION_CLASSIFIER = os.getenv("INJECTION_CLASSIFIER", "0") == "1"
-INJECTION_CLASSIFIER_MODEL = os.getenv("INJECTION_CLASSIFIER_MODEL", "meta-llama/llama-prompt-guard-2-86m")
-INJECTION_THRESHOLD = float(os.getenv("INJECTION_THRESHOLD", "0.5"))
+    # Copie locale de chaque fichier Drive, cle = (drive_id, modifiedTime) : une
+    # reindexation ne retelecharge que les fichiers modifies. Vide = desactive.
+    drive_cache_dir: str = "data/drive_cache"
+    # Base des conversations ; vide = data/conversations.db. L'evaluation et
+    # les tests utilisent la leur.
+    conversations_db: Optional[str] = None
+    # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
+    ffmpeg_dir: Optional[str] = None
 
-# ─── Embeddings ──────────────────────────────────────────
-# multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
-# tokens (MiniLM, l'ancien modele, tronquait 42 a 50 % des chunks a 128 tokens).
-# Mesure (TODO 3.2) : Recall@10 avant rerank 0,806 -> 0,894, MRR 0,592 -> 0,748.
-# Changer de modele => nouvelle collection (la dimension est verifiee a l'ouverture).
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small")
+    # Taille maximale d'un fichier envoye a /upload et d'un audio envoye a
+    # /transcribe ; au-dela, 413 avant toute lecture du corps de la requete.
+    max_upload_mb: int = Field(50, ge=1)
+    max_audio_mb: int = Field(25, ge=1)
+    # Longueur maximale d'une question envoyee a /chat (caracteres) ; au-dela, 422.
+    max_message_chars: int = Field(8000, ge=1)
+    # Charge l'embedder et le reranker au demarrage du serveur, en arriere-plan :
+    # la premiere question n'attend plus leur chargement.
+    preload_models: bool = True
 
-# ─── Reranking ───────────────────────────────────────────
-# Cross-encoder multilingue entraine sur mMARCO, leger, gratuit
-RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    # Juge de l'evaluation (evaluation/llm.py)
+    eval_judge_model: str = "openai/gpt-oss-120b"
 
-# ─── Retrieval ───────────────────────────────────────────────
-# Candidats envoyes au reranker : son cout (CPU) est proportionnel a ce nombre.
-TOP_K_RETRIEVAL = int(os.getenv("TOP_K_RETRIEVAL", "30"))
-# Chunks gardes apres rerank (contexte du LLM)
-TOP_K_RERANKED = int(os.getenv("TOP_K_RERANKED", "10"))
-# Marge du filtre relatif apres rerank (src/retrieval/reranker.py) : on garde
-# les chunks a moins de RERANK_MARGIN points du meilleur score. "inf" = les
-# TOP_K_RERANKED meilleurs sans filtre. Echelle propre au reranker.
-# 4 (TODO 3.13, 01/12/2026) : 2,5 ecartait des pages trouvees (54 % des
-# questions avec une seule page, 10/50 pages perdues sur les questions a
-# plusieurs pages) ; Recall@10 apres rerank 0,912 -> 0,928 (6 : identique,
-# 1,7 page de plus) ; faithfulness 0,88 -> 0,94, 13 % de tokens en plus.
-RERANK_MARGIN = float(os.getenv("RERANK_MARGIN", "4"))
+    # ─── Choix de l'utilisateur ──────────────────────────
+    llm_model: str = Field("openai/gpt-oss-20b", min_length=1)
 
-# ─── Expansion de requete (TODO 3.4) ─────────────────────
-# Desactivee par defaut. Ablation sur 82 items (31/10/2026) : apres rerank,
-# MRR 0,906 (reecriture seule) / 0,918 (+ multi-query + HyDE) / 0,911 (sans
-# HyDE) / 0,901 (sans multi-query), Recall@10 0,912 / 0,896 / 0,891 / 0,890 :
-# ecarts de 1 a 2 questions, le reranker absorbe le gain. Le multi-query seul
-# DEGRADE les candidats (MRR 0,798 -> 0,723). L'expansion coute un appel LLM
-# par question (100 % contre 11 % : seules les questions avec historique
-# appellent le planificateur) et ~0,5-0,8 s de recherche. La reecriture des
-# questions de suivi reste active.
-USE_MULTI_QUERY = os.getenv("USE_MULTI_QUERY", "0") == "1"
-USE_HYDE = os.getenv("USE_HYDE", "0") == "1"
-MULTI_QUERY_COUNT = 3  # Number of query reformulations
-# Questions a plusieurs parties (TODO 3.13) : sous-questions du planificateur,
-# recherche et rerank PAR sous-question. Planificateur appele seulement si
-# query_planner.looks_multipart() se declenche.
-USE_DECOMPOSITION = os.getenv("USE_DECOMPOSITION", "1") == "1"
-MAX_SUB_QUESTIONS = 4
+    # ─── Calibre (mesure ; changer = nouvelle experience) ─
+    # Chunking. Changer => reindexer.
+    chunk_size: int = Field(1000, ge=100)
+    chunk_overlap: int = Field(200, ge=0)
+    # En-tete "dossier/fichier — section" ajoute au texte vu par l'embedding, BM25
+    # et le reranker (src/retrieval/document_text.py). Changer => reindexer.
+    contextual_header: bool = False
 
-# ─── Refus decide par le code (TODO 3.6) ─────────────────
-# Si le meilleur score du reranker est sous ce seuil, aucun passage n'est
-# juge pertinent : refus localise SANS appel au LLM (plus fiable qu'une
-# consigne de prompt, et gratuit). Valeur calibree par
-# evaluation/calibrate_refusal.py sur les questions avec / sans reponse du
-# jeu de test ; vide = porte desactivee (le prompt decide seul).
-# Calibre le 31/10/2026 sur driverag_v2 + e5-small + reecriture, reranker
-# mmarco-mMiniLMv2 : 82 % des questions sans reponse refusees, 0 faux refus
-# (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). A recalibrer a
-# chaque changement de reranker, d'embedder ou de chunking.
-_REFUSAL = os.getenv("REFUSAL_THRESHOLD", "-2.25")
-REFUSAL_THRESHOLD = float(_REFUSAL) if _REFUSAL else None
+    # Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.
+    # Valeur fixe (mesuree : 64 tokens avec le chunker v1, 76,5 avec le v2) : une
+    # petite erreur ne casse rien, contrairement a un vocabulaire desynchronise.
+    # Garde a 64 : c'est la valeur avec laquelle la configuration adoptee a ete
+    # evaluee ; l'ajuster = nouvelle experience (reindexation des vecteurs sparse).
+    bm25_avgdl: float = Field(64.0, gt=0)
 
-# ─── Supported file types ────────────────────────────────
+    # gpt-oss est un modele de raisonnement : la carte du modele recommande
+    # temperature 1.0 ; reasoning_effort low / medium / high regle les tokens
+    # de raisonnement factures. 0,1 + medium mesures (src/generation/groq_llm.py).
+    llm_temperature: float = Field(0.1, ge=0, le=2)
+    llm_reasoning_effort: Literal["low", "medium", "high"] = "medium"
+
+    # Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
+    # 15 000 tokens/min) : si active, chaque chunk est score A L'INGESTION (score
+    # stocke dans le payload Qdrant, aucun appel a la requete) et les chunks au
+    # seuil sont ecartes. DESACTIVE par defaut : 5/10 jailbreaks detectes, mais
+    # 11 des 1 555 chunks reels (0,7 %) au-dessus du seuil, tous du vrai cours
+    # (syntaxe PL/SQL, commandes shell, OCR bruite ; 4 a > 0,99, donc aucun
+    # seuil ne les separe) ; et ~30 min d'ingestion en plus par reindexation.
+    injection_classifier: bool = False
+    injection_classifier_model: str = "meta-llama/llama-prompt-guard-2-86m"
+    injection_threshold: float = Field(0.5, ge=0, le=1)
+
+    # multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
+    # tokens (MiniLM, l'ancien modele, tronquait 42 a 50 % des chunks a 128 tokens).
+    # Mesure : Recall@10 avant rerank 0,806 -> 0,894, MRR 0,592 -> 0,748.
+    # Changer de modele => nouvelle collection (la dimension est verifiee a l'ouverture).
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    # Cross-encoder multilingue entraine sur mMARCO, leger, gratuit
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+
+    # Candidats envoyes au reranker : son cout (CPU) est proportionnel a ce nombre.
+    top_k_retrieval: int = Field(30, ge=1)
+    # Chunks gardes apres rerank (contexte du LLM)
+    top_k_reranked: int = Field(10, ge=1)
+    # Marge du filtre relatif apres rerank (src/retrieval/reranker.py) : on garde
+    # les chunks a moins de RERANK_MARGIN points du meilleur score. "inf" = les
+    # TOP_K_RERANKED meilleurs sans filtre. Echelle propre au reranker.
+    # 4 (01/12/2026) : 2,5 ecartait des pages trouvees (54 % des questions avec
+    # une seule page, 10/50 pages perdues sur les questions a plusieurs pages) ;
+    # Recall@10 apres rerank 0,912 -> 0,928 (6 : identique, 1,7 page de plus) ;
+    # faithfulness 0,88 -> 0,94, 13 % de tokens en plus.
+    rerank_margin: float = Field(4.0, gt=0)
+
+    # Expansion de requete, desactivee. Ablation sur 82 items (31/10/2026) : apres
+    # rerank, MRR 0,906 (reecriture seule) / 0,918 (+ multi-query + HyDE) / 0,911
+    # (sans HyDE) / 0,901 (sans multi-query), Recall@10 0,912 / 0,896 / 0,891 /
+    # 0,890 : ecarts de 1 a 2 questions, le reranker absorbe le gain. Le
+    # multi-query seul DEGRADE les candidats (MRR 0,798 -> 0,723). L'expansion
+    # coute un appel LLM par question (100 % contre 11 % : seules les questions
+    # avec historique appellent le planificateur) et ~0,5-0,8 s de recherche.
+    # La reecriture des questions de suivi reste active.
+    use_multi_query: bool = False
+    use_hyde: bool = False
+    multi_query_count: int = Field(3, ge=1, le=10)
+    # Questions a plusieurs parties : sous-questions du planificateur, recherche
+    # et rerank PAR sous-question. Planificateur appele seulement si
+    # query_planner.looks_multipart() se declenche.
+    use_decomposition: bool = True
+    max_sub_questions: int = Field(4, ge=2, le=10)
+
+    # Refus decide par le code : si le meilleur score du reranker est sous ce
+    # seuil, aucun passage n'est juge pertinent : refus localise SANS appel au
+    # LLM (plus fiable qu'une consigne de prompt, et gratuit). Valeur calibree
+    # par evaluation/calibrate_refusal.py sur les questions avec / sans reponse
+    # du jeu de test ; vide = porte desactivee (le prompt decide seul).
+    # Calibre le 31/10/2026 sur driverag_v2 + e5-small + reecriture, reranker
+    # mmarco-mMiniLMv2 : 82 % des questions sans reponse refusees, 0 faux refus
+    # (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). A recalibrer a
+    # chaque changement de reranker, d'embedder ou de chunking.
+    refusal_threshold: Optional[float] = -2.25
+
+    @field_validator("qdrant_url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("must start with http:// or https://")
+        return value.rstrip("/")
+
+    @field_validator("refusal_threshold", "groq_api_key", "google_drive_folder_id", "conversations_db",
+                     "ffmpeg_dir", mode="before")
+    @classmethod
+    def _empty_is_none(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("refusal_threshold")
+    @classmethod
+    def _finite(cls, value: Optional[float]) -> Optional[float]:
+        if value is not None and not math.isfinite(value):
+            raise ValueError("must be a finite number, or empty to disable the gate")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "Settings":
+        if self.top_k_reranked > self.top_k_retrieval:
+            raise ValueError(f"TOP_K_RERANKED ({self.top_k_reranked}) cannot exceed "
+                             f"TOP_K_RETRIEVAL ({self.top_k_retrieval})")
+        if self.chunk_overlap >= self.chunk_size:
+            raise ValueError(f"CHUNK_OVERLAP ({self.chunk_overlap}) must be smaller than CHUNK_SIZE ({self.chunk_size})")
+        return self
+
+
+def load_settings(**overrides) -> Settings:
+    """Lit et valide les reglages ; ConfigError lisible si une valeur est invalide."""
+    try:
+        return Settings(**overrides)
+    except ValidationError as e:
+        problems = []
+        for error in e.errors():
+            name = ".".join(str(part) for part in error["loc"]).upper()
+            message = error["msg"].removeprefix("Value error, ")
+            problems.append(f"  - {name}: {message}" if name else f"  - {message}")
+        raise ConfigError(f"Invalid configuration (environment or {ENV_FILE.name}):\n" + "\n".join(problems)) from None
+
+
+settings = load_settings()
+
+
+# ─── Noms exportes (interface du reste du code) ──────────
+GROQ_API_KEY = settings.groq_api_key.get_secret_value() if settings.groq_api_key else None
+GOOGLE_DRIVE_FOLDER_ID = settings.google_drive_folder_id
+
+QDRANT_URL = settings.qdrant_url
+QDRANT_COLLECTION = settings.qdrant_collection
+QDRANT_TIMEOUT = settings.qdrant_timeout
+DRIVE_CACHE_DIR = settings.drive_cache_dir
+CONVERSATIONS_DB = Path(settings.conversations_db) if settings.conversations_db else ROOT_DIR / "data" / "conversations.db"
+FFMPEG_DIR = settings.ffmpeg_dir
+
+MAX_UPLOAD_MB = settings.max_upload_mb
+MAX_AUDIO_MB = settings.max_audio_mb
+MAX_MESSAGE_CHARS = settings.max_message_chars
+PRELOAD_MODELS = settings.preload_models
+EVAL_JUDGE_MODEL = settings.eval_judge_model
+
+CHUNK_SIZE = settings.chunk_size
+CHUNK_OVERLAP = settings.chunk_overlap
+CONTEXTUAL_HEADER = settings.contextual_header
+BM25_AVGDL = settings.bm25_avgdl
+
+LLM_MODEL = settings.llm_model
+LLM_TEMPERATURE = settings.llm_temperature
+LLM_REASONING_EFFORT = settings.llm_reasoning_effort
+
+INJECTION_CLASSIFIER = settings.injection_classifier
+INJECTION_CLASSIFIER_MODEL = settings.injection_classifier_model
+INJECTION_THRESHOLD = settings.injection_threshold
+
+EMBEDDING_MODEL = settings.embedding_model
+RERANKER_MODEL = settings.reranker_model
+
+TOP_K_RETRIEVAL = settings.top_k_retrieval
+TOP_K_RERANKED = settings.top_k_reranked
+RERANK_MARGIN = settings.rerank_margin
+
+USE_MULTI_QUERY = settings.use_multi_query
+USE_HYDE = settings.use_hyde
+MULTI_QUERY_COUNT = settings.multi_query_count
+USE_DECOMPOSITION = settings.use_decomposition
+MAX_SUB_QUESTIONS = settings.max_sub_questions
+
+REFUSAL_THRESHOLD = settings.refusal_threshold
+
+# ─── Types de fichiers pris en charge ────────────────────
 SUPPORTED_MIME_TYPES = {
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
@@ -141,8 +265,3 @@ SUPPORTED_MIME_TYPES = {
     "application/vnd.google-apps.document": "gdoc",
     "application/vnd.google-apps.presentation": "gslides",
 }
-
-# ─── LangSmith Tracing ───────────────────────────────────
-os.environ["LANGCHAIN_TRACING_V2"] = os.getenv("LANGCHAIN_TRACING_V2", "false")
-os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY", "")
-os.environ["LANGCHAIN_PROJECT"] = os.getenv("LANGCHAIN_PROJECT", "DriveRAG")

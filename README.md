@@ -355,7 +355,7 @@ driverag/
 │   ├── api.js                   # API client
 │   └── components/              # ChatWindow, MessageBubble, InputBar, SyncBadge
 ├── src/
-│   ├── config.py                # All settings (models, thresholds, flags), overridable by env vars
+│   ├── config.py                # Typed settings (pydantic-settings), validated at startup, overridable by env vars
 │   ├── ingestion/
 │   │   ├── gdrive_loader.py     # Drive OAuth2, listing, download
 │   │   ├── file_router.py       # Text extraction per format
@@ -438,7 +438,7 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 244 tests, no API key needed (LLM calls are faked)
+pytest          # 255 tests, no API key needed (LLM calls are faked)
 ruff check .
 ```
 
