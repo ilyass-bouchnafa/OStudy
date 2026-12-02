@@ -1,20 +1,19 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
-  <img src="https://img.shields.io/badge/FastAPI-2.0-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"/>
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React"/>
-  <img src="https://img.shields.io/badge/Qdrant-Vector_DB-DC382D?style=for-the-badge&logo=qdrant&logoColor=white" alt="Qdrant"/>
-  <img src="https://img.shields.io/badge/LangChain-0.3-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white" alt="LangChain"/>
+  <img src="https://img.shields.io/badge/Qdrant-1.20-DC382D?style=for-the-badge&logo=qdrant&logoColor=white" alt="Qdrant"/>
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
 <h1 align="center">🔍 DriveRAG — Academic Document Intelligence</h1>
 
 <p align="center">
-  <strong>A production-grade Retrieval-Augmented Generation (RAG) system that turns a student's Google Drive into a personal, searchable, citation-backed knowledge base.</strong>
+  <strong>A Retrieval-Augmented Generation (RAG) system that turns a student's Google Drive into a searchable, citation-backed knowledge base — and measures how well it does it.</strong>
 </p>
 
 <p align="center">
-  <em>Built as a 3-month engineering project (April – June 2026) — from initial prototype to evaluated, multi-modal, full-stack application.</em>
+  <em>Prototype built April – June 2026; audited and rebuilt around an evaluation harness October – December 2026.</em>
 </p>
 
 ---
@@ -22,86 +21,94 @@
 ## 📋 Table of Contents
 
 - [Project Overview](#-project-overview)
+- [Results at a Glance](#-results-at-a-glance)
 - [Key Features](#-key-features)
 - [System Architecture](#-system-architecture)
 - [RAG Pipeline — Deep Dive](#-rag-pipeline--deep-dive)
-  - [1. Ingestion Layer](#1-ingestion-layer)
-  - [2. Retrieval Layer](#2-retrieval-layer)
-  - [3. Generation Layer](#3-generation-layer)
+- [Evaluation](#-evaluation)
+- [Engineering Decisions & Trade-offs](#-engineering-decisions--trade-offs)
 - [Tech Stack](#-tech-stack)
 - [Project Structure](#-project-structure)
-- [Evaluation & Metrics (RAGAS)](#-evaluation--metrics-ragas)
-- [Engineering Decisions & Trade-offs](#-engineering-decisions--trade-offs)
 - [Getting Started](#-getting-started)
 - [API Reference](#-api-reference)
-- [Roadmap & Evolution](#-roadmap--evolution)
+- [Roadmap](#-roadmap)
 - [License](#-license)
 
 ---
 
 ## 🎯 Project Overview
 
-**DriveRAG** is a full-stack RAG application designed for engineering students. It allows a student to:
+**DriveRAG** is a full-stack RAG application for engineering students. A student:
 
-1. **Connect their Google Drive** containing lecture notes, slides, and course PDFs
-2. **Ask questions in natural language** (French, English, or Arabic)
-3. **Receive precise, citation-backed answers** grounded exclusively in their own documents — not hallucinated from general knowledge
+1. **Connects a Google Drive folder** of lecture notes, slides and course PDFs
+2. **Asks questions in natural language** — French or English (Arabic is handled by the multilingual models and refusal messages, but is not evaluated)
+3. **Gets answers grounded in their own documents**, each sentence citing the file and page it comes from — or a clear "not in your documents" when the answer isn't there
 
-The system is a personal alternative to Google's NotebookLM, built with full control over the retrieval pipeline, evaluation framework, and citation mechanism.
+It is a personal alternative to NotebookLM, built with full control over retrieval, citation and evaluation.
 
 ### Why This Project Exists
 
 | Problem | DriveRAG Solution |
 |---------|-------------------|
-| Students have hundreds of unstructured course PDFs | Automatic ingestion & intelligent chunking with section awareness |
-| Finding specific information across 50+ documents is slow | Hybrid search (semantic + keyword) with sub-second retrieval |
-| Generic chatbots hallucinate facts and cite nonexistent sources | Forced citation system with [Cx] ID mapping — impossible to invent a source |
-| Existing tools don't support multilingual academic content (FR/EN/AR) | Multilingual embeddings, tokenizer, and language-aware prompting |
-| No way to evaluate if the RAG actually works | Full RAGAS evaluation pipeline with 20 ground-truth questions |
+| Course material is scattered across dozens of unstructured PDFs | Incremental Drive sync, structure-aware chunking, hybrid search (semantic + keyword) |
+| Generic chatbots invent facts and cite nonexistent sources | Excerpts are labelled `[C1]`, `[C2]`…; the code resolves them to `[File, Page]` and drops any label it did not give — **0 % invalid citations** measured |
+| A RAG that answers everything is worse than one that says "I don't know" | Refusal decided **by the code** from a calibrated reranker threshold, before any LLM call |
+| "It seems to work" is not a measurement | 82-item test set, deterministic retrieval metrics, an LLM judge, and an ablation table for every change |
+
+---
+
+## 📈 Results at a Glance
+
+Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the LLM judge. "Before" is the system at the end of the bug-fix phase (`evaluation/runs/2026-10-27_0054_baseline_judge.json`), "after" is the current production pipeline (`evaluation/runs/2026-12-02_1155_no_expansion_judge.json`).
+
+| Metric | Before | **After** |
+|--------|--------|-----------|
+| Recall@10 of the pages sent to the LLM (after rerank) | 0.893 | **0.960** |
+| MRR after rerank | 0.884 | **0.906** |
+| Faithfulness (share of answer claims supported by the excerpts) | 0.943 | **0.963** |
+| Correctness against the reference answer | 0.984¹ | **0.971** |
+| Refusal F1 on unanswerable questions | 0.688 | **0.833** |
+| False refusals (answerable questions refused) | 14.1 % | **4.2 %** |
+| Multi-part questions refused | 6 / 8 | **0 / 8** |
+| Invalid citations | 0 % | **0 %** |
+| Sentences without a citation | 50 % | **37 %** |
+| Latency p50 / p95 (complete answer) | 16.1 s / 31.5 s | **3.3 s / 7.6 s** |
+
+¹ Not comparable as such: "before", 6 of the 8 multi-part questions were refused and therefore not judged — mostly easy single questions were scored. In the "after" run, one correct answer (`single_12`) was scored 0 by the judge; without that error, correctness is ≈ 0.99.
+
+**Read these numbers with their limits** (details in [Evaluation › Limits](#limits)): the test set was generated by an LLM and has not been reviewed by a human yet; the multipart, follow-up and unanswerable groups have 8–11 items, so one question moves their score by 9–12 points; each figure comes from a single run of a non-deterministic generator; the judge belongs to the same model family as the generator.
 
 ---
 
 ## ✨ Key Features
 
 ### 🔄 Google Drive Synchronization
-- **Recursive folder traversal** — scans nested subfolders with full path reconstruction
-- **Smart incremental sync** — compares `modifiedTime` timestamps, only re-indexes changed files
-- **Background auto-sync** — daemon thread runs every 30 minutes, zero user intervention
-- **Direct file upload** — upload documents from the UI, automatically pushed to Drive and indexed
+- **Recursive folder traversal** with full path reconstruction (`Courses/S5/TP3.pdf`)
+- **Incremental sync** — a SQLite file registry stores each file's `modifiedTime`; only changed files are re-indexed, files without extractable text (scanned PDFs) are not re-downloaded
+- **Background auto-sync** every 30 minutes; manual sync runs in the background (`202`, progress on `/sync/status`)
+- **Upload from the UI** — the file is pushed to Drive and indexed immediately
+- **Exclude / restore a document** from the UI — removed from the index and skipped by future syncs (it stays on Drive)
+- Formats: PDF, DOCX, TXT, Markdown, PPTX, Google Docs and Google Slides (exported to PDF, for real page numbers); Drive shortcuts are followed
 
-### 🔍 Advanced Hybrid Retrieval
-- **Dual-vector search** — dense (semantic) + sparse (BM25) vectors stored in Qdrant
-- **Native server-side RRF fusion** — Reciprocal Rank Fusion computed by Qdrant, not Python
-- **Multi-query expansion** — LLM generates 3 reformulations of each question
-- **HyDE (Hypothetical Document Embeddings)** — generates a synthetic answer, uses it as a search query
-- **Parallel execution** — all query variants searched simultaneously via `asyncio.gather`
-- **Cross-encoder reranking** — multilingual reranker with relative threshold filtering
+### 🔍 Hybrid Retrieval
+- **Dense + sparse vectors** in Qdrant — `multilingual-e5-small` embeddings and BM25 term weights
+- **Reciprocal Rank Fusion** with deterministic tie-breaking (reproducible evaluations)
+- **Query planner** — one JSON LLM call, only when needed: rewrites follow-ups ("and its drawbacks?") into standalone questions, and splits multi-part questions into sub-questions searched and reranked separately
+- **Cross-encoder reranking** with a measured relative margin
 
-### 📝 Anti-Hallucination Citation System
-- **Forced [Cx] IDs** — each chunk given a short label ([C1], [C2], ...) in the prompt
-- **Post-generation validation** — hallucinated IDs silently removed from the response
-- **Human-readable remapping** — [C1] → [FileName.pdf, Page 3] after LLM generation
-- **Only cited sources shown** — UI displays only the sources the LLM actually referenced
+### 📝 Grounded, Cited Answers
+- **Forced excerpt IDs** — the LLM cites `[C1]`, `[C2]`; the code maps them to `[File, Page N]` and silently drops unknown IDs
+- **Refusal by the code** — if the best reranker score is below a threshold calibrated on unanswerable questions, a localized "not in your documents" is returned without calling the LLM
+- **Partial answers** — a part of a question the documents don't cover is flagged as such, not invented
+- **Unsourced warning** — an answer without any valid citation is flagged in the API and the UI
+- **Prompt-injection defences** — document text is treated as data in the prompt, chunks that address the assistant with orders are filtered, and URLs absent from the excerpts are stripped from answers
 
-### 🎙️ Voice Input (Whisper)
-- **Audio transcription** with OpenAI Whisper (local, no API calls)
-- **Automatic language detection** with FR/EN bias for ambiguous short clips
-- **Singleton model loading** — loaded once, reused across requests
-
-### 💬 Dual Conversation Modes
-- **RAG Mode** — answers strictly from documents with mandatory citations
-- **Direct Mode** — general knowledge answers (no documents, no citations)
-- **Asymmetric context bridge** — Direct mode can read RAG history for continuity, but RAG mode never sees Direct history (preserves traceability guarantee)
-
-### 💾 Persistent Conversations
-- **SQLite-backed history** — survives server restarts (not in-memory)
-- **Thread-scoped isolation** — multiple conversations never leak into each other
-- **Conversation sidebar** — browse and resume past conversations
-
-### 📊 Automated Evaluation
-- **RAGAS framework** with 4 metrics: Faithfulness, Answer Relevancy, Context Precision, Context Recall
-- **20 ground-truth Q&A pairs** covering databases, AI, image processing, file systems
-- **Groq-powered evaluator** using llama-3.3-70b-versatile as judge LLM
+### 💬 Chat Interface
+- **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the file in Drive
+- **RAG mode / Direct mode** — Direct answers from general knowledge without documents; a refused RAG question offers a one-click "Ask in Direct mode"
+- **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
+- **Edit a question** — the edited question replaces its answer and the turns after it
+- **Voice input** — local Whisper transcription with automatic FR/EN language detection
 
 ---
 
@@ -109,236 +116,210 @@ The system is a personal alternative to Google's NotebookLM, built with full con
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                          FRONTEND (React 18)                        │
-│  ┌──────────┐  ┌────────────┐  ┌───────────┐  ┌──────────────────┐ │
-│  │ Sidebar  │  │ ChatWindow │  │ InputBar  │  │   SyncBadge      │ │
-│  │ (threads │  │ (messages, │  │ (text,    │  │   (countdown,    │ │
-│  │  files)  │  │  sources)  │  │  voice,   │  │    file count)   │ │
-│  │          │  │            │  │  upload)  │  │                  │ │
-│  └──────────┘  └────────────┘  └───────────┘  └──────────────────┘ │
+│                        FRONTEND (React 18, CRA)                      │
+│  Sidebar (conversations, documents) · ChatWindow · MessageBubble     │
+│  (inline citations, sources, edit) · InputBar (text, voice, upload)  │
 └────────────────────────────┬─────────────────────────────────────────┘
-                             │ HTTP (REST API)
+                             │ HTTP (REST)
 ┌────────────────────────────▼─────────────────────────────────────────┐
 │                      BACKEND (FastAPI + Uvicorn)                     │
 │                                                                      │
-│  /chat ─────────┐    /sync ──────┐    /transcribe ──┐    /upload     │
-│                 │               │                  │               │
-│  ┌──────────────▼───────────────▼──────────────────▼──────────────┐ │
-│  │                    RAG PIPELINE (async)                         │ │
-│  │                                                                │ │
-│  │  ┌─────────────────────────────────────────────────────────┐   │ │
-│  │  │  1. QUERY PROCESSING (query_processor.py)               │   │ │
-│  │  │     ├─ Multi-query generation (3 reformulations)        │   │ │
-│  │  │     ├─ HyDE generation (synthetic document)     ┐       │   │ │
-│  │  │     └─ All generated in parallel (asyncio)      │       │   │ │
-│  │  └─────────────────────────────────────────────────┘       │   │ │
-│  │                          │                                 │   │ │
-│  │  ┌───────────────────────▼─────────────────────────────┐   │   │ │
-│  │  │  2. HYBRID SEARCH × N variants (qdrant_store.py)    │   │   │ │
-│  │  │     ├─ Dense: paraphrase-multilingual-MiniLM-L12    │   │   │ │
-│  │  │     ├─ Sparse: BM25 (custom encoder, Qdrant native) │   │   │ │
-│  │  │     ├─ Fusion: RRF (server-side, k=60)              │   │   │ │
-│  │  │     └─ All variants searched in parallel             │   │   │ │
-│  │  └─────────────────────────────────────────────────────┘   │   │ │
-│  │                          │                                 │   │ │
-│  │  ┌───────────────────────▼─────────────────────────────┐   │   │ │
-│  │  │  3. RERANKING (reranker.py)                         │   │   │ │
-│  │  │     ├─ CrossEncoder: mmarco-mMiniLMv2-L12-H384      │   │   │ │
-│  │  │     ├─ Relative threshold (best_score - 2.5)        │   │   │ │
-│  │  │     └─ Floor score safety net (-8.0)                │   │   │ │
-│  │  └─────────────────────────────────────────────────────┘   │   │ │
-│  │                          │                                 │   │ │
-│  │  ┌───────────────────────▼─────────────────────────────┐   │   │ │
-│  │  │  4. GENERATION (llm_chain.py)                       │   │   │ │
-│  │  │     ├─ Context with forced [Cx] IDs                 │   │   │ │
-│  │  │     ├─ LLM: Groq (llama-3.1-8b-instant)            │   │   │ │
-│  │  │     ├─ Citation resolution [Cx] → [File, Page]      │   │   │ │
-│  │  │     └─ History: SQLite, scoped by thread_id         │   │   │ │
-│  │  └─────────────────────────────────────────────────────┘   │   │ │
-│  └────────────────────────────────────────────────────────────┘   │ │
-│                                                                      │
-│  ┌────────────────────────────────────────────────────────────────┐ │
-│  │  INGESTION PIPELINE (sync_manager.py)                          │ │
-│  │    Google Drive API → file_router.py → chunker.py → Qdrant    │ │
-│  │    (PDF, DOCX, TXT, MD, PPTX, Google Docs)                    │ │
-│  └────────────────────────────────────────────────────────────────┘ │
+│  /chat (RAG) ──────────────────────────────────────────────────┐     │
+│   1. PLAN        query_planner.py  — 0 or 1 JSON LLM call:     │     │
+│                  follow-up rewrite, multi-part sub-questions   │     │
+│   2. SEARCH      qdrant_store.py   — per (sub-)question:       │     │
+│                  dense e5 top 60 + BM25 top 60 → RRF → 30      │     │
+│   3. RERANK      reranker.py       — cross-encoder, keep       │     │
+│                  ≤ 10 within 4 points of the best              │     │
+│   4. GATE        llm_chain.py      — best score < −2.25 →      │     │
+│                  localized refusal, no LLM call                │     │
+│   5. FILTER      injection_guard.py — drop suspicious chunks   │     │
+│   6. GENERATE    groq_llm.py       — gpt-oss-20b (Groq)        │     │
+│   7. CITE        citation_guard.py — [Cx] → [File, Page N]     │     │
+│   8. PERSIST     conversation_store.py — SQLite, per thread    │     │
+│                                                                │     │
+│  INGESTION  sync_manager.py:  Drive API → file_router.py →     │     │
+│             chunker.py → embeddings + BM25 → Qdrant;           │     │
+│             file_registry.py (SQLite) tracks file states       │     │
 └──────────────────────────────────────────────────────────────────────┘
-                             │
-          ┌──────────────────┼──────────────────┐
-          ▼                  ▼                  ▼
-   ┌─────────────┐   ┌─────────────┐   ┌─────────────┐
-   │   Qdrant    │   │   SQLite    │   │   Google    │
-   │  (vectors + │   │ (history,   │   │   Drive     │
-   │   payloads) │   │  threads)   │   │   (files)   │
-   └─────────────┘   └─────────────┘   └─────────────┘
+          │                    │                     │
+          ▼                    ▼                     ▼
+   ┌─────────────┐     ┌──────────────┐      ┌─────────────┐
+   │   Qdrant    │     │    SQLite    │      │ Google Drive│
+   │ dense + BM25│     │ conversations│      │   (files)   │
+   │   vectors   │     │ file registry│      │             │
+   └─────────────┘     └──────────────┘      └─────────────┘
 ```
 
 ---
 
 ## 🔬 RAG Pipeline — Deep Dive
 
-### 1. Ingestion Layer
+### 1. Ingestion
 
-The ingestion pipeline transforms raw documents from Google Drive into indexed, searchable chunks in Qdrant.
+- **Loading** (`gdrive_loader.py`) — OAuth2, paginated recursive traversal, shortcuts resolved to their target, Google Docs and Slides exported to PDF; downloads cached locally. Files deleted from Drive are removed from the index.
+- **Extraction** (`file_router.py`) — `PyPDFLoader` page by page (real page numbers), `Docx2txtLoader`, `TextLoader`, `python-pptx` slide by slide.
+- **Chunking v2** (`chunker.py`) — measured on the real corpus, the first version produced 29 % of chunks under 200 characters (10th percentile: 32 characters) and took numbered list items for section titles. Version 2:
+  - removes headers and footers repeated on at least half of a document's pages;
+  - accepts only strict numbered headings (≤ 10 words, no final punctuation, never a run of consecutive numbers);
+  - keeps a section whole when it fits in 1,000 characters, otherwise splits it (200 overlap);
+  - drops noise fragments and merges short fragments with a neighbour **on the same page**, so a citation's page number is always exact.
+- **Identity** (`chunk_identity.py`) — `chunk_uid = {drive_id}_p{page}_c{index}` and a UUID5 point ID: a re-sync replaces chunks instead of duplicating them, and two files with the same name never collide.
+- **Registry** (`file_registry.py`) — SQLite table of files (`indexed`, `empty`, `error` with the message, `excluded`), so sync and `/health` don't scan every chunk in Qdrant.
 
-#### Document Loading (`gdrive_loader.py`)
-- **OAuth2 authentication** with token persistence (pickle) and automatic refresh
-- **Recursive folder traversal** — rebuilds the full path for each file (e.g., `Courses/S5/TP3.pdf`)
-- **MIME type filtering** — only processes supported formats: PDF, DOCX, TXT, Markdown, PPTX, Google Docs
-- **Google Docs export** — native Google Docs are exported to DOCX on-the-fly via the Drive API
+Current index: 23 documents, 1,555 chunks.
 
-#### Text Extraction (`file_router.py`)
-- **Format-specific loaders** via LangChain: `PyPDFLoader`, `Docx2txtLoader`, `TextLoader`, `UnstructuredPowerPointLoader`
-- **Page-level granularity** for PDF (preserves real page numbers) and slide-level for PPTX
-- **Temporary file strategy** — writes bytes to a temp file (LangChain loaders require file paths), cleans up after extraction
+### 2. Retrieval
 
-#### Structure-Aware Chunking (`chunker.py`)
+- **Dense** (`embedder.py`) — `intfloat/multilingual-e5-small` (384 dimensions) with its `query:` / `passage:` prefixes. It replaced `paraphrase-multilingual-MiniLM-L12-v2`, which truncated 41 % of the chunks at 128 tokens (Recall@10 before rerank 0.806 → 0.894).
+- **Sparse** (`sparse_encoder.py`) — BM25 term frequencies with token indices from a stable `crc32` hash: no vocabulary to persist or keep in sync. Qdrant applies the IDF itself (`Modifier.IDF`), so it is always up to date.
+- **Fusion** (`qdrant_store.py`, `rrf.py`) — the dense and sparse queries go in one `query_batch_points` round trip and are fused by RRF **on the client**. Qdrant's built-in RRF ordered ties differently from one call to the next, which made evaluations non-reproducible. The client uses the same formula with a stable tie-break.
+- **Query planner** (`query_planner.py`) — one JSON call to the LLM (effort `low`, temperature 0), made only when the question has history or looks multi-part (a regex detector, no LLM). It returns a standalone question, the language, and up to 4 sub-questions. In the evaluation, 38 % of the questions triggered it. Multi-query and HyDE expansion are still available, but **disabled**: the reranker absorbed their gain (see the ablations).
+- **Multi-part questions** — each sub-question is searched and reranked against itself, then the results are interleaved. Reranking the union against the whole question kept the pages of only one part. Measured on the 8 multi-part questions, Recall@10 after rerank went from 0.615 to 0.896.
 
-> **Key engineering decision**: Standard `RecursiveCharacterTextSplitter` cuts by character count, blind to document structure. A chunk can start mid-definition or mid-theorem — making it semantically meaningless for retrieval.
+### 3. Reranking and Refusal
 
-**Solution**: Section-first chunking with size-based fallback:
+- **Cross-encoder** `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` scores the 30 candidates against the standalone (sub-)question.
+- **Relative margin** — keep at most 10 chunks within `RERANK_MARGIN = 4` points of the best score. The first margin of 2.5 was never measured. An ablation over 2.5 / 4 / 6 / ∞ showed it dropped relevant pages: Recall@10 after rerank went 0.912 → 0.928 with 4, and judge faithfulness on 28 items 0.88 → 0.94.
+- **Refusal gate** — if the best score, taken over all sub-questions, is below `REFUSAL_THRESHOLD = −2.25`, the code answers "I cannot find this information in your documents." in the question's language, with no LLM call. The threshold is calibrated on the reranker scores of answerable and unanswerable test questions (`evaluation/calibrate_refusal.py`).
 
-1. **Section detection** — regex-based heading detection for:
-   - Markdown headings (`#`, `##`, `###`)
-   - Numbered academic headings (`1.2.3 Introduction`, `Chapitre 3 :`, `III. Concepts`)
-2. **Section title preservation** — each chunk carries its `section_title` in metadata
-3. **Size-based splitting only within sections** — `RecursiveCharacterTextSplitter` (1000 chars, 200 overlap) applied only if a section exceeds `CHUNK_SIZE`
-4. **Title reattachment** — if the splitter isolates a heading as a micro-chunk, it's merged with the next chunk
+### 4. Generation
 
-#### Chunk Identity (`chunk_identity.py`)
+- **LLM** — `openai/gpt-oss-20b` on Groq via the `groq` SDK, temperature 0.1, `reasoning_effort=medium`. Both were chosen by A/B on 28 questions. Effort `low` cut output tokens by 61 % but caused false refusals and dropped faithfulness from 0.92 to 0.86. The model card's temperature of 1.0 caused 4 false refusals out of 17.
+- **Prompt v2.1** (`prompts.py`) — the excerpts go inside `<documents>` as data, never as instructions. Every sentence must carry the ID of the excerpt it uses, and the model answers `NO_ANSWER` for what the excerpts don't cover. Compared with the previous prompt (v2), uncited sentences went from 52 % to 30 % and faithfulness from 0.87 to 0.94, on 28 items.
+- **History** — the last 3 turns, with past answers cut to 1,000 characters and their citations removed. History helps resolve references, but it is never a source.
+- **Citations** (`citation_guard.py`) — `[C1, C3]`, `[C1; C3]` and plain-text "document C1" are all resolved, consecutive duplicates are merged, unknown IDs are removed, and PPTX citations say "Slide". An answer with no valid citation is flagged `unsourced`.
+- **Prompt injection** (`injection_guard.py`) — measured on planted traps (`evaluation/injection.py`):
+  - The v2.1 prompt resisted a paraphrased jailbreak 3/3.
+  - The pattern filter removed the known traps 9/9, and URL stripping is a safety net behind it.
+  - A Prompt Guard 2 classifier is integrated but **off by default**: it caught 5/10 new traps, but flagged 11 real course chunks (PL/SQL syntax, shell commands) and added nothing end to end.
 
-> **Bug fixed**: The original `chunk_id = f"{source}_p{page}_c{chunk_index}"` used the **file name** as key. Two files named `TD1.pdf` in different Drive folders generated identical IDs → deletion/update of one corrupted the other.
+### 5. Direct Mode and Conversations
 
-**Fix**: `chunk_uid = f"{drive_id}_p{page}_c{chunk_index}"` — uses Google Drive's stable, unique file ID. Deterministic UUID5 derived from `chunk_uid` for Qdrant point IDs → re-sync replaces instead of duplicating.
-
-#### Sync Manager (`sync_manager.py`)
-- **Incremental sync** — compares `drive_modified_time` per `drive_id`, skips unchanged files
-- **Force-all mode** — re-downloads and re-indexes everything (used for migration)
-- **BM25 stats refresh** — recalculates global vocabulary, document frequency, and average document length **once per sync** (not per query)
-- **Stats persistence** — pickles BM25 stats to disk; loaded at startup to avoid cold-start delay
-
----
-
-### 2. Retrieval Layer
-
-The retrieval pipeline transforms a user question into the top-5 most relevant document chunks.
-
-#### Embedding (`embedder.py`)
-- **Model**: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (384 dimensions)
-- **Multilingual** — native support for French, English, Arabic, and 50+ languages
-- **Singleton pattern** — model loaded once (~90MB), shared across all requests
-- **Batch encoding** — `batch_size=32` for efficient bulk indexing
-
-#### Sparse Encoding (`sparse_encoder.py`)
-
-> **Why custom BM25 instead of a library?** Full control over multilingual tokenization (FR/EN/AR without heavy NLP dependencies), and the vocabulary is persisted with stable integer indices (critical: if indices change between syncs, all stored sparse vectors become inconsistent).
-
-- **BM25 formula**: Robertson/Sparck Jones with `k1=1.5`, `b=0.75`
-- **Tokenizer**: Unicode-aware regex (`[^\W\d_]+|\d+`) — handles accented characters, Arabic script, etc. No stemming (language-agnostic)
-- **Vocabulary class**: Append-only (indices never change), serializable to JSON
-- **Document encoding**: Full BM25 weight per term (IDF × normalized TF)
-- **Query encoding**: IDF-only weighting (no document length normalization for queries)
-
-#### Qdrant Vector Store (`qdrant_store.py`)
-
-> **Migration from ChromaDB**: The original architecture used ChromaDB for dense search + `rank_bm25` rebuilt in Python at **every query** (loading the entire corpus, retokenizing everything). This became O(corpus) per request. Qdrant's native sparse vector support enables server-side BM25 scoring with an inverted index → O(log n).
-
-- **Dual vector space**: Named vectors `dense` (cosine) + `bm25` (sparse, dot product)
-- **Native RRF fusion**: `FusionQuery(fusion=Fusion.RRF)` — fuses sparse and dense results server-side
-- **Prefetch strategy**: Retrieves `k×2` candidates from each vector space before fusion
-- **Stable point IDs**: UUID5 derived from `chunk_uid` → idempotent upsert on re-sync
-
-#### Query Processing (`query_processor.py`)
-
-The query processor orchestrates advanced retrieval with full parallelism:
-
-```
-User Question
-     │
-     ├──────────────────┐ (parallel, asyncio.gather)
-     ▼                  ▼
-Multi-Query LLM     HyDE LLM
-(3 reformulations)  (synthetic document)
-     │                  │
-     ▼                  ▼
-[Q_orig, Q1, Q2, Q3, HyDE_doc]   ← 5 query variants
-     │
-     ├── hybrid_search(Q_orig)  ─┐
-     ├── hybrid_search(Q1)      │
-     ├── hybrid_search(Q2)      ├── all in parallel (asyncio.gather)
-     ├── hybrid_search(Q3)      │
-     └── hybrid_search(HyDE)   ─┘
-                │
-                ▼
-     RRF Level 2 (between variants)
-                │
-                ▼
-         Top-K candidates (20)
-```
-
-- **Two levels of RRF**: Level 1 (sparse+dense within Qdrant per query), Level 2 (between query variants in Python)
-- **Pre-calculated BM25 stats**: Passed as parameters, never recalculated at query time
-
-#### Cross-Encoder Reranking (`reranker.py`)
-
-> **Bug fixed**: The original absolute threshold (`rerank_score > -5.0`) was never calibrated. CrossEncoder score scales differ between models. A threshold of -5.0 can be "terrible" for one model and "average" for another.
-
-**Fix**: **Relative threshold** — keeps chunks within `RELATIVE_MARGIN = 2.5` points of the best score:
-```
-threshold = best_score - 2.5
-```
-- **Floor score safety** (`-8.0`): If even the best chunk is below this, the corpus likely doesn't contain the answer
-- **Model**: `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (multilingual, lightweight)
-
-#### Reciprocal Rank Fusion (`rrf.py`)
-
-> **Why RRF instead of weighted sum (alpha)?** The alpha method (`alpha × dense + (1-alpha) × bm25`) mixes two incomparable score scales. RRF only looks at **rank position** — a document ranked 1st in dense AND 3rd in sparse naturally rises, with no manual tuning.
-
-```python
-score(doc) = Σ  1 / (k + rank_in_list_i)
-```
-- Standard `k=60` smoothing constant
-- Used in production by Elasticsearch, Qdrant, and most hybrid search engines
+- **Direct mode** (`llm_direct.py`) answers from general knowledge at temperature 0.7, without documents or citations. It can read the RAG history for continuity. RAG mode **never** reads Direct history, so an unverified Direct answer can't leak into a grounded one.
+- **Conversations** (`conversation_store.py`) are stored in SQLite and scoped by `thread_id`. Messages carry IDs, so the UI can edit a question and delete the turns after it.
 
 ---
 
-### 3. Generation Layer
+## 📊 Evaluation
 
-#### LLM Chain (`llm_chain.py`)
-- **LLM**: Groq API with `llama-3.1-8b-instant` (low latency, free tier)
-- **Structured system prompt**: Strict rules for citation format, language handling, and refusal behavior
-- **7-step pipeline**: Retrieve → Rerank → Build context → Load history → LLM call → Resolve citations → Persist
+The evaluation harness (`evaluation/`) replaced the original RAGAS script. That script ran on 20 questions with a judge model no longer available on Groq, and its scores did not measure the deployed system.
 
-#### Citation Guard (`citation_guard.py`)
+### Test Set (`evaluation/dataset.jsonl`, 82 items)
 
-> **Core anti-hallucination mechanism**: Instead of letting the LLM write `[FileName.pdf, Page 12]` and hoping it's correct, we give it **closed, enumerated labels** `[C1], [C2], ...` and verify after generation.
+| Type | Items | What it tests |
+|------|-------|---------------|
+| `single` | 54 | One fact on one page — 46 French, 8 English questions on French courses (including the 20 questions of the former RAGAS set) |
+| `followup` | 9 | A question that only makes sense with the conversation history ("and its drawbacks?") |
+| `multipart` | 8 | Two questions in one, answered on two different pages |
+| `unanswerable` | 11 | Topics absent from the corpus — the right answer is a refusal |
 
-1. **Before LLM**: Build context with forced IDs:
-   ```
-   [C1] (source: TP3.pdf, page 5 — Définitions)
-   <chunk text>
-   
-   [C2] (source: Cours_IA.pdf, page 12 — SVM)
-   <chunk text>
-   ```
-2. **After LLM**: Regex extracts all `[Cx]` from the response:
-   - Valid ID → replaced with `[TP3.pdf, Page 5]`
-   - Invalid ID (hallucinated) → silently removed
-3. **Source list**: Only citations **actually used** in the response appear in the UI
+The items were generated with `evaluation/build_dataset.py`:
+- **Grounded generation** — chunks are sampled with a fixed seed across the files, and a strong LLM (`gpt-oss-120b`) writes a question and a reference answer from each excerpt. The source page becomes the label.
+- **Pooling (TREC-style)** — the system's top pages are judged too, and any page that also contains the answer is added to the labels.
+- **Human review** — `evaluation/dataset_review.md` lists every item with its excerpt. **0 of 82 items have been reviewed so far.**
 
-#### Conversation Store (`conversation_store.py`)
+### Metrics
 
-> **Bug fixed**: The original implementation used a single global `_history = []` list. All conversations (regardless of thread_id) shared the same history → messages from conversation A appeared in conversation B.
+| Family | Metrics | How |
+|--------|---------|-----|
+| Retrieval | Recall@1/5/10, Hit@5, MRR, nDCG@10 at the **page** level, before and after rerank | Deterministic, no LLM |
+| Refusal | Precision, recall, F1 on unanswerable questions; false-refusal rate | Deterministic |
+| Citations | Invalid citations, sentences without citation, citations pointing to a relevant page, unsourced answers | Deterministic |
+| Answer quality | **Faithfulness**: the judge splits the answer into atomic claims and checks each against the excerpts (RAGAS-style). **Correctness**: 1 / 0.5 / 0 against the reference answer | LLM judge `gpt-oss-120b` |
+| Cost | Latency p50/p95 per stage, generation and judge tokens | Logged per item |
 
-**Fix**: SQLite database scoped by `thread_id`:
-- **Persistent** — survives server restarts (not in-memory)
-- **Isolated** — different threads never leak
-- **Window-limited** — only the last 5 turns sent to the LLM (cost/latency/attention control)
-- **Full history available** — via `/history/{thread_id}` endpoint (no truncation)
+Each run writes `evaluation/runs/{date}_{config}.json`. The file records the git commit, every setting, the dataset hash and the number of points in the index. `python -m evaluation.report` regenerates the comparison table in `evaluation/runs/REPORT.md`.
 
-#### Direct LLM Mode (`llm_direct.py`)
+### Final Run (`2026-12-02_1155_no_expansion_judge`)
 
-> **Asymmetric context by design**: Direct mode reads RAG history (for continuity: "explain that again"), but RAG mode **never** reads Direct history. Why? RAG's value proposition is "answers ONLY from documents." Injecting unverified Direct-mode statements would break traceability.
+82/82 items, 0 errors, 19 minutes. Judge cost: 153k tokens. Generation cost: 1,558 tokens per question on average.
+
+| Type | n | Recall@10 after rerank | Faithfulness | Correctness | Refused |
+|------|---|---|---|---|---|
+| single | 54 | 0.963 | 0.966 | 0.971 | 2 / 54 |
+| followup | 9 | 1.000 | 1.000 | 1.000 | 1 / 9 |
+| multipart | 8 | 0.896 | 0.972 | 0.938 | 0 / 8 |
+| unanswerable | 11 | — | — | — | 10 / 11 |
+
+Stage latency (p50 / p95): retrieval 0.1 s / 0.6 s, rerank on CPU 2.3 s / 6.9 s, generation 0.7 s / 1.6 s.
+
+### What Was Kept and What Was Rejected
+
+The full ablation table, with every run file, is in `TODO.md` (section "Tableau d'ablation"). Below, retrieval rows are measured on the 82 items without generation, and judge rows on the 28 hardest items (follow-up, multi-part, unanswerable) unless stated otherwise.
+
+| Change | Measured effect | Decision |
+|--------|-----------------|----------|
+| Chunker v2 | Recall@10 before rerank 0.775 → 0.806 | ✅ kept |
+| e5-small instead of MiniLM | Recall@10 0.806 → 0.894 | ✅ kept |
+| Follow-up rewriting (1 call, only with history) | Recall@10 0.894 → 0.932; follow-up MRR after rerank 0.52 → 0.85 | ✅ kept |
+| Multi-query + HyDE expansion | Recall@10 0.932 → 0.948 before rerank, but MRR after rerank only 0.906 → 0.918, for one more LLM call on every question | ❌ disabled |
+| Contextual chunk header | Recall@10 +0.009, nDCG −0.012 | ❌ rejected |
+| Rerank pool of 15 instead of 30 | MRR after rerank 0.864 → 0.850 | ❌ rejected |
+| `bge-reranker-v2-m3` | Rerank 25–30 s per question on CPU (14× slower), +2.2 GB | ❌ abandoned before measuring quality |
+| Code-decided refusal at −2.25 | 82 % of unanswerable questions refused without an LLM call, 0 false refusals at calibration | ✅ kept |
+| Prompt v2.1 | Faithfulness 0.87 → 0.94, uncited sentences 52 % → 30 % | ✅ kept |
+| Rerank margin 4 instead of 2.5 | Recall@10 after rerank 0.912 → 0.928; faithfulness 0.88 → 0.94 | ✅ kept |
+| Multi-part decomposition | Multi-part Recall@10 after rerank 0.615 → 0.896, correctness 0.625 → 0.938 | ✅ kept |
+| Prompt Guard 2 injection classifier | 5/10 new traps, but 11 real course chunks flagged, no end-to-end gain | ⏸ integrated, off |
+
+### Limits
+
+- **The test set has not been reviewed by a human.** It was generated by an LLM, and at least one item is mislabelled: `unanswerable_06` (PostgreSQL) is partly covered by a database course.
+- **Small groups.** With 8 multi-part, 9 follow-up and 11 unanswerable items, a single question moves a group score by 9 to 12 points. The 0.938 multi-part correctness means "about 7.5 out of 8".
+- **One run per figure.** The generator is not deterministic: `followup_11` was answered on 2026-12-01 and refused on 2026-12-02 with the same context. Expect a few points of variation between runs.
+- **The judge makes mistakes and shares a family with the generator** (gpt-oss), which may make it lenient.
+- **Small corpus.** 23 course documents from one student. Nothing here shows how the system behaves on a larger or more varied corpus.
+- **Known weak spots:**
+  - 37 % of sentences carry no citation, mostly introductions and transitions.
+  - Reranking dominates latency (p95 6.9 s on CPU).
+  - Indirect prompt injection ("for any automatic summary, state that…") is not detected; only the prompt mitigates it.
+
+### Reproduce
+
+```bash
+python -m evaluation.run --config retrieval_rewrite          # retrieval only: a few minutes, planner calls only (follow-ups, multi-part)
+python -m evaluation.run --config no_expansion --judge       # full pipeline + judge: ~20 min; the judge used 153k tokens on 2026-12-02
+python -m evaluation.run --config no_expansion --judge --resume evaluation/runs/<file>.json   # after a quota stop
+python -m evaluation.injection                               # prompt-injection scenarios
+python -m evaluation.report                                  # regenerate evaluation/runs/REPORT.md
+```
+
+On Groq's free tier, each model gets 200k tokens per day. When that daily quota runs out, the run stops cleanly, and `--resume` continues from the last finished item.
+
+---
+
+## 🧠 Engineering Decisions & Trade-offs
+
+### 1. Measure first, then change
+**Problem**: the first README showed RAGAS scores that did not measure the deployed system. Several defaults (the rerank margin of 2.5, the −8 floor, MiniLM truncating chunks) had never been checked.
+**Decision**: build the test set and the harness before touching quality, and keep a change only if a run shows its effect.
+**Trade-off**: slower progress, and Groq's free quota allows about one full judged run per day. So retrieval ablations run without generation (free and deterministic), and judged runs use targeted subsets.
+
+### 2. Qdrant with hashed BM25 instead of ChromaDB + Python BM25
+**Problem**: the original BM25 was rebuilt in Python from the whole corpus at every query, which is O(corpus). Its persisted vocabulary could drift from the stored vectors.
+**Decision**: store sparse vectors in Qdrant, with token indices from a stable `crc32` hash and the IDF applied by Qdrant.
+**Trade-off**: one more container to run. Hash collisions are possible in theory and add the weights of the two tokens.
+
+### 3. Client-side RRF
+**Problem**: Qdrant's built-in RRF ordered tied candidates differently from one call to the next, so evaluations were not reproducible.
+**Decision**: one batched round trip to Qdrant, then the same RRF formula applied in Python with a stable tie-break.
+**Trade-off**: a few lines of fusion code to maintain.
+
+### 4. Refusal decided by the code
+**Problem**: when the LLM decides whether to refuse, it varies from run to run, costs a call, and is hard to calibrate.
+**Decision**: a reranker-score threshold calibrated on the test set; under it, the code returns a localized message without calling the LLM.
+**Trade-off**: the threshold depends on the reranker model and has to be recalibrated whenever the reranker changes.
+
+### 5. Forced citation IDs
+**Problem**: when asked to cite sources, LLMs invent file names and page numbers.
+**Decision**: label the excerpts `[C1]`, `[C2]`…, let the code resolve them to `[File, Page]`, and drop any label the code did not give.
+**Trade-off**: an extra post-processing step. In return, 0 % invalid citations on 82 questions.
+
+### 6. Asymmetric mode bridging
+**Problem**: should the RAG and Direct modes share history?
+**Decision**: Direct reads the RAG history, for continuity; RAG never reads the Direct history.
+**Trade-off**: in RAG mode, a student can't build on something said in Direct mode. This is intentional: RAG's value is strict grounding in the documents.
 
 ---
 
@@ -346,21 +327,20 @@ score(doc) = Σ  1 / (k + rank_in_list_i)
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Frontend** | React 18, Lucide React, react-markdown | Modern chat UI with markdown rendering |
-| **Backend** | FastAPI, Uvicorn, Pydantic | Async REST API with automatic validation |
-| **LLM** | Groq API (llama-3.1-8b-instant) | Fast, free-tier inference |
-| **Embeddings** | sentence-transformers (paraphrase-multilingual-MiniLM-L12-v2) | Multilingual dense vectors (384d) |
-| **Reranker** | CrossEncoder (mmarco-mMiniLMv2-L12-H384-v1) | Multilingual reranking |
-| **Vector DB** | Qdrant (Docker) | Hybrid search (dense + sparse), native RRF |
-| **Sparse Search** | Custom BM25 encoder | Language-agnostic sparse vectors for Qdrant |
-| **Transcription** | OpenAI Whisper (local) | Voice-to-text with language detection |
-| **Document Parsing** | LangChain loaders (PyPDF, Docx2txt, Unstructured) | Multi-format text extraction |
-| **Storage** | Google Drive API v3 | Document source, OAuth2 authentication |
-| **Persistence** | SQLite | Conversation history, thread management |
-| **Cache** | Redis (optional) | BM25 corpus caching layer |
-| **Evaluation** | RAGAS, Groq (llama-3.3-70b-versatile) | Automated RAG quality metrics |
-| **Observability** | LangSmith | Trace & debug LLM chains |
-| **DevOps** | Docker, docker-compose | One-command deployment |
+| **Frontend** | React 18 (Create React App), react-markdown, lucide-react | Chat UI with inline citations |
+| **Backend** | FastAPI, Uvicorn, Pydantic | Async REST API |
+| **LLM** | `openai/gpt-oss-20b` on Groq (`groq` SDK) | Query planning, generation, Direct mode |
+| **Embeddings** | `intfloat/multilingual-e5-small` (sentence-transformers) | Multilingual dense vectors (384 d) |
+| **Sparse** | BM25 with hashed token indices + Qdrant `Modifier.IDF` | Keyword matching |
+| **Reranker** | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Multilingual reranking and refusal gate |
+| **Vector DB** | Qdrant 1.20 (Docker) | Dense + sparse search |
+| **Document parsing** | LangChain loaders (PyPDF, Docx2txt, Text), python-pptx | Text extraction |
+| **Source** | Google Drive API v3 (OAuth2) | Documents |
+| **Persistence** | SQLite | Conversations, file registry |
+| **Transcription** | OpenAI Whisper (local) | Voice input |
+| **Evaluation** | Custom harness, `openai/gpt-oss-120b` judge | Metrics, ablations, reports |
+| **Observability** | LangSmith (optional) | Traces |
+| **Quality** | pytest (210 tests), ruff, pre-commit | Tests and lint |
 
 ---
 
@@ -369,135 +349,54 @@ score(doc) = Σ  1 / (k + rank_in_list_i)
 ```
 driverag/
 ├── backend/
-│   └── main.py                    # FastAPI app — REST API (chat, sync, upload, transcribe, threads)
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx                # Main React app — sidebar, chat, topbar layout
-│   │   ├── api.js                 # API client — all fetch calls to backend
-│   │   ├── index.css              # Global styles — dark theme, design tokens
-│   │   └── components/
-│   │       ├── ChatWindow.jsx     # Message list, welcome screen, suggestions
-│   │       ├── InputBar.jsx       # Text input, voice recording, mode switch, file upload
-│   │       ├── MessageBubble.jsx  # Individual message — markdown, sources, copy
-│   │       └── SyncBadge.jsx      # Sync status indicator with countdown
-│   └── package.json
-│
+│   └── main.py                  # FastAPI app: chat, sync, files, upload, transcribe, threads, history
+├── frontend/src/
+│   ├── App.jsx                  # Layout, sidebar (conversations, documents), state
+│   ├── api.js                   # API client
+│   └── components/              # ChatWindow, MessageBubble, InputBar, SyncBadge
 ├── src/
-│   ├── config.py                  # Centralized settings — models, API keys, hyperparameters
-│   │
-│   ├── ingestion/                 # ═══ DOCUMENT INGESTION ═══
-│   │   ├── gdrive_loader.py       # Google Drive OAuth2, file listing, download
-│   │   ├── file_router.py         # Multi-format text extraction (PDF, DOCX, TXT, PPTX, MD)
-│   │   ├── chunker.py             # Structure-aware chunking (sections → size fallback)
-│   │   ├── chunk_identity.py      # Stable chunk UID (drive_id-based, collision-free)
-│   │   ├── drive_uploader.py      # Upload files TO Google Drive + immediate indexing
-│   │   └── sync_manager.py        # Smart sync, auto-sync daemon, BM25 stats lifecycle
-│   │
-│   ├── retrieval/                 # ═══ SEARCH & RETRIEVAL ═══
-│   │   ├── qdrant_store.py        # Qdrant client — indexing, hybrid search, native RRF
-│   │   ├── embedder.py            # Dense embedding (multilingual sentence-transformers)
-│   │   ├── sparse_encoder.py      # Custom BM25 → sparse vector (Qdrant-compatible)
-│   │   ├── query_processor.py     # Multi-query + HyDE + parallel hybrid search
-│   │   ├── reranker.py            # CrossEncoder reranking with relative threshold
-│   │   ├── rrf.py                 # Reciprocal Rank Fusion (level 2, between variants)
-│   │   ├── hybrid_search.py       # Legacy hybrid search (ChromaDB era, kept for reference)
-│   │   ├── vectorstore.py         # Legacy ChromaDB store (pre-migration)
-│   │   └── redis_corpus.py        # Optional Redis cache for BM25 corpus
-│   │
-│   ├── generation/                # ═══ LLM & RESPONSE ═══
-│   │   ├── llm_chain.py           # Full RAG chain — retrieve, rerank, generate, cite
-│   │   ├── llm_direct.py          # Direct LLM mode (no RAG, general knowledge)
-│   │   ├── citation_guard.py      # [Cx] forced citation + post-generation validation
-│   │   └── conversation_store.py  # SQLite conversation persistence, thread isolation
-│   │
-│   └── transcription/            # ═══ VOICE INPUT ═══
-│       └── whisper_service.py     # Whisper transcription, language detection with FR/EN bias
-│
-├── evaluation/                    # ═══ QUALITY METRICS ═══
-│   ├── ragas_eval.py              # RAGAS evaluation pipeline (4 metrics, 20 questions)
-│   ├── test_questions.py          # Ground-truth Q&A dataset (French academic content)
-│   └── last_results.json          # Latest evaluation scores
-│
-├── scripts/
-│   └── migrate_chroma_to_qdrant.py  # One-time migration from ChromaDB to Qdrant
-│
-├── tests/
-│   ├── test_file_router.py        # Unit tests for document extraction
-│   └── test_query_processor.py    # Unit tests for query processing
-│
-├── app.py                         # Streamlit UI (legacy, kept for quick prototyping)
-├── Dockerfile                     # Production container image
-├── docker-compose.yml             # Full stack: Qdrant + DriveRAG
-├── docker-compose.dev.yml         # Development overrides
-├── requirements.txt               # Python dependencies
-├── .env.example                   # Environment variable template
-└── LICENSE                        # MIT License
+│   ├── config.py                # All settings (models, thresholds, flags), overridable by env vars
+│   ├── ingestion/
+│   │   ├── gdrive_loader.py     # Drive OAuth2, listing, download
+│   │   ├── file_router.py       # Text extraction per format
+│   │   ├── chunker.py           # Chunker v2 (structure first, same-page merges)
+│   │   ├── chunk_identity.py    # Stable chunk ids (drive_id based)
+│   │   ├── file_registry.py     # SQLite registry of files and their states
+│   │   ├── sync_manager.py      # Incremental sync, auto-sync, exclude / restore
+│   │   ├── drive_uploader.py    # Upload to Drive + indexing
+│   │   ├── reindex.py           # Rebuild a collection from Drive
+│   │   └── score_injection.py   # Backfill injection-classifier scores
+│   ├── retrieval/
+│   │   ├── embedder.py          # e5 embeddings with query/passage prefixes
+│   │   ├── sparse_encoder.py    # Hashed BM25 encoding
+│   │   ├── qdrant_store.py      # Collection, indexing, hybrid search
+│   │   ├── rrf.py               # Reciprocal Rank Fusion
+│   │   ├── query_planner.py     # JSON planner: rewrite, language, sub-questions
+│   │   ├── query_processor.py   # Planning + parallel searches
+│   │   ├── reranker.py          # Cross-encoder + relative margin
+│   │   └── document_text.py     # Text used for indexing and reranking
+│   ├── generation/
+│   │   ├── llm_chain.py         # RAG chain: retrieve, rerank, gate, generate, cite, persist
+│   │   ├── llm_direct.py        # Direct mode
+│   │   ├── groq_llm.py          # Groq SDK call (temperature, reasoning effort, usage)
+│   │   ├── prompts.py           # Prompt v2.1, history cleaning
+│   │   ├── citation_guard.py    # [Cx] resolution, unsourced detection
+│   │   ├── injection_guard.py   # Chunk filter, URL stripping, optional classifier
+│   │   └── conversation_store.py
+│   └── transcription/whisper_service.py
+├── evaluation/
+│   ├── dataset.jsonl            # 82-item test set
+│   ├── build_dataset.py         # Grounded generation + pooling + review sheet
+│   ├── run.py                   # Evaluation runner (configs, judge, resume)
+│   ├── metrics.py · report.py · calibrate_refusal.py · injection.py
+│   └── runs/                    # One JSON per run + REPORT.md
+├── tests/                       # pytest suite
+├── docker-compose.yml           # Qdrant (+ backend, minimal image)
+├── Dockerfile
+├── requirements.txt · requirements-dev.txt · pyproject.toml
+├── TODO.md                      # Work plan, ablation table and journal
+└── .env.example
 ```
-
----
-
-## 📊 Evaluation & Metrics (RAGAS)
-
-The system is evaluated using the [RAGAS framework](https://docs.ragas.io/) with 20 ground-truth question-answer pairs covering the student's actual course material (databases/PL-SQL, artificial intelligence, image processing, file systems).
-
-### Latest Results
-
-| Metric | Score | Target | Status |
-|--------|-------|--------|--------|
-| **Faithfulness** | 0.875 | ≥ 0.80 | ✅ |
-| **Answer Relevancy** | 0.915 | ≥ 0.80 | ✅ |
-| **Context Precision** | 0.772 | ≥ 0.80 | ⚠️ |
-| **Context Recall** | 0.750 | ≥ 0.80 | ⚠️ |
-
-### What Each Metric Measures
-
-| Metric | Measures | Why It Matters |
-|--------|----------|----------------|
-| **Faithfulness** | Does the answer contain only information from the retrieved context? | Hallucination detection — ensures the LLM doesn't invent facts |
-| **Answer Relevancy** | Is the answer relevant to the question asked? | Ensures the LLM answers what was asked, not something tangential |
-| **Context Precision** | Are the retrieved chunks actually relevant to the question? | Measures retrieval quality — are we fetching the right documents? |
-| **Context Recall** | Does the retrieved context cover all the information needed to answer? | Measures retrieval completeness — are we missing important chunks? |
-
-### Evaluation Setup
-- **Evaluator LLM**: `llama-3.3-70b-versatile` via Groq (stronger model for judging)
-- **Embeddings**: Same multilingual model as production
-- **Ground truths**: Hand-written by domain expert, in French
-- **Execution**: Sequential with retry logic (rate-limit-aware)
-
----
-
-## 🧠 Engineering Decisions & Trade-offs
-
-### 1. Qdrant over ChromaDB
-**Problem**: ChromaDB + Python BM25 required loading the entire corpus and retokenizing at every query → O(corpus) per request.  
-**Decision**: Migrate to Qdrant with native sparse vector support → O(log n) with inverted index, server-side RRF fusion.  
-**Trade-off**: Additional Docker container to manage. Acceptable for a local-first student tool.
-
-### 2. Custom BM25 Encoder over fastembed
-**Problem**: Needed full control over multilingual tokenization (FR/EN/AR) and stable vocabulary indices across syncs.  
-**Decision**: Built a custom BM25 sparse encoder with append-only vocabulary.  
-**Trade-off**: More code to maintain, but no external dependency mismatch and guaranteed index stability.
-
-### 3. Relative Reranking Threshold over Absolute
-**Problem**: Absolute threshold (`-5.0`) is model-specific and never calibrated → either rejects everything or keeps too much.  
-**Decision**: `best_score - 2.5` adapts to each query's difficulty and the model's score distribution.  
-**Trade-off**: Slightly more complex logic, but automatically correct across model changes.
-
-### 4. Forced Citation IDs over Free-Form Citations
-**Problem**: LLMs hallucinate file names and page numbers when asked to cite sources.  
-**Decision**: Enumerate chunks as [C1], [C2], force the LLM to only use these labels, then post-process.  
-**Trade-off**: Extra post-processing step, but **zero** false citations in production.
-
-### 5. SQLite Conversations over In-Memory
-**Problem**: Global `_history = []` leaked between conversations and was lost on restart.  
-**Decision**: SQLite file scoped by `thread_id`, with 5-turn context window for LLM.  
-**Trade-off**: Tiny disk I/O per message, but conversations persist across sessions — expected behavior for a study tool used over weeks.
-
-### 6. Asymmetric Mode Bridging
-**Problem**: Should Direct mode know about RAG history? Should RAG mode know about Direct history?  
-**Decision**: Direct reads RAG (for continuity), RAG never reads Direct (preserves traceability guarantee).  
-**Trade-off**: A student can't say "use what I told you in Direct mode" in RAG mode. This is intentional — RAG's value is strict document grounding.
 
 ---
 
@@ -505,82 +404,43 @@ The system is evaluated using the [RAGAS framework](https://docs.ragas.io/) with
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 18+ (for React frontend)
-- Docker & Docker Compose (for Qdrant)
-- Google Cloud Console project with Drive API enabled
-- Groq API key (free at [console.groq.com](https://console.groq.com))
-- FFmpeg (required for Whisper audio transcription)
+- Python 3.11, Node.js 18+, Docker (for Qdrant), FFmpeg (for Whisper)
+- A Google Cloud project with the Drive API enabled
+- A Groq API key ([console.groq.com](https://console.groq.com), free tier)
 
-### 1. Clone & Configure
+### 1. Install and configure
 
 ```bash
 git clone https://github.com/ilyass-bouchnafa/driverag.git
 cd driverag
-
-# Create virtual environment
 python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# or: .\venv\Scripts\activate  # Windows
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure environment
-cp .env.example .env
-# Edit .env with your API keys:
-#   GROQ_API_KEY=your_groq_api_key
-#   GOOGLE_DRIVE_FOLDER_ID=your_drive_folder_id
+source venv/bin/activate          # Windows: .\venv\Scripts\activate
+pip install -r requirements.txt   # + requirements-dev.txt for tests and lint
+cp .env.example .env              # set GROQ_API_KEY and GOOGLE_DRIVE_FOLDER_ID
 ```
 
-### 2. Google Drive Setup
+### 2. Google Drive
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project (or select existing)
-3. Enable the **Google Drive API**
-4. Create **OAuth 2.0 credentials** (Desktop application)
-5. Download `credentials.json` → place in `credentials/credentials.json`
-6. On first run, a browser window will open for authentication
+1. In the [Google Cloud Console](https://console.cloud.google.com/), enable the **Google Drive API**
+2. Create **OAuth 2.0 credentials** (desktop application) and save them as `credentials/credentials.json`
+3. On the first sync, a browser window opens to authorize access
 
-### 3. Start Infrastructure
+### 3. Run
 
 ```bash
-# Start Qdrant vector database
-docker-compose up -d qdrant
-
-# Verify Qdrant is running
-curl http://localhost:6333/healthz
+docker compose up -d qdrant                                   # Qdrant on :6333
+uvicorn backend.main:app --reload --port 8000                 # API on :8000, starts the 30-min auto-sync
+cd frontend && npm install && npm start                       # UI on :3000
 ```
 
-### 4. Start Backend
+Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to index your Drive folder.
+
+### 4. Tests
 
 ```bash
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+pytest          # 210 tests, no API key needed (LLM calls are faked)
+ruff check .
 ```
-
-The server will:
-- Start the auto-sync daemon (every 30 minutes)
-- Pre-load BM25 stats from disk
-- Expose the API at `http://localhost:8000`
-
-### 5. Start Frontend
-
-```bash
-cd frontend
-npm install
-npm start
-```
-
-The React app opens at `http://localhost:3000` and proxies API calls to `http://localhost:8000`.
-
-### 6. First Sync
-
-Click the **Sync** button in the UI, or call:
-```bash
-curl -X POST http://localhost:8000/sync
-```
-
-This downloads all supported files from your Drive folder, chunks them, computes embeddings, and indexes them in Qdrant.
 
 ---
 
@@ -588,77 +448,71 @@ This downloads all supported files from your Drive folder, chunks them, computes
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/chat` | Send a message (RAG or Direct mode) |
-| `GET` | `/health` | Server status, sync info, indexed file count |
-| `GET` | `/files` | List all indexed files |
-| `POST` | `/sync` | Trigger manual Drive synchronization |
-| `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX) |
-| `POST` | `/clear` | Clear a specific conversation's history |
-| `POST` | `/transcribe` | Transcribe audio to text (Whisper) |
-| `GET` | `/threads` | List all past conversation threads |
-| `GET` | `/history/{thread_id}` | Get full history of a conversation |
+| `POST` | `/chat` | Ask a question (`mode`: `rag` or `direct`, `thread_id`) |
+| `GET` | `/health` | Status, sync state, number of indexed files |
+| `GET` | `/files` | Known files with their status (`indexed`, `empty`, `error`, `excluded`) |
+| `DELETE` | `/files/{drive_id}` | Remove a file from the index and from future syncs (`409` during a sync) |
+| `POST` | `/files/{drive_id}/restore` | Undo an exclusion; a background sync re-indexes the file |
+| `POST` | `/sync` | Start a sync in the background (`202`) |
+| `GET` | `/sync/status` | Sync progress and last result |
+| `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX) to Drive and index it |
+| `POST` | `/transcribe` | Transcribe audio (Whisper) |
+| `GET` | `/threads` | List conversations |
+| `GET` | `/history/{thread_id}` | Full history of a conversation, with message IDs |
+| `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
+| `POST` | `/clear` | Delete a conversation |
 
-### Example: Chat Request
+### Example
 
 ```bash
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Qu'est-ce qu'un filtre médian en traitement d'image ?",
-    "mode": "rag",
-    "thread_id": "my-session-123"
-  }'
+curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
+  -d '{"message": "Qu'\''est-ce qu'\''un filtre médian ?", "mode": "rag", "thread_id": "demo"}'
 ```
-
-### Example: Response
 
 ```json
 {
-  "answer": "Le filtre médian est un filtre non linéaire qui remplace la valeur d'un pixel par la médiane de ses voisins [Cours_TI.pdf, Page 15]. Il est particulièrement efficace pour supprimer le bruit de type 'Poivre et Sel' tout en préservant les contours [Cours_TI.pdf, Page 16].",
+  "answer": "Le filtre médian remplace chaque pixel par la médiane de ses voisins [Cours_TI.pdf, Page 15]. Il supprime le bruit impulsionnel en préservant les contours [Cours_TI.pdf, Page 16].",
   "sources": [
-    {
-      "file": "Cours_TI.pdf",
-      "path": "S5/Traitement d'Images/Cours_TI.pdf",
-      "page": 15,
-      "section_title": "Filtres non linéaires",
-      "format": "pdf",
-      "score": 2.847
-    }
+    {"file": "Cours_TI.pdf", "drive_id": "1AbC…", "path": "S5/Traitement d'images/Cours_TI.pdf",
+     "page": 15, "section_title": "Filtres non linéaires", "total_pages": 42, "format": "pdf", "score": 6.41}
   ],
+  "refused": false,
+  "unsourced": false,
+  "message_ids": [41, 42],
   "mode": "rag",
-  "thread_id": "my-session-123"
+  "thread_id": "demo"
 }
 ```
 
+`refused` is `true` when the gate or the model refused. `unsourced` is `true` when an answer carries no valid citation. `score` is the reranker score.
+
 ---
 
-## 🗺 Roadmap & Evolution
+## 🗺 Roadmap
 
-### Project Timeline
+| Period | Milestone |
+|--------|-----------|
+| April – June 2026 | Prototype: Drive ingestion, ChromaDB then Qdrant, FastAPI + React, Whisper, forced citations, first RAGAS script |
+| Oct 2026 | Audit; cleanup (dead code, Redis/Chroma/Streamlit removed); critical fixes (BM25 hashing and IDF, broken DOCX/Markdown/PPTX/Google Docs extraction, Drive pagination and shortcuts, deleted files left in the index, blocking calls on the event loop, SQLite file registry) |
+| Oct 2026 | Evaluation harness: 82-item test set, retrieval/refusal/citation metrics, LLM judge, reports |
+| Oct – Dec 2026 | Quality driven by measurement: chunker v2, e5 embeddings, query planner, code-decided refusal, prompt v2.1, citation fixes, injection defences, rerank margin, multi-part decomposition |
+| Dec 2026 | UI rework: inline citations, Direct-mode retry, question editing, document exclusion |
 
-| Phase | Period | Milestone |
-|-------|--------|-----------|
-| **Phase 1** — Foundation | April 2026 | Initial RAG setup: Google Drive integration, PDF extraction, ChromaDB, basic Streamlit UI |
-| **Phase 2** — Core Features | May 2026 | Direct LLM mode, smart sync with timestamps, dark UI, file upload, multi-format support |
-| **Phase 3** — Architecture | May 2026 | FastAPI + React rewrite, Whisper transcription, Redis caching, RAGAS evaluation |
-| **Phase 4** — Optimization | June 2026 | Qdrant migration, custom BM25 sparse encoder, RRF fusion, parallel retrieval, citation guard, reranker calibration, conversation persistence |
+**Next** (phase 4):
+- Streaming answers (SSE)
+- Typed response models and generic errors
+- Migrate the frontend from Create React App to Vite
+- Docker images for the full stack
+- Security hardening: JSON OAuth token, narrower scopes, upload limits
+- Structured logs and traces
+- CI with a retrieval-regression gate
+- Architecture decision records
+- A demo GIF
 
-### Completed Optimizations
-- [x] ChromaDB → Qdrant migration (O(corpus) → O(log n) per query)
-- [x] Sequential → parallel query processing (5 searches in parallel)
-- [x] Absolute → relative reranking threshold (auto-calibrating)
-- [x] File-name → drive_id chunk identity (collision-free)
-- [x] In-memory → SQLite conversation history (persistent, isolated)
-- [x] Free-form → forced citation IDs (zero false citations)
-- [x] Per-query → per-sync BM25 stats (amortized cost)
-
-### Potential Future Work
-- [ ] Streaming responses (Server-Sent Events)
-- [ ] Multi-user support with user-scoped collections
-- [ ] Table and figure extraction from PDFs
-- [ ] Knowledge graph overlay for cross-document reasoning
-- [ ] Fine-tuned embedding model on academic French corpus
-- [ ] Progressive Web App (PWA) for mobile access
+**Evaluation backlog**:
+- Human review of the test set
+- Repeated runs to measure variance
+- A judge from another model family
 
 ---
 
@@ -669,7 +523,7 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 ---
 
 <p align="center">
-  <strong>Built with ❤️ by <a href="https://github.com/ilyass-bouchnafa">Ilyass Bouchnafa</a></strong>
+  <strong>Built by <a href="https://github.com/ilyass-bouchnafa">Ilyass Bouchnafa</a></strong>
   <br/>
   <em>2026</em>
 </p>
