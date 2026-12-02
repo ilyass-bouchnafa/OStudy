@@ -27,6 +27,8 @@ from typing import List, Dict, Tuple
 # LLM), espaces tolerees dans les crochets : gpt-oss ecrit parfois "[ C4 ]",
 # qui restait affiche brut a l'utilisateur.
 _CITATION_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
+# Longueur du passage renvoye avec chaque source (surlignage dans la visionneuse)
+EXCERPT_CHARS = 1500
 
 
 # Identifiant ecrit en clair apres un mot comme "document" ou "Source :"
@@ -127,6 +129,8 @@ def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, L
                     "total_pages": meta.get("total_pages", "?"),
                     "format": meta.get("file_format", "?"),
                     "score": round(chunk.get("rerank_score", chunk.get("score", 0)), 3),
+                    # Passage a surligner dans la visionneuse PDF
+                    "excerpt": chunk["text"][:EXCERPT_CHARS],
                 })
             reference = _reference(meta)
             if reference not in references:

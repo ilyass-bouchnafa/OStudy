@@ -34,6 +34,7 @@ class Source(BaseModel):
     total_pages: Union[int, str, None] = None
     format: Optional[str] = None
     score: float
+    excerpt: Optional[str] = Field(default=None, description="Text of the cited passage, highlighted by the viewer")
 
 
 class ChatResponse(BaseModel):

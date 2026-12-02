@@ -140,9 +140,12 @@ def test_startup_preloads_models_and_stops_the_sync_thread_on_shutdown(monkeypat
 def test_every_route_declares_a_response_model():
     from fastapi.routing import APIRoute
 
+    def declared(route):
+        # une route binaire (PDF de la visionneuse) declare son type de contenu
+        return route.response_model is not None or "content" in route.responses.get(200, {})
+
     routes = [r for r in main.app.routes if isinstance(r, APIRoute)]
-    assert routes and all(r.response_model is not None for r in routes), \
-        [r.path for r in routes if r.response_model is None]
+    assert routes and all(declared(r) for r in routes), [r.path for r in routes if not declared(r)]
 
 
 def test_reopened_conversation_has_both_modes_with_sources_and_flags(client, tmp_path, monkeypatch):

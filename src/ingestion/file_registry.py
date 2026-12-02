@@ -28,7 +28,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from src.config import QDRANT_COLLECTION
 
@@ -176,6 +176,15 @@ def list_files() -> List[dict]:
     return ([dict(zip(keys, row, strict=True)) for row in rows]
             + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
                for d, n, p, f in excluded])
+
+
+def get_file(drive_id: str) -> Optional[dict]:
+    """Un fichier du registre (hors exclus), pour le servir a la visionneuse ; None s'il est inconnu."""
+    with _connect() as conn:
+        row = conn.execute("SELECT drive_id, name, path, format, modified_time, status FROM files WHERE drive_id = ?",
+                           (drive_id,)).fetchone()
+    keys = ("drive_id", "name", "path", "format", "modified_time", "status")
+    return dict(zip(keys, row, strict=True)) if row else None
 
 
 def count_indexed() -> int:

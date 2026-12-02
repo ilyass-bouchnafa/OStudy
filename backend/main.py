@@ -19,13 +19,14 @@ import os
 import sys
 import threading
 import uuid
+from urllib.parse import quote
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import openai
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from qdrant_client.http.exceptions import ResponseHandlingException
 
 ROOT = Path(__file__).parent.parent
@@ -50,7 +51,7 @@ from backend.schemas import (
     Transcription,
     UploadResponse,
 )
-from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS
+from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
 from src.generation.conversation_store import delete_messages, get_messages, list_threads
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
@@ -58,6 +59,7 @@ from src.ingestion import file_registry
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
+    download_cached,
     exclude_file,
     get_auto_sync_status,
     restore_file,
@@ -349,6 +351,39 @@ def exclude_indexed_file(drive_id: str):
     except SyncInProgress as e:
         raise HTTPException(status_code=409, detail="A sync is running, try again when it is done") from e
     return {"status": "excluded", "drive_id": drive_id}
+
+
+# Formats ouverts par la visionneuse : les PDF et les documents Google, que
+# Drive exporte en PDF (c'est ce PDF qui est indexe et mis en cache).
+VIEWABLE_FORMATS = {"pdf", "gdoc", "gslides"}
+_MIME_OF_FORMAT = {fmt: mime for mime, fmt in SUPPORTED_MIME_TYPES.items()}
+
+
+@app.get("/files/{drive_id}/content", response_class=Response,
+         responses={200: {"content": {"application/pdf": {}}, "description": "The file as PDF"},
+                    404: {"model": ErrorResponse}, 415: {"model": ErrorResponse}})
+def file_content(drive_id: str):
+    """
+    Le fichier, en PDF, pour la visionneuse integree. Seulement un fichier
+    connu du registre (jamais un chemin), lu dans le cache local du Drive ;
+    telecharge une fois s'il n'y est pas encore.
+    """
+    meta = file_registry.get_file(drive_id)
+    if meta is None:
+        raise HTTPException(404, detail="Unknown file.")
+    if meta["format"] not in VIEWABLE_FORMATS:
+        raise HTTPException(415, detail="Only PDF files and Google documents open in the viewer.")
+    try:
+        data = download_cached({"id": drive_id, "name": meta["name"], "mimeType": _MIME_OF_FORMAT[meta["format"]],
+                                "modifiedTime": meta["modified_time"]})
+    except Exception as e:
+        raise _http_error("Opening the file", e) from e
+    name = meta["name"] if meta["format"] == "pdf" else f"{meta['name']}.pdf"
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @app.post("/files/{drive_id}/restore", response_model=FileAction, responses={404: {"model": ErrorResponse}})
