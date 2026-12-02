@@ -31,6 +31,7 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-12-01_1939_retrieval_rewrite` | 4bbbc98* | ecbc9c1cefa5 · 31/82 · 0 | 0.968 | 0.828 | 0.852 | 0.968 | — | — | — | — | — | — | — | 6434 / 11185 | 0 |
 | `2026-12-01_1945_no_expansion_judge` | 4bbbc98* | ecbc9c1cefa5 · 28/28 · 0 | 0.814 | 0.715 | 0.664 | 0.863 | 0.952 | 0.000 | 0.000 | 0.347 | 0.000 | 0.931 | 0.765 | 3147 / 5098 | 0 |
 | `2026-12-01_1958_retrieval_rewrite` | 717e0bc* | 2e25d70775ef · 22/22 · 0 | 0.782 | 0.622 | 0.633 | 0.889 | — | — | — | — | — | — | — | 7204 / 12485 | 0 |
+| `2026-12-02_1155_no_expansion_judge` | 483d939 | ecbc9c1cefa5 · 82/82 · 0 | 0.921 | 0.767 | 0.791 | 0.906 | 0.833 | 0.042 | 0.000 | 0.372 | 0.014 | 0.963 | 0.971 | 3334 / 7551 | 0 |
 
 ## Détail par type — `retrieval` (dernière exécution : `2026-10-31_0106_retrieval`)
 
@@ -95,15 +96,16 @@ Latence par étape (ms, p50 / p95) : rerank 3945 / 8274 · retrieval 572 / 792 �
 
 Latence par étape (ms, p50 / p95) : rerank 3608 / 5522 · retrieval 660 / 980 · total 4298 / 6358
 
-## Détail par type — `no_expansion` (dernière exécution : `2026-12-01_1945_no_expansion_judge`)
+## Détail par type — `no_expansion` (dernière exécution : `2026-12-02_1155_no_expansion_judge`)
 
 | Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
 |---|---|---|---|---|---|---|
-| followup | 9 | 0.852 | 0.675 | 0.852 | 0.000 | 2.83 |
-| multipart | 8 | 0.771 | 0.760 | 0.875 | 0.000 | 0.22 |
-| unanswerable | 11 | — | — | — | 0.909 | -4.67 |
+| followup | 9 | 0.852 | 0.675 | 0.852 | 0.111 | 2.83 |
+| multipart | 8 | 0.771 | 0.490 | 0.875 | 0.000 | 5.45 |
+| single | 54 | 0.955 | 0.824 | 0.920 | 0.037 | 3.75 |
+| unanswerable | 11 | — | — | — | 0.909 | -4.20 |
 
-Latence par étape (ms, p50 / p95) : generation 947 / 1658 · rerank 2102 / 3375 · retrieval 77 / 1105 · total 3147 / 5098
+Latence par étape (ms, p50 / p95) : generation 715 / 1578 · rerank 2319 / 6943 · retrieval 107 / 640 · total 3334 / 7551
 
 ## Injection de prompt via les documents (`python -m evaluation.injection`)
 
