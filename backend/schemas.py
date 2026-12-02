@@ -6,9 +6,9 @@ model: FastAPI validates what the route returns, drops undeclared fields and
 documents the exact shape in /docs.
 """
 
-from typing import Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from src.config import MAX_MESSAGE_CHARS
 
@@ -145,3 +145,75 @@ class Transcription(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+
+
+# ─── Settings ────────────────────────────────────────────
+# An API key is accepted in requests only; responses carry a masked hint.
+
+ProviderName = Literal["groq", "openrouter", "nvidia", "ollama"]
+UserRole = Literal["rag", "planner", "direct"]
+ApiKey = Annotated[str, StringConstraints(min_length=8, max_length=512, pattern=r"^\S+$")]
+
+
+class ModelOption(BaseModel):
+    id: str                      # "provider:model"
+    model: str
+    reasoning_effort: bool
+    json_mode: bool
+    context_window: int
+    streaming: bool
+
+
+class ProviderStatus(BaseModel):
+    name: ProviderName
+    label: str
+    needs_key: bool
+    key_setting: Optional[str] = None        # environment variable used as fallback
+    key_source: Optional[Literal["settings", "env", "none"]] = None   # None: no key yet
+    key_hint: Optional[str] = None           # "gsk_…a1B2", never the key itself
+    models: list[ModelOption]
+
+
+class RoleModel(BaseModel):
+    role: UserRole
+    label: str
+    model: str                               # "provider:model" in use
+    source: Literal["settings", "default"]   # default: .env, or the answer model
+
+
+class AdvancedSetting(BaseModel):
+    name: str
+    value: Union[str, int, float, bool, None]
+    note: str
+
+
+class SettingsView(BaseModel):
+    providers: list[ProviderStatus]
+    roles: list[RoleModel]
+    fallback_order: list[ProviderName]
+    advanced: list[AdvancedSetting]
+
+
+class ApiKeyRequest(BaseModel):
+    api_key: ApiKey
+
+
+class KeyTestRequest(BaseModel):
+    api_key: Optional[ApiKey] = None         # omitted: test the saved key
+    model: Optional[str] = Field(default=None, min_length=1, max_length=200)
+
+
+class KeyTestResult(BaseModel):
+    ok: bool
+    model: str
+    message: str
+    latency_ms: Optional[int] = None
+
+
+class RoleModelsRequest(BaseModel):
+    """Role -> "provider:model"; null or "" goes back to the default."""
+    models: dict[UserRole, Optional[str]]
+
+
+class FallbackRequest(BaseModel):
+    order: list[ProviderName] = Field(min_length=1, max_length=4)

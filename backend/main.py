@@ -31,6 +31,7 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
+from backend.settings_routes import router as settings_router
 from backend.schemas import (
     ChatRequest,
     ChatResponse,
@@ -128,6 +129,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="DriveRAG API", version="2.0.0", lifespan=lifespan)
+app.include_router(settings_router)
 
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024

@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     # Base des conversations ; vide = data/conversations.db. L'evaluation et
     # les tests utilisent la leur.
     conversations_db: Optional[str] = None
+    # Reglages saisis dans l'interface (cles API chiffrees, modele par role) ;
+    # vide = data/settings.db. Cle de chiffrement : fichier local cree au premier
+    # usage (vide = data/secret.key), hors depot ; la perdre rend les cles
+    # enregistrees illisibles (il suffit de les ressaisir).
+    settings_db: Optional[str] = None
+    secret_key_file: Optional[str] = None
     # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
     ffmpeg_dir: Optional[str] = None
 
@@ -200,7 +206,8 @@ class Settings(BaseSettings):
         return None if value is None else str(parse_model_ref(value))
 
     @field_validator("refusal_threshold", "groq_api_key", "openrouter_api_key", "nvidia_api_key",
-                     "google_drive_folder_id", "conversations_db", "ffmpeg_dir", "planner_llm", "direct_llm",
+                     "google_drive_folder_id", "conversations_db", "settings_db", "secret_key_file", "ffmpeg_dir",
+                     "planner_llm", "direct_llm",
                      mode="before")
     @classmethod
     def _empty_is_none(cls, value):
@@ -255,6 +262,8 @@ QDRANT_COLLECTION = settings.qdrant_collection
 QDRANT_TIMEOUT = settings.qdrant_timeout
 DRIVE_CACHE_DIR = settings.drive_cache_dir
 CONVERSATIONS_DB = Path(settings.conversations_db) if settings.conversations_db else ROOT_DIR / "data" / "conversations.db"
+SETTINGS_DB = Path(settings.settings_db) if settings.settings_db else ROOT_DIR / "data" / "settings.db"
+SECRET_KEY_FILE = Path(settings.secret_key_file) if settings.secret_key_file else ROOT_DIR / "data" / "secret.key"
 FFMPEG_DIR = settings.ffmpeg_dir
 
 MAX_UPLOAD_MB = settings.max_upload_mb
@@ -269,10 +278,11 @@ BM25_AVGDL = settings.bm25_avgdl
 
 LLM_PROVIDER = settings.llm_provider
 LLM_MODEL = settings.llm_model
-# Modele de chaque role (src/llm/client.py : model_for)
+# Modele de chaque role, valeurs de repli (src/llm/client.py : model_for ; les
+# choix faits dans l'interface passent avant). None = suit le modele de reponse.
 RAG_LLM = ModelRef(LLM_PROVIDER, LLM_MODEL)
-PLANNER_LLM = parse_model_ref(settings.planner_llm) if settings.planner_llm else RAG_LLM
-DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else RAG_LLM
+PLANNER_LLM = parse_model_ref(settings.planner_llm) if settings.planner_llm else None
+DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else None
 JUDGE_LLM = parse_model_ref(settings.judge_llm)
 LLM_TEMPERATURE = settings.llm_temperature
 LLM_REASONING_EFFORT = settings.llm_reasoning_effort

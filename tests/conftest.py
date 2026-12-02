@@ -21,6 +21,14 @@ def isolated_conversations(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    """Aucun test ne lit ni n'ecrit les vrais reglages (cles API) ni la vraie cle de chiffrement."""
+    from src import settings_store
+    monkeypatch.setattr(settings_store, "DB_PATH", tmp_path / "settings.db")
+    monkeypatch.setattr(settings_store, "KEY_PATH", tmp_path / "secret.key")
+
+
+@pytest.fixture(autouse=True)
 def isolated_file_registry(tmp_path, monkeypatch):
     """Aucun test n'ecrit dans le vrai registre data/file_registry.db."""
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
@@ -56,7 +64,7 @@ class FakeLLM:
                                 completion_tokens_details=SimpleNamespace(reasoning_tokens=2))
         return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
-    def client_for(self, provider: str, asynchronous: bool):
+    def client_for(self, provider: str, asynchronous: bool, api_key=None):
         fake = self
 
         class Completions:
@@ -81,7 +89,7 @@ def no_real_llm(monkeypatch):
     """Aucun test n'appelle un vrai fournisseur : il faut passer par fake_llm."""
     from src.llm import client
 
-    def refuse(provider, asynchronous):
+    def refuse(provider, asynchronous, api_key=None):
         raise RuntimeError(f"a test tried to call the real {provider} API; use the fake_llm fixture")
 
     monkeypatch.setattr(client, "_make_client", refuse)

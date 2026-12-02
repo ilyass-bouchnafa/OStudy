@@ -329,6 +329,7 @@ def _settings_snapshot() -> dict:
     from src import config
     from src.generation.prompts import PROMPT_VERSION, system_prompt
     from src.ingestion.chunker import CHUNKER_VERSION
+    from src.llm.client import model_for
 
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -345,8 +346,9 @@ def _settings_snapshot() -> dict:
     return {
         "qdrant_points": points,
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
-        "llm_model": config.LLM_MODEL, "llm_provider": config.LLM_PROVIDER,
-        "planner_llm": str(config.PLANNER_LLM), "judge_llm": str(config.JUDGE_LLM),
+        # Modeles effectifs : reglages de l'interface, sinon .env
+        "llm_model": model_for("rag").model, "llm_provider": model_for("rag").provider,
+        "planner_llm": str(model_for("planner")), "judge_llm": str(model_for("judge")),
         "llm_temperature": config.LLM_TEMPERATURE,
         "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "use_decomposition": config.USE_DECOMPOSITION,
         "embedding_model": config.EMBEDDING_MODEL,

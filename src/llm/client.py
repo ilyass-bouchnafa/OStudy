@@ -4,8 +4,10 @@ src/llm/client.py
 Point de passage unique de tous les appels LLM : reponse RAG, mode Direct,
 planificateur de recherche, juge de l'evaluation, classifieur d'injection.
 
-Chaque appel nomme un ROLE ; le modele du role (fournisseur + nom) vient des
-reglages (src/config.py). Le client est le SDK openai pointe sur l'URL du
+Chaque appel nomme un ROLE ; le modele du role (fournisseur + nom) et la cle
+API viennent des reglages de l'interface (src/settings_store.py), sinon du
+.env (src/config.py) : un changement s'applique a l'appel suivant, sans
+redemarrer. Le client est le SDK openai pointe sur l'URL du
 fournisseur, un par fournisseur et par mode (synchrone / asynchrone). Les
 parametres que le modele ne gere pas (effort de raisonnement, mode JSON)
 sont omis d'apres ses capacites (src/llm/providers.py) au lieu de provoquer
@@ -16,16 +18,19 @@ import json
 import logging
 import re
 import threading
+import time
 from dataclasses import dataclass
 from typing import Optional, Union
 
+import openai
 from openai import AsyncOpenAI, OpenAI
 
-from src import config
-from src.llm.providers import PROVIDERS, ModelRef
+from src import config, settings_store
+from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref
 
 logger = logging.getLogger(__name__)
 
+# Role -> reglage de repli dans src/config.py (None = suit le role "rag")
 ROLES = {
     "rag": "RAG_LLM",
     "direct": "DIRECT_LLM",
@@ -33,23 +38,52 @@ ROLES = {
     "judge": "JUDGE_LLM",
     "guard": "INJECTION_CLASSIFIER_LLM",
 }
+# Roles reglables depuis l'interface (le juge et le classifieur restent dans .env)
+USER_ROLES = ("rag", "planner", "direct")
 
 
 class ProviderNotConfigured(RuntimeError):
     """Fournisseur choisi sans cle API : message ecrit par nous, montrable tel quel."""
 
 
+def stored_model(role: str) -> Optional[ModelRef]:
+    """Modele choisi dans l'interface pour ce role, s'il y en a un (et s'il est valide)."""
+    if role not in USER_ROLES:
+        return None
+    spec = settings_store.get_preference(f"model.{role}")
+    if not spec:
+        return None
+    try:
+        return parse_model_ref(spec)
+    except ValueError:
+        logger.warning("ignoring the stored model of role %s: %r is not provider:model", role, spec)
+        return None
+
+
 def model_for(role: str) -> ModelRef:
-    return getattr(config, ROLES[role])
+    """Interface, sinon .env ; planner et direct suivent le modele de reponse par defaut."""
+    ref = stored_model(role) or getattr(config, ROLES[role])
+    return ref if ref is not None else model_for("rag")
+
+
+def key_source(provider: str) -> Optional[str]:
+    """Origine de la cle utilisee : "settings" (interface), "env" (.env), "none" (pas de cle requise) ou None."""
+    setting = PROVIDERS[provider].api_key_setting
+    if setting is None:
+        return "none"
+    if settings_store.get_api_key(provider):
+        return "settings"
+    return "env" if getattr(config, setting, None) else None
 
 
 def _api_key(provider: str) -> str:
     setting = PROVIDERS[provider].api_key_setting
     if setting is None:
         return "local"  # Ollama n'en verifie aucune, le SDK en exige une
-    key = getattr(config, setting, None)
+    key = settings_store.get_api_key(provider) or getattr(config, setting, None)
     if not key:
-        raise ProviderNotConfigured(f"No API key for {PROVIDERS[provider].label}: set {setting}.")
+        raise ProviderNotConfigured(f"No API key for {PROVIDERS[provider].label}: add it in Settings "
+                                    f"or set {setting}.")
     return key
 
 
@@ -57,9 +91,9 @@ def _base_url(provider: str) -> str:
     return config.OLLAMA_BASE_URL if provider == "ollama" else PROVIDERS[provider].base_url
 
 
-def _make_client(provider: str, asynchronous: bool):
+def _make_client(provider: str, asynchronous: bool, api_key: Optional[str] = None):
     cls = AsyncOpenAI if asynchronous else OpenAI
-    return cls(api_key=_api_key(provider), base_url=_base_url(provider))
+    return cls(api_key=api_key or _api_key(provider), base_url=_base_url(provider))
 
 
 _clients: dict = {}
@@ -168,3 +202,47 @@ def parse_json_object(text: str) -> dict:
     if not isinstance(data, dict):
         raise ValueError("the model output is JSON but not an object")
     return data
+
+
+def check_provider(provider: str, api_key: Optional[str] = None, model: Optional[str] = None) -> dict:
+    """
+    Appel minuscule (une phrase, 16 tokens au plus) pour verifier une cle : la
+    liste des modeles ne suffit pas, elle est publique chez OpenRouter et
+    NVIDIA. api_key absente = la cle enregistree (ou celle du .env). Le message
+    d'erreur du fournisseur est rendu sans la cle.
+    """
+    model = model or next(iter(PROVIDERS[provider].models))
+    start = time.perf_counter()
+    try:
+        tester = _make_client(provider, False, api_key).with_options(max_retries=0, timeout=20)
+        tester.chat.completions.create(model=model, max_tokens=16,
+                                       messages=[{"role": "user", "content": "Reply with OK."}])
+    except ProviderNotConfigured as e:
+        return {"ok": False, "model": model, "message": str(e)}
+    except Exception as e:
+        message = _describe_error(e)
+        for secret in filter(None, (api_key, _key_or_none(provider))):
+            message = message.replace(secret, "***")
+        return {"ok": False, "model": model, "message": message[:300]}
+    return {"ok": True, "model": model, "message": "The provider answered.",
+            "latency_ms": round((time.perf_counter() - start) * 1000)}
+
+
+def _key_or_none(provider: str) -> Optional[str]:
+    try:
+        return _api_key(provider)
+    except ProviderNotConfigured:
+        return None
+
+
+def _describe_error(error: Exception) -> str:
+    if isinstance(error, openai.AuthenticationError):
+        return "The provider rejected the API key."
+    if isinstance(error, openai.APIConnectionError):
+        return "The provider cannot be reached."
+    if isinstance(error, openai.RateLimitError):
+        return "The key works, but its rate limit is reached for now."
+    if isinstance(error, openai.APIStatusError):
+        detail = error.body.get("message") if isinstance(error.body, dict) else None
+        return f"The provider answered {error.status_code}: {detail or error.message}"
+    return f"{type(error).__name__}: {error}"
