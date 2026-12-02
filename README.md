@@ -438,7 +438,7 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 210 tests, no API key needed (LLM calls are faked)
+pytest          # 240 tests, no API key needed (LLM calls are faked)
 ruff check .
 ```
 
@@ -461,6 +461,8 @@ ruff check .
 | `GET` | `/history/{thread_id}` | Full history of a conversation, with message IDs |
 | `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
 | `POST` | `/clear` | Delete a conversation |
+
+Every route declares a Pydantic response model; the interactive schema is at `http://localhost:8000/docs`. Errors return `{"detail": "..."}` without internal details: `422` invalid input, `413` file too large, `429` LLM rate limit, `503` Drive not authorized or Qdrant/LLM provider unreachable, `500` with an error id to find in the server log.
 
 ### Example
 
@@ -497,13 +499,12 @@ curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
 | Oct 2026 | Evaluation harness: 82-item test set, retrieval/refusal/citation metrics, LLM judge, reports |
 | Oct – Dec 2026 | Quality driven by measurement: chunker v2, e5 embeddings, query planner, code-decided refusal, prompt v2.1, citation fixes, injection defences, rerank margin, multi-part decomposition |
 | Dec 2026 | UI rework: inline citations, Direct-mode retry, question editing, document exclusion |
+| Dec 2026 | Security and API: JSON OAuth token with narrower scopes, upload size limits, typed responses, generic errors, model preloading |
 
 **Next** (phase 4):
 - Streaming answers (SSE)
-- Typed response models and generic errors
 - Migrate the frontend from Create React App to Vite
 - Docker images for the full stack
-- Security hardening: JSON OAuth token, narrower scopes, upload limits
 - Structured logs and traces
 - CI with a retrieval-regression gate
 - Architecture decision records

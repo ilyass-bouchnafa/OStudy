@@ -67,17 +67,12 @@ def upload_and_ingest(
     
     from src.ingestion.sync_manager import ingest_drive_file
 
-    result = {"upload": None, "chunks": 0, "error": None}
+    # Un echec de l'upload remonte tel quel (DriveAuthRequired, PermissionError,
+    # erreur reseau...) : l'API choisit le code HTTP et le message affiche.
+    uploaded = upload_file_to_drive(file_bytes, file_name, file_extension)
+    result = {"upload": uploaded, "chunks": 0, "error": None}
+    logger.info(f"Drive upload OK: {uploaded['name']}")
 
-    try:
-        uploaded = upload_file_to_drive(file_bytes, file_name, file_extension)
-        result["upload"] = uploaded
-        logger.info(f"Drive upload OK: {uploaded['name']}")
-    except Exception as e:
-        result["error"] = f"Drive upload error: {str(e)}"
-        logger.error(result["error"])
-        return result
-    
     try:
         # Meme chemin qu'un fichier synchronise : le fichier est uploade a la
         # racine du dossier Drive, donc son chemin Drive est son nom.
@@ -92,8 +87,9 @@ def upload_and_ingest(
         result["chunks"] = n_chunks
         logger.info(f"Ingestion OK: {n_chunks} chunks")
     
-    except Exception as e:
-        result["error"] = f"Upload OK but ingestion error: {str(e)}"
-        logger.warning(result["error"])
+    except Exception:
+        # Detail dans le journal du serveur seulement, pas dans la reponse
+        logger.exception(f"Uploaded {file_name} to Drive, but indexing failed")
+        result["error"] = "Uploaded to Drive, but indexing failed (see the server log)."
 
     return result

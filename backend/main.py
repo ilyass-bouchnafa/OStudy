@@ -1,35 +1,32 @@
 """
 backend/main.py
 
-Corrections appliquees par rapport a l'original :
-  - /chat utilise desormais reellement thread_id pour scoper l'historique
-    (avant: thread_id etait genere/recu mais jamais utilise pour le
-    stockage, qui passait par une liste globale unique).
-  - /transcribe utilise le service Whisper corrige (modele en cache,
-    langue auto-detectee avec biais FR/EN en cas d'ambiguite -- voir
-    src/transcription/whisper_service.py).
-  - /clear prend desormais un thread_id et n'efface QUE ce thread.
+API FastAPI de DriveRAG. Modeles de requete et de reponse : backend/schemas.py.
 
 Concurrence : FastAPI execute les `async def` SUR la boucle d'evenements.
-Tout appel bloquant (Drive, Whisper, extraction, cross-encoder, LLM
-synchrone) y gele TOUTES les requetes, /health compris. Regle suivie ici :
-  - endpoints purement bloquants -> `def` (FastAPI les execute dans un
+Tout appel bloquant (Drive, Whisper, extraction, cross-encoder) y gele
+TOUTES les requetes, /health compris. Regle suivie ici :
+  - routes purement bloquantes -> `def` (FastAPI les execute dans un
     threadpool) : /upload, /transcribe, /files, /health...
   - /chat reste async ; le travail CPU y passe par asyncio.to_thread et
-    les appels LLM par ainvoke ;
+    les appels LLM sont async ;
   - /sync lance le sync dans un thread et repond 202 tout de suite ; la
     progression se lit sur GET /sync/status.
 """
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-from typing import Optional
+import logging
 import os
 import sys
+import threading
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+import groq
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from qdrant_client.http.exceptions import ResponseHandlingException
 
 ffmpeg_path = r"C:\ffmpeg-8.1\bin"
 if os.path.exists(ffmpeg_path):
@@ -38,21 +35,95 @@ if os.path.exists(ffmpeg_path):
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.config import MAX_AUDIO_MB, MAX_UPLOAD_MB
+from backend.schemas import (
+    ChatRequest,
+    ChatResponse,
+    ClearRequest,
+    ClearResponse,
+    DeleteMessagesRequest,
+    DeleteMessagesResponse,
+    ErrorResponse,
+    FileAction,
+    FileEntry,
+    Health,
+    HistoryMessage,
+    SyncStarted,
+    SyncStatus,
+    ThreadSummary,
+    Transcription,
+    UploadResponse,
+)
+from src.config import MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS
+from src.generation.conversation_store import delete_messages, get_messages, list_threads
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.ingestion import file_registry
+from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
     exclude_file,
+    get_auto_sync_status,
     restore_file,
     start_auto_sync,
-    get_auto_sync_status,
     start_background_sync,
+    stop_auto_sync,
 )
+from src.retrieval.embedder import get_embedder
+from src.retrieval.reranker import get_reranker
 from src.transcription.whisper_service import transcribe_audio
 
-app = FastAPI(title="DriveRAG API", version="2.0.0")
+logger = logging.getLogger("driverag.api")
+
+
+# ─── Erreurs ─────────────────────────────────────────────
+# Le client ne recoit jamais le texte d'une exception (chemins, URL internes,
+# details des fournisseurs) : un message stable, et pour une erreur inconnue
+# un identifiant a retrouver dans le journal du serveur.
+
+def _http_error(action: str, exc: Exception) -> HTTPException:
+    """A appeler dans un bloc except. Erreurs connues -> code et message utiles."""
+    if isinstance(exc, DriveAuthRequired):
+        return HTTPException(503, detail=str(exc))   # message ecrit par nous : la commande a lancer
+    if isinstance(exc, PermissionError):
+        return HTTPException(403, detail=str(exc))
+    if isinstance(exc, groq.RateLimitError):
+        return HTTPException(429, detail="The language model's rate limit is reached. "
+                                         "Try again in a minute, or tomorrow if the daily quota is used up.")
+    if isinstance(exc, groq.AuthenticationError):
+        return HTTPException(503, detail="The language model API key is missing or invalid (GROQ_API_KEY).")
+    if isinstance(exc, groq.APIConnectionError):
+        return HTTPException(503, detail="The language model provider cannot be reached.")
+    if isinstance(exc, ResponseHandlingException):
+        return HTTPException(503, detail="The search index (Qdrant) cannot be reached. Is it running?")
+    error_id = uuid.uuid4().hex[:8]
+    logger.exception("%s failed [error %s]", action, error_id)
+    return HTTPException(500, detail=f"{action} failed. See the server log (error {error_id}).")
+
+
+# ─── Demarrage ───────────────────────────────────────────
+
+def _preload_models() -> None:
+    """Embedder et reranker charges avant la premiere question (quelques secondes sur CPU)."""
+    try:
+        get_embedder()
+        get_reranker()
+        logger.info("Embedder and reranker loaded")
+    except Exception:
+        logger.exception("Model preloading failed; models will load on the first question")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_auto_sync(interval_seconds=1800)
+    if PRELOAD_MODELS:
+        # Thread : le serveur repond (/health) pendant le chargement
+        threading.Thread(target=_preload_models, name="preload-models", daemon=True).start()
+    yield
+    stop_auto_sync()
+
+
+
+app = FastAPI(title="DriveRAG API", version="2.0.0", lifespan=lifespan)
 
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
@@ -104,30 +175,9 @@ app.add_middleware(
 )
 
 
-class ChatRequest(BaseModel):
-    message: str
-    mode: str = "rag"
-    thread_id: Optional[str] = None
+# ─── Routes ──────────────────────────────────────────────
 
-
-class ClearRequest(BaseModel):
-    thread_id: str
-
-
-class SyncStarted(BaseModel):
-    started: bool
-    already_running: bool
-
-
-@app.on_event("startup")
-def startup_event():
-    """
-    Au demarrage : lance l'auto-sync en arriere-plan.
-    """
-    start_auto_sync(interval_seconds=1800)
-
-
-@app.get("/health")
+@app.get("/health", response_model=Health)
 def health():
     return {
         "status": "ok",
@@ -136,52 +186,37 @@ def health():
     }
 
 
-@app.post("/chat")
+@app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
     """
-    NOTE IMPORTANTE sur thread_id :
-    ---------------------------------
-    En mono-utilisateur local, un thread_id stable et persistant cote
-    FRONTEND (genere une fois au lancement d'une nouvelle conversation,
-    stocke par le frontend, PAS regenere a chaque message) est suffisant
-    et necessaire : c'est lui qui permet de retrouver l'historique de
-    CETTE conversation specifique apres un refresh de page ou un
-    redemarrage du serveur (l'historique vit dans SQLite, scope par
-    thread_id -- voir conversation_store.py).
-
-    Si ce projet passait un jour en multi-utilisateur (plusieurs
-    etudiants, plusieurs Drive), thread_id devrait alors etre couple a
-    un user_id (ex: thread_id = f"{user_id}:{conversation_uuid}") pour
-    eviter qu'un utilisateur puisse, via un thread_id devine ou reutilise,
-    lire l'historique de conversation d'un autre utilisateur. Ce n'est
-    pas le cas ici (mono-utilisateur, un Drive par instance), donc le
-    thread_id seul suffit comme cle d'isolation.
+    thread_id : genere par le frontend a chaque nouvelle conversation et
+    garde ensuite ; l'historique vit dans SQLite, scope par thread_id, donc
+    une conversation se retrouve apres un refresh ou un redemarrage. En
+    mono-utilisateur local, il suffit comme cle d'isolation ; en
+    multi-utilisateur, il devra etre lie a l'utilisateur.
     """
     thread_id = req.thread_id or str(uuid.uuid4())
-
     try:
         if req.mode == "rag":
             result = await ask_async(question=req.message, thread_id=thread_id)
         else:
             result = await ask_direct(req.message, thread_id=thread_id)
-            # plus besoin de calculer has_rag_history ici, ask_direct() s'en occupe
-
-        return {
-            "answer": result.get("answer", ""),
-            "sources": result.get("sources", []),
-            "refused": result.get("refused", False),   # porte de refus ou NO_ANSWER
-            "unsourced": result.get("unsourced", False),
-            "message_ids": result.get("message_ids", []),
-            "mode": req.mode,
-            "thread_id": thread_id,
-        }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise _http_error("Answering", e) from e
+    return {
+        "answer": result.get("answer", ""),
+        "sources": result.get("sources", []),
+        "refused": result.get("refused", False),   # porte de refus ou NO_ANSWER
+        "unsourced": result.get("unsourced", False),
+        "message_ids": result.get("message_ids", []),
+        "mode": req.mode,
+        "thread_id": thread_id,
+    }
 
 
-@app.get("/files")
+@app.get("/files", response_model=list[FileEntry])
 def get_files():
-    """Fichiers connus (registre) : status indexed / empty (aucun texte) / error (+ last_error)."""
+    """Fichiers connus (registre) : indexed / empty (aucun texte) / error (+ last_error) / excluded."""
     return file_registry.list_files()
 
 
@@ -196,106 +231,90 @@ def sync_drive():
     return SyncStarted(started=started, already_running=not started)
 
 
-@app.get("/sync/status")
+@app.get("/sync/status", response_model=SyncStatus)
 def sync_status():
     return get_auto_sync_status()
 
 
-@app.post("/upload")
+ALLOWED_UPLOADS = (".pdf", ".docx", ".txt", ".md", ".pptx")
+
+
+@app.post("/upload", response_model=UploadResponse,
+          responses={400: {"model": ErrorResponse}, 403: {"model": ErrorResponse}, 413: {"model": ErrorResponse}})
 def upload_file(file: UploadFile = File(...)):
+    from src.ingestion.drive_uploader import upload_and_ingest
+
+    file_name = Path(file.filename or "").name
+    file_extension = Path(file_name).suffix.lower()
+    if file_extension not in ALLOWED_UPLOADS:
+        raise HTTPException(400, detail=f"Unsupported format: {file_extension or 'none'}. "
+                                        f"Accepted: {', '.join(ALLOWED_UPLOADS)}")
+    file_bytes = _read_limited(file, MAX_UPLOAD_BYTES)
     try:
-        from src.ingestion.drive_uploader import upload_and_ingest
-        file_bytes = _read_limited(file, MAX_UPLOAD_BYTES)
-        file_name = file.filename
-        file_extension = Path(file_name).suffix.lower()
-        ALLOWED = {".pdf", ".docx", ".txt", ".md", ".pptx"}
-        if file_extension not in ALLOWED:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Format non supporte: {file_extension}. Accepte: {', '.join(ALLOWED)}",
-            )
         result = upload_and_ingest(file_bytes, file_name, file_extension)
-        if result.get("error") and not result.get("upload"):
-            raise HTTPException(status_code=500, detail=result["error"])
-        return {
-            "success": True,
-            "file_name": file_name,
-            "drive_id": result.get("upload", {}).get("id"),
-            "drive_link": result.get("upload", {}).get("webViewLink"),
-            "chunks": result.get("chunks", 0),
-            "warning": result.get("error"),
-        }
-    except HTTPException:
-        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise _http_error("Upload", e) from e
+    uploaded = result.get("upload") or {}
+    return {
+        "success": True,
+        "file_name": file_name,
+        "drive_id": uploaded.get("id"),
+        "drive_link": uploaded.get("webViewLink"),
+        "chunks": result.get("chunks", 0),
+        "warning": result.get("error"),
+    }
 
 
-@app.post("/clear")
+@app.post("/clear", response_model=ClearResponse)
 def clear_conversation(req: ClearRequest):
-    """
-    Efface l'historique d'UN SEUL thread (avant : effacait TOUTE la
-    memoire globale partagee entre toutes les conversations).
-    """
+    """Efface l'historique d'un seul thread."""
     try:
         clear_memory(req.thread_id)
-        return {"status": "cleared", "thread_id": req.thread_id}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise _http_error("Clearing the conversation", e) from e
+    return {"status": "cleared", "thread_id": req.thread_id}
 
 
-@app.post("/transcribe")
+@app.post("/transcribe", response_model=Transcription, responses={413: {"model": ErrorResponse}})
 def transcribe(audio: UploadFile = File(...)):
     """
     Transcription avec auto-detection de langue (biais FR/EN en cas
     d'ambiguite, voir whisper_service.py). Le modele Whisper est mis en
-    cache (singleton), donc seul le PREMIER appel le charge depuis le
-    disque -- avant, il etait recharge a chaque requete.
+    cache : seul le premier appel le charge.
     """
     data = _read_limited(audio, MAX_AUDIO_BYTES)
     try:
-        result = transcribe_audio(data)
-        return result
+        return transcribe_audio(data)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        raise _http_error("Transcription", e) from e
 
 
-@app.get("/threads")
+@app.get("/threads", response_model=list[ThreadSummary])
 def list_conversation_threads():
-    """Liste les conversations RAG passées (mode direct exclu : préfixe 'direct:')."""
-    from src.generation.conversation_store import list_threads
-    threads = list_threads()
-    # On exclut les threads du mode direct de la liste affichée (pas pertinent
-    # pour une sidebar "historique de conversation RAG")
-    return [t for t in threads if not t["thread_id"].startswith("direct:")]
+    """Conversations passees ; les threads du mode direct (prefixe 'direct:') sont exclus."""
+    return [t for t in list_threads() if not t["thread_id"].startswith("direct:")]
 
 
-@app.get("/history/{thread_id}")
+@app.get("/history/{thread_id}", response_model=list[HistoryMessage])
 def get_thread_history(thread_id: str):
     """Tout l'historique (pas la limite LLM), avec l'id de chaque message pour la suppression."""
-    from src.generation.conversation_store import get_messages
     return [
         {"id": m["id"], "role": "user" if m["role"] == "human" else "assistant", "content": m["content"]}
         for m in get_messages(thread_id)
     ]
 
 
-class DeleteMessagesRequest(BaseModel):
-    thread_id: str
-    ids: list[int]
-
-
-@app.post("/messages/delete")
+@app.post("/messages/delete", response_model=DeleteMessagesResponse)
 def delete_conversation_messages(req: DeleteMessagesRequest):
     """
     Supprime des messages d'une conversation (l'interface envoie une
     question et sa reponse) : ils ne sont plus renvoyes au LLM comme historique.
     """
-    from src.generation.conversation_store import delete_messages
     return {"deleted": delete_messages(req.thread_id, req.ids)}
 
 
-@app.delete("/files/{drive_id}")
+@app.delete("/files/{drive_id}", response_model=FileAction,
+            responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
 def exclude_indexed_file(drive_id: str):
     """
     Retire un fichier de l'index et l'exclut des syncs suivants (il reste
@@ -309,7 +328,7 @@ def exclude_indexed_file(drive_id: str):
     return {"status": "excluded", "drive_id": drive_id}
 
 
-@app.post("/files/{drive_id}/restore")
+@app.post("/files/{drive_id}/restore", response_model=FileAction, responses={404: {"model": ErrorResponse}})
 def restore_indexed_file(drive_id: str):
     """Leve l'exclusion ; un sync en arriere-plan reindexe le fichier."""
     if not restore_file(drive_id):

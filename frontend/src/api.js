@@ -3,7 +3,9 @@ const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
 const handle = async (res) => {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Request failed");
+    // Validation errors (422) list each invalid field
+    const detail = Array.isArray(err.detail) ? err.detail.map(d => d.msg).join("; ") : err.detail;
+    throw new Error(detail || "Request failed");
   }
   return res.json();
 };

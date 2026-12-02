@@ -31,6 +31,11 @@ DRIVE_CACHE_DIR = os.getenv("DRIVE_CACHE_DIR", "data/drive_cache")
 # /transcribe ; au-dela, 413 avant toute lecture du corps de la requete.
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
 MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", "25"))
+# Longueur maximale d'une question envoyee a /chat (caracteres) ; au-dela, 422.
+MAX_MESSAGE_CHARS = int(os.getenv("MAX_MESSAGE_CHARS", "8000"))
+# Charge l'embedder et le reranker au demarrage du serveur, en arriere-plan :
+# la premiere question n'attend plus leur chargement.
+PRELOAD_MODELS = os.getenv("PRELOAD_MODELS", "1") == "1"
 
 
 # ─── Chunking ────────────────────────────────────────────

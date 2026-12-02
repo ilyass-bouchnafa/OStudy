@@ -82,16 +82,14 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     messages.extend(direct_history)
     messages.append(HumanMessage(content=question))
 
-    try:
-        # Appel async : ne bloque pas la boucle d'evenements FastAPI.
-        # Temperature 0,7 (connaissances generales), non mesuree.
-        answer, _ = await call_llm(messages, temperature=0.7)
+    # Appel async : ne bloque pas la boucle d'evenements FastAPI. Une erreur
+    # du LLM remonte a l'API (code HTTP et message generique), au lieu d'etre
+    # renvoyee comme une reponse.
+    # Temperature 0,7 (connaissances generales), non mesuree.
+    answer, _ = await call_llm(messages, temperature=0.7)
 
-        message_ids = [append_message(direct_thread_id, "human", question),
-                       append_message(direct_thread_id, "ai", answer)]
+    message_ids = [append_message(direct_thread_id, "human", question),
+                   append_message(direct_thread_id, "ai", answer)]
 
-        logger.info(f"Direct mode: reponse generee pour '{question[:60]}'")
-        return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids}
-    except Exception as e:
-        logger.error(f"Erreur Direct LLM: {e}")
-        return {"answer": f"Erreur: {str(e)}", "sources": [], "mode": "direct"}
+    logger.info(f"Direct mode: reponse generee pour '{question[:60]}'")
+    return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids}
