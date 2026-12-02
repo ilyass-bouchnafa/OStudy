@@ -23,7 +23,7 @@ from typing import Optional
 from langsmith import traceable
 
 from src.config import REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE, USE_MULTI_QUERY
-from src.generation.groq_llm import call_llm
+from src.generation.llm_call import call_llm
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.generation.citation_guard import (bracket_bare_ids, detect_dominant_language, resolve_citations,

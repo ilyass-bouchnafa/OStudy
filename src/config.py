@@ -25,6 +25,8 @@ from dotenv import load_dotenv
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT_DIR / ".env"
 
@@ -43,7 +45,12 @@ class Settings(BaseSettings):
                                       extra="ignore", case_sensitive=False)
 
     # ─── Environnement ───────────────────────────────────
+    # Cles des fournisseurs de LLM (src/llm/providers.py) ; seule celle du
+    # fournisseur utilise est necessaire. Ollama n'en demande pas.
     groq_api_key: Optional[SecretStr] = None
+    openrouter_api_key: Optional[SecretStr] = None
+    nvidia_api_key: Optional[SecretStr] = None
+    ollama_base_url: str = "http://localhost:11434/v1"
     google_drive_folder_id: Optional[str] = None
 
     qdrant_url: str = "http://localhost:6333"
@@ -76,11 +83,16 @@ class Settings(BaseSettings):
     # la premiere question n'attend plus leur chargement.
     preload_models: bool = True
 
-    # Juge de l'evaluation (evaluation/llm.py)
-    eval_judge_model: str = "openai/gpt-oss-120b"
-
     # ─── Choix de l'utilisateur ──────────────────────────
+    # Modele de reponse (mode RAG) : fournisseur + nom chez ce fournisseur.
+    llm_provider: str = "groq"
     llm_model: str = Field("openai/gpt-oss-20b", min_length=1)
+    # Un modele par role, ecrit "fournisseur:modele" ; vide = le modele de reponse.
+    planner_llm: Optional[str] = None   # reecriture des questions, sous-questions
+    direct_llm: Optional[str] = None    # mode Direct (sans documents)
+    # Juge et generation du jeu de test (evaluation/llm.py) : un modele plus fort
+    # que celui evalue, avec son propre quota.
+    judge_llm: str = "groq:openai/gpt-oss-120b"
 
     # ─── Calibre (mesure ; changer = nouvelle experience) ─
     # Chunking. Changer => reindexer.
@@ -111,7 +123,7 @@ class Settings(BaseSettings):
     # (syntaxe PL/SQL, commandes shell, OCR bruite ; 4 a > 0,99, donc aucun
     # seuil ne les separe) ; et ~30 min d'ingestion en plus par reindexation.
     injection_classifier: bool = False
-    injection_classifier_model: str = "meta-llama/llama-prompt-guard-2-86m"
+    injection_classifier_llm: str = "groq:meta-llama/llama-prompt-guard-2-86m"
     injection_threshold: float = Field(0.5, ge=0, le=1)
 
     # multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
@@ -170,8 +182,26 @@ class Settings(BaseSettings):
             raise ValueError("must start with http:// or https://")
         return value.rstrip("/")
 
-    @field_validator("refusal_threshold", "groq_api_key", "google_drive_folder_id", "conversations_db",
-                     "ffmpeg_dir", mode="before")
+    @field_validator("ollama_base_url")
+    @classmethod
+    def _ollama_url(cls, value: str) -> str:
+        return cls._http_url(value)
+
+    @field_validator("llm_provider")
+    @classmethod
+    def _known_provider(cls, value: str) -> str:
+        if value not in PROVIDERS:
+            raise ValueError(f"unknown provider {value!r} (expected one of: {', '.join(PROVIDERS)})")
+        return value
+
+    @field_validator("planner_llm", "direct_llm", "judge_llm", "injection_classifier_llm")
+    @classmethod
+    def _model_ref(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else str(parse_model_ref(value))
+
+    @field_validator("refusal_threshold", "groq_api_key", "openrouter_api_key", "nvidia_api_key",
+                     "google_drive_folder_id", "conversations_db", "ffmpeg_dir", "planner_llm", "direct_llm",
+                     mode="before")
     @classmethod
     def _empty_is_none(cls, value):
         return None if isinstance(value, str) and not value.strip() else value
@@ -210,7 +240,14 @@ settings = load_settings()
 
 
 # ─── Noms exportes (interface du reste du code) ──────────
-GROQ_API_KEY = settings.groq_api_key.get_secret_value() if settings.groq_api_key else None
+def _secret(value: Optional[SecretStr]) -> Optional[str]:
+    return value.get_secret_value() if value else None
+
+
+GROQ_API_KEY = _secret(settings.groq_api_key)
+OPENROUTER_API_KEY = _secret(settings.openrouter_api_key)
+NVIDIA_API_KEY = _secret(settings.nvidia_api_key)
+OLLAMA_BASE_URL = settings.ollama_base_url
 GOOGLE_DRIVE_FOLDER_ID = settings.google_drive_folder_id
 
 QDRANT_URL = settings.qdrant_url
@@ -224,19 +261,24 @@ MAX_UPLOAD_MB = settings.max_upload_mb
 MAX_AUDIO_MB = settings.max_audio_mb
 MAX_MESSAGE_CHARS = settings.max_message_chars
 PRELOAD_MODELS = settings.preload_models
-EVAL_JUDGE_MODEL = settings.eval_judge_model
 
 CHUNK_SIZE = settings.chunk_size
 CHUNK_OVERLAP = settings.chunk_overlap
 CONTEXTUAL_HEADER = settings.contextual_header
 BM25_AVGDL = settings.bm25_avgdl
 
+LLM_PROVIDER = settings.llm_provider
 LLM_MODEL = settings.llm_model
+# Modele de chaque role (src/llm/client.py : model_for)
+RAG_LLM = ModelRef(LLM_PROVIDER, LLM_MODEL)
+PLANNER_LLM = parse_model_ref(settings.planner_llm) if settings.planner_llm else RAG_LLM
+DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else RAG_LLM
+JUDGE_LLM = parse_model_ref(settings.judge_llm)
 LLM_TEMPERATURE = settings.llm_temperature
 LLM_REASONING_EFFORT = settings.llm_reasoning_effort
 
 INJECTION_CLASSIFIER = settings.injection_classifier
-INJECTION_CLASSIFIER_MODEL = settings.injection_classifier_model
+INJECTION_CLASSIFIER_LLM = parse_model_ref(settings.injection_classifier_llm)
 INJECTION_THRESHOLD = settings.injection_threshold
 
 EMBEDDING_MODEL = settings.embedding_model

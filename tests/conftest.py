@@ -1,5 +1,7 @@
+import json
 import os
 import tempfile
+from types import SimpleNamespace
 
 # Avant tout import de src.* : llm_chain cree (et migre) la base des
 # conversations a l'import ; les tests ne doivent jamais toucher la vraie.
@@ -22,6 +24,79 @@ def isolated_conversations(tmp_path, monkeypatch):
 def isolated_file_registry(tmp_path, monkeypatch):
     """Aucun test n'ecrit dans le vrai registre data/file_registry.db."""
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
+
+
+class FakeLLM:
+    """
+    Faux fournisseur de LLM, branche sous le client commun (src/llm/client.py) :
+    enregistre chaque requete et renvoie les reponses prevues, dans l'ordre (la
+    derniere se repete). Une reponse peut etre un texte, un dict (envoye en
+    JSON) ou une exception (levee).
+    """
+
+    def __init__(self):
+        self.requests: list[dict] = []
+        self.replies: list = ["ok"]
+
+    def reply(self, *replies):
+        self.replies = list(replies)
+        return self
+
+    @property
+    def prompts(self) -> list[str]:
+        return [r["messages"][-1]["content"] for r in self.requests]
+
+    def _answer(self, provider: str, kwargs: dict):
+        self.requests.append({"provider": provider, **kwargs})
+        reply = self.replies[min(len(self.requests), len(self.replies)) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        content = reply if isinstance(reply, str) else json.dumps(reply)
+        usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15,
+                                completion_tokens_details=SimpleNamespace(reasoning_tokens=2))
+        return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    def client_for(self, provider: str, asynchronous: bool):
+        fake = self
+
+        class Completions:
+            if asynchronous:
+                async def create(self, **kwargs):
+                    return fake._answer(provider, kwargs)
+            else:
+                def create(self, **kwargs):
+                    return fake._answer(provider, kwargs)
+
+        class Client:
+            chat = SimpleNamespace(completions=Completions())
+
+            def with_options(self, **options):
+                return self
+
+        return Client()
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """Aucun test n'appelle un vrai fournisseur : il faut passer par fake_llm."""
+    from src.llm import client
+
+    def refuse(provider, asynchronous):
+        raise RuntimeError(f"a test tried to call the real {provider} API; use the fake_llm fixture")
+
+    monkeypatch.setattr(client, "_make_client", refuse)
+    client.reset_clients()
+    yield
+    client.reset_clients()
+
+
+@pytest.fixture
+def fake_llm(monkeypatch):
+    from src.llm import client
+    fake = FakeLLM()
+    monkeypatch.setattr(client, "_make_client", fake.client_for)
+    client.reset_clients()
+    return fake
 
 
 @pytest.fixture(autouse=True)

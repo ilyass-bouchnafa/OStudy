@@ -345,7 +345,9 @@ def _settings_snapshot() -> dict:
     return {
         "qdrant_points": points,
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
-        "llm_model": config.LLM_MODEL, "llm_temperature": config.LLM_TEMPERATURE,
+        "llm_model": config.LLM_MODEL, "llm_provider": config.LLM_PROVIDER,
+        "planner_llm": str(config.PLANNER_LLM), "judge_llm": str(config.JUDGE_LLM),
+        "llm_temperature": config.LLM_TEMPERATURE,
         "llm_reasoning_effort": config.LLM_REASONING_EFFORT, "use_decomposition": config.USE_DECOMPOSITION,
         "embedding_model": config.EMBEDDING_MODEL,
         "reranker_model": config.RERANKER_MODEL, "top_k_retrieval": config.TOP_K_RETRIEVAL,

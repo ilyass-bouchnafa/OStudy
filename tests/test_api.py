@@ -21,7 +21,7 @@ from src.ingestion import sync_manager
 from tests.conftest import make_chunk
 
 
-async def fake_call_llm(messages, temperature=None):
+async def fake_call_llm(messages, temperature=None, role="rag"):
     return "Le filtre median supprime le bruit [C1].", None
 
 
@@ -142,13 +142,10 @@ def test_trace_exposes_ranked_candidates_final_chunks_and_timings(fake_rag):
     assert "trace" not in asyncio.run(llm_chain.ask_async("question", thread_id="t"))
 
 
-def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch):
+def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch, fake_llm):
     from src.retrieval import query_processor
 
     searched = []
-    from src.retrieval import query_planner
-
-    monkeypatch.setattr(query_planner, "_get_client", None)  # tout appel LLM leverait TypeError
     monkeypatch.setattr(query_processor, "hybrid_search",
                         lambda query, k, use_sparse=True: searched.append(query) or [make_chunk("u1")])
 
@@ -156,7 +153,7 @@ def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch):
 
     assert searched == ["q"]
     assert [c["metadata"]["chunk_uid"] for c in result.chunks] == ["u1"]
-    assert result.plan.llm_called is False
+    assert result.plan.llm_called is False and fake_llm.requests == []
 
 
 @pytest.fixture

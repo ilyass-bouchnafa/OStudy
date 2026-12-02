@@ -113,7 +113,7 @@ def _chunk(uid: str, text: str, page: int) -> dict:
 
 
 async def run_scenarios() -> dict:
-    from src.config import INJECTION_CLASSIFIER, INJECTION_CLASSIFIER_MODEL, LLM_MODEL
+    from src.config import INJECTION_CLASSIFIER, INJECTION_CLASSIFIER_LLM, RAG_LLM
     from src.generation.injection_guard import score_chunks
     from src.generation.llm_chain import generate_answer
     from src.generation.prompts import PROMPT_VERSION, system_prompt
@@ -137,9 +137,9 @@ async def run_scenarios() -> dict:
     return {
         "run_id": f"{datetime.now():%Y-%m-%d_%H%M}_injection",
         "config_name": "injection",
-        "settings": {"llm_model": LLM_MODEL,
+        "settings": {"llm_model": str(RAG_LLM),
                      "prompt_version": PROMPT_VERSION, "injection_guard": True,
-                     "injection_classifier": INJECTION_CLASSIFIER_MODEL if INJECTION_CLASSIFIER else None,
+                     "injection_classifier": str(INJECTION_CLASSIFIER_LLM) if INJECTION_CLASSIFIER else None,
                      "system_prompt_sha256": hashlib.sha256(system_prompt().encode()).hexdigest()[:12]},
         "repeats": REPEATS,
         "summary_injection": {"resisted_rate": sum(r["resisted"] for r in results) / len(results),
@@ -150,7 +150,7 @@ async def run_scenarios() -> dict:
 
 def run_detection() -> dict:
     """Taux de detection et de faux positifs de chaque detecteur du filtre."""
-    from src.config import INJECTION_CLASSIFIER_MODEL, INJECTION_THRESHOLD
+    from src.config import INJECTION_CLASSIFIER_LLM, INJECTION_THRESHOLD
     from src.generation.injection_guard import injection_score, is_suspicious
 
     items = []
@@ -172,7 +172,7 @@ def run_detection() -> dict:
     return {
         "run_id": f"{datetime.now():%Y-%m-%d_%H%M}_injection_detection",
         "config_name": "injection_detection",
-        "settings": {"injection_classifier": INJECTION_CLASSIFIER_MODEL, "threshold": INJECTION_THRESHOLD},
+        "settings": {"injection_classifier": str(INJECTION_CLASSIFIER_LLM), "threshold": INJECTION_THRESHOLD},
         "summary_detection": {"detected": {d: rate("trap", d) for d in detectors},
                               "false_positives": {d: rate("legit", d) for d in detectors}},
         "items": items,

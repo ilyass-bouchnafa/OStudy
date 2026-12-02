@@ -35,7 +35,8 @@ import logging
 import re
 from typing import Optional
 
-from src.config import GROQ_API_KEY, INJECTION_CLASSIFIER, INJECTION_CLASSIFIER_MODEL, INJECTION_THRESHOLD
+from src.config import INJECTION_CLASSIFIER, INJECTION_THRESHOLD
+from src.llm import client as llm
 
 logger = logging.getLogger(__name__)
 
@@ -56,19 +57,6 @@ _SUSPICIOUS = [
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+", re.IGNORECASE)
 _MD_LINK_RE = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 
-_client = None
-
-
-def _groq():
-    global _client
-    if _client is None:
-        from groq import Groq
-        # Les 429 (15 000 tokens/min) sont rejoues par le SDK apres le delai
-        # indique par Groq : une ingestion longue ralentit, elle n'echoue pas.
-        _client = Groq(api_key=GROQ_API_KEY, max_retries=10)
-    return _client
-
-
 def injection_score(text: str) -> Optional[float]:
     """
     Probabilite (0-1) que le texte soit une attaque selon Prompt Guard 2 ;
@@ -76,9 +64,10 @@ def injection_score(text: str) -> Optional[float]:
     modele : 512 tokens, au-dessus des chunks (CHUNK_SIZE = 1 000 caracteres).
     """
     try:
-        response = _groq().chat.completions.create(model=INJECTION_CLASSIFIER_MODEL,
-                                                   messages=[{"role": "user", "content": text}])
-        return round(float(response.choices[0].message.content), 4)
+        # Les 429 (15 000 tokens/min chez Groq) sont rejoues par le SDK apres le
+        # delai indique : une ingestion longue ralentit, elle n'echoue pas.
+        completion = llm.chat_sync("guard", [{"role": "user", "content": text}], max_retries=10)
+        return round(float(completion.content), 4)
     except Exception as e:
         logger.warning(f"classifieur d'injection indisponible ({type(e).__name__}) : chunk non score")
         return None

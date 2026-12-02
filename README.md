@@ -134,7 +134,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 │   4. GATE        llm_chain.py      — best score < −2.25 →      │     │
 │                  localized refusal, no LLM call                │     │
 │   5. FILTER      injection_guard.py — drop suspicious chunks   │     │
-│   6. GENERATE    groq_llm.py       — gpt-oss-20b (Groq)        │     │
+│   6. GENERATE    llm_call.py       — gpt-oss-20b (Groq)        │     │
 │   7. CITE        citation_guard.py — [Cx] → [File, Page N]     │     │
 │   8. PERSIST     conversation_store.py — SQLite, per thread    │     │
 │                                                                │     │
@@ -185,7 +185,7 @@ Current index: 23 documents, 1,555 chunks.
 
 ### 4. Generation
 
-- **LLM** — `openai/gpt-oss-20b` on Groq via the `groq` SDK, temperature 0.1, `reasoning_effort=medium`. Both were chosen by A/B on 28 questions. Effort `low` cut output tokens by 61 % but caused false refusals and dropped faithfulness from 0.92 to 0.86. The model card's temperature of 1.0 caused 4 false refusals out of 17.
+- **LLM** — `openai/gpt-oss-20b` on Groq by default, temperature 0.1, `reasoning_effort=medium`. Both were chosen by A/B on 28 questions. Effort `low` cut output tokens by 61 % but caused false refusals and dropped faithfulness from 0.92 to 0.86. The model card's temperature of 1.0 caused 4 false refusals out of 17.
 - **Prompt v2.1** (`prompts.py`) — the excerpts go inside `<documents>` as data, never as instructions. Every sentence must carry the ID of the excerpt it uses, and the model answers `NO_ANSWER` for what the excerpts don't cover. Compared with the previous prompt (v2), uncited sentences went from 52 % to 30 % and faithfulness from 0.87 to 0.94, on 28 items.
 - **History** — the last 3 turns, with past answers cut to 1,000 characters and their citations removed. History helps resolve references, but it is never a source.
 - **Citations** (`citation_guard.py`) — `[C1, C3]`, `[C1; C3]` and plain-text "document C1" are all resolved, consecutive duplicates are merged, unknown IDs are removed, and PPTX citations say "Slide". An answer with no valid citation is flagged `unsourced`.
@@ -329,7 +329,7 @@ On Groq's free tier, each model gets 200k tokens per day. When that daily quota 
 |-------|-----------|---------|
 | **Frontend** | React 18 (Create React App), react-markdown, lucide-react | Chat UI with inline citations |
 | **Backend** | FastAPI, Uvicorn, Pydantic | Async REST API |
-| **LLM** | `openai/gpt-oss-20b` on Groq (`groq` SDK) | Query planning, generation, Direct mode |
+| **LLM** | `openai/gpt-oss-20b` on Groq by default; OpenRouter, NVIDIA NIM or Ollama through one OpenAI-compatible client (`openai` SDK) | Query planning, generation, Direct mode, evaluation judge |
 | **Embeddings** | `intfloat/multilingual-e5-small` (sentence-transformers) | Multilingual dense vectors (384 d) |
 | **Sparse** | BM25 with hashed token indices + Qdrant `Modifier.IDF` | Keyword matching |
 | **Reranker** | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Multilingual reranking and refusal gate |
@@ -366,6 +366,9 @@ driverag/
 │   │   ├── drive_uploader.py    # Upload to Drive + indexing
 │   │   ├── reindex.py           # Rebuild a collection from Drive
 │   │   └── score_injection.py   # Backfill injection-classifier scores
+│   ├── llm/
+│   │   ├── providers.py         # Groq, OpenRouter, NVIDIA NIM, Ollama: URLs, models, capabilities
+│   │   └── client.py            # One OpenAI-compatible client, one model per role
 │   ├── retrieval/
 │   │   ├── embedder.py          # e5 embeddings with query/passage prefixes
 │   │   ├── sparse_encoder.py    # Hashed BM25 encoding
@@ -378,7 +381,7 @@ driverag/
 │   ├── generation/
 │   │   ├── llm_chain.py         # RAG chain: retrieve, rerank, gate, generate, cite, persist
 │   │   ├── llm_direct.py        # Direct mode
-│   │   ├── groq_llm.py          # Groq SDK call (temperature, reasoning effort, usage)
+│   │   ├── llm_call.py          # Answer call (temperature, reasoning effort, usage)
 │   │   ├── prompts.py           # Prompt v2.1, history cleaning
 │   │   ├── citation_guard.py    # [Cx] resolution, unsourced detection
 │   │   ├── injection_guard.py   # Chunk filter, URL stripping, optional classifier

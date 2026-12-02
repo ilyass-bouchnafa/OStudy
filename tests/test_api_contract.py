@@ -64,14 +64,14 @@ def _status_error(cls, status):
 
 
 def test_rate_limit_gives_429_with_a_plain_message(client, monkeypatch):
-    import groq
-    _chat_returning(monkeypatch, error=_status_error(groq.RateLimitError, 429))
+    import openai
+    _chat_returning(monkeypatch, error=_status_error(openai.RateLimitError, 429))
     response = client.post("/chat", json={"message": "q"})
     assert response.status_code == 429 and "rate limit" in response.json()["detail"]
 
 
 def test_direct_mode_error_is_an_http_error_not_an_answer(client, monkeypatch):
-    async def failing_llm(messages, temperature=None):
+    async def failing_llm(messages, temperature=None, role="rag"):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(llm_direct, "call_llm", failing_llm)

@@ -22,7 +22,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import groq
+import openai
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -64,6 +64,7 @@ from src.ingestion.sync_manager import (
     start_background_sync,
     stop_auto_sync,
 )
+from src.llm.client import ProviderNotConfigured
 from src.retrieval.embedder import get_embedder
 from src.retrieval.reranker import get_reranker
 from src.transcription.whisper_service import transcribe_audio
@@ -86,12 +87,15 @@ def _http_error(action: str, exc: Exception) -> HTTPException:
         return HTTPException(503, detail=str(exc))   # message ecrit par nous : la commande a lancer
     if isinstance(exc, PermissionError):
         return HTTPException(403, detail=str(exc))
-    if isinstance(exc, groq.RateLimitError):
+    if isinstance(exc, ProviderNotConfigured):
+        return HTTPException(503, detail=str(exc))   # message ecrit par nous : la variable a definir
+    if isinstance(exc, openai.RateLimitError):
         return HTTPException(429, detail="The language model's rate limit is reached. "
                                          "Try again in a minute, or tomorrow if the daily quota is used up.")
-    if isinstance(exc, groq.AuthenticationError):
-        return HTTPException(503, detail="The language model API key is missing or invalid (GROQ_API_KEY).")
-    if isinstance(exc, groq.APIConnectionError):
+    if isinstance(exc, openai.AuthenticationError):
+        return HTTPException(503, detail="The language model provider rejected the API key. Check the key "
+                                         "of the configured provider.")
+    if isinstance(exc, openai.APIConnectionError):
         return HTTPException(503, detail="The language model provider cannot be reached.")
     if isinstance(exc, ResponseHandlingException):
         return HTTPException(503, detail="The search index (Qdrant) cannot be reached. Is it running?")

@@ -1,5 +1,4 @@
 import asyncio
-import json
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
@@ -12,49 +11,16 @@ HISTORY = [{"role": "user", "content": "Qu'est-ce que le filtre median ?"},
            {"role": "assistant", "content": "Un filtre non lineaire qui remplace chaque pixel par la mediane."}]
 
 
-class FakeGroq:
-    """Client AsyncGroq factice : renvoie `content` et enregistre les prompts."""
-
-    def __init__(self, content):
-        self.prompts, outer = [], self
-
-        class Completions:
-            async def create(self, model, messages, **kwargs):
-                outer.prompts.append(messages[-1]["content"])
-
-                class Message:
-                    pass
-
-                message = Message()
-                message.content = content if isinstance(content, str) else json.dumps(content)
-
-                class Choice:
-                    pass
-
-                choice = Choice()
-                choice.message = message
-
-                class Response:
-                    choices = [choice]
-                return Response()
-
-        class Chat:
-            completions = Completions()
-
-        self.chat = Chat()
-
-
 @pytest.fixture
-def groq(monkeypatch):
+def groq(fake_llm):
+    """Le planificateur repondra `content` (dict envoye en JSON, ou texte brut)."""
     def install(content):
-        client = FakeGroq(content)
-        monkeypatch.setattr(query_planner, "_get_client", lambda: client)
-        return client
+        return fake_llm.reply(content)
     return install
 
 
-def test_no_history_and_no_expansion_means_no_llm_call(monkeypatch):
-    monkeypatch.setattr(query_planner, "_get_client", None)  # tout appel leverait TypeError
+def test_no_history_and_no_expansion_means_no_llm_call():
+    # tout appel au LLM leverait une erreur (aucun faux fournisseur installe)
     plan = asyncio.run(plan_query("Qu'est-ce que le filtre median ?", None, False, False))
     assert plan.standalone_question == "Qu'est-ce que le filtre median ?"
     assert plan.llm_called is False
@@ -133,23 +99,15 @@ class JsonValidateFailed(Exception):
         self.body = {"error": {"code": "json_validate_failed", "failed_generation": failed_generation}}
 
 
-def failing_groq(monkeypatch, failed_generation):
-    class Completions:
-        async def create(self, **kwargs):
-            raise JsonValidateFailed(failed_generation)
-
-    class Client:
-        class chat:
-            completions = Completions()
-
-    monkeypatch.setattr(query_planner, "_get_client", lambda: Client())
+def failing_groq(fake_llm, failed_generation):
+    fake_llm.reply(JsonValidateFailed(failed_generation))
 
 
 # Sorties reelles (followup_11 aux deux executions de l'A/B, multipart_03) :
 # le passage HyDE est ferme par '"]' ou '.}}'
 @pytest.mark.parametrize("ending", ['"]', '.}}'])
-def test_badly_closed_json_is_salvaged(monkeypatch, ending):
-    failing_groq(monkeypatch, '{"standalone_question":"Quels sont les inconvénients du DFS ?","language":"fr",'
+def test_badly_closed_json_is_salvaged(fake_llm, ending):
+    failing_groq(fake_llm, '{"standalone_question":"Quels sont les inconvénients du DFS ?","language":"fr",'
                               '"queries":["DFS inconvénients","DFS disadvantages"],'
                               '"hypothetical_passage":"Le DFS consomme\nde la mémoire.' + ending)
     plan = asyncio.run(plan_query("Et ses inconvenients ?", HISTORY, True, True))
@@ -158,8 +116,8 @@ def test_badly_closed_json_is_salvaged(monkeypatch, ending):
     assert plan.salvaged and plan.rewritten and plan.error is None
 
 
-def test_unsalvageable_output_falls_back_to_the_raw_question(monkeypatch):
-    failing_groq(monkeypatch, '{"language":"fr"')
+def test_unsalvageable_output_falls_back_to_the_raw_question(fake_llm):
+    failing_groq(fake_llm, '{"language":"fr"')
     plan = asyncio.run(plan_query("Et ses inconvenients ?", HISTORY, True, True))
     assert plan.standalone_question == "Et ses inconvenients ?" and plan.error
 
@@ -206,9 +164,8 @@ def test_a_single_sub_question_is_not_a_split(groq, monkeypatch):
     assert result.groups == [] and result.plan.sub_questions == []
 
 
-def test_simple_question_does_not_call_the_planner(monkeypatch):
-    monkeypatch.setattr(query_planner, "_get_client", None)  # tout appel leverait TypeError
+def test_simple_question_does_not_call_the_planner(fake_llm, monkeypatch):
     monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True: [make_chunk(query)])
     result = asyncio.run(query_processor.advanced_retrieve_async(
         "Quels sont les algorithmes d'ordonnancement ?", k=5, use_multi_query=False, use_hyde=False))
-    assert result.plan.llm_called is False and result.groups == []
+    assert result.plan.llm_called is False and result.groups == [] and fake_llm.requests == []

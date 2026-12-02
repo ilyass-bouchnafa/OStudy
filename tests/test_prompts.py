@@ -1,10 +1,9 @@
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 from langchain.schema import AIMessage, HumanMessage
 
-from src.generation import groq_llm, llm_chain, prompts
+from src.generation import llm_call, llm_chain, prompts
 from src.retrieval.query_planner import QueryPlan
 from src.retrieval.query_processor import RetrievalResult
 from tests.conftest import make_chunk
@@ -108,25 +107,18 @@ def test_answer_without_any_valid_citation_is_flagged_unsourced(monkeypatch):
     assert not _generate_with(monkeypatch, "NO_ANSWER").unsourced  # un refus n'est pas une reponse non sourcee
 
 
-def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkeypatch):
-    sent = {}
-
-    class Completions:
-        async def create(self, **kwargs):
-            sent.update(kwargs)
-            usage = SimpleNamespace(prompt_tokens=900, completion_tokens=300, total_tokens=1200,
-                                    completion_tokens_details=SimpleNamespace(reasoning_tokens=120))
-            return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content="Ok [C1]."))])
-
-    monkeypatch.setattr(groq_llm, "_client", SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
-    monkeypatch.setattr(groq_llm, "LLM_REASONING_EFFORT", "low")
+def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkeypatch, fake_llm):
+    monkeypatch.setattr(llm_call, "LLM_REASONING_EFFORT", "low")
+    fake_llm.reply("Ok [C1].")
     history = [HumanMessage(content="Le filtre median ?"), AIMessage(content="Un filtre.")]
     messages, _ = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
-    content, usage = asyncio.run(groq_llm.call_llm(messages))
+    content, usage = asyncio.run(llm_call.call_llm(messages))
+    sent = fake_llm.requests[0]
     assert content == "Ok [C1]."
     assert [m["role"] for m in sent["messages"]] == ["system", "user", "assistant", "user"]
+    assert sent["provider"] == "groq" and sent["model"] == "openai/gpt-oss-20b"
     assert sent["reasoning_effort"] == "low"
-    assert usage == {"input_tokens": 900, "output_tokens": 300, "total_tokens": 1200, "reasoning_tokens": 120}
+    assert usage == {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15, "reasoning_tokens": 2}
 
 
 def test_a_no_answer_reply_is_flagged_as_refused(monkeypatch):

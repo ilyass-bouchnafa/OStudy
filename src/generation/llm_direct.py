@@ -22,7 +22,7 @@ from langchain.schema import AIMessage, HumanMessage, SystemMessage
 from langsmith import traceable
 
 from src.generation.citation_guard import strip_citations_for_eval
-from src.generation.groq_llm import call_llm
+from src.generation.llm_call import call_llm
 from src.generation.conversation_store import get_history, append_message
 from src.generation.prompts import FORMAT_RULES
 
@@ -53,7 +53,7 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     # du LLM remonte a l'API (code HTTP et message generique), au lieu d'etre
     # renvoyee comme une reponse.
     # Temperature 0,7 (connaissances generales), non mesuree.
-    answer, _ = await call_llm(messages, temperature=0.7)
+    answer, _ = await call_llm(messages, temperature=0.7, role="direct")
 
     message_ids = [append_message(thread_id, "human", question, mode="direct"),
                    append_message(thread_id, "ai", answer, mode="direct")]

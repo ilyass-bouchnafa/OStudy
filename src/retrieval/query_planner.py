@@ -38,17 +38,14 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
-from groq import AsyncGroq
-
-from src.config import GROQ_API_KEY, LLM_MODEL, MAX_SUB_QUESTIONS, MULTI_QUERY_COUNT
+from src.config import MAX_SUB_QUESTIONS, MULTI_QUERY_COUNT
+from src.llm import client as llm
+from src.llm.client import parse_json_object
 
 logger = logging.getLogger(__name__)
 
 HISTORY_TURNS = 3
 HISTORY_ANSWER_CHARS = 400
-
-_client: Optional[AsyncGroq] = None
-
 
 @dataclass
 class QueryPlan:
@@ -64,13 +61,6 @@ class QueryPlan:
 
     def to_dict(self) -> dict:
         return asdict(self)
-
-
-def _get_client() -> AsyncGroq:
-    global _client
-    if _client is None:
-        _client = AsyncGroq(api_key=GROQ_API_KEY, max_retries=2)
-    return _client
 
 
 def render_history(history) -> str:
@@ -180,16 +170,16 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         return QueryPlan(standalone_question=question)
 
     try:
-        response = await _get_client().chat.completions.create(
-            model=LLM_MODEL,
-            messages=[{"role": "system", "content": _SYSTEM},
-                      {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde,
-                                                                decompose)}],
-            response_format={"type": "json_object"},
+        completion = await llm.chat(
+            "planner",
+            [{"role": "system", "content": _SYSTEM},
+             {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde, decompose)}],
+            json_mode=True,
             reasoning_effort="low",
             temperature=0,   # reecriture stable d'une execution a l'autre
+            max_retries=2,
         )
-        data = json.loads(response.choices[0].message.content)
+        data = _parse_plan(completion.content)
     except Exception as e:  # repli : la recherche doit fonctionner meme sans LLM
         data = _salvage(e)
         if data is None:
@@ -219,6 +209,21 @@ def _decode(json_string_body: str) -> str:
     return json.loads(f'"{json_string_body}"', strict=False)
 
 
+def _parse_plan(text: str) -> dict:
+    """
+    Sortie du planificateur. Avec le mode JSON, le fournisseur garantit un
+    objet ; sans (modele qui ne le gere pas), le texte peut etre mal ferme :
+    memes recuperations que pour une sortie refusee.
+    """
+    try:
+        return parse_json_object(text)
+    except ValueError:
+        data = _salvage_text(text)
+        if data is None:
+            raise
+        return data
+
+
 def _salvage(error: Exception) -> Optional[dict]:
     """
     Groq refuse une sortie JSON mal formee (400 json_validate_failed) mais
@@ -226,15 +231,20 @@ def _salvage(error: Exception) -> Optional[dict]:
     gpt-oss-20b ferme parfois le long passage HyDE par '"]' ou '.}}' ; tout
     ce qui precede est valide. Sur followup_11, cela arrivait aux DEUX
     executions : question de suivi non reecrite -> mauvais passages -> refus
-    a tort. On recupere chaque champ separement ; sans standalone_question
-    recuperable, c'est un echec (None).
+    a tort.
     """
     body = getattr(error, "body", None)
     if not isinstance(body, dict):
         return None
     generation = (body.get("error") or body).get("failed_generation")
-    if not isinstance(generation, str):
-        return None
+    return _salvage_text(generation) if isinstance(generation, str) else None
+
+
+def _salvage_text(generation: str) -> Optional[dict]:
+    """
+    Champs d'un JSON mal forme, recuperes chacun separement ; sans
+    standalone_question recuperable, c'est un echec (None).
+    """
     try:
         data = json.loads(generation)
         return {**data, "_salvaged": True} if isinstance(data, dict) else None
