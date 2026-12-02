@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Settings, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
+import SettingsPanel from "./components/SettingsPanel";
 import SyncBadge from "./components/SyncBadge";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
@@ -44,6 +45,7 @@ export default function App() {
   const [fileFilter, setFileFilter]   = useState("");
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [pendingUploads, setPendingUploads] = useState([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const loadingRef = useRef(false);
 
   useCursorGlow();
@@ -279,9 +281,14 @@ export default function App() {
         </div>
 
         {!sidebarOpen && (
-          <button className="sidebar-icon-btn" onClick={handleNewConversation} title="New conversation">
-            <Plus size={16} />
-          </button>
+          <>
+            <button className="sidebar-icon-btn" onClick={handleNewConversation} title="New conversation">
+              <Plus size={16} />
+            </button>
+            <button className="sidebar-icon-btn sidebar-icon-btn--bottom" onClick={() => setSettingsOpen(true)} title="Settings">
+              <Settings size={16} />
+            </button>
+          </>
         )}
 
         {sidebarOpen && (
@@ -369,9 +376,17 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            <div className="sidebar-footer">
+              <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
+                <Settings size={14} /> Settings
+              </button>
+            </div>
           </div>
         )}
       </aside>
+
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
 
       {/* ── Main ──────────────────────────────────────────────── */}
       <main className="main">
@@ -526,6 +541,14 @@ export default function App() {
           letter-spacing: 0;
           color: var(--text-2);
         }
+        .sidebar-icon-btn--bottom { margin-top: auto; margin-bottom: 12px; }
+        .sidebar-footer { padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .settings-btn {
+          display: flex; align-items: center; gap: 8px; width: 100%;
+          padding: 7px 8px; border: none; border-radius: 8px; background: none;
+          color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer;
+        }
+        .settings-btn:hover { background: var(--surface-2); color: var(--accent-2); }
         .sidebar-empty { font-size: 12px; color: var(--text-3); padding: 2px 8px; line-height: 1.5; }
 
         .new-conv-btn {

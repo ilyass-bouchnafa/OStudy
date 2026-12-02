@@ -10,6 +10,13 @@ const handle = async (res) => {
   return res.json();
 };
 
+const sendJson = (method, path, body) =>
+  fetch(`${BASE}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(handle);
+
 export const api = {
   health: () => fetch(`${BASE}/health`).then(handle),
 
@@ -57,6 +64,15 @@ export const api = {
   excludeFile: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
   restoreFile: (driveId) =>
     fetch(`${BASE}/files/${encodeURIComponent(driveId)}/restore`, { method: "POST" }).then(handle),
+
+  // Settings: API keys are sent, never received back (only a masked hint)
+  getSettings: () => fetch(`${BASE}/settings`).then(handle),
+  saveKey: (provider, apiKey) => sendJson("PUT", `/settings/keys/${provider}`, { api_key: apiKey }),
+  deleteKey: (provider) => fetch(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
+  // apiKey omitted: tests the saved key
+  testKey: (provider, apiKey) => sendJson("POST", `/settings/keys/${provider}/test`, apiKey ? { api_key: apiKey } : {}),
+  saveModels: (models) => sendJson("PUT", "/settings/models", { models }),
+  saveFallback: (order) => sendJson("PUT", "/settings/fallback", { order }),
 
   getThreads: () => fetch(`${BASE}/threads`).then(handle),
   getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),

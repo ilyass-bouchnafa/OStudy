@@ -441,7 +441,7 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 255 tests, no API key needed (LLM calls are faked)
+pytest          # 306 tests, no API key needed (LLM calls go to a fake provider)
 ruff check .
 ```
 
@@ -464,6 +464,13 @@ ruff check .
 | `GET` | `/history/{thread_id}` | Full conversation (both modes) with message IDs, and for each answer its mode, sources and refusal flags |
 | `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
 | `POST` | `/clear` | Delete a conversation |
+| `GET` | `/settings` | Providers (key status with a masked hint, models and their capabilities), model of each role, fallback order, measured settings (read-only) |
+| `PUT` / `DELETE` | `/settings/keys/{provider}` | Save (encrypted) or remove a provider's API key; `.env` stays the fallback |
+| `POST` | `/settings/keys/{provider}/test` | Check a key with a one-line call (the typed key, or the one in use) |
+| `PUT` | `/settings/models` | Model of each role (`rag`, `planner`, `direct`) as `provider:model`; empty = default |
+| `PUT` | `/settings/fallback` | Order of providers for the quota fallback |
+
+API keys are only ever accepted, never returned: responses carry a masked hint (`gsk_…a1B2`). Settings changes apply to the next question, without a restart.
 
 Every route declares a Pydantic response model; the interactive schema is at `http://localhost:8000/docs`. Errors return `{"detail": "..."}` without internal details: `422` invalid input, `413` file too large, `429` LLM rate limit, `503` Drive not authorized or Qdrant/LLM provider unreachable, `500` with an error id to find in the server log.
 

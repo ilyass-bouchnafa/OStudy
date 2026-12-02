@@ -1,0 +1,382 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Loader2, Lock, X } from "lucide-react";
+import { api } from "../api";
+
+// Settings: API key per provider, model per role, fallback order, and the
+// measured settings shown read-only. Keys are typed here and sent to the
+// backend, which stores them encrypted; they are never read back or kept in
+// the browser (no localStorage), only a masked hint is shown.
+
+const SOURCE_TEXT = {
+  settings: "Key saved",
+  env: "Key from .env",
+  none: "No key needed (local)",
+};
+
+function ProviderCard({ provider, onChanged }) {
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(null);          // "test" | "save" | "delete"
+  const [result, setResult] = useState(null);      // { ok, message }
+
+  const run = async (action, fn) => {
+    setBusy(action);
+    setResult(null);
+    try {
+      await fn();
+    } catch (err) {
+      setResult({ ok: false, message: err.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const test = () => run("test", async () => {
+    const r = await api.testKey(provider.name, key.trim() || undefined);
+    setResult({ ok: r.ok, message: r.ok ? `${r.message} (${r.model}, ${r.latency_ms} ms)` : r.message });
+  });
+  const save = () => run("save", async () => {
+    await api.saveKey(provider.name, key.trim());
+    setKey("");
+    setResult({ ok: true, message: "Saved (encrypted). Used from the next question on." });
+    onChanged();
+  });
+  const remove = () => run("delete", async () => {
+    await api.deleteKey(provider.name);
+    setResult({ ok: true, message: provider.key_setting ? `Removed. Falls back to ${provider.key_setting} if set.` : "Removed." });
+    onChanged();
+  });
+
+  const status = provider.key_source ? SOURCE_TEXT[provider.key_source] : "No key";
+  return (
+    <div className="st-card">
+      <div className="st-card-head">
+        <span className="st-card-title">{provider.label}</span>
+        <span className={`st-badge ${provider.key_source ? "st-badge--ok" : ""}`}>
+          {provider.key_source ? <Check size={11} /> : <KeyRound size={11} />}
+          {status}{provider.key_hint ? ` · ${provider.key_hint}` : ""}
+        </span>
+      </div>
+      <div className="st-row">
+        {provider.needs_key && (
+          <input
+            className="st-input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder={provider.key_source ? "Paste a new key to replace it" : "Paste your API key"}
+          />
+        )}
+        <button className="st-btn" onClick={test} disabled={Boolean(busy) || (provider.needs_key && !key.trim() && !provider.key_source)}
+                title={key.trim() ? "Test the key typed here" : "Test the key in use"}>
+          {busy === "test" ? <Loader2 size={13} className="st-spin" /> : "Test"}
+        </button>
+        {provider.needs_key && (
+          <button className="st-btn st-btn--primary" onClick={save} disabled={Boolean(busy) || key.trim().length < 8}>
+            {busy === "save" ? <Loader2 size={13} className="st-spin" /> : "Save"}
+          </button>
+        )}
+        {provider.key_source === "settings" && (
+          <button className="st-btn st-btn--danger" onClick={remove} disabled={Boolean(busy)}>Remove</button>
+        )}
+      </div>
+      {result && (
+        <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`} role="status">
+          {result.ok ? <Check size={12} /> : <CircleAlert size={12} />} {result.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RoleModels({ settings, onChanged }) {
+  const initial = Object.fromEntries(settings.roles.map(r => [r.role, r.source === "settings" ? r.model : ""]));
+  const [choice, setChoice] = useState(initial);
+  const [custom, setCustom] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const known = new Set(settings.providers.flatMap(p => p.models.map(m => m.id)));
+  const configured = new Set(settings.providers.filter(p => p.key_source).map(p => p.name));
+
+  const valueOf = (role) => (choice[role] === "__other" ? (custom[role] || "").trim() : choice[role]);
+  const save = async () => {
+    setSaving(true);
+    setResult(null);
+    try {
+      await api.saveModels(Object.fromEntries(settings.roles.map(r => [r.role, valueOf(r.role) || null])));
+      setResult({ ok: true, message: "Saved. Used from the next question on." });
+      onChanged();
+    } catch (err) {
+      setResult({ ok: false, message: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="st-card">
+      {settings.roles.map((r) => {
+        const selected = choice[r.role] && !known.has(choice[r.role]) && choice[r.role] !== "__other" ? "__other" : choice[r.role];
+        const effective = valueOf(r.role);
+        const provider = effective ? effective.split(":")[0] : null;
+        return (
+          <div key={r.role} className="st-role">
+            <label className="st-role-label" htmlFor={`role-${r.role}`}>{r.label}</label>
+            <div className="st-row">
+              <select
+                id={`role-${r.role}`}
+                className="st-input"
+                value={selected}
+                onChange={(e) => setChoice(c => ({ ...c, [r.role]: e.target.value }))}
+              >
+                <option value="">Default ({r.source === "default" ? r.model : "from .env"})</option>
+                {settings.providers.map(p => (
+                  <optgroup key={p.name} label={p.key_source ? p.label : `${p.label} (no key)`}>
+                    {p.models.map(m => (
+                      <option key={m.id} value={m.id}>
+                        {m.model}{m.reasoning_effort ? " · reasoning" : ""}{m.json_mode ? "" : " · no JSON mode"}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+                <option value="__other">Other model…</option>
+              </select>
+            </div>
+            {selected === "__other" && (
+              <input
+                className="st-input st-input--block"
+                value={custom[r.role] ?? (known.has(choice[r.role]) ? "" : choice[r.role])}
+                onChange={(e) => setCustom(c => ({ ...c, [r.role]: e.target.value }))}
+                placeholder="provider:model, e.g. ollama:mistral:7b"
+              />
+            )}
+            {provider && !configured.has(provider) && settings.providers.some(p => p.name === provider) && (
+              <p className="st-result st-result--warn"><CircleAlert size={12} /> This provider has no key yet.</p>
+            )}
+          </div>
+        );
+      })}
+      <div className="st-row st-row--end">
+        <button className="st-btn st-btn--primary" onClick={save} disabled={saving}>
+          {saving ? <Loader2 size={13} className="st-spin" /> : "Save models"}
+        </button>
+      </div>
+      {result && (
+        <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`} role="status">
+          {result.ok ? <Check size={12} /> : <CircleAlert size={12} />} {result.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FallbackOrder({ settings, onChanged }) {
+  const [order, setOrder] = useState(settings.fallback_order);
+  const [result, setResult] = useState(null);
+  const labels = Object.fromEntries(settings.providers.map(p => [p.name, p.label]));
+
+  const move = (i, delta) => setOrder(o => {
+    const next = [...o];
+    [next[i], next[i + delta]] = [next[i + delta], next[i]];
+    return next;
+  });
+  const save = async () => {
+    try {
+      setOrder(await api.saveFallback(order));
+      setResult({ ok: true, message: "Saved." });
+      onChanged();
+    } catch (err) {
+      setResult({ ok: false, message: err.message });
+    }
+  };
+
+  return (
+    <div className="st-card">
+      <p className="st-note">
+        Order in which providers will be tried when one runs out of quota. Automatic switching is not active yet.
+      </p>
+      <ol className="st-order">
+        {order.map((name, i) => (
+          <li key={name}>
+            <span>{i + 1}. {labels[name] || name}</span>
+            <span className="st-order-actions">
+              <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title="Move up"><ArrowUp size={12} /></button>
+              <button className="st-icon" onClick={() => move(i, 1)} disabled={i === order.length - 1} title="Move down"><ArrowDown size={12} /></button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="st-row st-row--end">
+        <button className="st-btn" onClick={save}>Save order</button>
+      </div>
+      {result && (
+        <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`}>{result.message}</p>
+      )}
+    </div>
+  );
+}
+
+export default function SettingsPanel({ onClose }) {
+  const [settings, setSettings] = useState(null);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setSettings(await api.getSettings());
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="st-backdrop" onClick={onClose}>
+      <div className="st-panel" role="dialog" aria-modal="true" aria-labelledby="st-title" onClick={(e) => e.stopPropagation()}>
+        <div className="st-header">
+          <h2 id="st-title">Settings</h2>
+          <button className="st-icon" onClick={onClose} title="Close"><X size={16} /></button>
+        </div>
+
+        <div className="st-body">
+          {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
+          {!settings && !error && <p className="st-note"><Loader2 size={13} className="st-spin" /> Loading…</p>}
+          {settings && (
+            <>
+              <section>
+                <h3>Providers</h3>
+                <p className="st-note">Keys are stored encrypted on this computer and are never shown again.</p>
+                {settings.providers.map(p => <ProviderCard key={p.name} provider={p} onChanged={load} />)}
+              </section>
+
+              <section>
+                <h3>Models</h3>
+                <RoleModels key={settings.roles.map(r => r.model).join("|")} settings={settings} onChanged={load} />
+              </section>
+
+              <section>
+                <h3>Fallback order</h3>
+                <FallbackOrder key={settings.fallback_order.join("|")} settings={settings} onChanged={load} />
+              </section>
+
+              <section>
+                <h3><Lock size={13} /> Advanced (read-only)</h3>
+                <p className="st-note">
+                  These values were measured on the evaluation set. Changing them is an experiment, not a preference.
+                </p>
+                <table className="st-table">
+                  <tbody>
+                    {settings.advanced.map(a => (
+                      <tr key={a.name} title={a.note}>
+                        <td>{a.name}</td>
+                        <td><code>{a.value === null ? "off" : String(a.value)}</code></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            </>
+          )}
+        </div>
+      </div>
+
+      <style>{`
+        .st-backdrop {
+          position: fixed; inset: 0; z-index: 50;
+          background: rgba(15, 15, 26, 0.28);
+          display: flex; justify-content: flex-end;
+        }
+        .st-panel {
+          width: min(520px, 100%); height: 100%;
+          background: var(--surface); border-left: 1px solid var(--border-hi);
+          display: flex; flex-direction: column;
+          box-shadow: -12px 0 32px rgba(15, 15, 26, 0.08);
+        }
+        .st-header {
+          display: flex; align-items: center; justify-content: space-between;
+          padding: 16px 20px; border-bottom: 1px solid var(--border);
+        }
+        .st-header h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; }
+        .st-body { overflow-y: auto; padding: 8px 20px 32px; }
+        .st-body section { margin-top: 18px; }
+        .st-body h3 {
+          display: flex; align-items: center; gap: 6px;
+          font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+          color: var(--text-2); margin-bottom: 8px;
+        }
+        .st-note { font-size: 12px; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+        .st-card {
+          border: 1px solid var(--border); border-radius: 10px;
+          padding: 12px; margin-bottom: 8px; background: var(--surface);
+        }
+        .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        .st-card-title { font-weight: 600; font-size: 14px; }
+        .st-badge {
+          display: inline-flex; align-items: center; gap: 4px;
+          font-size: 11px; color: var(--text-2);
+          background: var(--surface-2); border-radius: 999px; padding: 2px 8px;
+        }
+        .st-badge--ok { color: var(--green); background: rgba(22, 163, 74, 0.08); }
+        .st-row { display: flex; gap: 6px; align-items: center; }
+        .st-row--end { justify-content: flex-end; margin-top: 8px; }
+        .st-input {
+          flex: 1; min-width: 0;
+          border: 1px solid var(--border-hi); border-radius: 8px;
+          padding: 7px 10px; font: inherit; font-size: 13px;
+          background: var(--surface); color: var(--text);
+        }
+        .st-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .st-input--block { width: 100%; margin-top: 6px; }
+        .st-btn {
+          display: inline-flex; align-items: center; justify-content: center; min-width: 56px;
+          border: 1px solid var(--border-hi); border-radius: 8px; padding: 7px 12px;
+          background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+        }
+        .st-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-2); }
+        .st-btn:disabled { opacity: 0.45; cursor: default; }
+        .st-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .st-btn--primary:hover:not(:disabled) { background: var(--accent-2); color: #fff; }
+        .st-btn--danger:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+        .st-icon {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 26px; height: 26px; border-radius: 6px; border: none; background: none;
+          color: var(--text-2); cursor: pointer;
+        }
+        .st-icon:hover:not(:disabled) { background: var(--surface-2); color: var(--accent-2); }
+        .st-icon:disabled { opacity: 0.3; cursor: default; }
+        .st-result { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; margin-top: 8px; line-height: 1.45; }
+        .st-result svg { flex-shrink: 0; margin-top: 2px; }
+        .st-result--ok { color: var(--green); }
+        .st-result--error { color: var(--red); }
+        .st-result--warn { color: var(--amber); }
+        .st-role + .st-role { margin-top: 12px; }
+        .st-role-label { display: block; font-size: 13px; margin-bottom: 4px; }
+        .st-order { list-style: none; }
+        .st-order li {
+          display: flex; align-items: center; justify-content: space-between;
+          font-size: 13px; padding: 4px 6px; border-radius: 6px;
+        }
+        .st-order li:hover { background: var(--surface-2); }
+        .st-order-actions { display: flex; gap: 2px; }
+        .st-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .st-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
+        .st-table td:last-child { text-align: right; }
+        .st-table code { font-size: 12px; color: var(--text-2); }
+        .st-spin { animation: stSpin 0.9s linear infinite; }
+        @keyframes stSpin { to { transform: rotate(360deg); } }
+        @media (max-width: 560px) {
+          .st-header, .st-body { padding-left: 16px; padding-right: 16px; }
+          .st-row { flex-wrap: wrap; }
+        }
+      `}</style>
+    </div>
+  );
+}
