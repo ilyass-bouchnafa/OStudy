@@ -26,6 +26,13 @@ QDRANT_TIMEOUT = int(os.getenv("QDRANT_TIMEOUT", "60"))
 DRIVE_CACHE_DIR = os.getenv("DRIVE_CACHE_DIR", "data/drive_cache")
 
 
+# ─── Limites de l'API ────────────────────────────────────
+# Taille maximale d'un fichier envoye a /upload et d'un audio envoye a
+# /transcribe ; au-dela, 413 avant toute lecture du corps de la requete.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
+MAX_AUDIO_MB = int(os.getenv("MAX_AUDIO_MB", "25"))
+
+
 # ─── Chunking ────────────────────────────────────────────
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200

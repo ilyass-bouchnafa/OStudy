@@ -12,7 +12,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # credentials.json + token OAuth (générer le token sur l'hôte : TODO 4.6)
+      # credentials.json + token.json (create the token on the host: python -m src.ingestion.auth)
       - ./credentials:/app/credentials
       - ./data:/app/data
     env_file:

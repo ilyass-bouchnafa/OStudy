@@ -3,27 +3,27 @@ gdrive_loader.py
 -----------------
 Utilities to authenticate with Google Drive and to list/download
 supported files from a designated Drive folder. This module centralizes
-the Drive OAuth flow and provides helpers used by the ingestion
-and synchronization pipeline.
+Drive credentials and provides helpers used by the ingestion and
+synchronization pipeline.
 
 Notes for contributors:
-- Add your Google API client secret to `credentials/credentials.json`.
-- The OAuth flow will create `credentials/token.pickle` on first run.
+- Put the OAuth client secret in `credentials/credentials.json`.
+- Authorize once with `python -m src.ingestion.auth` (opens a browser): it
+  writes `credentials/token.json`. The server itself never opens a browser,
+  so it also runs headless (Docker).
 - Do NOT commit credential files to the repository.
 """
 
 import io
 import logging
 import os
-import pickle
 import threading
 from pathlib import Path
 
 # Used to send HTTP requests when refreshing expired OAuth tokens
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
-
-# Handles the OAuth2 authorization flow for installed applications
-from google_auth_oauthlib.flow import InstalledAppFlow
+from google.oauth2.credentials import Credentials
 
 # Used to construct a resource object for interacting with Google APIs
 from googleapiclient.discovery import build
@@ -50,24 +50,30 @@ _FILE_FIELDS = "id, name, mimeType, modifiedTime"
 _creds = None
 _creds_lock = threading.Lock()
 
-# OAuth scopes define the permissions requested from the user. Use
-# 'https://www.googleapis.com/auth/drive' for full read/write access.
-# For read-only use 'https://www.googleapis.com/auth/drive.readonly'.
-SCOPES = ['https://www.googleapis.com/auth/drive']
-
-# ====================== FIXED PATHS (current structure) ======================
+# Moindre privilege : lecture du Drive (dossier indexe) et ecriture limitee
+# aux fichiers crees par l'application (/upload). L'ancien scope `drive`
+# donnait lecture ET modification de tous les fichiers du compte.
+SCOPES = [
+    "https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive.file",
+]
 
 # Compute the project root path (C:\driverag)
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Paths to local credential files used by the OAuth flow.
-# Keep these files out of version control and share them securely.
+# Local credential files, kept out of version control (credentials/ is ignored).
 CREDENTIALS_FILE = str(ROOT_DIR / "credentials" / "credentials.json")
-TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.pickle")
+TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.json")
+# Ancien format, plus jamais lu : pickle.load sur un fichier modifiable
+# execute du code arbitraire. Remplace par le JSON officiel de google-auth.
+LEGACY_TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.pickle")
 
-logger.info(f"Credentials path: {CREDENTIALS_FILE}")
-logger.info(f"Token path: {TOKEN_FILE}")
-# ================================================================================
+AUTH_COMMAND = "python -m src.ingestion.auth"
+
+
+class DriveAuthRequired(RuntimeError):
+    """Pas de token Google utilisable : l'utilisateur doit lancer AUTH_COMMAND une fois."""
+
 
 def get_drive_service():
     """
@@ -85,80 +91,50 @@ def get_drive_service():
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
+def save_token(creds: Credentials, path: str = None) -> None:
+    """Ecrit le token en JSON, lisible par le seul proprietaire (POSIX), de facon atomique."""
+    path = path or TOKEN_FILE
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(creds.to_json())
+    os.replace(tmp, path)
+
+
+def _auth_required(reason: str) -> DriveAuthRequired:
+    return DriveAuthRequired(f"{reason} Authorize Google Drive once with: {AUTH_COMMAND}")
+
+
 def _load_credentials(creds=None):
     """
-    Authenticate the application with Google Drive using OAuth2 and
-    return valid credentials.
+    Charge le token JSON, le rafraichit s'il a expire et le reenregistre.
 
-    Authentication process:
-    -----------------------
-    1. If a saved token exists locally, it is loaded.
-    2. If the token is expired but has a refresh token, it is refreshed automatically.
-    3. If no valid token exists, the OAuth flow is triggered:
-        - A browser window opens
-        - The user logs into their Google account
-        - The user grants permission to the application
-    4. The new token is saved locally for future executions.
-
-    Returns
-    -------
-    google.oauth2.credentials.Credentials
+    Ne lance JAMAIS le flux OAuth : depuis le serveur, il ouvrait un
+    navigateur dans un thread d'arriere-plan (impossible en conteneur, et
+    invisible pour l'utilisateur). A la place : DriveAuthRequired, dont le
+    message indique la commande a lancer ; le sync l'affiche dans ses erreurs.
     """
+    if creds is None:
+        if not os.path.exists(TOKEN_FILE):
+            legacy = " (the old token.pickle format is no longer read)" if os.path.exists(LEGACY_TOKEN_FILE) else ""
+            raise _auth_required(f"No Google Drive token{legacy}.")
+        creds = Credentials.from_authorized_user_file(TOKEN_FILE)
 
-    # ---------------------------------------------------------
-    # STEP 1: Check if a previously saved authentication token exists
-    # ---------------------------------------------------------
-    if creds is None and os.path.exists(TOKEN_FILE):
+    # Un token obtenu avec d'autres scopes (l'ancien `drive` complet) est
+    # refuse : il faut un nouveau consentement avec les scopes reduits.
+    if not creds.has_scopes(SCOPES):
+        raise _auth_required("The Google Drive token was granted other permissions than the ones this app uses.")
 
-        # Open the token file in binary read mode
-        with open(TOKEN_FILE, 'rb') as token:
-
-            # Deserialize the stored credentials object using pickle
-            # This restores the OAuth credentials from the previous session
-            creds = pickle.load(token)
-
-    # ---------------------------------------------------------
-    # STEP 2: Validate the credentials
-    # ---------------------------------------------------------
-    # If credentials do not exist or are no longer valid,
-    # we must refresh them or start a new authentication flow
-    if not creds or not creds.valid:
-
-        # Case 1: Credentials exist but have expired
-        # If a refresh token is available, we can request a new access token
-        if creds and creds.expired and creds.refresh_token:
-            try:
-                creds.refresh(Request())
-            except Exception as e:
-                logger.warning(
-                    "Google Drive refresh token failed; deleting stale token and reauthenticating: %s",
-                    e
-                )
-                creds = None
-                if os.path.exists(TOKEN_FILE):
-                    os.remove(TOKEN_FILE)
-
-        # Case 2: No credentials exist (first run)
-        # or the credentials cannot be refreshed
-        if not creds or not creds.valid:
-            if not os.path.exists(CREDENTIALS_FILE):
-                raise FileNotFoundError(
-                    f"Google credentials file not found: {CREDENTIALS_FILE}. "
-                    "Place your client secrets there."
-                )
-
-            flow = InstalledAppFlow.from_client_secrets_file(
-                CREDENTIALS_FILE,
-                SCOPES
-            )
-            creds = flow.run_local_server(port=0)
-
-        # ---------------------------------------------------------
-        # STEP 3: Save the new credentials for future executions
-        # ---------------------------------------------------------
-        with open(TOKEN_FILE, 'wb') as token:
-            pickle.dump(creds, token)
-
+    if creds.valid:
+        return creds
+    if not creds.refresh_token:
+        raise _auth_required("The Google Drive token has expired and cannot be refreshed.")
+    try:
+        creds.refresh(Request())
+    except RefreshError as e:  # revoque ou expire cote Google ; une erreur reseau, elle, remonte telle quelle
+        raise _auth_required("Google refused to refresh the Drive token (revoked or expired).") from e
+    save_token(creds)
     return creds
 
 

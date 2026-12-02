@@ -34,7 +34,6 @@ erreurs de classification sans empecher la detection d'autres langues
 
 import logging
 import os
-import time
 import tempfile
 import threading
 
@@ -102,9 +101,12 @@ def transcribe_audio(file_bytes: bytes, suffix: str = ".webm") -> dict:
     """
     model = get_whisper_model()
 
-    tmp_path = os.path.join(tempfile.gettempdir(), f"audio_{int(time.time() * 1000)}{suffix}")
-    with open(tmp_path, "wb") as f:
+    # Nom aleatoire cree atomiquement : l'ancien nom (horodatage en ms)
+    # pouvait etre le meme pour deux requetes simultanees. delete=False car
+    # Windows ne laisse pas ffmpeg rouvrir un fichier encore ouvert.
+    with tempfile.NamedTemporaryFile(prefix="audio_", suffix=suffix, delete=False) as f:
         f.write(file_bytes)
+        tmp_path = f.name
 
     try:
         audio = whisper.load_audio(tmp_path)

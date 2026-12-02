@@ -21,8 +21,9 @@ synchrone) y gele TOUTES les requetes, /health compris. Regle suivie ici :
     progression se lit sur GET /sync/status.
 """
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
 import os
@@ -37,6 +38,7 @@ if os.path.exists(ffmpeg_path):
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
+from src.config import MAX_AUDIO_MB, MAX_UPLOAD_MB
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.ingestion import file_registry
@@ -52,6 +54,47 @@ from src.transcription.whisper_service import transcribe_audio
 
 app = FastAPI(title="DriveRAG API", version="2.0.0")
 
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
+# Le corps multipart contient, en plus du fichier, la frontiere et les en-tetes
+_MULTIPART_OVERHEAD = 64 * 1024
+
+
+def _body_limit(path: str):
+    return {"/upload": MAX_UPLOAD_BYTES, "/transcribe": MAX_AUDIO_BYTES}.get(path)
+
+
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    """
+    Refuse un fichier trop gros AVANT que le serveur lise le corps : sans
+    cela, Starlette ecrit tout le fichier sur disque puis le handler le lit
+    en memoire, quelle que soit sa taille.
+    """
+    limit = _body_limit(request.url.path)
+    if limit is not None and request.method == "POST":
+        length = request.headers.get("content-length")
+        if length is None:
+            return JSONResponse({"detail": "Content-Length header required"}, status_code=411)
+        if not length.isdigit() or int(length) > limit + _MULTIPART_OVERHEAD:
+            return JSONResponse({"detail": _too_large(limit)}, status_code=413)
+    return await call_next(request)
+
+
+def _too_large(limit: int) -> str:
+    return f"File too large (maximum {limit // (1024 * 1024)} MB)"
+
+
+def _read_limited(upload: UploadFile, limit: int) -> bytes:
+    """Lit au plus limit + 1 octets : un fichier plus gros est refuse sans etre charge en entier."""
+    data = upload.file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail=_too_large(limit))
+    return data
+
+
+# Ajoute APRES le limiteur de taille : le dernier middleware ajoute est le plus
+# externe, et une reponse 413 doit elle aussi porter les en-tetes CORS.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
@@ -162,7 +205,7 @@ def sync_status():
 def upload_file(file: UploadFile = File(...)):
     try:
         from src.ingestion.drive_uploader import upload_and_ingest
-        file_bytes = file.file.read()
+        file_bytes = _read_limited(file, MAX_UPLOAD_BYTES)
         file_name = file.filename
         file_extension = Path(file_name).suffix.lower()
         ALLOWED = {".pdf", ".docx", ".txt", ".md", ".pptx"}
@@ -209,7 +252,7 @@ def transcribe(audio: UploadFile = File(...)):
     cache (singleton), donc seul le PREMIER appel le charge depuis le
     disque -- avant, il etait recharge a chaque requete.
     """
-    data = audio.file.read()
+    data = _read_limited(audio, MAX_AUDIO_BYTES)
     try:
         result = transcribe_audio(data)
         return result

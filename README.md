@@ -423,7 +423,7 @@ cp .env.example .env              # set GROQ_API_KEY and GOOGLE_DRIVE_FOLDER_ID
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), enable the **Google Drive API**
 2. Create **OAuth 2.0 credentials** (desktop application) and save them as `credentials/credentials.json`
-3. On the first sync, a browser window opens to authorize access
+3. Authorize once: `python -m src.ingestion.auth` opens a browser and saves `credentials/token.json`. The app asks for read access to Drive and write access only to the files it creates (uploads); the server never opens a browser itself
 
 ### 3. Run
 
@@ -455,8 +455,8 @@ ruff check .
 | `POST` | `/files/{drive_id}/restore` | Undo an exclusion; a background sync re-indexes the file |
 | `POST` | `/sync` | Start a sync in the background (`202`) |
 | `GET` | `/sync/status` | Sync progress and last result |
-| `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX) to Drive and index it |
-| `POST` | `/transcribe` | Transcribe audio (Whisper) |
+| `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX, max `MAX_UPLOAD_MB` = 50 MB) to Drive and index it |
+| `POST` | `/transcribe` | Transcribe audio with Whisper (max `MAX_AUDIO_MB` = 25 MB) |
 | `GET` | `/threads` | List conversations |
 | `GET` | `/history/{thread_id}` | Full history of a conversation, with message IDs |
 | `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
