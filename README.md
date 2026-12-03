@@ -105,6 +105,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 
 ### 💬 Chat Interface
 - **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the built-in viewer at the cited page, with the passage highlighted
+- **Import several files at once** — from the menu or by dropping them on the window; each file shows its own progress and error, files are indexed one at a time in the background, and a file whose content is already indexed is recognized and not sent again
 - **Built-in document viewer** — PDF and Google documents are shown page by page (pdf.js, text layer); Word documents as HTML, PowerPoint decks slide by slide with tables, pictures and speaker notes, text and Markdown files as text. The passage the answer used is located even when the displayed text differs slightly from the indexed one (accents, spacing, hyphenation, markup) and scrolled into view; on real course files: 61 / 61 Word passages found, median coverage 100 %. Documents are rendered without scripts or external requests
 - **RAG mode / Direct mode** — Direct answers from general knowledge without documents; a refused RAG question offers a one-click "Ask in Direct mode"
 - **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
@@ -442,8 +443,8 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 345 tests, no API key needed (LLM calls go to a fake provider)
-cd frontend && npm test -- --watchAll=false   # viewer and passage highlighting (17 tests)
+pytest          # 354 tests, no API key needed (LLM calls go to a fake provider)
+cd frontend && npm test -- --watchAll=false   # viewer, passage highlighting, imports (22 tests)
 ruff check .
 ```
 
@@ -462,7 +463,8 @@ ruff check .
 | `GET` | `/files/{drive_id}/view` | The file for the viewer in the other formats: sanitized HTML (DOCX), slides (PPTX), text (TXT, MD) |
 | `POST` | `/sync` | Start a sync in the background (`202`) |
 | `GET` | `/sync/status` | Sync progress and last result |
-| `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX, max `MAX_UPLOAD_MB` = 50 MB) to Drive and index it |
+| `POST` | `/upload` | Import one file (PDF, DOCX, PPTX, TXT, MD, max `MAX_UPLOAD_MB` = 50 MB): a file whose content is already indexed is reported as a duplicate and not sent; otherwise it is sent to Drive and indexed in the background (`queued`) |
+| `GET` | `/imports` | Recent imports and their state (`queued`, `indexing`, `indexed`, `empty`, `duplicate`, `error`) |
 | `POST` | `/transcribe` | Transcribe audio with Whisper (max `MAX_AUDIO_MB` = 25 MB) |
 | `GET` | `/threads` | List conversations |
 | `GET` | `/history/{thread_id}` | Full conversation (both modes) with message IDs, and for each answer its mode, sources and refusal flags |
