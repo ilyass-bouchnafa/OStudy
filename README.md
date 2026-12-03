@@ -104,7 +104,8 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 - **Prompt-injection defences** — document text is treated as data in the prompt, chunks that address the assistant with orders are filtered, and URLs absent from the excerpts are stripped from answers
 
 ### 💬 Chat Interface
-- **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the file in Drive
+- **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the built-in viewer at the cited page, with the passage highlighted
+- **Built-in document viewer** — PDF and Google documents are shown page by page (pdf.js, text layer); Word documents as HTML, PowerPoint decks slide by slide with tables, pictures and speaker notes, text and Markdown files as text. The passage the answer used is located even when the displayed text differs slightly from the indexed one (accents, spacing, hyphenation, markup) and scrolled into view; on real course files: 61 / 61 Word passages found, median coverage 100 %. Documents are rendered without scripts or external requests
 - **RAG mode / Direct mode** — Direct answers from general knowledge without documents; a refused RAG question offers a one-click "Ask in Direct mode"
 - **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
 - **Edit a question** — the edited question replaces its answer and the turns after it
@@ -441,8 +442,8 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 324 tests, no API key needed (LLM calls go to a fake provider)
-cd frontend && npm test -- --watchAll=false   # passage highlighting
+pytest          # 345 tests, no API key needed (LLM calls go to a fake provider)
+cd frontend && npm test -- --watchAll=false   # viewer and passage highlighting (17 tests)
 ruff check .
 ```
 
@@ -458,6 +459,7 @@ ruff check .
 | `DELETE` | `/files/{drive_id}` | Remove a file from the index and from future syncs (`409` during a sync) |
 | `POST` | `/files/{drive_id}/restore` | Undo an exclusion; a background sync re-indexes the file |
 | `GET` | `/files/{drive_id}/content` | The file as PDF (PDFs and Google documents), from the local Drive cache, for the built-in viewer; only files of the registry |
+| `GET` | `/files/{drive_id}/view` | The file for the viewer in the other formats: sanitized HTML (DOCX), slides (PPTX), text (TXT, MD) |
 | `POST` | `/sync` | Start a sync in the background (`202`) |
 | `GET` | `/sync/status` | Sync progress and last result |
 | `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX, max `MAX_UPLOAD_MB` = 50 MB) to Drive and index it |
