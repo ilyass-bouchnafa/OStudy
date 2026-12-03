@@ -38,11 +38,14 @@ export const api = {
     return fetch(`${BASE}/transcribe`, { method: "POST", body: form }).then(handle);
   },
 
+  // One file per request; the server indexes it in the background (state: getImports)
   upload: (file) => {
     const form = new FormData();
     form.append("file", file);
     return fetch(`${BASE}/upload`, { method: "POST", body: form }).then(handle);
   },
+
+  getImports: () => fetch(`${BASE}/imports`).then(handle),
 
   // Starts a background sync (202); progress is read from syncStatus()
   sync: () => fetch(`${BASE}/sync`, { method: "POST" }).then(handle),

@@ -2,10 +2,9 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, Plus, X, FolderSync, Cpu, Database, Trash2, ChevronDown } from "lucide-react";
 import { api } from "../api";
 
-export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, onUpload, disabled, fileCount }) {
+export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, onImport, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
-  const [uploading, setUploading]       = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
   const [recording, setRecording]       = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -42,23 +41,12 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
   };
 
-  const handleUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadMsg(null);
+  // Several files at once: their progress is shown by the import panel
+  const handleImport = (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
     setMenuOpen(false);
-    try {
-      const result = await onUpload(file);
-      const n = Array.isArray(result.chunks) ? result.chunks.length : result.chunks;
-      setUploadMsg({ type: "ok", text: `"${file.name}" imported — ${n} chunks indexed` });
-    } catch (err) {
-      setUploadMsg({ type: "err", text: `Error: ${err.message}` });
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-      setTimeout(() => setUploadMsg(null), 5000);
-    }
+    if (files.length) onImport(files);
   };
 
   const startRecording = async () => {
@@ -101,7 +89,7 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
 
   return (
     <div className="inputbar-shell">
-      <input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,.md,.pptx" style={{ display: "none" }} onChange={handleUpload} />
+      <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md" style={{ display: "none" }} onChange={handleImport} />
 
       {uploadMsg && <div className={`upload-msg upload-msg--${uploadMsg.type}`}>{uploadMsg.text}</div>}
       {transcribing && <div className="upload-msg upload-msg--ok">Transcribing audio…</div>}
@@ -114,14 +102,14 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
           {menuOpen && (
             <div className="floating-menu">
               <div className="menu-section-label">Import</div>
-              <button className="menu-item" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+              <button className="menu-item" onClick={() => fileInputRef.current?.click()}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
                   <line x1="12" y1="11" x2="12" y2="17"/>
                   <line x1="9" y1="14" x2="15" y2="14"/>
                 </svg>
-                {uploading ? "Uploading…" : "Import a file"}
-                <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--text-3)" }}>PDF · DOCX · TXT</span>
+                Import files
+                <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--text-3)" }}>PDF · DOCX · PPTX · TXT · MD</span>
               </button>
               <div className="menu-divider" />
               <div className="menu-section-label">Mode</div>

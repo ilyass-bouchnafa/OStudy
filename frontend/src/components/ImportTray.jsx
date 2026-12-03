@@ -1,0 +1,63 @@
+import React, { useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Copy, FileText, Loader2, X } from "lucide-react";
+import { ACTIVE, describe, summary } from "../imports";
+
+// Progress of the files being imported, one line per file
+export default function ImportTray({ items, onDismiss, onClearFinished }) {
+  const [collapsed, setCollapsed] = useState(false);
+  if (!items.length) return null;
+  const anyFinished = items.some(i => !ACTIVE.has(i.status));
+
+  return (
+    <div className="it" role="status" aria-live="polite">
+      <div className="it-head">
+        <span className="it-summary">{summary(items)}</span>
+        {anyFinished && <button className="it-link" onClick={onClearFinished}>Clear</button>}
+        <button className="it-icon" onClick={() => setCollapsed(c => !c)} title={collapsed ? "Show the files" : "Hide the files"}>
+          {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+      {!collapsed && (
+        <ul className="it-list">
+          {items.map(item => (
+            <li key={item.key} className={`it-row it-row--${item.status}`}>
+              <span className="it-state">
+                {ACTIVE.has(item.status) ? <Loader2 size={13} className="it-spin" />
+                  : item.status === "indexed" ? <CheckCircle2 size={13} />
+                  : item.status === "duplicate" ? <Copy size={13} />
+                  : item.status === "empty" ? <FileText size={13} />
+                  : <CircleAlert size={13} />}
+              </span>
+              <span className="it-name" title={item.name}>{item.name}</span>
+              <span className="it-detail" title={describe(item)}>{describe(item)}</span>
+              {!ACTIVE.has(item.status) && (
+                <button className="it-icon" onClick={() => onDismiss(item.key)} title="Dismiss"><X size={12} /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <style>{`
+        .it { border: 1px solid var(--border-hi); border-radius: 10px; background: var(--surface); margin-bottom: 8px; overflow: hidden; }
+        .it-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+        .it-summary { flex: 1; }
+        .it-link { border: none; background: none; color: var(--accent-2); font: inherit; font-weight: 500; cursor: pointer; padding: 0 4px; }
+        .it-icon { display: inline-flex; border: none; background: none; color: var(--text-3); cursor: pointer; padding: 2px; border-radius: 4px; }
+        .it-icon:hover { color: var(--text); background: var(--surface-2); }
+        .it-list { list-style: none; margin: 0; padding: 0 0 4px; max-height: 180px; overflow-y: auto; }
+        .it-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 12.5px; }
+        .it-state { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
+        .it-row--indexed .it-state { color: var(--green); }
+        .it-row--duplicate .it-state, .it-row--empty .it-state { color: var(--amber); }
+        .it-row--error .it-state { color: var(--red); }
+        .it-name { font-weight: 500; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .it-detail { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .it-row--error .it-detail { color: var(--red); }
+        .it-spin { animation: itSpin 0.9s linear infinite; color: var(--accent-2); }
+        @keyframes itSpin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .it-spin { animation-duration: 2.4s; } }
+      `}</style>
+    </div>
+  );
+}

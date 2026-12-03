@@ -2,9 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Settings, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, ViewerContext } from "./viewerContext";
+import { useImports } from "./useImports";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
 import DocViewer from "./components/DocViewer";
+import ImportTray from "./components/ImportTray";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SyncBadge from "./components/SyncBadge";
@@ -47,7 +49,7 @@ export default function App() {
   const [pastThreads, setPastThreads] = useState([]);
   const [fileFilter, setFileFilter]   = useState("");
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
-  const [pendingUploads, setPendingUploads] = useState([]);
+  const [dragging, setDragging] = useState(false);          // files dragged over the window
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
@@ -194,18 +196,37 @@ export default function App() {
 
   const handleAskDirect = useCallback((question) => handleSend(question, "direct"), [handleSend]);
 
-  // ── Upload / clear ────────────────────────────────────────────────────────
-  const handleUpload = useCallback(async (file) => {
-    const pending = { id: crypto.randomUUID(), name: file.name };
-    setPendingUploads(prev => [pending, ...prev]);
-    try {
-      const result = await api.upload(file);
-      await loadFiles();   // refresh first, so the file never vanishes from the list
-      return result;
-    } finally {
-      setPendingUploads(prev => prev.filter(p => p.id !== pending.id));
-    }
-  }, [loadFiles]);
+  // ── Import ────────────────────────────────────────────────────────────────
+  // Several files at once, from the menu or dropped on the window; the server
+  // indexes them in the background and the document list follows
+  const imports = useImports(loadFiles);
+  const { addFiles } = imports;
+  const uploadingItems = imports.items.filter(i => i.status === "waiting" || i.status === "uploading");
+
+  useEffect(() => {
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    let depth = 0;
+    const enter = (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth += 1; setDragging(true); };
+    const over = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    const leave = (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDragging(false); };
+    const drop = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      addFiles(e.dataTransfer.files);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [addFiles]);
 
   // ── Edit a question ───────────────────────────────────────────────────────
   // The edited question replaces its answer and everything after it: later
@@ -340,8 +361,8 @@ export default function App() {
                 </label>
               )}
               <div className="file-list">
-                {pendingUploads.map((p) => (
-                  <div key={p.id} className="list-row list-row--pending" title={`${p.name}: uploading to Drive and indexing…`}>
+                {uploadingItems.map((p) => (
+                  <div key={p.key} className="list-row list-row--pending" title={`${p.name}: uploading to Drive…`}>
                     <div className="file-item file-item--pending" role="status">
                       <FileText size={12} className="file-icon" />
                       <span className="file-name">{p.name}</span>
@@ -349,12 +370,21 @@ export default function App() {
                     </div>
                   </div>
                 ))}
-                {files.length === 0 && pendingUploads.length === 0 ? (
+                {files.length === 0 && uploadingItems.length === 0 ? (
                   <p className="sidebar-empty">No documents indexed yet. Sync your Drive to get started.</p>
                 ) : files.length > 0 && visibleFiles.length === 0 ? (
                   <p className="sidebar-empty">No matching documents.</p>
                 ) : (
-                  visibleFiles.map((f) => (
+                  visibleFiles.map((f) => (f.status === "queued" || f.status === "indexing") ? (
+                    <div key={f.drive_id} className="list-row list-row--pending"
+                         title={`${f.name}: ${f.status === "queued" ? "waiting to be indexed" : "indexing"}…`}>
+                      <div className="file-item file-item--pending" role="status">
+                        <FileText size={12} className="file-icon" />
+                        <span className="file-name">{f.name}</span>
+                        <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
+                      </div>
+                    </div>
+                  ) : (
                     <div key={f.drive_id} className={`list-row list-row--${f.status}`}>
                       <button
                         className={`file-item file-item--${f.status}`}
@@ -393,6 +423,11 @@ export default function App() {
       </aside>
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {dragging && (
+        <div className="drop-overlay" aria-hidden="true">
+          <div className="drop-card">Drop your files to import them<span>PDF · DOCX · PPTX · TXT · MD · 20 files at most</span></div>
+        </div>
+      )}
       {viewerSource && (
         PDF_FORMATS.has(viewerSource.format)
           ? <PdfViewer key={`${viewerSource.drive_id}:${viewerSource.page}`} source={viewerSource} onClose={() => setViewerSource(null)} />
@@ -435,13 +470,14 @@ export default function App() {
 
         <div className="input-area">
           <div className="input-container">
+            <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
             <InputBar
               onSend={handleSend}
               mode={mode}
               onModeChange={setMode}
               onSync={handleSync}
               onClear={handleClear}
-              onUpload={handleUpload}
+              onImport={imports.addFiles}
               disabled={Boolean(loading) || !online}
               fileCount={indexedCount}
             />
@@ -666,6 +702,16 @@ export default function App() {
         .file-search input::placeholder { color: var(--text-3); }
         .file-list { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; }
         .file-item:hover .file-icon { color: var(--accent-2); opacity: 1; }
+        .drop-overlay {
+          position: fixed; inset: 0; z-index: 80; pointer-events: none;
+          background: rgba(79, 70, 229, 0.08); border: 2px dashed var(--accent-2);
+          display: flex; align-items: center; justify-content: center;
+        }
+        .drop-card {
+          background: var(--surface); border-radius: 12px; padding: 18px 26px; box-shadow: 0 8px 28px rgba(15, 15, 26, 0.15);
+          font-weight: 600; color: var(--accent); display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        .drop-card span { font-size: 12px; font-weight: 400; color: var(--text-2); }
         .file-status { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
         .file-item--empty { color: var(--text-3); }
         .file-item--empty .file-status { background: var(--amber); }
