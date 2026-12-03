@@ -34,6 +34,18 @@ def isolated_file_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
 
 
+@pytest.fixture(autouse=True)
+def isolated_imports(tmp_path, monkeypatch):
+    """File d'import vide et cache Drive temporaire : aucun test n'ecrit dans data/drive_cache."""
+    from src.ingestion import import_queue, sync_manager
+
+    monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", str(tmp_path / "drive_cache"))
+    import_queue.reset()
+    yield
+    import_queue.wait_idle(5)
+    import_queue.reset()
+
+
 class FakeLLM:
     """
     Faux fournisseur de LLM, branche sous le client commun (src/llm/client.py) :

@@ -85,9 +85,10 @@ def test_upload_without_drive_token_explains_the_auth_command(client, monkeypatc
     def no_token(file_bytes, file_name, file_extension):
         raise DriveAuthRequired("No Google Drive token. Authorize once with: python -m src.ingestion.auth")
 
-    monkeypatch.setattr(drive_uploader, "upload_and_ingest", no_token)
+    monkeypatch.setattr(drive_uploader, "upload_file_to_drive", no_token)
     response = client.post("/upload", files={"file": ("cours.pdf", b"%PDF")})
     assert response.status_code == 503 and "python -m src.ingestion.auth" in response.json()["detail"]
+    assert client.get("/imports").json() == []                     # rien n'est reste en attente
 
 
 def test_upload_refused_by_drive_gives_403(client, monkeypatch):
@@ -99,23 +100,29 @@ def test_upload_refused_by_drive_gives_403(client, monkeypatch):
     assert response.status_code == 403 and "refused" in response.json()["detail"]
 
 
-def test_indexing_failure_after_upload_is_a_generic_warning(client, monkeypatch):
-    from src.ingestion import sync_manager
+def test_indexing_failure_after_upload_is_a_generic_error(client, monkeypatch):
+    from src.ingestion import import_queue, sync_manager
 
     monkeypatch.setattr(drive_uploader, "upload_file_to_drive",
-                        lambda *args: {"id": "d1", "name": "cours.pdf", "webViewLink": "https://drive/d1"})
+                        lambda *args: {"id": "d1", "name": "cours.pdf", "modifiedTime": "2026-12-03T10:00:00Z"})
 
     def broken_ingest(meta, data):
         raise ValueError("pdf parser internals")
 
     monkeypatch.setattr(sync_manager, "ingest_drive_file", broken_ingest)
     body = client.post("/upload", files={"file": ("cours.pdf", b"%PDF")}).json()
-    assert body["drive_id"] == "d1" and body["chunks"] == 0
-    assert body["warning"] == "Uploaded to Drive, but indexing failed (see the server log)."
+    assert body["drive_id"] == "d1" and body["status"] == "queued"
+    assert import_queue.wait_idle()
+    job = client.get("/imports").json()[0]
+    assert job["status"] == "error" and job["error"] == import_queue.INDEXING_FAILED
+    assert "internals" not in str(client.get("/imports").json())
+    assert next(f for f in client.get("/files").json() if f["drive_id"] == "d1")["status"] == "error"
 
 
 def test_unsupported_upload_format_is_refused_before_reading(client, monkeypatch):
-    monkeypatch.setattr(drive_uploader, "upload_and_ingest", lambda *args: pytest.fail("must not upload"))
+    from src.ingestion import import_queue
+
+    monkeypatch.setattr(import_queue, "submit", lambda *args: pytest.fail("must not upload"))
     response = client.post("/upload", files={"file": ("../evil.exe", b"MZ")})
     assert response.status_code == 400 and ".exe" in response.json()["detail"]
 

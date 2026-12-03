@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from src.config import MAX_MESSAGE_CHARS
 
 Mode = Literal["rag", "direct"]
-FileStatus = Literal["indexed", "empty", "error", "excluded"]
+FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
 # ─── Chat ────────────────────────────────────────────────
@@ -102,13 +102,15 @@ class FileAction(BaseModel):
     drive_id: str
 
 
-class UploadResponse(BaseModel):
-    success: bool
+class ImportJob(BaseModel):
+    """One imported file. queued / indexing: sent to Drive, indexed in the background (poll GET /imports)."""
+    job_id: str
     file_name: str
+    status: Literal["uploading", "queued", "indexing", "indexed", "empty", "duplicate", "error"]
     drive_id: Optional[str] = None
-    drive_link: Optional[str] = None
-    chunks: int
-    warning: Optional[str] = Field(default=None, description="Uploaded to Drive but not indexed")
+    chunks: int = 0
+    duplicate_of: Optional[str] = Field(default=None, description="Path of the document with the same content")
+    error: Optional[str] = None
 
 
 class SyncResult(BaseModel):

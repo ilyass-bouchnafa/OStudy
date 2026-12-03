@@ -14,6 +14,7 @@ Corrige deux points lies a la migration Qdrant + collision de noms :
    src/retrieval/sparse_encoder.py). Un sync se contente d'indexer.
 """
 
+import hashlib
 import logging
 import re
 import threading
@@ -48,19 +49,33 @@ def download_cached(file: dict) -> bytes:
     on reindexe tout (experiences de chunking ou d'embedder). Les anciennes
     versions d'un fichier sont supprimees du cache.
     """
-    if not DRIVE_CACHE_DIR:
-        return download_file(file["id"], file["name"], file["mimeType"])
-    cache_dir = Path(DRIVE_CACHE_DIR)
-    version = re.sub(r"[^0-9A-Za-z]", "", file.get("modifiedTime", ""))
-    path = cache_dir / f"{file['id']}_{version}.bin"
-    if path.exists():
+    path = cache_path(file["id"], file.get("modifiedTime", ""))
+    if path is not None and path.exists():
         return path.read_bytes()
     data = download_file(file["id"], file["name"], file["mimeType"])
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    for old in cache_dir.glob(f"{file['id']}_*.bin"):
-        old.unlink()
-    path.write_bytes(data)
+    store_in_cache(file["id"], file.get("modifiedTime", ""), data)
     return data
+
+
+def cache_path(drive_id: str, modified_time: str) -> Optional[Path]:
+    """Fichier du cache local pour cette version (None si le cache est desactive)."""
+    if not DRIVE_CACHE_DIR:
+        return None
+    version = re.sub(r"[^0-9A-Za-z]", "", modified_time or "")
+    return Path(DRIVE_CACHE_DIR) / f"{drive_id}_{version}.bin"
+
+
+def store_in_cache(drive_id: str, modified_time: str, data: bytes) -> bool:
+    """Met une version en cache (les anciennes versions du fichier sont supprimees). False sans cache."""
+    path = cache_path(drive_id, modified_time)
+    if path is None:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for old in path.parent.glob(f"{drive_id}_*.bin"):
+        if old != path:
+            old.unlink()
+    path.write_bytes(data)
+    return True
 
 
 def _reconcile_registry() -> None:
@@ -88,7 +103,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
     Extraction -> chunking -> indexation Qdrant d'UN fichier Drive.
 
     Point d'entree unique de l'ingestion, partage par smart_sync() et par
-    l'upload depuis l'UI (drive_uploader.py) : un fichier uploade suit
+    les imports depuis l'interface (import_queue.py) : un fichier uploade suit
     exactement le meme chemin qu'un fichier synchronise (meme drive_id,
     meme chunk_uid, meme store), donc le sync suivant le reconnait et le
     saute au lieu de le reindexer.
@@ -108,7 +123,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
     chunks = chunk_pages(pages)
     score_chunks(chunks)  # score anti-injection, stocke avec le chunk
     index_chunks(chunks)
-    file_registry.record(file_meta, n_chunks=len(chunks))
+    file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest())
     return [c["metadata"]["chunk_uid"] for c in chunks]
 
 
@@ -193,11 +208,13 @@ def _run_sync(force_all: bool) -> dict:
     up_to_date = file_registry.sync_state()
     known = file_registry.known_ids()
     excluded = file_registry.excluded_ids()
+    from src.ingestion import import_queue
+    importing = import_queue.pending_ids()   # envoyes depuis l'interface, indexes par la file d'import
 
     for file in drive_files:
         drive_id = file["id"]
         drive_mod_time = file.get("modifiedTime", "")
-        if drive_id in excluded:   # retire de l'index par l'utilisateur
+        if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
             stats["skipped"] += 1
             continue
 

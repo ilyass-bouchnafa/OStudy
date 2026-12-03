@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main as main
-from src.ingestion import drive_uploader
+from src.ingestion import import_queue
 
 
 @pytest.fixture
@@ -13,13 +13,13 @@ def calls(monkeypatch):
 
     def fake_upload(file_bytes, file_name, file_extension):
         seen["upload"] += 1
-        return {"upload": {"id": "x", "webViewLink": "l"}, "chunks": 1, "error": None}
+        return {"job_id": "j", "file_name": file_name, "status": "queued", "drive_id": "x"}
 
     def fake_transcribe(data):
         seen["transcribe"] += 1
         return {"text": "ok", "language": "fr", "language_probability": 1.0}
 
-    monkeypatch.setattr(drive_uploader, "upload_and_ingest", fake_upload)
+    monkeypatch.setattr(import_queue, "submit", fake_upload)
     monkeypatch.setattr(main, "transcribe_audio", fake_transcribe)
     monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 1000)
     monkeypatch.setattr(main, "MAX_AUDIO_BYTES", 1000)

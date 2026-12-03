@@ -41,6 +41,7 @@ from backend.schemas import (
     DeleteMessagesRequest,
     DeleteMessagesResponse,
     DocumentView,
+    ImportJob,
     ErrorResponse,
     FileAction,
     FileEntry,
@@ -50,14 +51,13 @@ from backend.schemas import (
     SyncStatus,
     ThreadSummary,
     Transcription,
-    UploadResponse,
 )
 from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
 from src.document_view import build_view
 from src.generation.conversation_store import delete_messages, get_messages, list_threads
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
-from src.ingestion import file_registry
+from src.ingestion import file_registry, import_queue
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
@@ -242,8 +242,8 @@ def _fallback_notice(usage: dict):
 
 @app.get("/files", response_model=list[FileEntry])
 def get_files():
-    """Fichiers connus (registre) : indexed / empty (aucun texte) / error (+ last_error) / excluded."""
-    return file_registry.list_files()
+    """Fichiers connus : imports en cours (queued / indexing), puis le registre : indexed / empty (aucun texte) / error (+ last_error) / excluded."""
+    return import_queue.pending_files() + file_registry.list_files()
 
 
 @app.post("/sync", response_model=SyncStarted, status_code=202)
@@ -265,11 +265,16 @@ def sync_status():
 ALLOWED_UPLOADS = (".pdf", ".docx", ".txt", ".md", ".pptx")
 
 
-@app.post("/upload", response_model=UploadResponse,
-          responses={400: {"model": ErrorResponse}, 403: {"model": ErrorResponse}, 413: {"model": ErrorResponse}})
+@app.post("/upload", response_model=ImportJob,
+          responses={400: {"model": ErrorResponse}, 403: {"model": ErrorResponse}, 413: {"model": ErrorResponse},
+                     429: {"model": ErrorResponse}})
 def upload_file(file: UploadFile = File(...)):
-    from src.ingestion.drive_uploader import upload_and_ingest
-
+    """
+    Importe UN fichier (l'interface en envoie plusieurs en parallele) : meme
+    contenu deja present -> "duplicate", rien n'est envoye ; sinon envoi dans
+    le dossier Drive indexe et indexation en arriere-plan ("queued", suivre
+    GET /imports).
+    """
     file_name = Path(file.filename or "").name
     file_extension = Path(file_name).suffix.lower()
     if file_extension not in ALLOWED_UPLOADS:
@@ -277,18 +282,17 @@ def upload_file(file: UploadFile = File(...)):
                                         f"Accepted: {', '.join(ALLOWED_UPLOADS)}")
     file_bytes = _read_limited(file, MAX_UPLOAD_BYTES)
     try:
-        result = upload_and_ingest(file_bytes, file_name, file_extension)
+        return import_queue.submit(file_bytes, file_name, file_extension)
+    except import_queue.QueueFull as e:
+        raise HTTPException(429, detail=f"Too many files waiting: {e}. Try again in a moment.") from e
     except Exception as e:
         raise _http_error("Upload", e) from e
-    uploaded = result.get("upload") or {}
-    return {
-        "success": True,
-        "file_name": file_name,
-        "drive_id": uploaded.get("id"),
-        "drive_link": uploaded.get("webViewLink"),
-        "chunks": result.get("chunks", 0),
-        "warning": result.get("error"),
-    }
+
+
+@app.get("/imports", response_model=list[ImportJob])
+def list_imports():
+    """Imports recents (les plus recents d'abord) et leur etat."""
+    return import_queue.list_jobs()
 
 
 @app.post("/clear", response_model=ClearResponse)

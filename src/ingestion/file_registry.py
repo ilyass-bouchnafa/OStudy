@@ -59,6 +59,10 @@ def _connect():
                 updated_at REAL NOT NULL
             )
         """)
+        # Empreinte SHA-256 du contenu (doublons a l'import) : colonne ajoutee
+        # apres coup, migree ici sur les bases existantes
+        if "content_hash" not in {row[1] for row in conn.execute("PRAGMA table_info(files)")}:
+            conn.execute("ALTER TABLE files ADD COLUMN content_hash TEXT")
         # Table a part : la contrainte CHECK de la table files ne connait pas ce statut
         conn.execute("""
             CREATE TABLE IF NOT EXISTS excluded_files (
@@ -75,25 +79,28 @@ def _connect():
         conn.close()
 
 
-def record(file_meta: dict, n_chunks: int) -> None:
+def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None) -> None:
     """
     Enregistre une ingestion reussie (file_meta au format de gdrive_loader :
     id, name, path, format, modifiedTime). 0 chunk = fichier "empty".
+    content_hash : empreinte du contenu indexe (gardee si absente).
     """
     status = INDEXED if n_chunks else EMPTY
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at,
+                               content_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(drive_id) DO UPDATE SET
                 name=excluded.name, path=excluded.path, format=excluded.format,
                 modified_time=excluded.modified_time, status=excluded.status,
                 n_chunks=excluded.n_chunks, last_error=excluded.last_error,
-                updated_at=excluded.updated_at
+                updated_at=excluded.updated_at,
+                content_hash=COALESCE(excluded.content_hash, files.content_hash)
             """,
             (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
-             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time()),
+             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time(), content_hash),
         )
 
 
@@ -185,6 +192,27 @@ def get_file(drive_id: str) -> Optional[dict]:
                            (drive_id,)).fetchone()
     keys = ("drive_id", "name", "path", "format", "modified_time", "status")
     return dict(zip(keys, row, strict=True)) if row else None
+
+
+def find_by_hash(content_hash: str) -> Optional[dict]:
+    """Un fichier deja indexe (ou vide) ayant exactement ce contenu, pour signaler un doublon."""
+    with _connect() as conn:
+        row = conn.execute("SELECT drive_id, name, path FROM files WHERE content_hash = ? AND status != 'error' "
+                           "ORDER BY path LIMIT 1", (content_hash,)).fetchone()
+    return dict(zip(("drive_id", "name", "path"), row, strict=True)) if row else None
+
+
+def missing_hashes() -> List[dict]:
+    """Fichiers indexes avant l'empreinte du contenu (a completer depuis le cache local)."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT drive_id, modified_time FROM files WHERE content_hash IS NULL "
+                            "AND status != 'error'").fetchall()
+    return [{"drive_id": d, "modified_time": m} for d, m in rows]
+
+
+def set_hash(drive_id: str, content_hash: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE files SET content_hash = ? WHERE drive_id = ?", (content_hash, drive_id))
 
 
 def count_indexed() -> int:
