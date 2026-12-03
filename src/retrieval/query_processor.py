@@ -48,6 +48,7 @@ async def advanced_retrieve_async(
     use_hyde: bool = True,
     history=None,
     use_decomposition: bool = USE_DECOMPOSITION,
+    drive_ids=None,
 ) -> RetrievalResult:
     """
     history : derniers messages de la conversation (resolution des
@@ -56,21 +57,23 @@ async def advanced_retrieve_async(
     historique ni expansion, aucun appel LLM et une seule recherche.
     use_decomposition : question detectee multi-parties -> sous-questions,
     une recherche par sous-question (TODO 3.13).
+    drive_ids : perimetre de la conversation, applique a CHAQUE recherche
+    (question, reformulations, HyDE, sous-questions) ; None = tous les documents.
     """
     decompose = use_decomposition and looks_multipart(question)
     plan = await plan_query(question, history, use_multi_query, use_hyde, decompose)
 
     if plan.sub_questions:
-        per_sub = await asyncio.gather(*(asyncio.to_thread(hybrid_search, sub, k) for sub in plan.sub_questions))
+        per_sub = await asyncio.gather(*(asyncio.to_thread(hybrid_search, sub, k, True, drive_ids) for sub in plan.sub_questions))
         groups = list(zip(plan.sub_questions, per_sub, strict=True))
         fused = reciprocal_rank_fusion(list(per_sub), top_n=k * len(per_sub))
         logger.info(f"advanced_retrieve: {len(groups)} sous-questions, {len(fused)} chunks")
         return RetrievalResult(chunks=fused, plan=plan, groups=groups)
 
-    searches = [asyncio.to_thread(hybrid_search, plan.standalone_question, k)]
-    searches += [asyncio.to_thread(hybrid_search, query, k) for query in plan.queries]
+    searches = [asyncio.to_thread(hybrid_search, plan.standalone_question, k, True, drive_ids)]
+    searches += [asyncio.to_thread(hybrid_search, query, k, True, drive_ids) for query in plan.queries]
     if plan.hypothetical_passage:
-        searches.append(asyncio.to_thread(hybrid_search, plan.hypothetical_passage, k, False))
+        searches.append(asyncio.to_thread(hybrid_search, plan.hypothetical_passage, k, False, drive_ids))
     results_per_variant = await asyncio.gather(*searches)
 
     fused = reciprocal_rank_fusion(list(results_per_variant), top_n=k)

@@ -25,6 +25,7 @@ from pathlib import Path
 
 import openai
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from qdrant_client.http.exceptions import ResponseHandlingException
@@ -42,6 +43,8 @@ from backend.schemas import (
     DeleteMessagesResponse,
     DocumentView,
     ImportJob,
+    ScopeRequest,
+    ScopeView,
     ErrorResponse,
     FileAction,
     FileEntry,
@@ -54,7 +57,7 @@ from backend.schemas import (
 )
 from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
 from src.document_view import build_view
-from src.generation.conversation_store import delete_messages, get_messages, list_threads
+from src.generation.conversation_store import delete_messages, get_messages, get_scope, list_threads, set_scope
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.ingestion import file_registry, import_queue
@@ -73,6 +76,9 @@ from src.llm.client import ProviderNotConfigured, QuotaExhausted
 from src.llm.providers import PROVIDERS, parse_model_ref
 from src.retrieval.embedder import get_embedder
 from src.retrieval.reranker import get_reranker
+from src.retrieval.scope import InvalidScope
+from src.retrieval.scope import resolve as resolve_scope
+from src.retrieval.scope import validate as validate_scope
 from src.transcription.whisper_service import transcribe_audio
 
 logger = logging.getLogger("driverag.api")
@@ -212,7 +218,8 @@ async def chat(req: ChatRequest):
     thread_id = req.thread_id or str(uuid.uuid4())
     try:
         if req.mode == "rag":
-            result = await ask_async(question=req.message, thread_id=thread_id)
+            scope = None if req.search_all else resolve_scope(get_scope(thread_id))
+            result = await ask_async(question=req.message, thread_id=thread_id, scope=scope)
         else:
             result = await ask_direct(req.message, thread_id=thread_id)
     except Exception as e:
@@ -228,6 +235,7 @@ async def chat(req: ChatRequest):
         "thread_id": thread_id,
         "model": usage.get("model"),
         "notice": _fallback_notice(usage),
+        "scope": result.get("scope"),
     }
 
 
@@ -333,6 +341,32 @@ def get_thread_history(thread_id: str):
     leurs indicateurs : une conversation rouverte s'affiche comme a l'origine.
     """
     return [{**m, "role": "user" if m["role"] == "human" else "assistant"} for m in get_messages(thread_id)]
+
+
+def _scope_view(items: list) -> dict:
+    resolved = resolve_scope(items)
+    return {"items": resolved.items, "searched_all": not resolved.active, "notice": resolved.notice,
+            "file_count": len(resolved.drive_ids) if resolved.active else file_registry.count_indexed()}
+
+
+@app.get("/threads/{thread_id}/scope", response_model=ScopeView)
+def get_thread_scope(thread_id: str = PathParam(min_length=1, max_length=100)):
+    """Documents choisis pour une conversation, et ce qui peut servir maintenant (items vide = tous)."""
+    return _scope_view(get_scope(thread_id))
+
+
+@app.put("/threads/{thread_id}/scope", response_model=ScopeView, responses={422: {"model": ErrorResponse}})
+def set_thread_scope(req: ScopeRequest, thread_id: str = PathParam(min_length=1, max_length=100)):
+    """
+    Limite la recherche de la conversation a ces documents ou dossiers
+    (items vide = tous les documents). S'applique a la question suivante.
+    """
+    try:
+        items = validate_scope([item.model_dump() for item in req.items])
+    except InvalidScope as e:
+        raise HTTPException(422, detail=str(e)) from e
+    set_scope(thread_id, items)
+    return _scope_view(items)
 
 
 @app.post("/messages/delete", response_model=DeleteMessagesResponse)

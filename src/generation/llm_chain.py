@@ -26,6 +26,7 @@ from src.config import REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_H
 from src.generation.llm_call import call_llm
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
+from src.retrieval.scope import ResolvedScope
 from src.generation.citation_guard import (bracket_bare_ids, detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
@@ -44,8 +45,18 @@ REFUSAL_MESSAGES = {
 }
 
 
-def refusal_message(language: str | None) -> str:
-    return REFUSAL_MESSAGES.get((language or "fr")[:2].lower(), REFUSAL_MESSAGES["fr"])
+# Refus quand la conversation est limitee a certains documents : l'interface
+# propose alors de chercher dans tous les documents
+SCOPED_REFUSAL_MESSAGES = {
+    "fr": "Je ne trouve pas cette information dans les documents choisis pour cette conversation.",
+    "en": "I cannot find this information in the documents chosen for this conversation.",
+    "ar": "لا أجد هذه المعلومة في المستندات المختارة لهذه المحادثة.",
+}
+
+
+def refusal_message(language: str | None, scoped: bool = False) -> str:
+    messages = SCOPED_REFUSAL_MESSAGES if scoped else REFUSAL_MESSAGES
+    return messages.get((language or "fr")[:2].lower(), messages["fr"])
 
 
 # Partie non couverte d'une reponse partielle (remplace un NO_ANSWER en
@@ -158,6 +169,7 @@ async def ask_async(
     use_hyde: bool = USE_HYDE,
     use_rewrite: bool = True,
     with_trace: bool = False,
+    scope: Optional[ResolvedScope] = None,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -174,14 +186,18 @@ async def ask_async(
     with_trace : ajoute une cle "trace" pour l'evaluation : plan de requete,
         candidats classes, chunks retenus, reponse brute du LLM, duree de
         chaque etape (ms) et tokens de l'appel de generation.
+    scope : perimetre de la conversation (src/retrieval/scope.py) ; None ou
+        inactif = tous les documents. Un refus dans un perimetre le dit.
 
     Returns
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
-    refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids
-    (+ trace si with_trace).
+    refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids,
+    scope (perimetre utilise, None = tous les documents) (+ trace si with_trace).
     """
+    scoped = bool(scope and scope.active)
+    scope_summary = scope.summary() if scope else None
     timings = {}
     start = time.perf_counter()
 
@@ -195,7 +211,7 @@ async def ask_async(
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
     retrieval = await advanced_retrieve_async(
         question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde,
-        history=history if use_rewrite else None,
+        history=history if use_rewrite else None, drive_ids=scope.drive_ids if scoped else None,
     )
     candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
@@ -203,17 +219,23 @@ async def ask_async(
     if not candidates:
         # Index vide : pas d'appel LLM, et le meme format de resultat que le
         # cas nominal (l'evaluation levait KeyError sur answer_for_eval).
-        message = "Aucun document indexe trouve. Lancez d'abord une synchronisation."
+        # Dans un perimetre, c'est un refus comme un autre (enregistre).
+        message = (refusal_message(plan.language, scoped=True) if scoped
+                   else "Aucun document indexe trouve. Lancez d'abord une synchronisation.")
+        message_ids = ([append_message(thread_id, "human", question),
+                        append_message(thread_id, "ai", message, refused=True, scope=scope_summary)]
+                       if scoped else [])
         result = {
             "answer": message,
             "answer_for_eval": message,
             "sources": [],
             "raw_contexts": [],
             "dominant_doc_language": "unknown",
-            "refused_by_gate": False,
-            "refused": False,
+            "refused_by_gate": scoped,
+            "refused": scoped,
             "unsourced": False,
-            "message_ids": [],
+            "message_ids": message_ids,
+            "scope": scope_summary,
         }
         if with_trace:
             result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
@@ -236,9 +258,9 @@ async def ask_async(
     # suffit a repondre (reponse partielle).
     best_score = max((c.get("rerank_score") for c in final_chunks), default=None)
     if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
-        message = refusal_message(plan.language)
+        message = refusal_message(plan.language, scoped=scoped)
         message_ids = [append_message(thread_id, "human", question),
-                       append_message(thread_id, "ai", message, refused=True)]
+                       append_message(thread_id, "ai", message, refused=True, scope=scope_summary)]
         result = {
             "answer": message,
             "answer_for_eval": message,
@@ -249,6 +271,7 @@ async def ask_async(
             "refused": True,
             "unsourced": False,
             "message_ids": message_ids,
+            "scope": scope_summary,
         }
         if with_trace:
             timings["total_ms"] = _elapsed_ms(start)
@@ -263,11 +286,13 @@ async def ask_async(
     step = time.perf_counter()
     generation = await generate_answer(question, final_chunks, history, plan.language)
     timings["generation_ms"] = _elapsed_ms(step)
+    if generation.refused and scoped:
+        generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
     message_ids = [append_message(thread_id, "human", question),
                    append_message(thread_id, "ai", generation.answer, sources=generation.sources,
-                                  refused=generation.refused, unsourced=generation.unsourced)]
+                                  refused=generation.refused, unsourced=generation.unsourced, scope=scope_summary)]
 
     result = {
         "answer": generation.answer,
@@ -279,6 +304,7 @@ async def ask_async(
         "refused": generation.refused,
         "unsourced": generation.unsourced,
         "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
+        "scope": scope_summary,
     }
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)

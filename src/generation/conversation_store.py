@@ -67,6 +67,8 @@ _ADDED_COLUMNS = {
     "sources_json": "TEXT",
     "refused": "INTEGER NOT NULL DEFAULT 0",
     "unsourced": "INTEGER NOT NULL DEFAULT 0",
+    # Perimetre de recherche utilise pour une reponse (None = tous les documents)
+    "scope_json": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -95,18 +97,29 @@ def init_db():
             (len(_LEGACY_DIRECT_PREFIX) + 1, _LEGACY_DIRECT_PREFIX + "%"),
         )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_thread_id ON messages(thread_id)")
+        # Perimetre choisi pour une conversation (src/retrieval/scope.py) ;
+        # pas de ligne = tous les documents
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS thread_scopes (
+                thread_id TEXT PRIMARY KEY,
+                items_json TEXT NOT NULL,
+                updated_at REAL NOT NULL
+            )
+        """)
         conn.commit()
 
 
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
-                   sources: Optional[list] = None, refused: bool = False, unsourced: bool = False) -> int:
+                   sources: Optional[list] = None, refused: bool = False, unsourced: bool = False,
+                   scope: Optional[dict] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
-            "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
+            "scope_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
-             json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced)),
+             json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
+             json.dumps(scope, ensure_ascii=False) if scope else None),
         )
         conn.commit()
         return cursor.lastrowid
@@ -116,15 +129,36 @@ def get_messages(thread_id: str) -> List[Dict]:
     """Tout le fil d'une conversation, les deux modes, avec ids, sources et indicateurs (affichage)."""
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT id, role, content, mode, sources_json, refused, unsourced FROM messages "
+            "SELECT id, role, content, mode, sources_json, refused, unsourced, scope_json FROM messages "
             "WHERE thread_id = ? ORDER BY id",
             (thread_id,),
         ).fetchall()
     return [
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
-         "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6])}
+         "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
+         "scope": json.loads(r[7]) if r[7] else None}
         for r in rows
     ]
+
+
+def get_scope(thread_id: str) -> List[Dict]:
+    """Elements du perimetre d'une conversation ([] = tous les documents)."""
+    with _connect() as conn:
+        row = conn.execute("SELECT items_json FROM thread_scopes WHERE thread_id = ?", (thread_id,)).fetchone()
+    return json.loads(row[0]) if row else []
+
+
+def set_scope(thread_id: str, items: List[Dict]) -> None:
+    """Enregistre le perimetre (deja valide par src/retrieval/scope.py) ; [] = tous les documents."""
+    with _connect() as conn:
+        if items:
+            conn.execute("INSERT INTO thread_scopes (thread_id, items_json, updated_at) VALUES (?, ?, ?) "
+                         "ON CONFLICT(thread_id) DO UPDATE SET items_json = excluded.items_json, "
+                         "updated_at = excluded.updated_at",
+                         (thread_id, json.dumps(items, ensure_ascii=False), time.time()))
+        else:
+            conn.execute("DELETE FROM thread_scopes WHERE thread_id = ?", (thread_id,))
+        conn.commit()
 
 
 def delete_messages(thread_id: str, ids: List[int]) -> int:
@@ -189,6 +223,7 @@ def clear_thread(thread_id: str):
     """Efface le fil d'UNE conversation (les deux modes), pas les autres."""
     with _connect() as conn:
         conn.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
+        conn.execute("DELETE FROM thread_scopes WHERE thread_id = ?", (thread_id,))
         conn.commit()
 
 

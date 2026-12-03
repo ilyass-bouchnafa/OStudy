@@ -104,7 +104,7 @@ def test_the_answer_says_which_provider_replied(fake_llm, keys):
 
 
 def test_no_fallback_means_a_429_with_a_plain_message(fake_llm, keys, monkeypatch):
-    async def exhausted(question, thread_id):
+    async def exhausted(question, thread_id, scope=None):
         raise llm.QuotaExhausted("used up")
 
     monkeypatch.setattr(main, "ask_async", exhausted)

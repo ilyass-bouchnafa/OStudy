@@ -17,7 +17,7 @@ def client():
 
 
 def _chat_returning(monkeypatch, result=None, error=None):
-    async def fake_ask(question, thread_id):
+    async def fake_ask(question, thread_id, scope=None):
         if error:
             raise error
         return result
@@ -35,7 +35,7 @@ def test_chat_response_keeps_only_declared_fields(client, monkeypatch):
     })
     body = client.post("/chat", json={"message": "filtre median ?", "thread_id": "t"}).json()
     assert set(body) == {"answer", "sources", "refused", "unsourced", "message_ids", "mode", "thread_id", "model",
-                         "notice"}
+                         "notice", "scope"}
     assert body["sources"][0]["page"] == 12 and "text" not in body["sources"][0]
     assert body["message_ids"] == [7, 8] and body["thread_id"] == "t"
 

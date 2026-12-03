@@ -88,7 +88,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
     result = asyncio.run(llm_chain.ask_async("question", thread_id="t"))
 
     assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language",
-                           "refused_by_gate", "refused", "unsourced", "message_ids"}
+                           "refused_by_gate", "refused", "unsourced", "message_ids", "scope"}
     assert result["sources"] == [] and result["raw_contexts"] == []
 
 
@@ -147,7 +147,7 @@ def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch, fake_llm):
 
     searched = []
     monkeypatch.setattr(query_processor, "hybrid_search",
-                        lambda query, k, use_sparse=True: searched.append(query) or [make_chunk("u1")])
+                        lambda query, k, use_sparse=True, drive_ids=None: searched.append(query) or [make_chunk("u1")])
 
     result = asyncio.run(query_processor.advanced_retrieve_async("q", k=5, use_multi_query=False, use_hyde=False))
 

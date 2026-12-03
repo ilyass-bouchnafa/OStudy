@@ -75,7 +75,7 @@ def test_hyde_passage_is_searched_dense_only_and_standalone_question_is_used(gro
           "hypothetical_passage": "Passage invente sur le filtre median."})
     searches = []
     monkeypatch.setattr(query_processor, "hybrid_search",
-                        lambda query, k, use_sparse=True: searches.append((query, use_sparse)) or [make_chunk(query)])
+                        lambda query, k, use_sparse=True, drive_ids=None: searches.append((query, use_sparse)) or [make_chunk(query)])
 
     result = asyncio.run(query_processor.advanced_retrieve_async("Et ses inconvenients ?", k=5, history=HISTORY))
 
@@ -145,7 +145,7 @@ def test_multipart_question_is_split_and_each_part_searched(groq, monkeypatch):
                                      "  qu'est-ce qu'un i-noeud ?  "]})
     searches = []
     monkeypatch.setattr(query_processor, "hybrid_search",
-                        lambda query, k, use_sparse=True: searches.append(query) or [make_chunk(query)])
+                        lambda query, k, use_sparse=True, drive_ids=None: searches.append(query) or [make_chunk(query)])
 
     result = asyncio.run(query_processor.advanced_retrieve_async(
         "Qu'est-ce qu'un i-noeud et quel est le role du SYSDBA ?", k=5, use_multi_query=False, use_hyde=False))
@@ -158,14 +158,14 @@ def test_multipart_question_is_split_and_each_part_searched(groq, monkeypatch):
 
 def test_a_single_sub_question_is_not_a_split(groq, monkeypatch):
     groq({"standalone_question": "q", "sub_questions": ["Seule partie ?"]})
-    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True: [make_chunk(query)])
+    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True, drive_ids=None: [make_chunk(query)])
     result = asyncio.run(query_processor.advanced_retrieve_async(
         "Quel role joue le SE et quelles sont ses fonctions ?", k=5, use_multi_query=False, use_hyde=False))
     assert result.groups == [] and result.plan.sub_questions == []
 
 
 def test_simple_question_does_not_call_the_planner(fake_llm, monkeypatch):
-    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True: [make_chunk(query)])
+    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True, drive_ids=None: [make_chunk(query)])
     result = asyncio.run(query_processor.advanced_retrieve_async(
         "Quels sont les algorithmes d'ordonnancement ?", k=5, use_multi_query=False, use_hyde=False))
     assert result.plan.llm_called is False and result.groups == [] and fake_llm.requests == []

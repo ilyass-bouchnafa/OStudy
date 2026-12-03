@@ -28,7 +28,7 @@ voir QDRANT_COLLECTION dans la config, scope par dossier Drive racine).
 """
 
 import logging
-from typing import List, Optional
+from typing import Collection, List, Optional
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -223,7 +223,8 @@ def index_chunks(chunks: List[dict]):
     logger.info(f"qdrant: {len(points)} chunks indexes")
 
 
-def hybrid_search(query: str, k: int = 30, use_sparse: bool = True) -> List[dict]:
+def hybrid_search(query: str, k: int = 30, use_sparse: bool = True,
+                  drive_ids: Optional[Collection[str]] = None) -> List[dict]:
     """
     Recherche hybride : sparse (BM25) + dense, interrogees en un seul aller-
     retour Qdrant (query_batch_points), puis fusionnees par RRF.
@@ -237,15 +238,24 @@ def hybrid_search(query: str, k: int = 30, use_sparse: bool = True) -> List[dict
     partir de 0), soit k=1 avec des rangs a partir de 1) et departage les
     egalites de facon stable.
 
+    drive_ids : perimetre de la conversation (src/retrieval/scope.py) ; None =
+        tous les documents. Le filtre est applique PAR Qdrant, avant le
+        classement : les k resultats viennent tous du perimetre.
+
     Returns
     -------
     list[dict] : chunks au format {"text", "metadata", "score"}
         (meme format que l'ancien pipeline, pour ne rien casser en aval)
     """
+    if drive_ids is not None and not drive_ids:
+        return []
     ensure_collection()  # une fois par process : refuse une collection incompatible avec le modele
     client = get_client()
 
-    requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True)]
+    scope = (Filter(must=[FieldCondition(key="drive_id", match=MatchAny(any=sorted(drive_ids)))])
+             if drive_ids is not None else None)
+    requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True,
+                             filter=scope)]
     # use_sparse=False : texte invente (passage HyDE), sans valeur lexicale
     q_indices, q_values = encode_query_sparse(query) if use_sparse else ([], [])
     if q_indices:  # requete sans aucun mot (ponctuation seule) : dense uniquement
@@ -254,6 +264,7 @@ def hybrid_search(query: str, k: int = 30, use_sparse: bool = True) -> List[dict
             using=SPARSE_VECTOR_NAME,
             limit=k * 2,
             with_payload=True,
+            filter=scope,
         ))
 
     responses = client.query_batch_points(collection_name=QDRANT_COLLECTION, requests=requests)

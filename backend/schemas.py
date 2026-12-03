@@ -22,6 +22,47 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     mode: Mode = "rag"
     thread_id: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    search_all: bool = Field(default=False, description="Ignore the conversation's scope for this question")
+
+
+# ─── Scope of a conversation ─────────────────────────────
+
+ScopeType = Literal["file", "folder"]
+
+
+class ScopeItem(BaseModel):
+    """A document (id = drive_id) or a folder (id = its path) chosen for a conversation."""
+    type: ScopeType
+    id: str = Field(min_length=1, max_length=1000)
+
+
+class ScopeRef(ScopeItem):
+    name: str
+
+
+class ScopeEntry(ScopeRef):
+    status: Literal["ready", "pending", "unavailable"] = Field(
+        description="ready: searched; pending: still being indexed; unavailable: removed or without text")
+    file_count: int
+
+
+class ScopeRequest(BaseModel):
+    items: list[ScopeItem] = Field(max_length=200, description="Empty: all documents")
+
+
+class ScopeView(BaseModel):
+    items: list[ScopeEntry]
+    file_count: int = Field(description="Documents searched")
+    searched_all: bool = Field(description="True when the search covers all documents")
+    notice: Optional[str] = None
+
+
+class AnswerScope(BaseModel):
+    """The documents an answer was searched in (absent: all documents)."""
+    items: list[ScopeRef]
+    file_count: int
+    searched_all: bool
+    notice: Optional[str] = None
 
 
 class Source(BaseModel):
@@ -47,6 +88,7 @@ class ChatResponse(BaseModel):
     thread_id: str
     model: Optional[str] = Field(default=None, description='"provider:model" that wrote the answer (none if refused)')
     notice: Optional[str] = Field(default=None, description="Set when another provider answered (quota fallback)")
+    scope: Optional[AnswerScope] = Field(default=None, description="Documents searched; absent: all documents")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -74,6 +116,7 @@ class HistoryMessage(BaseModel):
     sources: list[Source] = []
     refused: bool = False
     unsourced: bool = False
+    scope: Optional[AnswerScope] = None
 
 
 class DeleteMessagesRequest(BaseModel):
