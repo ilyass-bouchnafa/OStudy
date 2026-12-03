@@ -441,7 +441,8 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 317 tests, no API key needed (LLM calls go to a fake provider)
+pytest          # 324 tests, no API key needed (LLM calls go to a fake provider)
+cd frontend && npm test -- --watchAll=false   # passage highlighting
 ruff check .
 ```
 
@@ -456,6 +457,7 @@ ruff check .
 | `GET` | `/files` | Known files with their status (`indexed`, `empty`, `error`, `excluded`) |
 | `DELETE` | `/files/{drive_id}` | Remove a file from the index and from future syncs (`409` during a sync) |
 | `POST` | `/files/{drive_id}/restore` | Undo an exclusion; a background sync re-indexes the file |
+| `GET` | `/files/{drive_id}/content` | The file as PDF (PDFs and Google documents), from the local Drive cache, for the built-in viewer; only files of the registry |
 | `POST` | `/sync` | Start a sync in the background (`202`) |
 | `GET` | `/sync/status` | Sync progress and last result |
 | `POST` | `/upload` | Upload a file (PDF, DOCX, TXT, MD, PPTX, max `MAX_UPLOAD_MB` = 50 MB) to Drive and index it |
