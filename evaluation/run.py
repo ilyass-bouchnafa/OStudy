@@ -16,6 +16,8 @@ Configurations (--config) :
                        pour les seules questions avec historique)
                        = retrieval de PRODUCTION depuis la 3.4 (expansion desactivee)
     retrieval_full     reecriture + multi-query + HyDE, sans generation
+    retrieval_scoped   comme retrieval, chaque question limitee aux fichiers de sa reponse
+                       attendue (perimetre de conversation) : doit faire au moins aussi bien
     retrieval_no_hyde, retrieval_no_multi_query
                        ablations de l'expansion
     baseline           pipeline complet avec expansion (reference historique des
@@ -56,6 +58,9 @@ RUNS_DIR = EVAL_DIR / "runs"
 _ALL = {"use_multi_query": True, "use_hyde": True, "use_rewrite": True}
 CONFIGS = {
     "retrieval": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False},
+    # Meme recherche, limitee aux fichiers de la reponse attendue (perimetre de conversation)
+    "retrieval_scoped": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False,
+                         "scope_to_expected": True},
     "retrieval_rewrite": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True},
     "retrieval_full": {"generate": False, **_ALL},
     "retrieval_no_hyde": {"generate": False, **_ALL, "use_hyde": False},
@@ -172,11 +177,15 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.generation.llm_chain import _chunk_ref, rerank_retrieval
     from src.retrieval.query_processor import advanced_retrieve_async
 
+    # Perimetre = fichiers de la reponse attendue ; question sans reponse : tous les documents
+    expected = {r["drive_id"] for r in item.get("relevant", [])}
+    drive_ids = expected if config.get("scope_to_expected") and expected else None
+
     async def retrieve():
         retrieval = await advanced_retrieve_async(
             item["question"], k=TOP_K_RETRIEVAL,
             use_multi_query=config["use_multi_query"], use_hyde=config["use_hyde"],
-            history=item.get("history") if config["use_rewrite"] else None)
+            history=item.get("history") if config["use_rewrite"] else None, drive_ids=drive_ids)
         _raise_if_rate_limited(retrieval.plan)
         return retrieval
 
