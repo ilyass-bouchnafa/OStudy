@@ -105,6 +105,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 
 ### 💬 Chat Interface
 - **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the built-in viewer at the cited page, with the passage highlighted
+- **Documents of a conversation** — a conversation can search only chosen documents or folders (a folder also covers files added to it later); the filter is applied by Qdrant, so no passage from elsewhere can be cited. A refusal says it was limited to those documents and offers to search all of them; each answer shows the documents it was searched in
 - **Import several files at once** — from the menu or by dropping them on the window; each file shows its own progress and error, files are indexed one at a time in the background, and a file whose content is already indexed is recognized and not sent again
 - **Built-in document viewer** — PDF and Google documents are shown page by page (pdf.js, text layer); Word documents as HTML, PowerPoint decks slide by slide with tables, pictures and speaker notes, text and Markdown files as text. The passage the answer used is located even when the displayed text differs slightly from the indexed one (accents, spacing, hyphenation, markup) and scrolled into view; on real course files: 61 / 61 Word passages found, median coverage 100 %. Documents are rendered without scripts or external requests
 - **RAG mode / Direct mode** — Direct answers from general knowledge without documents; a refused RAG question offers a one-click "Ask in Direct mode"
@@ -443,8 +444,8 @@ Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to 
 ### 4. Tests
 
 ```bash
-pytest          # 354 tests, no API key needed (LLM calls go to a fake provider)
-cd frontend && npm test -- --watchAll=false   # viewer, passage highlighting, imports (22 tests)
+pytest          # 370 tests, no API key needed (LLM calls go to a fake provider)
+cd frontend && npm test -- --watchAll=false   # viewer, highlighting, imports, conversation scope (30 tests)
 ruff check .
 ```
 
@@ -454,7 +455,7 @@ ruff check .
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/chat` | Ask a question (`mode`: `rag` or `direct`, `thread_id`) |
+| `POST` | `/chat` | Ask a question (`mode`: `rag` or `direct`, `thread_id`; `search_all` ignores the conversation's scope for this question) |
 | `GET` | `/health` | Status, sync state, number of indexed files |
 | `GET` | `/files` | Known files with their status (`indexed`, `empty`, `error`, `excluded`) |
 | `DELETE` | `/files/{drive_id}` | Remove a file from the index and from future syncs (`409` during a sync) |
@@ -467,6 +468,8 @@ ruff check .
 | `GET` | `/imports` | Recent imports and their state (`queued`, `indexing`, `indexed`, `empty`, `duplicate`, `error`) |
 | `POST` | `/transcribe` | Transcribe audio with Whisper (max `MAX_AUDIO_MB` = 25 MB) |
 | `GET` | `/threads` | List conversations |
+| `GET` | `/threads/{thread_id}/scope` | Documents and folders the conversation searches, with what can be searched now (empty: all documents) |
+| `PUT` | `/threads/{thread_id}/scope` | Choose them (`items`: `{type: file \| folder, id}`; empty list: all documents) |
 | `GET` | `/history/{thread_id}` | Full conversation (both modes) with message IDs, and for each answer its mode, sources and refusal flags |
 | `POST` | `/messages/delete` | Delete messages of a conversation (used when a question is edited) |
 | `POST` | `/clear` | Delete a conversation |
