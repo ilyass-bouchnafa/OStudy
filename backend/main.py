@@ -40,6 +40,7 @@ from backend.schemas import (
     ClearResponse,
     DeleteMessagesRequest,
     DeleteMessagesResponse,
+    DocumentView,
     ErrorResponse,
     FileAction,
     FileEntry,
@@ -52,6 +53,7 @@ from backend.schemas import (
     UploadResponse,
 )
 from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
+from src.document_view import build_view
 from src.generation.conversation_store import delete_messages, get_messages, list_threads
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
@@ -353,10 +355,50 @@ def exclude_indexed_file(drive_id: str):
     return {"status": "excluded", "drive_id": drive_id}
 
 
-# Formats ouverts par la visionneuse : les PDF et les documents Google, que
-# Drive exporte en PDF (c'est ce PDF qui est indexe et mis en cache).
+# Formats servis en PDF a la visionneuse : les PDF et les documents Google, que
+# Drive exporte en PDF (c'est ce PDF qui est indexe et mis en cache). Les autres
+# formats passent par /files/{id}/view (src/document_view.py).
 VIEWABLE_FORMATS = {"pdf", "gdoc", "gslides"}
 _MIME_OF_FORMAT = {fmt: mime for mime, fmt in SUPPORTED_MIME_TYPES.items()}
+_VIEW_CACHE: dict = {}          # (drive_id, modified_time) -> vue ; quelques documents recents
+_VIEW_CACHE_SIZE = 8
+
+
+def _registered_file(drive_id: str) -> dict:
+    meta = file_registry.get_file(drive_id)
+    if meta is None:
+        raise HTTPException(404, detail="Unknown file.")
+    return meta
+
+
+def _file_bytes(drive_id: str, meta: dict) -> bytes:
+    return download_cached({"id": drive_id, "name": meta["name"], "mimeType": _MIME_OF_FORMAT[meta["format"]],
+                            "modifiedTime": meta["modified_time"]})
+
+
+@app.get("/files/{drive_id}/view", response_model=DocumentView,
+         responses={404: {"model": ErrorResponse}, 415: {"model": ErrorResponse}})
+def file_view(drive_id: str):
+    """
+    Contenu d'un fichier pour la visionneuse : HTML filtre (DOCX), diapositives
+    (PPTX), texte (TXT, MD) ; pour un PDF, kind "pdf" (le fichier est lu par
+    /files/{id}/content).
+    """
+    meta = _registered_file(drive_id)
+    if meta["format"] not in _MIME_OF_FORMAT:
+        raise HTTPException(415, detail="This format cannot be shown in the viewer.")
+    key = (drive_id, meta["modified_time"])
+    view = _VIEW_CACHE.get(key)
+    if view is None:
+        try:
+            data = b"" if meta["format"] in VIEWABLE_FORMATS else _file_bytes(drive_id, meta)
+            view = build_view(data, meta["format"])
+        except Exception as e:
+            raise _http_error("Opening the file", e) from e
+        _VIEW_CACHE[key] = view
+        while len(_VIEW_CACHE) > _VIEW_CACHE_SIZE:
+            _VIEW_CACHE.pop(next(iter(_VIEW_CACHE)))
+    return {**view, "name": meta["name"], "format": meta["format"]}
 
 
 @app.get("/files/{drive_id}/content", response_class=Response,
@@ -368,14 +410,12 @@ def file_content(drive_id: str):
     connu du registre (jamais un chemin), lu dans le cache local du Drive ;
     telecharge une fois s'il n'y est pas encore.
     """
-    meta = file_registry.get_file(drive_id)
-    if meta is None:
-        raise HTTPException(404, detail="Unknown file.")
+    meta = _registered_file(drive_id)
     if meta["format"] not in VIEWABLE_FORMATS:
-        raise HTTPException(415, detail="Only PDF files and Google documents open in the viewer.")
+        raise HTTPException(415, detail="Only PDF files and Google documents are served as PDF; "
+                                        "use /files/{id}/view for this format.")
     try:
-        data = download_cached({"id": drive_id, "name": meta["name"], "mimeType": _MIME_OF_FORMAT[meta["format"]],
-                                "modifiedTime": meta["modified_time"]})
+        data = _file_bytes(drive_id, meta)
     except Exception as e:
         raise _http_error("Opening the file", e) from e
     name = meta["name"] if meta["format"] == "pdf" else f"{meta['name']}.pdf"

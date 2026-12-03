@@ -248,3 +248,38 @@ class RateLimitRow(BaseModel):
 class UsageView(BaseModel):
     days: list[UsageRow]
     rate_limits: list[RateLimitRow]
+
+
+# ─── Document viewer ─────────────────────────────────────
+
+class SlideParagraph(BaseModel):
+    text: str
+    level: int = 0
+
+
+class SlideBlock(BaseModel):
+    type: Literal["text", "table", "image"]
+    paragraphs: list[SlideParagraph] = []
+    rows: list[list[str]] = []
+    src: Optional[str] = None                # data:image/... only
+    alt: Optional[str] = None
+
+
+class Slide(BaseModel):
+    number: int
+    title: Optional[str] = None
+    blocks: list[SlideBlock]
+    notes: Optional[str] = None
+
+
+class DocumentView(BaseModel):
+    """What the viewer shows. pdf: fetch /files/{id}/content; html: sanitized HTML (DOCX)."""
+    kind: Literal["pdf", "html", "slides", "text"]
+    name: str
+    format: str
+    html: Optional[str] = None
+    slides: Optional[list[Slide]] = None
+    text: Optional[str] = None
+    markdown: bool = False
+    truncated: bool = False
+    omitted_images: int = 0
