@@ -1,20 +1,23 @@
-import React, { useMemo, useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Pencil, SearchX, Sparkles, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
+import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
 
-// One chip per cited page (two excerpts of the same page give one chip)
+// One chip per cited page (two excerpts of the same page give one chip,
+// whose passages are all highlighted in the viewer)
 function uniquePages(sources) {
-  const seen = new Set();
-  return sources.filter(s => {
+  const byPage = new Map();
+  for (const s of sources) {
     const key = `${s.drive_id || s.file}:${s.page}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const page = byPage.get(key) || { ...s, excerpts: [] };
+    if (s.excerpt) page.excerpts.push(s.excerpt);
+    byPage.set(key, page);
+  }
+  return [...byPage.values()];
 }
 
 // "[Cours.pdf, Page 12]" written by the backend after each sentence -> numbered marker
@@ -33,20 +36,25 @@ function withCitationMarkers(content, pages) {
 const unitOf = (src) => (src.format === "pptx" || src.format === "gslides" ? "slide" : "page");
 
 function SourceChip({ src, n, highlighted }) {
+  const openViewer = useContext(ViewerContext);
   const unit = unitOf(src) === "slide" ? "slide" : "p.";
   const label = (src.file || "Document").replace(/\.[a-z0-9]+$/i, "");
-  const open = src.drive_id ? () => window.open(driveUrl(src.drive_id), "_blank", "noopener") : undefined;
+  const inViewer = Boolean(src.drive_id && openViewer && VIEWABLE_FORMATS.has(src.format));
+  const open = !src.drive_id ? undefined
+    : inViewer ? () => openViewer(src)
+    : () => window.open(driveUrl(src.drive_id), "_blank", "noopener");
   return (
     <button
       className={`source-chip ${open ? "" : "source-chip--static"} ${highlighted ? "source-chip--flash" : ""}`}
       onClick={open}
-      title={src.drive_id ? `Open "${src.file}" in Google Drive (${unitOf(src)} ${src.page})` : src.file}
+      title={inViewer ? `Open "${src.file}" at ${unitOf(src)} ${src.page}, passage highlighted`
+        : src.drive_id ? `Open "${src.file}" in Google Drive (${unitOf(src)} ${src.page})` : src.file}
     >
       <span className="source-num">{n}</span>
       <FileText size={12} className="source-chip-icon" />
       <span className="source-file">{label}</span>
       {src.page != null && <span className="source-page">{unit} {src.page}</span>}
-      {open && <ExternalLink size={10} className="source-open" />}
+      {open && !inViewer && <ExternalLink size={10} className="source-open" />}
     </button>
   );
 }

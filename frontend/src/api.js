@@ -79,5 +79,8 @@ export const api = {
   getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),
 };
 
+// The file as PDF, for the built-in viewer
+export const fileContentUrl = (driveId) => `${BASE}/files/${encodeURIComponent(driveId)}/content`;
+
 // Link to a file in Google Drive (the Drive viewer opens at the first page)
 export const driveUrl = (driveId) => `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view`;

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Settings, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
+import { ViewerContext } from "./viewerContext";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
+import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SyncBadge from "./components/SyncBadge";
 
@@ -46,6 +48,7 @@ export default function App() {
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [pendingUploads, setPendingUploads] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [viewerSource, setViewerSource] = useState(null);   // cited source open in the PDF viewer
   const loadingRef = useRef(false);
 
   useCursorGlow();
@@ -261,6 +264,7 @@ export default function App() {
     || "New conversation";
 
   return (
+    <ViewerContext.Provider value={setViewerSource}>
     <div className="app">
       {/* ── Sidebar ───────────────────────────────────────────── */}
       {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
@@ -388,6 +392,9 @@ export default function App() {
       </aside>
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {viewerSource && (
+        <PdfViewer key={`${viewerSource.drive_id}:${viewerSource.page}`} source={viewerSource} onClose={() => setViewerSource(null)} />
+      )}
 
       {/* ── Main ──────────────────────────────────────────────── */}
       <main className="main">
@@ -753,5 +760,6 @@ export default function App() {
         }
       `}</style>
     </div>
+    </ViewerContext.Provider>
   );
 }
