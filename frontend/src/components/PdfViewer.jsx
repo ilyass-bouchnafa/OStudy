@@ -81,7 +81,8 @@ export default function PdfViewer({ source, onClose }) {
         }).promise;
         if (cancelled) return;
 
-        if (page === citedPage) {
+        // Answers saved before passages were sent have none: open the page, nothing to report
+        if (page === citedPage && (source.excerpts || []).length) {
           const matches = passageMatches(textContentItemsStr, source.excerpts || []);
           matches.forEach((m, i) => { if (m) textDivs[i].classList.add("pv-mark"); });
           const first = textDivs[matches.indexOf(true)];
