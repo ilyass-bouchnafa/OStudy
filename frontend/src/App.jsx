@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Settings, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
-import { ViewerContext } from "./viewerContext";
+import { PDF_FORMATS, ViewerContext } from "./viewerContext";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
+import DocViewer from "./components/DocViewer";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SyncBadge from "./components/SyncBadge";
@@ -48,7 +49,7 @@ export default function App() {
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [pendingUploads, setPendingUploads] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [viewerSource, setViewerSource] = useState(null);   // cited source open in the PDF viewer
+  const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
 
   useCursorGlow();
@@ -393,7 +394,9 @@ export default function App() {
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {viewerSource && (
-        <PdfViewer key={`${viewerSource.drive_id}:${viewerSource.page}`} source={viewerSource} onClose={() => setViewerSource(null)} />
+        PDF_FORMATS.has(viewerSource.format)
+          ? <PdfViewer key={`${viewerSource.drive_id}:${viewerSource.page}`} source={viewerSource} onClose={() => setViewerSource(null)} />
+          : <DocViewer key={`${viewerSource.drive_id}:${viewerSource.page}`} source={viewerSource} onClose={() => setViewerSource(null)} />
       )}
 
       {/* ── Main ──────────────────────────────────────────────── */}

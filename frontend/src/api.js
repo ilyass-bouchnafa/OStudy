@@ -29,6 +29,9 @@ export const api = {
 
   getFiles: () => fetch(`${BASE}/files`).then(handle),
 
+  // Content of a DOCX, PPTX, TXT or MD file for the built-in viewer
+  getFileView: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}/view`).then(handle),
+
   transcribe: (audioBlob) => {
     const form = new FormData();
     form.append("audio", audioBlob, "recording.webm");
