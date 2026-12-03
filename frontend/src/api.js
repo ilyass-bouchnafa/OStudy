@@ -47,6 +47,10 @@ export const api = {
 
   getImports: () => fetch(`${BASE}/imports`).then(handle),
 
+  // Documents a conversation searches (items empty: all documents)
+  getScope: (threadId) => fetch(`${BASE}/threads/${encodeURIComponent(threadId)}/scope`).then(handle),
+  setScope: (threadId, items) => sendJson("PUT", `/threads/${encodeURIComponent(threadId)}/scope`, { items }),
+
   // Starts a background sync (202); progress is read from syncStatus()
   sync: () => fetch(`${BASE}/sync`, { method: "POST" }).then(handle),
   syncStatus: () => fetch(`${BASE}/sync/status`).then(handle),

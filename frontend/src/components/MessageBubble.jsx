@@ -2,7 +2,7 @@ import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Pencil, SearchX, Sparkles, User,
+  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -75,7 +75,7 @@ const BASE_COMPONENTS = {
   h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
 };
 
-export default function MessageBubble({ message, onAskDirect, onEditQuestion, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, hasFollowUps, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -84,6 +84,10 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
   const isUser = message.role === "user";
   const pages = useMemo(() => uniquePages(message.sources || []), [message.sources]);
   const canAskDirect = message.refused && message.mode === "rag" && message.question && onAskDirect;
+  // Searched only in the conversation's documents: the same question can be asked in all of them
+  const scope = !message.role || message.role === "assistant" ? message.scope : null;
+  const canSearchAll = message.refused && scope && !scope.searched_all && message.question && onSearchAll;
+  const scopeNames = scope ? scope.items.map(i => i.name).join(", ") : "";
   const content = useMemo(() => withCitationMarkers(message.content, pages), [message.content, pages]);
   const components = useMemo(() => ({
     ...BASE_COMPONENTS,
@@ -166,6 +170,11 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
               <SearchX size={16} className="refused-icon" />
               <div className="refused-body">
                 <p>{message.content}</p>
+                {canSearchAll && (
+                  <button className="ask-direct-btn" onClick={() => onSearchAll(message)} disabled={disabled}>
+                    <Library size={12} /> Search all my documents
+                  </button>
+                )}
                 {canAskDirect && (
                   <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
                     <Cpu size={12} /> Ask in Direct mode (general knowledge)
@@ -188,6 +197,15 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
           {!isUser && message.unsourced && (
             <span className="msg-badge msg-badge--unsourced" title="No valid citation: check this answer against your documents">
               <AlertTriangle size={11} /> Unsourced
+            </span>
+          )}
+          {!isUser && scope && (
+            <span className={`msg-badge msg-badge--scope${scope.notice ? " msg-badge--scope-warn" : ""}`} role="note"
+                  title={(scope.searched_all ? "Searched in all documents" : `Searched only in: ${scopeNames}`)
+                         + (scope.notice ? `
+${scope.notice}` : "")}>
+              <Library size={11} />
+              {scope.searched_all ? "All documents" : `${scope.file_count} document${scope.file_count > 1 ? "s" : ""}`}
             </span>
           )}
           {!isUser && message.notice && (
@@ -395,6 +413,8 @@ export default function MessageBubble({ message, onAskDirect, onEditQuestion, ha
           letter-spacing: 0.04em;
           padding: 2px 7px; border-radius: 5px;
         }
+        .msg-badge--scope { color: var(--accent); background: var(--accent-glow); border: 1px solid var(--border-hi); }
+        .msg-badge--scope-warn { color: var(--amber); background: rgba(217,119,6,0.08); border-color: rgba(217,119,6,0.25); }
         .msg-badge--direct { color: var(--green); background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.2); text-transform: uppercase; }
         .msg-badge--unsourced { color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3); }
         .msg-badge--fallback { color: var(--accent-2); background: var(--accent-glow); border: 1px solid var(--border-hi); cursor: help; }

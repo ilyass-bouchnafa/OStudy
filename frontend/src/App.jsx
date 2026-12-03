@@ -7,6 +7,7 @@ import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
 import DocViewer from "./components/DocViewer";
 import ImportTray from "./components/ImportTray";
+import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SyncBadge from "./components/SyncBadge";
@@ -50,6 +51,7 @@ export default function App() {
   const [fileFilter, setFileFilter]   = useState("");
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [dragging, setDragging] = useState(false);          // files dragged over the window
+  const [scopeView, setScopeView] = useState(null);         // documents this conversation searches
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
@@ -154,8 +156,9 @@ export default function App() {
   }, [syncStatus, backendSync.syncing, loadFiles]);
 
   // ── Send message ──────────────────────────────────────────────────────────
-  // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode
-  const handleSend = useCallback(async (text, modeOverride) => {
+  // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode.
+  // searchAll: "Search all my documents" after a refusal inside the conversation's scope.
+  const handleSend = useCallback(async (text, modeOverride, { searchAll = false } = {}) => {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
 
@@ -165,7 +168,7 @@ export default function App() {
     setLoading(sendMode);
 
     try {
-      const result = await api.chat({ message: text, mode: sendMode, thread_id: threadId });
+      const result = await api.chat({ message: text, mode: sendMode, thread_id: threadId, search_all: searchAll });
       const [questionId, answerId] = result.message_ids || [];
       setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, dbId: questionId } : m)), {
         id: crypto.randomUUID(),
@@ -176,6 +179,7 @@ export default function App() {
         refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
         notice: result.notice || null,   // another provider answered (daily quota used up)
+        scope: result.scope || null,     // documents searched (none: all documents)
         mode: result.mode || sendMode,
         question: text,
         timestamp: now(),
@@ -245,6 +249,35 @@ export default function App() {
     handleSend(text, answerMode);
   }, [messages, threadId, handleSend]);
 
+  // A refusal inside the conversation's scope: the same question, once, in all documents
+  const handleSearchAll = useCallback(async (answer) => {
+    const i = messages.findIndex(m => m.id === answer.id);
+    if (i < 1 || loadingRef.current) return;
+    const pair = messages.slice(i - 1, i + 1);
+    setMessages(messages.filter(m => !pair.includes(m)));
+    const ids = pair.map(m => m.dbId).filter(id => id != null);
+    if (ids.length) {
+      try { await api.deleteMessages(threadId, ids); } catch {}
+    }
+    handleSend(answer.question, "rag", { searchAll: true });
+  }, [messages, threadId, handleSend]);
+
+  // ── Scope of the conversation ─────────────────────────────────────────────
+  // Read again when the documents change: a file being indexed becomes searchable
+  useEffect(() => {
+    let cancelled = false;
+    api.getScope(threadId).then(v => { if (!cancelled) setScopeView(v); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [threadId, files]);
+
+  const handleScopeChange = useCallback(async (items) => {
+    try {
+      setScopeView(await api.setScope(threadId, items));
+    } catch (err) {
+      window.alert(`The documents of this conversation could not be changed: ${err.message}`);
+    }
+  }, [threadId]);
+
   // ── Delete ────────────────────────────────────────────────────────────────
   const handleDeleteThread = useCallback(async (thread) => {
     if (!window.confirm(`Delete the conversation "${thread.preview || "New conversation"}"?`)) return;
@@ -279,6 +312,7 @@ export default function App() {
   const handleClear = useCallback(async () => {
     setMessages([]);
     try { await api.clearMemory(threadId); } catch {}
+    api.getScope(threadId).then(setScopeView).catch(() => {});   // clearing also resets the scope
   }, [threadId]);
 
   const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
@@ -463,6 +497,7 @@ export default function App() {
               files={files}
               onSuggestion={handleSend}
               onAskDirect={handleAskDirect}
+              onSearchAll={handleSearchAll}
               onEditQuestion={handleEditQuestion}
             />
           </div>
@@ -471,6 +506,7 @@ export default function App() {
         <div className="input-area">
           <div className="input-container">
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
+            <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
             <InputBar
               onSend={handleSend}
               mode={mode}
