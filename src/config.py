@@ -180,6 +180,10 @@ class Settings(BaseSettings):
     # (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). A recalibrer a
     # chaque changement de reranker, d'embedder ou de chunking.
     refusal_threshold: Optional[float] = -2.25
+    # Before a refusal by the gate, one short LLM call rewrites the question
+    # with the words of the closest passages, then search and rerank again
+    # (src/retrieval/second_chance.py). No call when the gate lets it through.
+    second_chance: bool = True
 
     @field_validator("qdrant_url")
     @classmethod
@@ -305,6 +309,7 @@ USE_DECOMPOSITION = settings.use_decomposition
 MAX_SUB_QUESTIONS = settings.max_sub_questions
 
 REFUSAL_THRESHOLD = settings.refusal_threshold
+SECOND_CHANCE = settings.second_chance
 
 # ─── Types de fichiers pris en charge ────────────────────
 SUPPORTED_MIME_TYPES = {

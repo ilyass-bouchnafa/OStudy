@@ -15,6 +15,9 @@ Configurations (--config) :
     retrieval_rewrite  + reecriture des questions de suivi avec l'historique (1 appel LLM
                        pour les seules questions avec historique)
                        = retrieval de PRODUCTION depuis la 3.4 (expansion desactivee)
+    retrieval_second_chance
+                       + seconde chance avant un refus de la porte (question reformulee avec
+                       les termes des documents, 1 petit appel LLM par refus) = PRODUCTION
     retrieval_full     reecriture + multi-query + HyDE, sans generation
     retrieval_scoped   comme retrieval, chaque question limitee aux fichiers de sa reponse
                        attendue (perimetre de conversation) : doit faire au moins aussi bien
@@ -25,6 +28,7 @@ Configurations (--config) :
     no_expansion       pipeline complet de PRODUCTION (reecriture, sans multi-query ni HyDE)
     no_hyde, no_multi_query, no_rewrite
                        pipeline complet avec une etape desactivee (ablations)
+    no_second_chance   pipeline de PRODUCTION sans la seconde chance (ablation)
 
 Ce que mesure chaque item (voir evaluation/metrics.py) :
     retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
@@ -62,6 +66,9 @@ CONFIGS = {
     "retrieval_scoped": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False,
                          "scope_to_expected": True},
     "retrieval_rewrite": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True},
+    # Recherche de production : reecriture + seconde chance avant un refus de la porte
+    "retrieval_second_chance": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True,
+                                "second_chance": True},
     "retrieval_full": {"generate": False, **_ALL},
     "retrieval_no_hyde": {"generate": False, **_ALL, "use_hyde": False},
     "retrieval_no_multi_query": {"generate": False, **_ALL, "use_multi_query": False},
@@ -70,6 +77,9 @@ CONFIGS = {
     "no_multi_query": {"generate": True, **_ALL, "use_multi_query": False},
     "no_expansion": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False},
     "no_rewrite": {"generate": True, **_ALL, "use_rewrite": False},
+    # Configuration de production (sans expansion), sans la seconde chance
+    "no_second_chance": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False,
+                         "second_chance": False},
 }
 
 logger = logging.getLogger("evaluation")
@@ -174,7 +184,7 @@ def _raise_if_rate_limited(plan) -> None:
 
 async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.config import TOP_K_RERANKED, TOP_K_RETRIEVAL
-    from src.generation.llm_chain import _chunk_ref, rerank_retrieval
+    from src.generation.llm_chain import _chunk_ref, passes_gate, rerank_retrieval, second_chance
     from src.retrieval.query_processor import advanced_retrieve_async
 
     # Perimetre = fichiers de la reponse attendue ; question sans reponse : tous les documents
@@ -196,13 +206,30 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     step = time.perf_counter()
     final = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     rerank_ms = round((time.perf_counter() - step) * 1000)
+    timings = {"retrieval_ms": retrieval_ms, "rerank_ms": rerank_ms}
+
+    # Meme seconde chance qu'en production (llm_chain.second_chance) avant un refus de la porte
+    attempt = None
+    if config.get("second_chance") and final and not passes_gate(final):
+        async def retry():
+            outcome = await second_chance(plan, final, drive_ids)
+            if outcome[2].error and _is_rate_limit(RuntimeError(outcome[2].error)):
+                raise RuntimeError(outcome[2].error)
+            return outcome
+        step = time.perf_counter()
+        retried, retried_final, attempt = await _with_retry(retry)
+        timings["second_chance_ms"] = round((time.perf_counter() - step) * 1000)
+        if retried is not None:
+            candidates, final = retried.chunks, retried_final
+    timings["total_ms"] = sum(timings.values())
     return {
         "plan": plan.to_dict(),
         "candidates": [_chunk_ref(c) for c in candidates],
         "final_chunks": [_chunk_ref(c) for c in final],
         "raw_answer": None,
-        "timings_ms": {"retrieval_ms": retrieval_ms, "rerank_ms": rerank_ms, "total_ms": retrieval_ms + rerank_ms},
+        "timings_ms": timings,
         "usage": None,
+        "second_chance": attempt.to_dict() if attempt else None,
     }
 
 
@@ -217,9 +244,12 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         for turn in item.get("history", []):
             conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"])
         async def ask():
+            from src.config import SECOND_CHANCE
             out = await ask_async(item["question"], thread_id, use_multi_query=config["use_multi_query"],
-                                  use_hyde=config["use_hyde"], use_rewrite=config["use_rewrite"], with_trace=True)
+                                  use_hyde=config["use_hyde"], use_rewrite=config["use_rewrite"], with_trace=True,
+                                  use_second_chance=config.get("second_chance", SECOND_CHANCE))
             _raise_if_rate_limited(out["trace"].get("plan"))
+            _raise_if_rate_limited(out["trace"].get("second_chance"))
             return out
 
         out = await _with_retry(ask)
@@ -236,6 +266,7 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
     result["best_rerank_score"] = max((c["rerank_score"] for c in final), default=None)
     result["sub_questions"] = (result["plan"] or {}).get("sub_questions") or []
     result["final_pages"] = [[c["drive_id"], c["page"]] for c in final]
+    result["second_chance"] = trace.get("second_chance")
 
     if item.get("relevant"):
         result["retrieval"] = m.retrieval_scores(trace["candidates"], item["relevant"])
@@ -271,6 +302,22 @@ def summarize(results: list[dict]) -> dict:
     for section in ("retrieval", "retrieval_reranked"):
         summary[section] = {k: _mean_of(ok, section, k)
                             for k in ("recall@1", "recall@5", "recall@10", "hit@5", "mrr", "ndcg@10")}
+    # Decision de la porte seule (score apres une eventuelle seconde chance) :
+    # mesurable sans generation, donc sans quota
+    from src.config import REFUSAL_THRESHOLD
+    scored = [r for r in ok if r.get("best_rerank_score") is not None]
+    if REFUSAL_THRESHOLD is not None and scored:
+        summary["gate"] = m.refusal_scores(
+            [{"answerable": r["type"] != "unanswerable", "refused": r["best_rerank_score"] < REFUSAL_THRESHOLD}
+             for r in scored])
+    attempts = [r["second_chance"] for r in ok if r.get("second_chance")]
+    if attempts:
+        summary["second_chance"] = {
+            "called": len(attempts),
+            "rewritten": sum(1 for a in attempts if a.get("question")),
+            "used": sum(1 for a in attempts if a.get("used")),
+            "errors": sum(1 for a in attempts if a.get("error")),
+        }
     generated = [r for r in ok if "refused" in r]
     if generated:
         summary["refusal"] = m.refusal_scores(

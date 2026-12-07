@@ -78,6 +78,17 @@ class Source(BaseModel):
     excerpt: Optional[str] = Field(default=None, description="Text of the cited passage, highlighted by the viewer")
 
 
+class Suggestion(BaseModel):
+    """After a close refusal: one of the closest passages, to open and rephrase with its words."""
+    title: str
+    file: str
+    drive_id: Optional[str] = None
+    page: Union[int, str, None] = None
+    total_pages: Union[int, str, None] = None
+    format: Optional[str] = None
+    excerpt: Optional[str] = None
+
+
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
@@ -89,6 +100,7 @@ class ChatResponse(BaseModel):
     model: Optional[str] = Field(default=None, description='"provider:model" that wrote the answer (none if refused)')
     notice: Optional[str] = Field(default=None, description="Set when another provider answered (quota fallback)")
     scope: Optional[AnswerScope] = Field(default=None, description="Documents searched; absent: all documents")
+    suggestions: list[Suggestion] = Field(default=[], description="Refused but close: the closest passages")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -117,6 +129,7 @@ class HistoryMessage(BaseModel):
     refused: bool = False
     unsourced: bool = False
     scope: Optional[AnswerScope] = None
+    suggestions: list[Suggestion] = []
 
 
 class DeleteMessagesRequest(BaseModel):

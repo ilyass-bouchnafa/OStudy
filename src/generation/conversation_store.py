@@ -69,6 +69,8 @@ _ADDED_COLUMNS = {
     "unsourced": "INTEGER NOT NULL DEFAULT 0",
     # Perimetre de recherche utilise pour une reponse (None = tous les documents)
     "scope_json": "TEXT",
+    # Refus de justesse : sujets les plus proches des documents (llm_chain.near_topics)
+    "suggestions_json": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -111,15 +113,16 @@ def init_db():
 
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
                    sources: Optional[list] = None, refused: bool = False, unsourced: bool = False,
-                   scope: Optional[dict] = None) -> int:
+                   scope: Optional[dict] = None, suggestions: Optional[list] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
-            "scope_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "scope_json, suggestions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
              json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
-             json.dumps(scope, ensure_ascii=False) if scope else None),
+             json.dumps(scope, ensure_ascii=False) if scope else None,
+             json.dumps(suggestions, ensure_ascii=False) if suggestions else None),
         )
         conn.commit()
         return cursor.lastrowid
@@ -129,14 +132,15 @@ def get_messages(thread_id: str) -> List[Dict]:
     """Tout le fil d'une conversation, les deux modes, avec ids, sources et indicateurs (affichage)."""
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT id, role, content, mode, sources_json, refused, unsourced, scope_json FROM messages "
+            "SELECT id, role, content, mode, sources_json, refused, unsourced, scope_json, suggestions_json "
+            "FROM messages "
             "WHERE thread_id = ? ORDER BY id",
             (thread_id,),
         ).fetchall()
     return [
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
-         "scope": json.loads(r[7]) if r[7] else None}
+         "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else []}
         for r in rows
     ]
 

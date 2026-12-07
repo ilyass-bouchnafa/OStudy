@@ -16,18 +16,21 @@ Assemble toutes les corrections :
 
 import asyncio
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Optional
 
 from langsmith import traceable
 
-from src.config import REFUSAL_THRESHOLD, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE, USE_MULTI_QUERY
+from src.config import (REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
+                        USE_MULTI_QUERY)
 from src.generation.llm_call import call_llm
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.retrieval.scope import ResolvedScope
-from src.generation.citation_guard import (bracket_bare_ids, detect_dominant_language, resolve_citations,
+from src.retrieval.second_chance import SecondChance, reformulate
+from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
@@ -52,6 +55,13 @@ SCOPED_REFUSAL_MESSAGES = {
     "en": "I cannot find this information in the documents chosen for this conversation.",
     "ar": "لا أجد هذه المعلومة في المستندات المختارة لهذه المحادثة.",
 }
+
+
+# A refusal that came close: the closest passages are shown, to open and
+# rephrase with the documents' words. 1.5 points: the student's wordings that
+# were refused (-3.1, -2.7) are shown, passages far below are unrelated noise.
+NEAR_MARGIN = 1.5
+MAX_SUGGESTIONS = 3
 
 
 def refusal_message(language: str | None, scoped: bool = False) -> str:
@@ -148,6 +158,78 @@ def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
     return merged[:top_k]
 
 
+def passes_gate(chunks: list[dict]) -> bool:
+    best = max((c.get("rerank_score") for c in chunks), default=None)
+    return REFUSAL_THRESHOLD is None or best is None or best >= REFUSAL_THRESHOLD
+
+
+async def second_chance(plan, final_chunks: list[dict], drive_ids=None):
+    """
+    The gate is about to refuse: rewrite the question with the documents'
+    terms (src/retrieval/second_chance.py), search and rerank again in the
+    same documents. Returns (retrieval, final_chunks, attempt); retrieval and
+    final_chunks are None unless the new ranking passes the gate. Shared by
+    ask_async and the evaluation.
+    """
+    attempt = await reformulate(plan.standalone_question, final_chunks)
+    if not attempt.question:
+        return None, None, attempt
+    retrieval = await advanced_retrieve_async(
+        attempt.question, k=TOP_K_RETRIEVAL, use_multi_query=False, use_hyde=False,
+        history=None, use_decomposition=False, drive_ids=drive_ids)
+    if not retrieval.chunks:
+        return None, None, attempt
+    final = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
+    attempt.best_score = max(c["rerank_score"] for c in final)
+    attempt.used = passes_gate(final)
+    return (retrieval, final, attempt) if attempt.used else (None, None, attempt)
+
+
+def _heading(chunk: dict) -> str:
+    """
+    Topic of a passage: its section title, else its first line when it reads
+    like a slide title (most PDF chunks have no section title), else the file.
+    """
+    meta = chunk["metadata"]
+    title = (meta.get("section_title") or "").strip()
+    if title:
+        return title
+    first = chunk["text"].strip().split("\n", 1)[0].strip()
+    if 3 <= len(first) <= 70 and re.match(r"[^\W\d_]", first) and not first[0].islower():
+        return first
+    return meta["source"].rsplit(".", 1)[0]
+
+
+def near_topics(chunks: list[dict]) -> list[dict]:
+    """
+    Refusal that came close (best score within NEAR_MARGIN of the threshold):
+    the best passages of distinct topics, to open in the viewer. Far from the
+    threshold the passages are unrelated: nothing is shown.
+    """
+    if REFUSAL_THRESHOLD is None:
+        return []
+    topics, seen = [], set()
+    for chunk in sorted(chunks, key=lambda c: c.get("rerank_score", float("-inf")), reverse=True):
+        if chunk.get("rerank_score", float("-inf")) < REFUSAL_THRESHOLD - NEAR_MARGIN:
+            break
+        meta, title = chunk["metadata"], _heading(chunk)
+        if title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        topics.append({
+            "title": title,
+            "file": meta["source"],
+            "drive_id": meta.get("drive_id"),
+            "page": meta.get("page"),
+            "total_pages": meta.get("total_pages", "?"),
+            "format": meta.get("file_format", "?"),
+            "excerpt": chunk["text"][:EXCERPT_CHARS],
+        })
+        if len(topics) == MAX_SUGGESTIONS:
+            break
+    return topics
+
+
 def _chunk_ref(chunk: dict) -> dict:
     """Reference compacte d'un chunk pour la trace d'evaluation (sans le texte)."""
     meta = chunk["metadata"]
@@ -170,6 +252,7 @@ async def ask_async(
     use_rewrite: bool = True,
     with_trace: bool = False,
     scope: Optional[ResolvedScope] = None,
+    use_second_chance: bool = SECOND_CHANCE,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -188,13 +271,16 @@ async def ask_async(
         chaque etape (ms) et tokens de l'appel de generation.
     scope : perimetre de la conversation (src/retrieval/scope.py) ; None ou
         inactif = tous les documents. Un refus dans un perimetre le dit.
+    use_second_chance : avant un refus de la porte, reformuler la question
+        avec les termes des documents et chercher a nouveau (second_chance).
 
     Returns
     -------
     dict avec TOUJOURS les memes cles (y compris sans document trouve) :
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
     refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids,
-    scope (perimetre utilise, None = tous les documents) (+ trace si with_trace).
+    scope (perimetre utilise, None = tous les documents), suggestions (sujets
+    proches apres un refus de justesse) (+ trace si with_trace).
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
@@ -236,10 +322,11 @@ async def ask_async(
             "unsourced": False,
             "message_ids": message_ids,
             "scope": scope_summary,
+            "suggestions": [],
         }
         if with_trace:
             result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
-                               "timings_ms": timings, "usage": None}
+                               "timings_ms": timings, "usage": None, "second_chance": None}
         return result
 
     # ETAPE 2 : reranking a seuil relatif, par rapport a la question AUTONOME
@@ -256,11 +343,23 @@ async def ask_async(
     # appel au LLM (deterministe, instantane, gratuit) au lieu d'esperer que
     # le prompt le fasse refuser. Sous-questions : une seule partie couverte
     # suffit a repondre (reponse partielle).
-    best_score = max((c.get("rerank_score") for c in final_chunks), default=None)
-    if REFUSAL_THRESHOLD is not None and best_score is not None and best_score < REFUSAL_THRESHOLD:
+    # Avant de refuser : seconde chance avec les termes des documents (la
+    # question d'origine reste celle a laquelle le LLM repond).
+    attempt: Optional[SecondChance] = None
+    if not passes_gate(final_chunks) and use_second_chance:
+        step = time.perf_counter()
+        retried, retried_final, attempt = await second_chance(plan, final_chunks,
+                                                              scope.drive_ids if scoped else None)
+        timings["second_chance_ms"] = _elapsed_ms(step)
+        if retried is not None:
+            candidates, final_chunks = retried.chunks, retried_final
+
+    if not passes_gate(final_chunks):
         message = refusal_message(plan.language, scoped=scoped)
+        suggestions = near_topics(final_chunks)
         message_ids = [append_message(thread_id, "human", question),
-                       append_message(thread_id, "ai", message, refused=True, scope=scope_summary)]
+                       append_message(thread_id, "ai", message, refused=True, scope=scope_summary,
+                                      suggestions=suggestions)]
         result = {
             "answer": message,
             "answer_for_eval": message,
@@ -272,12 +371,14 @@ async def ask_async(
             "unsourced": False,
             "message_ids": message_ids,
             "scope": scope_summary,
+            "suggestions": suggestions,
         }
         if with_trace:
             timings["total_ms"] = _elapsed_ms(start)
             result["trace"] = {"plan": plan.to_dict(), "candidates": [_chunk_ref(c) for c in candidates],
                                "final_chunks": [_chunk_ref(c) for c in final_chunks], "raw_answer": None,
-                               "context_ids": [], "timings_ms": timings, "usage": None}
+                               "context_ids": [], "timings_ms": timings, "usage": None,
+                               "second_chance": attempt.to_dict() if attempt else None}
         return result
 
     # ETAPES 3 a 5 : generation (filtre anti-injection, prompt, appel LLM,
@@ -305,6 +406,7 @@ async def ask_async(
         "unsourced": generation.unsourced,
         "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
         "scope": scope_summary,
+        "suggestions": [],
     }
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)
@@ -319,6 +421,7 @@ async def ask_async(
             "timings_ms": timings,
             # Tokens de l'appel de generation (planification non comptee)
             "usage": generation.usage,
+            "second_chance": attempt.to_dict() if attempt else None,
         }
     return result
 

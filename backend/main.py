@@ -236,6 +236,7 @@ async def chat(req: ChatRequest):
         "model": usage.get("model"),
         "notice": _fallback_notice(usage),
         "scope": result.get("scope"),
+        "suggestions": result.get("suggestions", []),
     }
 
 

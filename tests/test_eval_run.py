@@ -19,7 +19,8 @@ def fake_pipeline(tmp_path, monkeypatch):
     conversation_store.init_db()
     seen = {}
 
-    async def fake_ask(question, thread_id, *, use_multi_query, use_hyde, use_rewrite, with_trace):
+    async def fake_ask(question, thread_id, *, use_multi_query, use_hyde, use_rewrite, with_trace,
+                       use_second_chance=True):
         seen["history"] = [m.content for m in conversation_store.get_history(thread_id)]
         refuse = "Dijkstra" in question
         raw = "I cannot find this information in the provided documents." if refuse else \
@@ -75,6 +76,22 @@ def test_summary_aggregates_refusals_and_types(fake_pipeline):
     assert summary["by_type"]["unanswerable"]["refusal_rate"] == 1.0
     assert summary["latency_ms"]["total_ms"] == {"p50": 2400, "p95": 2400}
     assert summary["generation_tokens_mean"]["total_tokens"] == 3200
+
+
+def test_summary_measures_the_gate_and_the_second_chance(monkeypatch):
+    import src.config
+    monkeypatch.setattr(src.config, "REFUSAL_THRESHOLD", -2.25)
+    base = {"lang": "fr", "plan": None, "timings_ms": {}}
+    results = [
+        {**base, "id": "a", "type": "single", "best_rerank_score": 1.4,
+         "second_chance": {"question": "reworded", "related": True, "error": None, "best_score": 1.4, "used": True}},
+        {**base, "id": "b", "type": "single", "best_rerank_score": -3.0,
+         "second_chance": {"question": None, "related": False, "error": None, "best_score": None, "used": False}},
+        {**base, "id": "c", "type": "unanswerable", "best_rerank_score": -5.0, "second_chance": None},
+    ]
+    summary = runner.summarize(results)
+    assert summary["gate"]["false_refusal_rate"] == 0.5 and summary["gate"]["refusal_recall"] == 1.0
+    assert summary["second_chance"] == {"called": 2, "rewritten": 1, "used": 1, "errors": 0}
 
 
 def test_errors_are_counted_not_fatal():
