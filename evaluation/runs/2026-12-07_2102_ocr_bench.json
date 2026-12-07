@@ -1,0 +1,2418 @@
+{
+  "render_scale": 3,
+  "reference": "evaluation\\ocr_reference.jsonl",
+  "runs": {
+    "rapidocr_v5_latin": {
+      "engine": "rapidocr_v5_latin",
+      "load_seconds": 3.15,
+      "peak_memory_mb": 745,
+      "pages": [
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 2,
+          "kind": "dense text, underlined words",
+          "seconds": 7.21,
+          "cer": 0.0042,
+          "word_recall": 0.9921,
+          "word_recall_no_accents": 0.9921,
+          "word_precision": 0.9921,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.996
+            ],
+            [
+              "Step 2 : Création des tables pour le projet e-commerce",
+              0.999
+            ],
+            [
+              "Table Client : Stocker les informations des clients. Champs importants : id_client (PK), nom, email",
+              0.984
+            ],
+            [
+              "(UNIQUE). Astuce : Contrainte UNIQUE pour éviter les doublons d'emails.",
+              0.994
+            ],
+            [
+              "Table Produit : Stocker les produits du site. Champs ; id_produit (PK), nom_produit, prix",
+              0.987
+            ],
+            [
+              "NUMBER(10,2), stock. Astuce ; NUMBER(10,2) permet un prix précis.",
+              0.974
+            ],
+            [
+              "Table commande : Enregistrer les commandes. Champs_: id_commande (PK), id_client (FK),",
+              0.991
+            ],
+            [
+              "date_commande. Astuce : DEFAULT SYSDATE remplit automatiquement la date.",
+              0.991
+            ],
+            [
+              "Table commande_ligne : Contenu détaillé de chaque commande. Champs : id_ligne (PK),",
+              0.972
+            ],
+            [
+              "id_commande (FK), id_produit (FK), quantite. Astuce ; Permet plusieurs produits par commande.",
+              0.99
+            ],
+            [
+              "Table Audit_log : Journaliser les actions (INSERT...). Champs : id_log (PK), table_cible, operation,",
+              0.985
+            ],
+            [
+              "details, date_action. Astuce : Sert de base pour les triggers d'audit.",
+              0.989
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 5,
+          "kind": "dense text, arrows, bold",
+          "seconds": 8.33,
+          "cer": 0.1968,
+          "word_recall": 0.805,
+          "word_recall_no_accents": 0.805,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "SEQUENCE",
+              1.0
+            ],
+            [
+              "sans jamais revenir en arrière et sans créer de doublons, même si plusieurs utilisateurs insèrent des",
+              0.992
+            ],
+            [
+              "données en même temps.",
+              0.982
+            ],
+            [
+              "Avantages des SEQUENCES :",
+              0.962
+            ],
+            [
+              "Génèrent des identifiants uniques → évitent les collisions.",
+              0.98
+            ],
+            [
+              "Automatisent les numéros → pas besoin de faire MAX(id)+1.",
+              0.982
+            ],
+            [
+              "Très rapides (Oracle les génère en mémoire).",
+              0.995
+            ],
+            [
+              "Sécurisent l’intégrité des données → jamais deux lignes avec la même clé.",
+              0.987
+            ],
+            [
+              "Indépendantes des tables → peuvent être réutilisées dans plusieurs opérations.",
+              0.997
+            ],
+            [
+              "Fonctionnent même en cas d'insertion simultanée → parfait pour un site e-commerce.",
+              0.979
+            ],
+            [
+              "Fournir des valeurs continues ou non → en cas de suppression, les numéros ne reviennent pas en arrière.",
+              0.984
+            ],
+            [
+              "Step 3 : Création des séquences pour le projet e-commerce",
+              0.99
+            ],
+            [
+              "Grâce à elles, chaque client, produit, commande ou ligne de commande aura son propre identifiant",
+              0.986
+            ],
+            [
+              "automatiquement.",
+              1.0
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 9,
+          "kind": "blurry, low contrast",
+          "seconds": 5.72,
+          "cer": 0.0358,
+          "word_recall": 0.8,
+          "word_recall_no_accents": 0.8,
+          "word_precision": 0.8276,
+          "lines": [
+            [
+              "Procédure",
+              0.961
+            ],
+            [
+              "Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série d'instructions.",
+              0.98
+            ],
+            [
+              "Elle peut recevoir des paramètres, mais ne retoume pas une valeur (contragrement à une tonction).",
+              0.97
+            ],
+            [
+              "On l’unitise pour exécuter ung action :",
+              0.966
+            ],
+            [
+              "•ojouter un ctient",
+              0.918
+            ],
+            [
+              "créer une commande",
+              0.993
+            ],
+            [
+              "mettreà jour un stock",
+              0.961
+            ],
+            [
+              "enregistrer uneligne dans une tabte",
+              0.968
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 17,
+          "kind": "small code in three columns",
+          "seconds": 8.21,
+          "cer": 0.6608,
+          "word_recall": 0.875,
+          "word_recall_no_accents": 0.8828,
+          "word_precision": 0.8819,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.987
+            ],
+            [
+              "CREATE OR REPLACE PACKAGE BODY pÁg_StOre IS",
+              0.92
+            ],
+            [
+              "PROCEDURE crEil Commande(p_client NUMBER,",
+              0.81
+            ],
+            [
+              "RAISE ex_stock_Insuffisant;",
+              0.976
+            ],
+            [
+              "P_Id_commande OUT NUMBER) IS",
+              0.942
+            ],
+            [
+              "END IF;",
+              0.944
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "PROCEDURE ajOuter_ProduitP_nomVARCHAR2,",
+              0.91
+            ],
+            [
+              "P_Prix NUMBER, P_Stock NUMBER) IS",
+              0.848
+            ],
+            [
+              "p_id_commande :=seq_commande.NEXTVAL;",
+              0.958
+            ],
+            [
+              "--Insérer ligne",
+              0.958
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "INSERT INTO commande_ligne",
+              0.973
+            ],
+            [
+              "INSERT INTO produit",
+              0.995
+            ],
+            [
+              "INSERT INTO commande(id_commande, id_client)",
+              0.982
+            ],
+            [
+              "VALUES (seq_lignę.NEXTVAL, p_commande,",
+              0.953
+            ],
+            [
+              "VALUES (seq_produit,NEXTVAL, p_nom, p_prix,",
+              0.928
+            ],
+            [
+              "VALUES (p_id_commande, p_client);",
+              0.948
+            ],
+            [
+              "P_produnt, p_quantite);",
+              0.915
+            ],
+            [
+              "p_stock);",
+              0.963
+            ],
+            [
+              "COMMIT:",
+              0.925
+            ],
+            [
+              "COMMIT:",
+              0.989
+            ],
+            [
+              "-- Décrémenter stock",
+              0.952
+            ],
+            [
+              "END;",
+              1.0
+            ],
+            [
+              ":ON3",
+              0.773
+            ],
+            [
+              "UPDATE produkt SET stock = stock - p_quantite",
+              0.952
+            ],
+            [
+              "WHERE id_produit = p_produit;",
+              0.944
+            ],
+            [
+              "PROCEDURE ajOUter_client(p_nom VARCHAR2,",
+              0.927
+            ],
+            [
+              "P_email VARCHAR2) IS",
+              0.943
+            ],
+            [
+              "PROCEDURE aiouter_ligne(o_commande NUMBER,",
+              0.917
+            ],
+            [
+              "p_produit NUMBER.p_Quantite NUMBER) IS",
+              0.887
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "COMMIT:",
+              0.989
+            ],
+            [
+              "y_stock NUMBER;",
+              0.925
+            ],
+            [
+              "INSERT INTO cÜent",
+              0.955
+            ],
+            [
+              ":ON3",
+              0.788
+            ],
+            [
+              "BEGIN",
+              0.997
+            ],
+            [
+              "VALUES(seq_client.NEXTVAL, p_nom, P_email);",
+              0.96
+            ],
+            [
+              "- Vérificstion stock",
+              0.944
+            ],
+            [
+              "COMMIT:",
+              0.941
+            ],
+            [
+              "SELECT stock INTO y_stock FROM produit WHERE",
+              0.95
+            ],
+            [
+              "END;",
+              0.985
+            ],
+            [
+              "Id_produit = p_produit;",
+              0.951
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 24,
+          "kind": "short text, apostrophes",
+          "seconds": 5.45,
+          "cer": 0.0064,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.9808,
+          "lines": [
+            [
+              "Exercice : Projet",
+              0.995
+            ],
+            [
+              "Multimédia",
+              1.0
+            ],
+            [
+              "Step 2 : Insérer une",
+              0.981
+            ],
+            [
+              "ligne",
+              1.0
+            ],
+            [
+              "\"vide\" dans laquelle on chargera le fichier",
+              0.988
+            ],
+            [
+              "Insérer une ligne contenant :",
+              0.999
+            ],
+            [
+              "le nom du fichier",
+              0.962
+            ],
+            [
+              "que vous",
+              0.975
+            ],
+            [
+              "allez",
+              1.0
+            ],
+            [
+              "charger",
+              1.0
+            ],
+            [
+              "le type de média",
+              0.965
+            ],
+            [
+              "(image / audio / vidéo)",
+              0.993
+            ],
+            [
+              "le BLOB sera pour y",
+              0.972
+            ],
+            [
+              "l'instant vide",
+              0.966
+            ],
+            [
+              "Faire un COMMIT pour valider l'enregistrement.",
+              0.967
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Ingenierie BD plsql.pdf",
+          "page": 28,
+          "kind": "two words over photos (title slide)",
+          "seconds": 4.24,
+          "cer": 0.1154,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.6667,
+          "lines": [
+            [
+              "Externalisation",
+              0.984
+            ],
+            [
+              "Datacenter",
+              1.0
+            ],
+            [
+              "il",
+              0.629
+            ]
+          ]
+        }
+      ],
+      "summary": {
+        "cer": 0.1699,
+        "word_recall": 0.912,
+        "word_recall_no_accents": 0.9133,
+        "word_precision": 0.8915,
+        "seconds_per_page": 6.5267,
+        "load_seconds": 3.15,
+        "peak_memory_mb": 745
+      }
+    },
+    "rapidocr_v5_latin_tight": {
+      "engine": "rapidocr_v5_latin_tight",
+      "load_seconds": 3.12,
+      "peak_memory_mb": 745,
+      "pages": [
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 2,
+          "kind": "dense text, underlined words",
+          "seconds": 7.7,
+          "cer": 0.0053,
+          "word_recall": 0.9764,
+          "word_recall_no_accents": 0.9764,
+          "word_precision": 0.9764,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.986
+            ],
+            [
+              "Step 2 : Création des tables pour le projet e-commerce",
+              0.99
+            ],
+            [
+              "Table Client : Stocker les informations des clients. Champs importants : id_client (PK), nom, email",
+              0.98
+            ],
+            [
+              "(UNIQUE). Astuce : Contrainte UNIQUE pour éviter les doublons d'emails.",
+              0.995
+            ],
+            [
+              "Table Produit : Stocker les produits du site. Champs_: id_produit (PK), nom_produit, prix",
+              0.981
+            ],
+            [
+              "NUMBER(10,2), stock. Astuce ; NUMBER(10,2) permet un prix précis.",
+              0.983
+            ],
+            [
+              "Table commande : Enregistrer les commandes. Champs_: id_commande (PK), id_client (FK),",
+              0.981
+            ],
+            [
+              "date_commande. Astuce : DEFAULT SYSDATE remplit automatiquement la date.",
+              0.987
+            ],
+            [
+              "Table commande_ligne : Contenu détaillé de chaque commande. Champs : id_ligne (PK),",
+              0.987
+            ],
+            [
+              "id_commande (FK), id_produit (FK), quantite. Astuce_; Permet plusieurs produits par commande.",
+              0.989
+            ],
+            [
+              "Table Audit_log : Journaliser les actions (INSERT...). Champs : id_log (PK), table_cible, operation,",
+              0.969
+            ],
+            [
+              "details, date_action. Astuce : Sert de base pour les triggers d'audit.",
+              0.983
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 5,
+          "kind": "dense text, arrows, bold",
+          "seconds": 8.87,
+          "cer": 0.0,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "SEQUENCE",
+              1.0
+            ],
+            [
+              "Une sequence est un objet Oracle qui sert à générer automatiquement des numéros uniques et croissants,",
+              0.99
+            ],
+            [
+              "généralement utilisés pour remplir les identifiants (PRIMARY KEY) dans une table. Elle produit des valeurs",
+              0.979
+            ],
+            [
+              "sans jamais revenir en arrière et sans créer de doublons, même si plusieurs utilisateurs insèrent des",
+              0.994
+            ],
+            [
+              "données en même temps.",
+              0.979
+            ],
+            [
+              "Avantages des SEQUENCES :",
+              0.992
+            ],
+            [
+              "Génèrent des identifiants uniques → évitent les collisions.",
+              0.979
+            ],
+            [
+              "Automatisent les numéros → pas besoin de faire MAX(id)+1.",
+              0.987
+            ],
+            [
+              "Très rapides (Oracle les génère en mémoire).",
+              0.997
+            ],
+            [
+              "Sécurisent l’intégrité des données → jamais deux lignes avec la même clé.",
+              0.991
+            ],
+            [
+              "Indépendantes des tables → peuvent être réutilisées dans plusieurs opérations.",
+              0.995
+            ],
+            [
+              "Fonctionnent même en cas d'insertion simultanée → parfait pour un site e-commerce.",
+              0.992
+            ],
+            [
+              "Fournir des valeurs continues ou non → en cas de suppression, les numéros ne reviennent pas en arrière.",
+              0.985
+            ],
+            [
+              "Step 3 : Création des séquences pour le projet e-commerce",
+              0.987
+            ],
+            [
+              "Grâce à elles, chaque client, produit, commande ou ligne de commande aura son propre identifiant",
+              0.996
+            ],
+            [
+              "automatiquement.",
+              1.0
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.984
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 9,
+          "kind": "blurry, low contrast",
+          "seconds": 5.59,
+          "cer": 0.0303,
+          "word_recall": 0.8667,
+          "word_recall_no_accents": 0.8667,
+          "word_precision": 0.8814,
+          "lines": [
+            [
+              "Procédure",
+              1.0
+            ],
+            [
+              "Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série d'instructions.",
+              0.968
+            ],
+            [
+              "Elle peut recevoir des paramètres, mais ne retoume pas une valeur (contrarrement à une tonction).",
+              0.969
+            ],
+            [
+              "On l’utitise pour exécuter ung sction :",
+              0.938
+            ],
+            [
+              "•ajouter un client",
+              0.946
+            ],
+            [
+              "créer une commande",
+              0.989
+            ],
+            [
+              "mettre à jour un stock",
+              0.957
+            ],
+            [
+              "enregistrer une ligne dans unetabto",
+              0.967
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.978
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 17,
+          "kind": "small code in three columns",
+          "seconds": 9.38,
+          "cer": 0.6617,
+          "word_recall": 0.9219,
+          "word_recall_no_accents": 0.9219,
+          "word_precision": 0.9219,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.998
+            ],
+            [
+              "CREATE OR REPLACE PACKAGE BODY pÁg_STOre IS",
+              0.933
+            ],
+            [
+              "PROCEDURE crei!_commande(o_client NUMBER,",
+              0.869
+            ],
+            [
+              "RAISE ex_stock_insuffisant;",
+              0.975
+            ],
+            [
+              "P_Id_commande OUT NUMBER) IS",
+              0.937
+            ],
+            [
+              "END IF:",
+              0.938
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "PROCEDURE ajOuter_Produit(p_nom VARCHAR2,",
+              0.912
+            ],
+            [
+              "P_PrIx NUMBER, P_StOck NUMBER) IS",
+              0.85
+            ],
+            [
+              "p_id_commande:=seq_commande.NEXTVAL;",
+              0.984
+            ],
+            [
+              "--Insérer ligne",
+              0.948
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "INSERT INTO commande_ligne",
+              0.992
+            ],
+            [
+              "INSERT INTO produit",
+              0.987
+            ],
+            [
+              "INSERT INTO commande(id_commande, id_client)",
+              0.972
+            ],
+            [
+              "VALUES(seq_ligne.NEXTVAL, p_commande,",
+              0.964
+            ],
+            [
+              "VALUES (seq_produit,NEXTVAL, p_nom, p_prix,",
+              0.936
+            ],
+            [
+              "VALUES(p_id_commande, p_client);",
+              0.972
+            ],
+            [
+              "p_produnt, p_quantite);",
+              0.907
+            ],
+            [
+              "p_stock);",
+              0.981
+            ],
+            [
+              "COMMIT:",
+              0.92
+            ],
+            [
+              "COMMIT:",
+              0.994
+            ],
+            [
+              "-- Décrémenter stock",
+              0.923
+            ],
+            [
+              "END;",
+              1.0
+            ],
+            [
+              "END;",
+              1.0
+            ],
+            [
+              "UPDATE produit SET stock = stock - p_quantite",
+              0.974
+            ],
+            [
+              "WHERE Id_produit = p_produit;",
+              0.958
+            ],
+            [
+              "PROCEDUREajouter_client(p_nom VARCHAR2,",
+              0.939
+            ],
+            [
+              "P_email VARCHAR2) IS",
+              0.939
+            ],
+            [
+              "PROCEDURE ajouter_ligne(o_commande NUMBER,",
+              0.944
+            ],
+            [
+              "p_produit NUMBER.p_QUantite NUMBER) IS",
+              0.894
+            ],
+            [
+              "BEGIN",
+              0.999
+            ],
+            [
+              "COMMIT:",
+              0.992
+            ],
+            [
+              "V_stock NUMBER;",
+              0.935
+            ],
+            [
+              "INSERT INTO cÜent",
+              0.98
+            ],
+            [
+              "END;",
+              0.996
+            ],
+            [
+              "BEGIN",
+              0.992
+            ],
+            [
+              "VALUES (seg_client.NEXTVAL, p_nom, P_email);",
+              0.957
+            ],
+            [
+              "— Vérification stock",
+              0.922
+            ],
+            [
+              "COMMIT:",
+              0.985
+            ],
+            [
+              "SELECT stock INTO y_stock FROM produit WHERE",
+              0.966
+            ],
+            [
+              "END;",
+              0.992
+            ],
+            [
+              "Id_produit = p_produit;",
+              0.949
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.979
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 24,
+          "kind": "short text, apostrophes",
+          "seconds": 5.4,
+          "cer": 0.0032,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "Exercice : Projet",
+              0.991
+            ],
+            [
+              "Multimédia",
+              1.0
+            ],
+            [
+              "Step 2 : Insérer une",
+              0.991
+            ],
+            [
+              "ligne",
+              0.999
+            ],
+            [
+              "\"vide\" dans laquelle on chargera le fichier",
+              0.982
+            ],
+            [
+              "Insérer une ligne contenant :",
+              0.988
+            ],
+            [
+              "le nom du fichier",
+              0.995
+            ],
+            [
+              "que vous",
+              0.98
+            ],
+            [
+              "allez",
+              1.0
+            ],
+            [
+              "charger",
+              1.0
+            ],
+            [
+              "le type de média",
+              0.996
+            ],
+            [
+              "(image / audio / vidéo)",
+              0.978
+            ],
+            [
+              "le BLOB sera pour",
+              0.984
+            ],
+            [
+              "l'instant vide",
+              0.988
+            ],
+            [
+              "Faire un COMMiT pour valider l'enregistrement.",
+              0.965
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Ingenierie BD plsql.pdf",
+          "page": 28,
+          "kind": "two words over photos (title slide)",
+          "seconds": 4.16,
+          "cer": 0.1923,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.5,
+          "lines": [
+            [
+              "Externalisation",
+              1.0
+            ],
+            [
+              "Datacenter",
+              1.0
+            ],
+            [
+              "1 ll",
+              0.638
+            ]
+          ]
+        }
+      ],
+      "summary": {
+        "cer": 0.1488,
+        "word_recall": 0.9608,
+        "word_recall_no_accents": 0.9608,
+        "word_precision": 0.88,
+        "seconds_per_page": 6.85,
+        "load_seconds": 3.12,
+        "peak_memory_mb": 745
+      }
+    },
+    "rapidocr_v6_small": {
+      "engine": "rapidocr_v6_small",
+      "load_seconds": 3.18,
+      "peak_memory_mb": 774,
+      "pages": [
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 2,
+          "kind": "dense text, underlined words",
+          "seconds": 8.35,
+          "cer": 0.0063,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.9922,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.98
+            ],
+            [
+              "Step 2 : Création des tables pour le projet e-commerce",
+              0.991
+            ],
+            [
+              "Table Client : Stocker les informations des clients. Champs importants : id_client (PK), nom, email",
+              0.989
+            ],
+            [
+              "(UNIQUE). Astuce : Contrainte UNIQUE pour éviter les doublons d'emails.",
+              0.986
+            ],
+            [
+              "Table Produit : Stocker les produits du site. Champs : id_produit (PK), nom_produit, prix",
+              0.989
+            ],
+            [
+              "NUMBER(10,2), stock. Astuce : NUMBER(10,2) permet un prix précis.",
+              0.976
+            ],
+            [
+              "Table commande : Enregistrer les commandes. Champs : id_commande (PK), id_client (FK),",
+              0.98
+            ],
+            [
+              "date_commande. Astuce : DEFAULT SYSDATE remplit automatiquement la date.",
+              0.985
+            ],
+            [
+              "Table commande_ligne : Contenu détaillé de chaque commande. Champs : id_ligne (PK),",
+              0.986
+            ],
+            [
+              "id_commande (FK), id_produit (FK), quantite. Astuce : Permet plusieurs produits par commande.",
+              0.992
+            ],
+            [
+              "Table Audit_log : Journaliser les actions (INSERT...). Champs : id_log (PK), table_cible, operation,",
+              0.977
+            ],
+            [
+              "details, date_action. Astuce : Sert de base pour les triggers d'audit.",
+              0.986
+            ],
+            [
+              "00800",
+              0.578
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 5,
+          "kind": "dense text, arrows, bold",
+          "seconds": 8.81,
+          "cer": 0.0056,
+          "word_recall": 0.9686,
+          "word_recall_no_accents": 0.9748,
+          "word_precision": 0.9809,
+          "lines": [
+            [
+              "SEQUENCE",
+              1.0
+            ],
+            [
+              "Une sequence est un objet Oracle qui sert à générer automatiquement des numéros uniques et croissants,",
+              0.989
+            ],
+            [
+              "généralement utilisés pour remplir les identifiants (PRIMARY KÈY)dans une table. Elle produit des valeurs",
+              0.988
+            ],
+            [
+              "sans jamais revenir en arrière et sans créer de doublons, même si plusieurs utilisateurs insèrent des",
+              0.996
+            ],
+            [
+              "données en même temps.",
+              0.999
+            ],
+            [
+              "Avantages des SEQUENCES:",
+              0.987
+            ],
+            [
+              "Génèrent des identifiants uniques→ évitent les collisions.",
+              0.989
+            ],
+            [
+              "Automatisent lesnuméros → pas besoin de faire MAX(id)+1.",
+              0.985
+            ],
+            [
+              "Trèsrapides (Oracle les génère en mémoire).",
+              0.999
+            ],
+            [
+              "Sécurisent l’intégrité des données → jamais deux lignes avec la même clé.",
+              0.974
+            ],
+            [
+              "Indépendantes des tables → peuvent être réutilisées dans plusieurs opérations.",
+              0.988
+            ],
+            [
+              "Fonctionnent même en cas d'insertion simultanée → parfait pour un site e-commerce.",
+              0.991
+            ],
+            [
+              "Fournir des valeurs continues ou non → en cas de suppression, les numéros ne reviennent pas en arrière.",
+              0.99
+            ],
+            [
+              "Step 3 : Création des séquences pour le projet e-commerce",
+              0.982
+            ],
+            [
+              "Grâce à elles, chaque client, produit, commande ou ligne de commande aura son propre identifiant",
+              0.993
+            ],
+            [
+              "automatiquement.",
+              1.0
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 9,
+          "kind": "blurry, low contrast",
+          "seconds": 7.14,
+          "cer": 0.0193,
+          "word_recall": 0.8667,
+          "word_recall_no_accents": 0.8833,
+          "word_precision": 0.9123,
+          "lines": [
+            [
+              "Procédure",
+              1.0
+            ],
+            [
+              "Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série dinstructions.",
+              0.977
+            ],
+            [
+              "Elle peut recevoir des paramétres, mais ne retourme pas une valeur (contrairement à une fonction).",
+              0.961
+            ],
+            [
+              "On l’utilisepour exécuter uneaction :",
+              0.92
+            ],
+            [
+              "• ajouter un client",
+              0.962
+            ],
+            [
+              "créer une commande",
+              0.955
+            ],
+            [
+              "mettre à jour un stock",
+              0.972
+            ],
+            [
+              "enregistrer une ligne dans une table",
+              0.989
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 17,
+          "kind": "small code in three columns",
+          "seconds": 9.4,
+          "cer": 0.6673,
+          "word_recall": 0.8516,
+          "word_recall_no_accents": 0.8516,
+          "word_precision": 0.7786,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.983
+            ],
+            [
+              "CREATE OR REPLACE PACKAGE BODY pKE_stOTe IS",
+              0.92
+            ],
+            [
+              "PROCEDURE creer commande(p_client NUMBER,",
+              0.951
+            ],
+            [
+              "RAISE ex_stock_Insuffisant;",
+              0.955
+            ],
+            [
+              "P_Id commande OUT NUMBER) IS",
+              0.944
+            ],
+            [
+              "END IF;",
+              0.962
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "PROCEDURE ajouter produit(p nom VARCHAR2,",
+              0.949
+            ],
+            [
+              "P_prix NUMBER, P_stock NUMBER) IS",
+              0.897
+            ],
+            [
+              "p_id commande := seq commande.NEXTVAL;",
+              0.923
+            ],
+            [
+              "-Insérer lige",
+              0.917
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "INSERT INTO commande_ligno",
+              0.961
+            ],
+            [
+              "INSERT INTO produit",
+              0.995
+            ],
+            [
+              "INSERT INTO commande(id_commande, Id_client)",
+              0.97
+            ],
+            [
+              "VALUES(seq ligne.NEXTVAL, P_commande,",
+              0.949
+            ],
+            [
+              "VALUES (seq_prodult.NEXTVAL, p_nom, p_prix,",
+              0.929
+            ],
+            [
+              "VALUES (p_Id_commande, p_client):",
+              0.956
+            ],
+            [
+              "p produit, p quantite):",
+              0.917
+            ],
+            [
+              "P_stock);",
+              0.934
+            ],
+            [
+              "COMMIT;",
+              0.987
+            ],
+            [
+              "COMMIT;",
+              0.953
+            ],
+            [
+              "-Décrémenter stock",
+              0.98
+            ],
+            [
+              "END;",
+              0.999
+            ],
+            [
+              "END;",
+              0.999
+            ],
+            [
+              "UPDATE produit SET stock = stock- p_quantite",
+              0.951
+            ],
+            [
+              "WHERE Id_produit = p_produit;",
+              0.926
+            ],
+            [
+              "PROCEDUREajouter_client(p_nom VARCHAR2,",
+              0.963
+            ],
+            [
+              "P_email VARCHAR2) IS",
+              0.941
+            ],
+            [
+              "PROCEDURE alouter ligne(p commando NUMBER,",
+              0.956
+            ],
+            [
+              "P_produit NUMBER,P_Quantite NUMBER) IS",
+              0.932
+            ],
+            [
+              "BEGIN",
+              0.999
+            ],
+            [
+              "COMMIT;",
+              0.947
+            ],
+            [
+              "v_stock NUMBER;",
+              0.96
+            ],
+            [
+              "INSERT INTO ctient",
+              0.978
+            ],
+            [
+              "END;",
+              0.998
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "VALUES(seq_client.NEXTVAL, P_nom, P_email):",
+              0.946
+            ],
+            [
+              "-Vérification stock",
+              0.978
+            ],
+            [
+              "COMMIT;",
+              0.976
+            ],
+            [
+              "SELECT stock INTO y stock FROM prodult WHERE",
+              0.942
+            ],
+            [
+              "END;",
+              0.997
+            ],
+            [
+              "Id produit= p_produit;",
+              0.92
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 24,
+          "kind": "short text, apostrophes",
+          "seconds": 6.74,
+          "cer": 0.0127,
+          "word_recall": 0.8824,
+          "word_recall_no_accents": 0.8824,
+          "word_precision": 0.9375,
+          "lines": [
+            [
+              "Exercice : Projet Multimédia",
+              0.983
+            ],
+            [
+              "Step2 : Insérer une ligne \"vide\" dans laquelle on chargera le fichier",
+              0.973
+            ],
+            [
+              "Insérer une ligne contenant :",
+              0.998
+            ],
+            [
+              "le nomdu fichier que vous allezcharger",
+              0.998
+            ],
+            [
+              "le type de média (image / audio / vidéo)",
+              0.965
+            ],
+            [
+              "le BLOB sera pour l'instant vide",
+              0.985
+            ],
+            [
+              "Faire un CoMMIT pour valider l'enregistrement.",
+              0.969
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Ingenierie BD plsql.pdf",
+          "page": 28,
+          "kind": "two words over photos (title slide)",
+          "seconds": 5.61,
+          "cer": 0.0,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "Externalisation",
+              1.0
+            ],
+            [
+              "Datacenter",
+              1.0
+            ]
+          ]
+        }
+      ],
+      "summary": {
+        "cer": 0.1185,
+        "word_recall": 0.9282,
+        "word_recall_no_accents": 0.932,
+        "word_precision": 0.9336,
+        "seconds_per_page": 7.675,
+        "load_seconds": 3.18,
+        "peak_memory_mb": 774
+      }
+    },
+    "rapidocr_v6_small_tight": {
+      "engine": "rapidocr_v6_small_tight",
+      "load_seconds": 3.56,
+      "peak_memory_mb": 773,
+      "pages": [
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 2,
+          "kind": "dense text, underlined words",
+          "seconds": 7.79,
+          "cer": 0.0084,
+          "word_recall": 0.9843,
+          "word_recall_no_accents": 0.9843,
+          "word_precision": 0.9766,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.972
+            ],
+            [
+              "Step 2 : Création des tables pour le projet e-commerce",
+              0.985
+            ],
+            [
+              "Table Client : Stocker les informations des clients. Champs importants : id_client (PK), nom, email",
+              0.988
+            ],
+            [
+              "(UNIQUE). Astuce : Contrainte UNIQUEpour éviter les doublons d'emails.",
+              0.982
+            ],
+            [
+              "Table Produit : Stocker les produits du site. Champs : id_produit (PK), nom_produit, prix",
+              0.986
+            ],
+            [
+              "NUMBER(10,2), stock. Astuce : NUMBER(10,2) permet un prix précis.",
+              0.975
+            ],
+            [
+              "Table commande : Enregistrer les commandes. Champs : id_commande (PK), id_client (FK),",
+              0.986
+            ],
+            [
+              "date_commande. Astuce : DEFAULT SYSDATE remplit automatiquement la date.",
+              0.988
+            ],
+            [
+              "Table commande_ligne : Contenu détaillé de chaque commande. Champs : id_ligne(PK),",
+              0.992
+            ],
+            [
+              "id_commande (FK), id_produit (FK), quantite. Astuce : Permet plusieurs produits par commande.",
+              0.987
+            ],
+            [
+              "Table Audit_log: Journaliser les actions (INSERT...). Champs : id_log (PK), table_cible, operation,",
+              0.979
+            ],
+            [
+              "details, date_action. Astuce : Sert de base pour les triggers d'audit.",
+              0.994
+            ],
+            [
+              "回回@0",
+              0.644
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 5,
+          "kind": "dense text, arrows, bold",
+          "seconds": 9.48,
+          "cer": 0.0084,
+          "word_recall": 0.9748,
+          "word_recall_no_accents": 0.9748,
+          "word_precision": 0.981,
+          "lines": [
+            [
+              "61",
+              0.647
+            ],
+            [
+              "SEQUENCE",
+              1.0
+            ],
+            [
+              "Une sequence est un objet Oracle qui sert àgénérer automatiquement des numéros uniques et croissants,",
+              0.998
+            ],
+            [
+              "généralement utilisés pour remplir les identifiants (PRIMARY KEY)dans une table. Elle produit des valeurs",
+              0.994
+            ],
+            [
+              "sans jamais revenir en arrière et sans créer de doublons,même si plusieurs utilisateurs insèrent des",
+              0.997
+            ],
+            [
+              "données en même temps.",
+              0.976
+            ],
+            [
+              "Avantages des SEQUENCES:",
+              0.995
+            ],
+            [
+              "Génèrent des identifiants uniques → évitent les collisions.",
+              0.987
+            ],
+            [
+              "Automatisent les numéros → pas besoin de faire MAX(id)+1.",
+              0.987
+            ],
+            [
+              "Trèsrapides (Oracle les génère en mémoire).",
+              0.986
+            ],
+            [
+              "Sécurisent l’intégrité des données → jamais deux lignes avec la même clé.",
+              0.987
+            ],
+            [
+              "Indépendantes des tables→ peuvent être réutilisées dans plusieurs opérations.",
+              0.987
+            ],
+            [
+              "Fonctionnent même en cas d'insertion simultanée → parfait pour un site e-commerce.",
+              0.987
+            ],
+            [
+              "Fournir des valeurs continues ou non → en cas de suppression, les numéros ne reviennent pas en arrière.",
+              0.992
+            ],
+            [
+              "Step 3 : Création des séquences pour le projet e-commerce",
+              0.996
+            ],
+            [
+              "Grâce à elles, chaque client, produit, commande ou ligne de commande aura son propre identifiant",
+              0.994
+            ],
+            [
+              "automatiquement.",
+              1.0
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 9,
+          "kind": "blurry, low contrast",
+          "seconds": 7.01,
+          "cer": 0.0275,
+          "word_recall": 0.85,
+          "word_recall_no_accents": 0.85,
+          "word_precision": 0.8947,
+          "lines": [
+            [
+              "Procédure",
+              1.0
+            ],
+            [
+              "Une procédure en PL/SQL est un bloc de code réutilisable qui exécute une série dinstructions.",
+              0.964
+            ],
+            [
+              "Elle peut recevoir des paramètres, mais ne retoume pes une valeur (contrairement à une fonction).",
+              0.956
+            ],
+            [
+              "On l'utilise pour exécuter une action :",
+              0.967
+            ],
+            [
+              "• ajouter un ctient",
+              0.904
+            ],
+            [
+              "créer une commande",
+              0.947
+            ],
+            [
+              "mettre à jour un stock",
+              0.968
+            ],
+            [
+              "enregistrer uneligne dans unetabie",
+              0.958
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 17,
+          "kind": "small code in three columns",
+          "seconds": 10.14,
+          "cer": 0.6682,
+          "word_recall": 0.8359,
+          "word_recall_no_accents": 0.8359,
+          "word_precision": 0.781,
+          "lines": [
+            [
+              "Exercice : Projet PL/SQL E-commerce",
+              0.992
+            ],
+            [
+              "CREATE OR REPLACE PACKAGE BODY pKE_stOTe IS",
+              0.923
+            ],
+            [
+              "PROCEDURE creer commande(p_client NUMBER,",
+              0.966
+            ],
+            [
+              "RAISE ex_stock_insuffisant;",
+              0.938
+            ],
+            [
+              "P_Id commande OUT NUMBER) IS",
+              0.929
+            ],
+            [
+              "END IF;",
+              0.961
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "PROCEDURE ajouter produit(p nom VARCHAR2,",
+              0.968
+            ],
+            [
+              "P_Prix NUMBER, P_stock NUMBER) IS",
+              0.858
+            ],
+            [
+              "p_id commande:= seq commande.NEXTVAL;",
+              0.949
+            ],
+            [
+              "-Insérer ligne",
+              0.915
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "INSERT INTO commando_ligno",
+              0.937
+            ],
+            [
+              "INSERT INTO produit",
+              0.993
+            ],
+            [
+              "INSERT INTO commande(id_commande, Id_client)",
+              0.964
+            ],
+            [
+              "VALUES(seq ligne.NEXTVAL, P_commande,",
+              0.94
+            ],
+            [
+              "VALUES (seq_prodult.NEXTVAL, p_nom, P_prix,",
+              0.926
+            ],
+            [
+              "VALUES (p_Id_commande, p_client):",
+              0.947
+            ],
+            [
+              "p_produit, p_quantite);",
+              0.867
+            ],
+            [
+              "P_stock);",
+              0.952
+            ],
+            [
+              "COMMIT;",
+              0.975
+            ],
+            [
+              "COMMIT;",
+              0.971
+            ],
+            [
+              "-Décrémenter stock",
+              0.978
+            ],
+            [
+              "END;",
+              0.999
+            ],
+            [
+              "END;",
+              0.998
+            ],
+            [
+              "UPDATE produit SET stock = stock - p_quantite",
+              0.944
+            ],
+            [
+              "WHEREid_produit=p_produit;",
+              0.949
+            ],
+            [
+              "PROCEDUREajouter_client(p_nom VARCHAR2,",
+              0.978
+            ],
+            [
+              "P_email VARCHAR2)IS",
+              0.948
+            ],
+            [
+              "PROCEDURE ajouter ligne(p commande NUMBER,",
+              0.963
+            ],
+            [
+              "P_produit NUMBER.P_Quantito NUMBER) IS",
+              0.922
+            ],
+            [
+              "BEGIN",
+              0.998
+            ],
+            [
+              "COMMIT;",
+              0.935
+            ],
+            [
+              "v_stock NUMBER;",
+              0.946
+            ],
+            [
+              "INSERT INTO ctient",
+              0.987
+            ],
+            [
+              "END;",
+              0.984
+            ],
+            [
+              "BEGIN",
+              1.0
+            ],
+            [
+              "VALUES(seg_client.NEXTVAL, P_nom, P_email):",
+              0.932
+            ],
+            [
+              "-Vérification stock",
+              0.97
+            ],
+            [
+              "COMMIT;",
+              0.977
+            ],
+            [
+              "SELECT stock INTO y stock FROM prodult WHERE",
+              0.955
+            ],
+            [
+              "END;",
+              0.995
+            ],
+            [
+              "Id_ produit=p_produit;",
+              0.924
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.998
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 24,
+          "kind": "short text, apostrophes",
+          "seconds": 7.07,
+          "cer": 0.0223,
+          "word_recall": 0.8824,
+          "word_recall_no_accents": 0.8824,
+          "word_precision": 0.9184,
+          "lines": [
+            [
+              "Exercice : Projet Multimédia",
+              0.992
+            ],
+            [
+              "A",
+              0.884
+            ],
+            [
+              "Step2 : Insérer une ligne \"vide\" dans laquelle on chargera le fichier",
+              0.993
+            ],
+            [
+              "Insérer une ligne contenant :",
+              0.987
+            ],
+            [
+              "le nomdu fichier que vous allezcharger",
+              0.978
+            ],
+            [
+              "le type de média (image / audio /vidéo)",
+              0.964
+            ],
+            [
+              "le BLOB sera pour l'instant vide",
+              0.989
+            ],
+            [
+              "Faire un CoMMIT pour valider l'enregistrement.",
+              0.974
+            ],
+            [
+              "Scanné avec CamScanner",
+              1.0
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Ingenierie BD plsql.pdf",
+          "page": 28,
+          "kind": "two words over photos (title slide)",
+          "seconds": 5.5,
+          "cer": 0.0,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "Externalisation",
+              1.0
+            ],
+            [
+              "Datacenter",
+              1.0
+            ]
+          ]
+        }
+      ],
+      "summary": {
+        "cer": 0.1225,
+        "word_recall": 0.9212,
+        "word_recall_no_accents": 0.9212,
+        "word_precision": 0.9253,
+        "seconds_per_page": 7.8317,
+        "load_seconds": 3.56,
+        "peak_memory_mb": 773
+      }
+    },
+    "doctr": {
+      "engine": "doctr",
+      "load_seconds": 24.01,
+      "peak_memory_mb": 1145,
+      "pages": [
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 2,
+          "kind": "dense text, underlined words",
+          "seconds": 6.88,
+          "cer": 0.0326,
+          "word_recall": 0.9685,
+          "word_recall_no_accents": 0.9685,
+          "word_precision": 0.9609,
+          "lines": [
+            [
+              "n1csacEo",
+              0.168
+            ],
+            [
+              "Exercice:",
+              1.0
+            ],
+            [
+              "Projet PL/SQLE-commerce",
+              0.807
+            ],
+            [
+              "Step 2: Création des tables pour le projet e-commerce",
+              0.99
+            ],
+            [
+              "Table Client : Stocker les informations des clients. Champs.importants: id_client (PK), nom, email",
+              0.962
+            ],
+            [
+              "(UNIQUE). Astuce: - Contrainte UNIQUE pour éviter les doublons d'emails.",
+              0.993
+            ],
+            [
+              "Table Produit : Stocker les produits du site. Champs: id_produit (PK), nom_produit, prix",
+              1.0
+            ],
+            [
+              "NUMBER(10,2), stock. Astuce: NUMBER(10,2) permet un prix précis.",
+              0.993
+            ],
+            [
+              "Table commande : Enregistrer les commandes. Champs: _commande (PK), id_client (FK),",
+              1.0
+            ],
+            [
+              "date_commande. Astuce: DEFAULT SYSDATE remplit automatiquement la date.",
+              0.987
+            ],
+            [
+              "Table commande_ligne : Contenu détaillé de chaque commande. Champs: : id_ligne (PK),",
+              0.983
+            ],
+            [
+              "id_commande (FK), id_produit (FK), quantite. Astuce: Permet plusieurs produits par commande.",
+              0.987
+            ],
+            [
+              "Table Audit_l log - - Journaliser les actions (INSERT...). Champs: id_log (PK), table_cible, operation,",
+              0.905
+            ],
+            [
+              "details, date_action. Astuce: Sert de base pour les triggers d'audit.",
+              1.0
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 5,
+          "kind": "dense text, arrows, bold",
+          "seconds": 7.67,
+          "cer": 0.0103,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.9876,
+          "lines": [
+            [
+              "1,1",
+              0.981
+            ],
+            [
+              "SEQUENCE",
+              1.0
+            ],
+            [
+              "Une sequence est un objet Oracle qui sert à générer automatiquement des numéros uniques et croissants,",
+              0.999
+            ],
+            [
+              "généralement utilisés pour remplir les identifiants (PRIMARY KEY) dans une table. Elle produit des valeurs",
+              1.0
+            ],
+            [
+              "sans jamais revenir en arrière et sans créer de doublons, même si plusieurs utilisateurs insèrent des",
+              0.999
+            ],
+            [
+              "données en même temps.",
+              1.0
+            ],
+            [
+              "Avantages des SEQUENCES:",
+              1.0
+            ],
+            [
+              "Génèrent des identifiants uniques + évitent les collisions.",
+              0.924
+            ],
+            [
+              "Automatisent les numéros - pas besoin de faire MAX(id)+1.",
+              0.89
+            ],
+            [
+              "Très rapides (Oracle les génère en mémoire).",
+              0.999
+            ],
+            [
+              "Sécurisent l'intégrité des données > jamais deux lignes avec la même clé.",
+              0.967
+            ],
+            [
+              "Indépendantes des tables + peuvent être réutilisées dans plusieurs opérations.",
+              0.948
+            ],
+            [
+              "Fonctionnent même en cas d'insertion simultanée - parfait pour un site e-commerce.",
+              0.975
+            ],
+            [
+              "Fournir des valeurs continues ou non - en cas de suppression, les numéros ne reviennent pas en arrière.",
+              0.97
+            ],
+            [
+              "Step 3 : Création des séquences pour le projet e-commerce",
+              1.0
+            ],
+            [
+              "Grâce à elles, chaque client, produit, commande ou ligne de commande aura son propre identifiant",
+              1.0
+            ],
+            [
+              "automatiquement.",
+              0.967
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 9,
+          "kind": "blurry, low contrast",
+          "seconds": 4.39,
+          "cer": 0.0468,
+          "word_recall": 0.7333,
+          "word_recall_no_accents": 0.7667,
+          "word_precision": 0.7458,
+          "lines": [
+            [
+              "Procédure",
+              0.922
+            ],
+            [
+              "Une procédure en PL/SQLest un bloc de code réutilisable qui exécute une série dinstructions.",
+              0.895
+            ],
+            [
+              "Ele pout recevoir des parametres, mais nG retourne pas uno valour (contrairement b une tonction).",
+              0.754
+            ],
+            [
+              "On lutilise pour exécuter uno action :",
+              0.885
+            ],
+            [
+              "a ajouter un client",
+              0.894
+            ],
+            [
+              "créet une commande",
+              0.898
+            ],
+            [
+              "a mettre à jour un stock",
+              0.819
+            ],
+            [
+              "enregistrer une ligne dans une table",
+              0.891
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 17,
+          "kind": "small code in three columns",
+          "seconds": 7.11,
+          "cer": 0.6505,
+          "word_recall": 0.8281,
+          "word_recall_no_accents": 0.8281,
+          "word_precision": 0.7737,
+          "lines": [
+            [
+              "e",
+              0.975
+            ],
+            [
+              "Exercice: a",
+              0.584
+            ],
+            [
+              "Projet",
+              1.0
+            ],
+            [
+              "PL/SQLE-commerce",
+              0.975
+            ],
+            [
+              "CREATE OR REPLACE PACKAGE BODY pkg_store IS",
+              0.979
+            ],
+            [
+              "PROCEDURE creer commandefo_client NUMBER,",
+              0.905
+            ],
+            [
+              "RAISE ex stock insuffisant;",
+              0.861
+            ],
+            [
+              "p.ld_commande OUTNUMBER) IS",
+              0.898
+            ],
+            [
+              "ENDIF;",
+              0.926
+            ],
+            [
+              "BEGIN",
+              0.975
+            ],
+            [
+              "PROCEDURE ojouter produit(p, nom VARCHAR2,",
+              0.83
+            ],
+            [
+              "p_prix NUMBER, p_stock NUMBER) IS",
+              0.935
+            ],
+            [
+              "p_id_commande = seq_commande.NEXTVAL;",
+              0.674
+            ],
+            [
+              "- Insérer Ugne",
+              0.819
+            ],
+            [
+              "BEGIN",
+              0.973
+            ],
+            [
+              "INSERT INTO commande_ligne",
+              0.964
+            ],
+            [
+              "INSERT INTO produit",
+              1.0
+            ],
+            [
+              "INSERT INTO commande(id_commande, id_client)",
+              0.864
+            ],
+            [
+              "VALUES (seq_Uigne.NEXTVAL, p_commande,",
+              0.908
+            ],
+            [
+              "VALUES (seg_prodult.NEXTVAL, p_nom, p_prix,",
+              0.843
+            ],
+            [
+              "VALUES (p_id.commande, p_client);",
+              0.894
+            ],
+            [
+              "p_produit, p_quantite);",
+              0.666
+            ],
+            [
+              "p_stock);",
+              0.935
+            ],
+            [
+              "COMMIT;",
+              0.959
+            ],
+            [
+              "COMMIT;",
+              0.982
+            ],
+            [
+              "- Décrémenter stock",
+              0.915
+            ],
+            [
+              "END;",
+              0.999
+            ],
+            [
+              "END;",
+              0.998
+            ],
+            [
+              "UPDATE produit SET stock a stock- p_quantite",
+              0.964
+            ],
+            [
+              "WHERE id produit = p_produit;",
+              0.915
+            ],
+            [
+              "PROCEDURE ajouter_client(p_nom VARCHAR2,",
+              0.784
+            ],
+            [
+              "p_email VARCHAR2) IS",
+              0.994
+            ],
+            [
+              "PROCEDURE slouter lignefp.commande NUMBER,",
+              0.846
+            ],
+            [
+              "p_produit NUMBER.p_quantiteNUMBER) IS",
+              0.862
+            ],
+            [
+              "BEGIN",
+              0.988
+            ],
+            [
+              "COMMIT;",
+              0.98
+            ],
+            [
+              "v_stock NUMBER;",
+              0.765
+            ],
+            [
+              "INSERT INTO client",
+              0.976
+            ],
+            [
+              "END;",
+              0.999
+            ],
+            [
+              "BEGIN",
+              0.938
+            ],
+            [
+              "VALUES (seg_client.NEXTVAL, p_nom, p_email);",
+              0.768
+            ],
+            [
+              "- Vérification stock",
+              0.925
+            ],
+            [
+              "COMMIT;",
+              0.926
+            ],
+            [
+              "SELECT stock INTO vstock FROM produit WHERE",
+              0.96
+            ],
+            [
+              "END;",
+              0.989
+            ],
+            [
+              "Id_produit a p_produit;",
+              0.925
+            ],
+            [
+              "IHEN",
+              0.995
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Cours Final.pdf",
+          "page": 24,
+          "kind": "short text, apostrophes",
+          "seconds": 4.14,
+          "cer": 0.0159,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 0.9808,
+          "lines": [
+            [
+              "k",
+              0.512
+            ],
+            [
+              "Exercice: Projet Multimédia",
+              0.967
+            ],
+            [
+              "Step 2: Insérer une ligne \"vide\" dans laquelle on chargera le fichier",
+              0.999
+            ],
+            [
+              "Insérer une ligne contenant:",
+              0.999
+            ],
+            [
+              "le nom du fichier que vous allez charger",
+              1.0
+            ],
+            [
+              "le type de média (image / audio / vidéo)",
+              0.998
+            ],
+            [
+              "le BLOB sera pour l'instant vide",
+              0.996
+            ],
+            [
+              "Faire un COMMIT pour valider l'enregistrement.",
+              0.988
+            ],
+            [
+              "Scanné avec CamScanner",
+              0.999
+            ]
+          ]
+        },
+        {
+          "file": "ORACLE_ELHAMI/Ingenierie BD plsql.pdf",
+          "page": 28,
+          "kind": "two words over photos (title slide)",
+          "seconds": 2.51,
+          "cer": 0.0,
+          "word_recall": 1.0,
+          "word_recall_no_accents": 1.0,
+          "word_precision": 1.0,
+          "lines": [
+            [
+              "Externalisation",
+              1.0
+            ],
+            [
+              "Datacenter",
+              1.0
+            ]
+          ]
+        }
+      ],
+      "summary": {
+        "cer": 0.126,
+        "word_recall": 0.9216,
+        "word_recall_no_accents": 0.9272,
+        "word_precision": 0.9081,
+        "seconds_per_page": 5.45,
+        "load_seconds": 24.01,
+        "peak_memory_mb": 1145
+      }
+    }
+  }
+}
