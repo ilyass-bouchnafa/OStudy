@@ -1,0 +1,754 @@
+{
+ "run_id": "2026-12-07_1743_retrieval_rewrite",
+ "config_name": "retrieval_rewrite",
+ "config": {
+  "generate": false,
+  "use_multi_query": false,
+  "use_hyde": false,
+  "use_rewrite": true
+ },
+ "judge": false,
+ "started_at": "2026-12-07T17:43:47",
+ "settings": {
+  "qdrant_points": 1681,
+  "git_commit": "a939411",
+  "src_uncommitted_changes": false,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "meta-llama/llama-3.3-70b-instruct",
+  "llm_provider": "openrouter",
+  "planner_llm": "openrouter:meta-llama/llama-3.3-70b-instruct",
+  "judge_llm": "groq:openai/gpt-oss-120b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "medium",
+  "use_decomposition": true,
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "rerank_margin": 4.0,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "9141588c3bd8"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset_vocabulary.jsonl",
+  "sha256": "ea61228fdf41",
+  "n_items": 8,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "vocabulary_01",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "c'est quoi les algorithme de parcours et leurs définitions étudié ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 75295,
+    "rerank_ms": 52748,
+    "total_ms": 128043
+   },
+   "usage": null,
+   "best_rerank_score": -3.1335699558258057,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     5
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     12
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     10
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     15
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     35
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     9
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     28
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "vocabulary_02",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "comment on rend une image moins bruitée ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 32,
+    "rerank_ms": 1696,
+    "total_ms": 1728
+   },
+   "usage": null,
+   "best_rerank_score": 0.5153175592422485,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     73
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     83
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     60
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     74
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     5
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     21
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.5012658353418871
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "vocabulary_03",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "comment on trouve les bords des objets dans une image ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 43,
+    "rerank_ms": 1549,
+    "total_ms": 1592
+   },
+   "usage": null,
+   "best_rerank_score": 0.42402929067611694,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     70
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     71
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     72
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     61
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.06666666666666667,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "vocabulary_04",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "comment le processeur est partagé à tour de rôle entre les programmes ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 50,
+    "rerank_ms": 1924,
+    "total_ms": 1974
+   },
+   "usage": null,
+   "best_rerank_score": 3.584216356277466,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     5
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "vocabulary_05",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "pourquoi on découpe la mémoire en blocs de même taille ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 54,
+    "rerank_ms": 3680,
+    "total_ms": 3734
+   },
+   "usage": null,
+   "best_rerank_score": -0.2167392075061798,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     34
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     37
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     23
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     26
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     15
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     37
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     47
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     47
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "vocabulary_06",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "quelles règles doivent respecter deux programmes qui veulent utiliser la même ressource ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 60,
+    "rerank_ms": 4000,
+    "total_ms": 4060
+   },
+   "usage": null,
+   "best_rerank_score": -1.022458791732788,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     19
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     10
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     36
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     18
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     5
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     3
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     17
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.16666666666666666,
+    "ndcg@10": 0.3562071871080222
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   }
+  },
+  {
+   "id": "vocabulary_07",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "comment on classe un nouveau point en regardant les exemples qui lui ressemblent le plus ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 75,
+    "rerank_ms": 3231,
+    "total_ms": 3306
+   },
+   "usage": null,
+   "best_rerank_score": -4.578515529632568,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     86
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     5
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     8
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     127
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     12
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     10
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     40
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     22
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.3065735963827292
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.125,
+    "ndcg@10": 0.19342640361727081
+   }
+  },
+  {
+   "id": "vocabulary_08",
+   "type": "vocabulary",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "quels sont les points forts et les points faibles de la méthode des voisins ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 60,
+    "rerank_ms": 3547,
+    "total_ms": 3607
+   },
+   "usage": null,
+   "best_rerank_score": -3.695619821548462,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     1
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     71
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     18
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     72
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     13
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 8,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.125,
+   "recall@5": 0.3125,
+   "recall@10": 0.4375,
+   "hit@5": 0.375,
+   "mrr": 0.22708333333333333,
+   "ndcg@10": 0.2705058273540798
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.1875,
+   "recall@5": 0.375,
+   "recall@10": 0.4375,
+   "hit@5": 0.375,
+   "mrr": 0.3072916666666667,
+   "ndcg@10": 0.33667830045215885
+  },
+  "gate": {
+   "refusal_precision": 0.0,
+   "refusal_recall": null,
+   "refusal_f1": null,
+   "false_refusal_rate": 0.375
+  },
+  "latency_ms": {
+   "rerank_ms": {
+    "p50": 3231,
+    "p95": 52748
+   },
+   "retrieval_ms": {
+    "p50": 54,
+    "p95": 75295
+   },
+   "total_ms": {
+    "p50": 3306,
+    "p95": 128043
+   }
+  },
+  "planner": {
+   "llm_call_rate": 0.0,
+   "rewritten_rate": 0.0,
+   "errors": 0
+  },
+  "by_type": {
+   "vocabulary": {
+    "n": 8,
+    "recall@10": 0.4375,
+    "mrr": 0.22708333333333333,
+    "mrr_reranked": 0.3072916666666667,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -1.022458791732788
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-12-07T17:46:28"
+}
