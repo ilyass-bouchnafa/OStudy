@@ -1,4 +1,4 @@
-import { buildTree, countFiles, coveredBy, search, toggle } from "./scopeTree";
+import { buildTree, countFiles, coveredBy, search, toggle, withFiles } from "./scopeTree";
 
 const files = [
   { drive_id: "ia1", name: "Intro.pdf", path: "S1/IA/Intro.pdf", status: "indexed" },
@@ -38,4 +38,17 @@ test("search finds folders and files, accents and case ignored", () => {
   expect(search(files, "ia").folders).toEqual(["S1/IA"]);
   expect(search(files, "ancien").files).toEqual([]);                 // removed from the index
   expect(search(files, "  ")).toEqual({ folders: [], files: [] });
+});
+
+test("the library tree can keep removed files too", () => {
+  const root = buildTree(files, () => true);
+  expect([...root.folders.keys()]).toEqual(["S1", "S2"]);
+  expect(root.folders.get("S2").files[0].status).toBe("excluded");
+});
+
+test("imported files are added to the scope once, after what was chosen", () => {
+  const items = [{ type: "folder", id: "S1/IA", name: "IA", status: "ready" }, { type: "file", id: "bd1" }];
+  expect(withFiles(items, ["new1", "bd1", "new1"])).toEqual([
+    { type: "folder", id: "S1/IA" }, { type: "file", id: "bd1" }, { type: "file", id: "new1" }]);
+  expect(withFiles([], ["new1"])).toEqual([{ type: "file", id: "new1" }]);
 });

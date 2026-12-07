@@ -93,3 +93,20 @@ test("a failed upload is shown on its own line and does not stop the others", as
   expect(hook.items.find(i => i.name === "b.pdf").status).toBe("duplicate");
   act(() => root.unmount());
 });
+
+test("a batch tells what each sent file became, to use it in the conversation", async () => {
+  api.upload.mockImplementation(async (f) => {
+    if (f.name === "refuse.pdf") throw new Error("Google Drive refused to add the file");
+    if (f.name === "copie.pdf") return { job_id: "d", status: "duplicate", drive_id: "old1", duplicate_of: "IA.pdf" };
+    return { job_id: "n", status: "queued", drive_id: "new1" };
+  });
+  let hook;
+  function Probe() { hook = useImports(() => {}); return null; }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => { root.render(<Probe />); });
+  let results;
+  await act(async () => { results = await hook.addFiles([file("a.pdf"), file("copie.pdf"), file("refuse.pdf"), file("x.exe")]); });
+  const byName = Object.fromEntries(results.map(r => [r.name, r.drive_id]));
+  expect(byName).toEqual({ "a.pdf": "new1", "copie.pdf": "old1", "refuse.pdf": null });   // x.exe was never sent
+  act(() => root.unmount());
+});

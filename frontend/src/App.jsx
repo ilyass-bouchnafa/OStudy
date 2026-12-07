@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { FileText, Loader2, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Search, Settings, Trash2 } from "lucide-react";
+import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Settings, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
-import { PDF_FORMATS, ViewerContext } from "./viewerContext";
+import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
+import { withFiles } from "./scopeTree";
 import { useImports } from "./useImports";
 import ChatWindow from "./components/ChatWindow";
 import InputBar from "./components/InputBar";
 import DocViewer from "./components/DocViewer";
+import DocumentsPanel from "./components/DocumentsPanel";
 import ImportTray from "./components/ImportTray";
 import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
@@ -48,13 +50,15 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > NARROW);
   const [threadId, setThreadId]       = useState(() => crypto.randomUUID());
   const [pastThreads, setPastThreads] = useState([]);
-  const [fileFilter, setFileFilter]   = useState("");
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [dragging, setDragging] = useState(false);          // files dragged over the window
   const [scopeView, setScopeView] = useState(null);         // documents this conversation searches
+  const [choosingScope, setChoosingScope] = useState(false); // scope picker open
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
+  const threadIdRef = useRef(threadId);
+  threadIdRef.current = threadId;
 
   useCursorGlow();
 
@@ -126,12 +130,7 @@ export default function App() {
     wasSyncing.current = Boolean(backendSync.syncing);
   }, [backendSync.syncing, loadFiles]);
 
-  const indexedCount = files.filter(f => f.status === "indexed").length;
-  const excludedCount = files.filter(f => f.status === "excluded").length;
-  const visibleFiles = useMemo(() => {
-    const q = fileFilter.trim().toLowerCase();
-    return q ? files.filter(f => (f.path || f.name || "").toLowerCase().includes(q)) : files;
-  }, [files, fileFilter]);
+  const indexedCount = useMemo(() => files.filter(f => f.status === "indexed").length, [files]);
 
   // ── Manual sync (scheduled syncs run in the backend, not here) ────────────
   const handleSync = useCallback(async () => {
@@ -279,6 +278,46 @@ export default function App() {
     }
   }, [threadId]);
 
+  // "Chat about this document / folder": a new conversation limited to it.
+  // The scope is saved before switching, so the conversation opens with it.
+  const handleChatAbout = useCallback(async (item) => {
+    const newThread = crypto.randomUUID();
+    try {
+      const view = await api.setScope(newThread, [{ type: item.type, id: item.id }]);
+      setThreadId(newThread);
+      setMessages([]);
+      setScopeView(view);
+      closeSidebarIfNarrow();
+    } catch (err) {
+      window.alert(`A conversation about "${item.name}" could not be started: ${err.message}`);
+    }
+  }, []);
+
+  // "Import and use here": the files join the library and this conversation's
+  // scope (the conversation they were imported in, even if another one is open now)
+  const handleImportHere = useCallback(async (fileList) => {
+    const thread = threadIdRef.current;
+    const results = await addFiles(fileList);
+    const ids = results.map(r => r.drive_id).filter(Boolean);
+    if (!ids.length) return;
+    try {
+      const current = await api.getScope(thread);
+      const view = await api.setScope(thread, withFiles(current.items || [], ids));
+      if (threadIdRef.current === thread) setScopeView(view);
+    } catch (err) {
+      window.alert(`The imported files could not be added to this conversation: ${err.message}`);
+    }
+  }, [addFiles]);
+
+  // A document of the library opens in the built-in viewer, at its first page
+  const handleOpenFile = useCallback((file) => {
+    if (VIEWABLE_FORMATS.has(file.format) && file.status !== "excluded") {
+      setViewerSource({ drive_id: file.drive_id, file: file.name, path: file.path, format: file.format, page: 1, excerpts: [] });
+    } else {
+      window.open(driveUrl(file.drive_id), "_blank", "noopener");
+    }
+  }, []);
+
   // ── Delete ────────────────────────────────────────────────────────────────
   const handleDeleteThread = useCallback(async (thread) => {
     if (!window.confirm(`Delete the conversation "${thread.preview || "New conversation"}"?`)) return;
@@ -315,6 +354,13 @@ export default function App() {
     try { await api.clearMemory(threadId); } catch {}
     api.getScope(threadId).then(setScopeView).catch(() => {});   // clearing also resets the scope
   }, [threadId]);
+
+  // The documents a limited conversation searches (welcome suggestions)
+  const scopeItems = scopeView?.items;
+  const scopedFiles = useMemo(() => {
+    if (!scopeItems?.length) return null;
+    return files.filter(f => scopeItems.some(i => (i.type === "file" ? i.id === f.drive_id : f.path.startsWith(`${i.id}/`))));
+  }, [files, scopeItems]);
 
   const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
     || messages.find(m => m.role === "user")?.content
@@ -376,77 +422,17 @@ export default function App() {
               </div>
             </div>
 
-            <div className="sidebar-section sidebar-section--grow">
-              <div className="sidebar-section-header">
-                Documents
-                {files.length > 0 && (
-                  <span className="nav-count" title={excludedCount ? `${excludedCount} removed from the index` : undefined}>
-                    {indexedCount}
-                  </span>
-                )}
-              </div>
-              {files.length > 6 && (
-                <label className="file-search">
-                  <Search size={12} />
-                  <input
-                    value={fileFilter}
-                    onChange={(e) => setFileFilter(e.target.value)}
-                    placeholder="Filter…"
-                  />
-                </label>
-              )}
-              <div className="file-list">
-                {uploadingItems.map((p) => (
-                  <div key={p.key} className="list-row list-row--pending" title={`${p.name}: uploading to Drive…`}>
-                    <div className="file-item file-item--pending" role="status">
-                      <FileText size={12} className="file-icon" />
-                      <span className="file-name">{p.name}</span>
-                      <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
-                    </div>
-                  </div>
-                ))}
-                {files.length === 0 && uploadingItems.length === 0 ? (
-                  <p className="sidebar-empty">No documents indexed yet. Sync your Drive to get started.</p>
-                ) : files.length > 0 && visibleFiles.length === 0 ? (
-                  <p className="sidebar-empty">No matching documents.</p>
-                ) : (
-                  visibleFiles.map((f) => (f.status === "queued" || f.status === "indexing") ? (
-                    <div key={f.drive_id} className="list-row list-row--pending"
-                         title={`${f.name}: ${f.status === "queued" ? "waiting to be indexed" : "indexing"}…`}>
-                      <div className="file-item file-item--pending" role="status">
-                        <FileText size={12} className="file-icon" />
-                        <span className="file-name">{f.name}</span>
-                        <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={f.drive_id} className={`list-row list-row--${f.status}`}>
-                      <button
-                        className={`file-item file-item--${f.status}`}
-                        onClick={() => window.open(driveUrl(f.drive_id), "_blank", "noopener")}
-                        title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
-                          : f.status === "error" ? `${f.path}: indexing error`
-                          : f.status === "excluded" ? `${f.path}: removed from the index`
-                          : `${f.path} · ${f.n_chunks} chunks`}
-                      >
-                        <FileText size={12} className="file-icon" />
-                        <span className="file-name">{f.name}</span>
-                        {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
-                      </button>
-                      {f.status === "excluded" ? (
-                        <button className="row-action row-action--visible" onClick={() => handleRestoreFile(f)} title="Restore: index this file again">
-                          <RotateCcw size={12} />
-                        </button>
-                      ) : (
-                        <button className="row-action row-action--danger" onClick={() => handleExcludeFile(f)} title="Remove from the index">
-                          <Trash2 size={12} />
-                        </button>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <DocumentsPanel
+              files={files}
+              uploading={uploadingItems}
+              syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
+              onImport={addFiles}
+              onSync={handleSync}
+              onOpen={handleOpenFile}
+              onChatAbout={handleChatAbout}
+              onExclude={handleExcludeFile}
+              onRestore={handleRestoreFile}
+            />
 
             <div className="sidebar-footer">
               <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
@@ -495,7 +481,8 @@ export default function App() {
             <ChatWindow
               messages={messages}
               loading={loading}
-              files={files}
+              files={scopedFiles || files}
+              scoped={Boolean(scopedFiles)}
               onSuggestion={handleSend}
               onAskDirect={handleAskDirect}
               onSearchAll={handleSearchAll}
@@ -507,14 +494,15 @@ export default function App() {
         <div className="input-area">
           <div className="input-container">
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
-            <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
+            <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange}
+                      picking={choosingScope} onPickingChange={setChoosingScope} />
             <InputBar
               onSend={handleSend}
               mode={mode}
               onModeChange={setMode}
-              onSync={handleSync}
               onClear={handleClear}
-              onImport={imports.addFiles}
+              onChooseDocuments={() => setChoosingScope(true)}
+              onImportHere={handleImportHere}
               disabled={Boolean(loading) || !online}
               fileCount={indexedCount}
             />

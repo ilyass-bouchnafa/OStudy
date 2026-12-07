@@ -9,6 +9,14 @@ const FALLBACK_SUGGESTIONS = [
   { title: "A method", text: "What are the steps to use an explicit cursor in PL/SQL?" },
 ];
 
+// A conversation limited to documents whose names say nothing of their content
+const SCOPED_FALLBACK = [
+  { title: "A summary", text: "What are the main ideas of these documents?" },
+  { title: "Definitions", text: "Which definitions should I remember from these documents?" },
+  { title: "Key points", text: "What are the most important points to know?" },
+  { title: "Methods", text: "Which methods or algorithms are presented, and how do they work?" },
+];
+
 const TEMPLATES = [
   (topic) => `What are the key concepts of the course "${topic}"?`,
   (topic) => `Which definitions should I remember from "${topic}"?`,
@@ -34,8 +42,9 @@ function courseTopic(fileName) {
 // Names that say nothing about the content ("Version Final", "Livrable seance3")
 const GENERIC = /\b(?:version|livrable|final|classroom|s[ée]ance|copie|untitled|sans titre)\b/i;
 
-// Suggestions built from the indexed courses, so they hit real content
-function suggestionsFrom(files) {
+// Suggestions built from the indexed courses (those of the conversation when
+// it is limited to some), so they hit real content
+export function suggestionsFrom(files, scoped = false) {
   const topics = [];
   for (const f of files) {
     if (f.status !== "indexed") continue;
@@ -43,16 +52,20 @@ function suggestionsFrom(files) {
     const usable = topic.length >= 10 && topic.length <= 48 && topic.includes(" ") && !GENERIC.test(topic);
     if (usable && !topics.some(t => t.toLowerCase() === topic.toLowerCase())) topics.push(topic);
   }
-  if (topics.length < 4) return FALLBACK_SUGGESTIONS;
+  if (!topics.length) return scoped ? SCOPED_FALLBACK : FALLBACK_SUGGESTIONS;
+  // Fewer than 4 courses: several questions on the same course
   const picked = [...topics].sort(() => Math.random() - 0.5).slice(0, 4);
-  return picked.map((topic, i) => ({ title: topic, text: TEMPLATES[i](topic) }));
+  return TEMPLATES.map((template, i) => {
+    const topic = picked[i % picked.length];
+    return { title: topic, text: template(topic) };
+  });
 }
 
-export default function ChatWindow({ messages, loading, files, onSuggestion, onAskDirect, onSearchAll, onEditQuestion }) {
+export default function ChatWindow({ messages, loading, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion }) {
   const bottomRef = useRef(null);
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
-  const suggestions = useMemo(() => suggestionsFrom(files), [files]);
+  const suggestions = useMemo(() => suggestionsFrom(files, scoped), [files, scoped]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -73,7 +86,7 @@ export default function ChatWindow({ messages, loading, files, onSuggestion, onA
           {indexedCount > 0 && (
             <div className="empty-badge">
               <Database size={12} />
-              {indexedCount} document{indexedCount > 1 ? "s" : ""} ready
+              {indexedCount} document{indexedCount > 1 ? "s" : ""} {scoped ? "in this conversation" : "ready"}
             </div>
           )}
         </div>

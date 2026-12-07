@@ -7,10 +7,11 @@ const CHOOSABLE = new Set(["indexed", "empty", "error", "queued", "indexing"]);
 
 export const keyOf = (item) => `${item.type}:${item.id}`;
 
-export function buildTree(files) {
+// keep: which files enter the tree (by default those a conversation can search)
+export function buildTree(files, keep = (f) => CHOOSABLE.has(f.status)) {
   const root = { name: "", path: "", folders: new Map(), files: [] };
   for (const f of files) {
-    if (!CHOOSABLE.has(f.status)) continue;
+    if (!keep(f)) continue;
     const parts = f.path.split("/");
     let node = root;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -59,6 +60,16 @@ export function toggle(selection, item, files) {
   }
   next.set(key, { type: item.type, id: item.id });
   return next;
+}
+
+// Scope items with these files added (files just imported "to use here")
+export function withFiles(items, driveIds) {
+  const kept = items.map(({ type, id }) => ({ type, id }));
+  const known = new Set(kept.filter(i => i.type === "file").map(i => i.id));
+  for (const id of driveIds) {
+    if (!known.has(id)) { kept.push({ type: "file", id }); known.add(id); }
+  }
+  return kept;
 }
 
 // Files and folders whose name or path contains the query (case and accents ignored)

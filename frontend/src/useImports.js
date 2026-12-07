@@ -26,17 +26,22 @@ export function useImports(onChange) {
     const rejected = refused.map(({ file, error }, n) => make(file, accepted.length + n, { status: "error", error }));
     setItems(prev => [...queued.map(({ file, ...item }) => item), ...rejected, ...prev]);
 
+    // What each sent file became: its document (drive_id) unless it failed
+    const results = [];
     await runPool(queued, UPLOAD_CONCURRENCY, async ({ file, key }) => {
       update(key, { status: "uploading" });
       try {
         const job = await api.upload(file);
         update(key, { status: job.status, jobId: job.job_id, chunks: job.chunks || 0,
                       duplicateOf: job.duplicate_of, error: job.error });
+        results.push({ name: file.name, status: job.status, drive_id: job.drive_id || null });
         if (ON_SERVER.has(job.status)) onChangeRef.current?.();
       } catch (err) {
         update(key, { status: "error", error: err.message });
+        results.push({ name: file.name, status: "error", drive_id: null });
       }
     });
+    return results;
   }, [update]);
 
   // Follows the indexing done in the background by the server

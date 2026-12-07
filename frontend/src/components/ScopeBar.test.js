@@ -58,3 +58,11 @@ test("in Direct mode the scope cannot be changed", () => {
   render({ mode: "direct", view: { items: [], file_count: 3, searched_all: true } });
   expect(button("All documents").disabled).toBe(true);
 });
+
+test("the picker can be opened from the conversation's + menu", () => {
+  const onPickingChange = jest.fn();
+  render({ picking: true, onPickingChange, view: { items: [], file_count: 3, searched_all: true } });
+  expect(container.querySelector(".sp-panel")).not.toBeNull();
+  click(button("Cancel"));
+  expect(onPickingChange).toHaveBeenCalledWith(false);
+});

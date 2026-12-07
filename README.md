@@ -106,7 +106,8 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 ### 💬 Chat Interface
 - **Inline numbered citations** — clicking a number unfolds the sources and highlights the matching one; each source opens the built-in viewer at the cited page, with the passage highlighted
 - **Documents of a conversation** — a conversation can search only chosen documents or folders (a folder also covers files added to it later); the filter is applied by Qdrant, so no passage from elsewhere can be cited. A refusal says it was limited to those documents and offers to search all of them; each answer shows the documents it was searched in
-- **Import several files at once** — from the menu or by dropping them on the window; each file shows its own progress and error, files are indexed one at a time in the background, and a file whose content is already indexed is recognized and not sent again
+- **Two "+" menus** — the one in DOCUMENTS adds to the library (import files, sync Google Drive); the one in the conversation chooses what it searches ("Choose from my documents", or "Import and use here": the files join the library and this conversation). The library is grouped by folder, and any document or folder can start a conversation limited to it, whose welcome suggestions are drawn from those documents
+- **Import several files at once** — from the DOCUMENTS menu, the conversation menu, or by dropping them on the window; each file shows its own progress and error, files are indexed one at a time in the background, and a file whose content is already indexed is recognized and not sent again
 - **Built-in document viewer** — PDF and Google documents are shown page by page (pdf.js, text layer); Word documents as HTML, PowerPoint decks slide by slide with tables, pictures and speaker notes, text and Markdown files as text. The passage the answer used is located even when the displayed text differs slightly from the indexed one (accents, spacing, hyphenation, markup) and scrolled into view; on real course files: 61 / 61 Word passages found, median coverage 100 %. Documents are rendered without scripts or external requests
 - **RAG mode / Direct mode** — Direct answers from general knowledge without documents; a refused RAG question offers a one-click "Ask in Direct mode"
 - **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
@@ -356,9 +357,9 @@ driverag/
 ├── backend/
 │   └── main.py                  # FastAPI app: chat, sync, files, upload, transcribe, threads, history
 ├── frontend/src/
-│   ├── App.jsx                  # Layout, sidebar (conversations, documents), state
+│   ├── App.jsx                  # Layout, sidebar (conversations), state
 │   ├── api.js                   # API client
-│   └── components/              # ChatWindow, MessageBubble, InputBar, SyncBadge
+│   └── components/              # DocumentsPanel, ScopeBar, ChatWindow, MessageBubble, InputBar, viewers
 ├── src/
 │   ├── config.py                # Typed settings (pydantic-settings), validated at startup, overridable by env vars
 │   ├── ingestion/
@@ -441,13 +442,13 @@ uvicorn backend.main:app --reload --port 8000                 # API on :8000, st
 cd frontend && npm install && npm start                       # UI on :3000
 ```
 
-Click **Sync** in the UI, or call `curl -X POST http://localhost:8000/sync`, to index your Drive folder.
+Click **+ → Sync Google Drive** in DOCUMENTS, or call `curl -X POST http://localhost:8000/sync`, to index your Drive folder.
 
 ### 4. Tests
 
 ```bash
-pytest          # 382 tests, no API key needed (LLM calls go to a fake provider)
-cd frontend && npm test -- --watchAll=false   # viewer, highlighting, imports, conversation scope, refusals (32 tests)
+pytest          # 384 tests, no API key needed (LLM calls go to a fake provider)
+cd frontend && npm test -- --watchAll=false   # viewer, highlighting, imports, library, conversation scope, refusals (47 tests)
 ruff check .
 ```
 

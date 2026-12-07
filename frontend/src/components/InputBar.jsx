@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Plus, X, FolderSync, Cpu, Database, Trash2, ChevronDown } from "lucide-react";
+import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Library, Upload } from "lucide-react";
 import { api } from "../api";
 
-export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, onImport, disabled, fileCount }) {
+// "+" acts on this conversation: the documents it searches (chosen in the
+// library, or imported here: they join the library and this conversation),
+// the mode, clearing it. Adding to the library alone is in DOCUMENTS.
+export default function InputBar({ onSend, mode, onModeChange, onClear, onChooseDocuments, onImportHere, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -46,7 +49,7 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     setMenuOpen(false);
-    if (files.length) onImport(files);
+    if (files.length) onImportHere(files);
   };
 
   const startRecording = async () => {
@@ -101,15 +104,15 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
           </button>
           {menuOpen && (
             <div className="floating-menu">
-              <div className="menu-section-label">Import</div>
+              <div className="menu-section-label">Documents of this conversation</div>
+              <button className="menu-item" disabled={mode === "direct"} onClick={() => { onChooseDocuments(); setMenuOpen(false); }}
+                      title={mode === "direct" ? "Direct mode answers without searching your documents" : undefined}>
+                <Library size={14} />
+                <span className="menu-text">Choose from my documents<small>Search only some files or folders</small></span>
+              </button>
               <button className="menu-item" onClick={() => fileInputRef.current?.click()}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-                  <line x1="12" y1="11" x2="12" y2="17"/>
-                  <line x1="9" y1="14" x2="15" y2="14"/>
-                </svg>
-                Import files
-                <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--text-3)" }}>PDF · DOCX · PPTX · TXT · MD</span>
+                <Upload size={14} />
+                <span className="menu-text">Import and use here<small>Added to your documents and to this conversation</small></span>
               </button>
               <div className="menu-divider" />
               <div className="menu-section-label">Mode</div>
@@ -120,7 +123,6 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
                 <Cpu size={14} />Direct — General knowledge{mode === "direct" && <span className="menu-check">✓</span>}
               </button>
               <div className="menu-divider" />
-              <button className="menu-item" onClick={() => { onSync(); setMenuOpen(false); }}><FolderSync size={14} />Sync Google Drive</button>
               <button className="menu-item menu-item--danger" onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />Clear conversation</button>
             </div>
           )}
@@ -187,12 +189,15 @@ export default function InputBar({ onSend, mode, onModeChange, onSync, onClear, 
         .menu-wrap { position: relative; flex-shrink: 0; }
         .icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-2); transition: all 0.15s; cursor: pointer; }
         .icon-btn:hover, .icon-btn.active { border-color: var(--accent); color: var(--accent-2); background: rgba(79,70,229,0.08); }
-        .floating-menu { position: absolute; bottom: calc(100% + 10px); left: 0; width: 230px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .floating-menu { position: absolute; bottom: calc(100% + 10px); left: 0; width: 270px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
         @keyframes menuIn { from { opacity:0; transform: translateY(8px) scale(0.97); } to { opacity:1; transform: translateY(0) scale(1); } }
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
         .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: none; background: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); text-align: left; transition: all 0.12s; cursor: pointer; }
         .menu-item:hover { background: var(--surface-2); color: var(--text); }
+        .menu-item:disabled { opacity: 0.5; cursor: default; background: none; color: var(--text-2); }
+        .menu-text { display: flex; flex-direction: column; gap: 1px; }
+        .menu-text small { font-size: 10.5px; color: var(--text-3); }
         .menu-item--active { color: var(--accent-2); }
         .menu-item--active:hover { background: rgba(79,70,229,0.08); }
         .menu-item--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }

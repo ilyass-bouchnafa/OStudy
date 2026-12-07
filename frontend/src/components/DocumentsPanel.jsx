@@ -1,0 +1,206 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDown, ChevronRight, FileText, Folder, FolderSync, Loader2, MessageSquarePlus, Plus, RotateCcw, Search, Trash2, Upload,
+} from "lucide-react";
+import { buildTree, countFiles } from "../scopeTree";
+import { ACCEPTED_EXTENSIONS } from "../imports";
+
+const PENDING = new Set(["queued", "indexing"]);
+const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" · ");
+
+// The library: every document, whatever conversation it is used in.
+// "+" adds documents (import, Google Drive sync); each file or folder can
+// start a conversation limited to it.
+export default function DocumentsPanel({
+  files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore,
+}) {
+  const [filter, setFilter] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [closed, setClosed] = useState(() => new Set());
+  const menuRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const outside = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
+    const escape = (e) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
+  }, [menuOpen]);
+
+  const indexedCount = files.filter(f => f.status === "indexed").length;
+  const excludedCount = files.filter(f => f.status === "excluded").length;
+  const tree = useMemo(() => buildTree(files, () => true), [files]);
+  const query = filter.trim().toLowerCase();
+  const matching = query ? files.filter(f => (f.path || f.name || "").toLowerCase().includes(query)) : null;
+
+  const pickFiles = (e) => {
+    const chosen = Array.from(e.target.files || []);
+    e.target.value = "";
+    setMenuOpen(false);
+    if (chosen.length) onImport(chosen);
+  };
+
+  const fileRow = (f) => PENDING.has(f.status) ? (
+    <div key={f.drive_id} className="list-row list-row--pending"
+         title={`${f.name}: ${f.status === "queued" ? "waiting to be indexed" : "indexing"}…`}>
+      <div className="file-item file-item--pending" role="status">
+        <FileText size={12} className="file-icon" />
+        <span className="file-name">{f.name}</span>
+        <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
+      </div>
+    </div>
+  ) : (
+    <div key={f.drive_id} className={`list-row list-row--${f.status}`}>
+      <button
+        className={`file-item file-item--${f.status}`}
+        onClick={() => onOpen(f)}
+        title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
+          : f.status === "error" ? `${f.path}: indexing error`
+          : f.status === "excluded" ? `${f.path}: removed from the index`
+          : `${f.path} · ${f.n_chunks} chunks`}
+      >
+        <FileText size={12} className="file-icon" />
+        <span className="file-name">{f.name}</span>
+        {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
+      </button>
+      {f.status === "indexed" && (
+        <button className="row-action" onClick={() => onChatAbout({ type: "file", id: f.drive_id, name: f.name })}
+                title="Chat about this document: new conversation limited to it">
+          <MessageSquarePlus size={12} />
+        </button>
+      )}
+      {f.status === "excluded" ? (
+        <button className="row-action row-action--visible" onClick={() => onRestore(f)} title="Restore: index this file again">
+          <RotateCcw size={12} />
+        </button>
+      ) : (
+        <button className="row-action row-action--danger" onClick={() => onExclude(f)} title="Remove from the index">
+          <Trash2 size={12} />
+        </button>
+      )}
+    </div>
+  );
+
+  const folderRow = (node) => {
+    const open = !closed.has(node.path);
+    const count = countFiles(node);
+    const flip = () => setClosed(c => { const n = new Set(c); if (open) n.add(node.path); else n.delete(node.path); return n; });
+    return (
+      <div key={node.path} className="doc-folder">
+        <div className="list-row">
+          <button className="file-item doc-folder-name" onClick={flip} aria-expanded={open} title={node.path}>
+            {open ? <ChevronDown size={12} className="file-icon" /> : <ChevronRight size={12} className="file-icon" />}
+            <Folder size={12} className="file-icon" />
+            <span className="file-name">{node.name}</span>
+            <span className="doc-folder-count">{count}</span>
+          </button>
+          {count > 0 && (
+            <button className="row-action" onClick={() => onChatAbout({ type: "folder", id: node.path, name: node.name })}
+                    title="Chat about this folder: new conversation limited to its documents">
+              <MessageSquarePlus size={12} />
+            </button>
+          )}
+        </div>
+        {open && (
+          <div className="doc-children">
+            {[...node.folders.values()].map(folderRow)}
+            {node.files.map(fileRow)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="sidebar-section sidebar-section--grow">
+      <div className="sidebar-section-header">
+        Documents
+        {files.length > 0 && (
+          <span className="nav-count" title={excludedCount ? `${excludedCount} removed from the index` : undefined}>
+            {indexedCount}
+          </span>
+        )}
+        <div className="doc-menu-wrap" ref={menuRef}>
+          <button className={`doc-add${menuOpen ? " doc-add--open" : ""}`} onClick={() => setMenuOpen(v => !v)}
+                  title="Add documents" aria-haspopup="menu" aria-expanded={menuOpen}>
+            <Plus size={13} />
+          </button>
+          {menuOpen && (
+            <div className="doc-menu" role="menu">
+              <button className="doc-menu-item" role="menuitem" onClick={() => inputRef.current?.click()}>
+                <Upload size={14} />
+                <span>Import files<small>{FORMATS} · several at once</small></span>
+              </button>
+              <button className="doc-menu-item" role="menuitem" disabled={syncing} onClick={() => { onSync(); setMenuOpen(false); }}>
+                <FolderSync size={14} />
+                <span>{syncing ? "Syncing Google Drive…" : "Sync Google Drive"}<small>Index new and changed files</small></span>
+              </button>
+              <p className="doc-menu-note">Imported files are added to your indexed Google Drive folder.</p>
+            </div>
+          )}
+        </div>
+        <input ref={inputRef} type="file" multiple accept={ACCEPTED_EXTENSIONS.join(",")} hidden onChange={pickFiles}
+               data-testid="library-file-input" />
+      </div>
+
+      {files.length > 6 && (
+        <label className="file-search">
+          <Search size={12} />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter…" />
+        </label>
+      )}
+
+      <div className="file-list">
+        {uploading.map((p) => (
+          <div key={p.key} className="list-row list-row--pending" title={`${p.name}: uploading to Drive…`}>
+            <div className="file-item file-item--pending" role="status">
+              <FileText size={12} className="file-icon" />
+              <span className="file-name">{p.name}</span>
+              <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
+            </div>
+          </div>
+        ))}
+        {files.length === 0 && uploading.length === 0 ? (
+          <p className="sidebar-empty">No documents yet. Use + to import files or sync your Google Drive.</p>
+        ) : matching ? (
+          matching.length ? matching.map(fileRow) : <p className="sidebar-empty">No matching documents.</p>
+        ) : (
+          <>
+            {[...tree.folders.values()].map(folderRow)}
+            {tree.files.map(fileRow)}
+          </>
+        )}
+      </div>
+
+      <style>{`
+        .doc-menu-wrap { position: relative; margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
+        .sidebar-section-header .nav-count + .doc-menu-wrap { margin-left: 6px; }
+        .doc-add {
+          width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+          border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--text-2); cursor: pointer;
+        }
+        .doc-add:hover, .doc-add--open { border-color: var(--accent); color: var(--accent-2); background: rgba(79,70,229,0.08); }
+        .doc-menu {
+          position: absolute; top: calc(100% + 6px); right: 0; width: 236px; z-index: 50;
+          background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px;
+          box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+        }
+        .doc-menu-item {
+          display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: none; border-radius: 8px;
+          background: none; font: inherit; font-size: 13px; color: var(--text-2); text-align: left; cursor: pointer;
+        }
+        .doc-menu-item svg { margin-top: 2px; flex-shrink: 0; }
+        .doc-menu-item span { display: flex; flex-direction: column; gap: 1px; }
+        .doc-menu-item small { font-size: 10.5px; color: var(--text-3); }
+        .doc-menu-item:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+        .doc-menu-item:disabled { opacity: 0.55; cursor: progress; }
+        .doc-menu-note { font-size: 10.5px; color: var(--text-3); padding: 6px 10px 4px; border-top: 1px solid var(--border); margin-top: 4px; line-height: 1.4; }
+        .doc-folder-name { font-weight: 500; }
+        .doc-folder-count { margin-left: auto; font-size: 11px; color: var(--text-3); padding-left: 6px; }
+        .doc-children { padding-left: 12px; display: flex; flex-direction: column; gap: 1px; }
+      `}</style>
+    </div>
+  );
+}
