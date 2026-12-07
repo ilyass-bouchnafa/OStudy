@@ -4,12 +4,8 @@ import { buildTree, countFiles, coveredBy, keyOf, search, toggle } from "../scop
 
 // What the conversation searches: all documents, or only the chosen ones.
 // The choice is saved with the conversation (PUT /threads/{id}/scope).
-// The picker can also be opened from outside (the conversation's "+" menu):
-// pass picking and onPickingChange.
-export default function ScopeBar({ view, files, mode, onChange, picking: openFromOutside, onPickingChange }) {
-  const [ownPicking, setOwnPicking] = useState(false);
-  const picking = openFromOutside ?? ownPicking;
-  const setPicking = onPickingChange ?? setOwnPicking;
+export default function ScopeBar({ view, files, mode, onChange }) {
+  const [picking, setPicking] = useState(false);
   const items = view?.items || [];
   const direct = mode === "direct";
 

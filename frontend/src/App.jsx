@@ -53,7 +53,6 @@ export default function App() {
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [dragging, setDragging] = useState(false);          // files dragged over the window
   const [scopeView, setScopeView] = useState(null);         // documents this conversation searches
-  const [choosingScope, setChoosingScope] = useState(false); // scope picker open
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
@@ -293,7 +292,7 @@ export default function App() {
     }
   }, []);
 
-  // "Import and use here": the files join the library and this conversation's
+  // "Add files to this conversation": they join the library and this conversation's
   // scope (the conversation they were imported in, even if another one is open now)
   const handleImportHere = useCallback(async (fileList) => {
     const thread = threadIdRef.current;
@@ -494,14 +493,12 @@ export default function App() {
         <div className="input-area">
           <div className="input-container">
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
-            <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange}
-                      picking={choosingScope} onPickingChange={setChoosingScope} />
+            <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
             <InputBar
               onSend={handleSend}
               mode={mode}
               onModeChange={setMode}
               onClear={handleClear}
-              onChooseDocuments={() => setChoosingScope(true)}
               onImportHere={handleImportHere}
               disabled={Boolean(loading) || !online}
               fileCount={indexedCount}

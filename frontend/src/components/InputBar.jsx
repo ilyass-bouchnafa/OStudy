@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Library, Upload } from "lucide-react";
+import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload } from "lucide-react";
 import { api } from "../api";
 
-// "+" acts on this conversation: the documents it searches (chosen in the
-// library, or imported here: they join the library and this conversation),
-// the mode, clearing it. Adding to the library alone is in DOCUMENTS.
-export default function InputBar({ onSend, mode, onModeChange, onClear, onChooseDocuments, onImportHere, disabled, fileCount }) {
+// "+" acts on this conversation: files added here join the library and this
+// conversation's scope; the mode; clearing it. Adding to the library alone is
+// in DOCUMENTS, choosing among existing documents in the scope bar.
+export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -104,15 +104,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onChoose
           </button>
           {menuOpen && (
             <div className="floating-menu">
-              <div className="menu-section-label">Documents of this conversation</div>
-              <button className="menu-item" disabled={mode === "direct"} onClick={() => { onChooseDocuments(); setMenuOpen(false); }}
-                      title={mode === "direct" ? "Direct mode answers without searching your documents" : undefined}>
-                <Library size={14} />
-                <span className="menu-text">Choose from my documents<small>Search only some files or folders</small></span>
-              </button>
               <button className="menu-item" onClick={() => fileInputRef.current?.click()}>
                 <Upload size={14} />
-                <span className="menu-text">Import and use here<small>Added to your documents and to this conversation</small></span>
+                <span className="menu-text">Add files to this conversation<small>Also kept in your documents</small></span>
               </button>
               <div className="menu-divider" />
               <div className="menu-section-label">Mode</div>
@@ -195,7 +189,6 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onChoose
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
         .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: none; background: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); text-align: left; transition: all 0.12s; cursor: pointer; }
         .menu-item:hover { background: var(--surface-2); color: var(--text); }
-        .menu-item:disabled { opacity: 0.5; cursor: default; background: none; color: var(--text-2); }
         .menu-text { display: flex; flex-direction: column; gap: 1px; }
         .menu-text small { font-size: 10.5px; color: var(--text-3); }
         .menu-item--active { color: var(--accent-2); }
