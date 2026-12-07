@@ -94,6 +94,16 @@ def test_summary_measures_the_gate_and_the_second_chance(monkeypatch):
     assert summary["second_chance"] == {"called": 2, "rewritten": 1, "used": 1, "errors": 0}
 
 
+def test_a_failed_second_chance_is_an_error_not_a_measure():
+    from src.retrieval.second_chance import SecondChance
+    runner._raise_if_second_chance_failed(None)
+    runner._raise_if_second_chance_failed(SecondChance(related=False))
+    with pytest.raises(RuntimeError, match="Connection error"):
+        runner._raise_if_second_chance_failed(SecondChance(error="APIConnectionError: Connection error."))
+    with pytest.raises(RuntimeError, match="429"):
+        runner._raise_if_second_chance_failed({"error": "Error code: 429 - rate limit"})
+
+
 def test_errors_are_counted_not_fatal():
     summary = runner.summarize([{"id": "x", "type": "single", "lang": "fr", "error": "boom"}])
     assert summary["n_errors"] == 1

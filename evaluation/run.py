@@ -182,6 +182,18 @@ def _raise_if_rate_limited(plan) -> None:
         raise RuntimeError(error)
 
 
+def _raise_if_second_chance_failed(attempt) -> None:
+    """
+    Seconde chance en echec (reseau coupe, limite de debit) : en production
+    le refus est garde ; en evaluation, l'item mesurerait un pipeline degrade.
+    Limite de debit : _with_retry patiente et recommence ; autre erreur :
+    l'item est compte en erreur au lieu d'etre mesure.
+    """
+    error = (attempt.error if hasattr(attempt, "error") else (attempt or {}).get("error")) or ""
+    if error:
+        raise RuntimeError(f"second chance failed: {error}")
+
+
 async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.config import TOP_K_RERANKED, TOP_K_RETRIEVAL
     from src.generation.llm_chain import _chunk_ref, passes_gate, rerank_retrieval, second_chance
@@ -213,8 +225,7 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     if config.get("second_chance") and final and not passes_gate(final):
         async def retry():
             outcome = await second_chance(plan, final, drive_ids)
-            if outcome[2].error and _is_rate_limit(RuntimeError(outcome[2].error)):
-                raise RuntimeError(outcome[2].error)
+            _raise_if_second_chance_failed(outcome[2])
             return outcome
         step = time.perf_counter()
         retried, retried_final, attempt = await _with_retry(retry)
@@ -249,7 +260,7 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
                                   use_hyde=config["use_hyde"], use_rewrite=config["use_rewrite"], with_trace=True,
                                   use_second_chance=config.get("second_chance", SECOND_CHANCE))
             _raise_if_rate_limited(out["trace"].get("plan"))
-            _raise_if_rate_limited(out["trace"].get("second_chance"))
+            _raise_if_second_chance_failed(out["trace"].get("second_chance"))
             return out
 
         out = await _with_retry(ask)
