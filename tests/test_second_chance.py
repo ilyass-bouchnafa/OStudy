@@ -105,8 +105,13 @@ def test_an_unchanged_rewrite_is_not_searched_again(monkeypatch, fake_llm):
 
 # ─── Nearby topics after a close refusal ─────────────────
 
-def test_a_close_refusal_shows_the_closest_passages_and_keeps_them(pipeline, fake_llm):
+def test_passages_judged_unrelated_are_not_shown(pipeline, fake_llm):
     fake_llm.reply({"related": False})
+    assert asyncio.run(llm_chain.ask_async("Quelle est la capitale du Kenya ?", "t"))["suggestions"] == []
+
+
+def test_a_close_refusal_shows_the_closest_passages_and_keeps_them(pipeline, fake_llm):
+    fake_llm.reply({"related": True, "question": "Quels algorithmes de parcours de graphes ?"})
     result = asyncio.run(llm_chain.ask_async("les algorithmes de parcours ?", "t"))
     titles = [s["title"] for s in result["suggestions"]]
     assert titles == ["Stratégies d'exploration non informées", "Agents de résolution de problèmes"]
@@ -133,7 +138,7 @@ def test_a_passage_without_section_title_is_named_by_its_slide_title_or_file():
 
 
 def test_suggestions_come_back_with_the_history(pipeline, fake_llm):
-    fake_llm.reply({"related": False})
+    fake_llm.reply(RuntimeError("planner unavailable"))
     client = TestClient(main.app)
     body = client.post("/chat", json={"message": "les algorithmes de parcours ?", "thread_id": "t9"}).json()
     assert body["refused"] and len(body["suggestions"]) == 2 and "text" not in body["suggestions"][0]

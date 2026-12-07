@@ -356,7 +356,9 @@ async def ask_async(
 
     if not passes_gate(final_chunks):
         message = refusal_message(plan.language, scoped=scoped)
-        suggestions = near_topics(final_chunks)
+        # Passages juges sans rapport par la seconde chance : rien a montrer
+        unrelated = attempt is not None and not attempt.related and not attempt.error
+        suggestions = [] if unrelated else near_topics(final_chunks)
         message_ids = [append_message(thread_id, "human", question),
                        append_message(thread_id, "ai", message, refused=True, scope=scope_summary,
                                       suggestions=suggestions)]
