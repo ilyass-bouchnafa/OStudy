@@ -11,10 +11,32 @@ from langchain_community.document_loaders import (
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
+from src.config import OCR_ENABLED, OCR_MAX_PAGES, OCR_MIN_CHARS
+from src.ingestion import ocr
+
 logger = logging.getLogger(__name__)
 
 # Formats read as PDF: real PDFs, and Google Docs / Slides exported to PDF
 PDF_FORMATS = ("pdf", "gdoc", "gslides")
+
+# Version of the reading rules, kept per file in the registry: a PDF read by
+# an older version is read again at the next sync (2: OCR of pages without text)
+EXTRACTION_VERSION = 2 if OCR_ENABLED else 1
+
+
+def _ocr_blank_pages(file_bytes: bytes, texts: dict[int, str], file_name: str) -> dict[int, str]:
+    """Text read by OCR on the pages with (almost) no text layer, when it reads more."""
+    if not OCR_ENABLED:
+        return {}
+    blank = [number for number, text in texts.items() if len(text) < OCR_MIN_CHARS]
+    if not blank:
+        return {}
+    if len(blank) > OCR_MAX_PAGES:
+        logger.warning(f"{file_name}: {len(blank)} pages without text, only the first {OCR_MAX_PAGES} are read by OCR")
+        blank = blank[:OCR_MAX_PAGES]
+    logger.info(f"{file_name}: {len(blank)} page(s) without text, read by OCR")
+    read = ocr.read_pages(file_bytes, blank)
+    return {number: text for number, text in read.items() if len(text) > len(texts[number])}
 
 
 def _shape_texts(shapes) -> list[str]:
@@ -104,24 +126,25 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
             # Load all pages into LangChain documents
             docs = loader.load()
 
-            # Iterate through each extracted page
-            for doc in docs:
+            # LangChain starts page numbering at 0 so +1 gives human-readable numbering
+            texts = {doc.metadata.get("page", 0) + 1: doc.page_content.strip() for doc in docs}
+
+            # Pages without a text layer (scans, photos of slides) are read by OCR
+            read_by_ocr = _ocr_blank_pages(file_bytes, texts, file_name)
+
+            for number, text in texts.items():
+                text = read_by_ocr.get(number, text)
 
                 # Ignore empty pages
-                if doc.page_content.strip():
-
-                    # Store page content and metadata
+                if text:
                     pages.append({
-                        "text": doc.page_content.strip(),
-
-                        # LangChain starts page numbering at 0 so +1 gives human-readable numbering
-                        # if no page found it take 0 in default
-                        "page": doc.metadata.get("page", 0) + 1,
-
+                        "text": text,
+                        "page": number,
                         "source": file_name,
 
                         # Store total number of pages
-                        "total_pages": len(docs)
+                        "total_pages": len(docs),
+                        **({"ocr": True} if number in read_by_ocr else {}),
                     })
 
         # ---------------------------------------------------------

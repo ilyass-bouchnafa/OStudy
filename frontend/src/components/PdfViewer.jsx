@@ -82,8 +82,9 @@ export default function PdfViewer({ source, onClose }) {
         }).promise;
         if (cancelled) return;
 
-        // Answers saved before passages were sent have none: open the page, nothing to report
-        if (page === citedPage && (source.excerpts || []).length) {
+        // Answers saved before passages were sent have none: open the page, nothing to report.
+        // A page read by OCR has no text layer: nothing to look for (see the note below)
+        if (page === citedPage && !source.ocr && (source.excerpts || []).length) {
           const matches = passageMatches(textContentItemsStr, source.excerpts || []);
           matches.forEach((m, i) => { if (m) textDivs[i].classList.add("pv-mark"); });
           const first = textDivs[matches.indexOf(true)];
@@ -97,7 +98,7 @@ export default function PdfViewer({ source, onClose }) {
       }
     })();
     return () => { cancelled = true; if (task) task.cancel(); };
-  }, [doc, page, scale, citedPage, source.excerpts]);
+  }, [doc, page, scale, citedPage, source.excerpts, source.ocr]);
 
   const go = useCallback((delta) => {
     setPage(p => (doc ? Math.min(Math.max(1, p + delta), doc.numPages) : p));
@@ -141,6 +142,12 @@ export default function PdfViewer({ source, onClose }) {
 
         {page === citedPage && found === false && !rendering && (
           <p className="pv-note">The cited passage could not be located precisely on this page.</p>
+        )}
+        {page === citedPage && source.ocr && (
+          <div className="pv-note pv-note--ocr">
+            This page is a scan: its text was read by OCR, so the passage cannot be highlighted on the image.
+            {(source.excerpts || [])[0] && <blockquote className="pv-ocr-text">{source.excerpts[0]}</blockquote>}
+          </div>
         )}
 
         <div className="pv-body" ref={bodyRef}>

@@ -131,6 +131,8 @@ def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, L
                     "score": round(chunk.get("rerank_score", chunk.get("score", 0)), 3),
                     # Passage a surligner dans la visionneuse PDF
                     "excerpt": chunk["text"][:EXCERPT_CHARS],
+                    # Lu par OCR : la page n'a pas de texte a surligner
+                    "ocr": bool(meta.get("ocr")),
                 })
             reference = _reference(meta)
             if reference not in references:

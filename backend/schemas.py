@@ -76,6 +76,7 @@ class Source(BaseModel):
     format: Optional[str] = None
     score: float
     excerpt: Optional[str] = Field(default=None, description="Text of the cited passage, highlighted by the viewer")
+    ocr: bool = Field(default=False, description="Read by OCR from a scanned page: no text layer to highlight")
 
 
 class Suggestion(BaseModel):
@@ -87,6 +88,7 @@ class Suggestion(BaseModel):
     total_pages: Union[int, str, None] = None
     format: Optional[str] = None
     excerpt: Optional[str] = None
+    ocr: bool = False
 
 
 class ChatResponse(BaseModel):

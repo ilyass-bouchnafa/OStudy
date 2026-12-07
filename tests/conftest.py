@@ -132,6 +132,32 @@ def no_real_llm(monkeypatch):
     client.reset_clients()
 
 
+class FakeOCR:
+    """OCR engine for tests: each page read returns the next reply (a list of (text, confidence)), else nothing."""
+
+    def __init__(self):
+        self.replies = []
+        self.calls = 0
+
+    def read(self, image):
+        self.calls += 1
+        return self.replies.pop(0) if self.replies else []
+
+
+@pytest.fixture(autouse=True)
+def no_real_ocr(monkeypatch):
+    """No test loads the real OCR models: pages without text are "read" by FakeOCR (nothing by default)."""
+    from src.ingestion import ocr
+    fake = FakeOCR()
+    monkeypatch.setattr(ocr, "_engine", fake.read)
+    return fake
+
+
+@pytest.fixture
+def fake_ocr(no_real_ocr):
+    return no_real_ocr
+
+
 @pytest.fixture
 def fake_llm(monkeypatch):
     from src.llm import client

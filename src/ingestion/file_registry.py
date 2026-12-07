@@ -61,8 +61,14 @@ def _connect():
         """)
         # Empreinte SHA-256 du contenu (doublons a l'import) : colonne ajoutee
         # apres coup, migree ici sur les bases existantes
-        if "content_hash" not in {row[1] for row in conn.execute("PRAGMA table_info(files)")}:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(files)")}
+        if "content_hash" not in columns:
             conn.execute("ALTER TABLE files ADD COLUMN content_hash TEXT")
+        # Version des regles de lecture (file_router.EXTRACTION_VERSION) : un
+        # fichier lu par une version plus ancienne est relu au sync suivant.
+        # Les fichiers deja indexes avant cette colonne ont ete lus en version 1.
+        if "extraction_version" not in columns:
+            conn.execute("ALTER TABLE files ADD COLUMN extraction_version INTEGER NOT NULL DEFAULT 1")
         # Table a part : la contrainte CHECK de la table files ne connait pas ce statut
         conn.execute("""
             CREATE TABLE IF NOT EXISTS excluded_files (
@@ -79,28 +85,30 @@ def _connect():
         conn.close()
 
 
-def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None) -> None:
+def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None, extraction_version: int = 1) -> None:
     """
     Enregistre une ingestion reussie (file_meta au format de gdrive_loader :
     id, name, path, format, modifiedTime). 0 chunk = fichier "empty".
     content_hash : empreinte du contenu indexe (gardee si absente).
+    extraction_version : version des regles de lecture utilisees (1 si inconnue).
     """
     status = INDEXED if n_chunks else EMPTY
     with _connect() as conn:
         conn.execute(
             """
             INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at,
-                               content_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               content_hash, extraction_version)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(drive_id) DO UPDATE SET
                 name=excluded.name, path=excluded.path, format=excluded.format,
                 modified_time=excluded.modified_time, status=excluded.status,
                 n_chunks=excluded.n_chunks, last_error=excluded.last_error,
                 updated_at=excluded.updated_at,
-                content_hash=COALESCE(excluded.content_hash, files.content_hash)
+                content_hash=COALESCE(excluded.content_hash, files.content_hash),
+                extraction_version=excluded.extraction_version
             """,
             (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
-             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time(), content_hash),
+             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time(), content_hash, extraction_version),
         )
 
 
@@ -142,6 +150,21 @@ def sync_state() -> Dict[str, str]:
     with _connect() as conn:
         rows = conn.execute("SELECT drive_id, modified_time FROM files WHERE status != 'error'").fetchall()
     return dict(rows)
+
+
+def read_with_older_rules(version: int, formats) -> set:
+    """Fichiers indexes ou vides, de ces formats, lus avec des regles de lecture plus anciennes que version."""
+    marks = ",".join("?" * len(formats))
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT drive_id FROM files WHERE status != 'error' AND format IN ({marks}) "
+                            "AND extraction_version < ?", (*formats, version)).fetchall()
+    return {row[0] for row in rows}
+
+
+def set_extraction_version(drive_id: str, version: int) -> None:
+    """Relu avec les regles actuelles sans que rien ne change : il n'est plus relu."""
+    with _connect() as conn:
+        conn.execute("UPDATE files SET extraction_version = ? WHERE drive_id = ?", (version, drive_id))
 
 
 def exclude(drive_id: str) -> bool:

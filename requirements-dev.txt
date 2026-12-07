@@ -6,12 +6,5 @@ pre-commit==4.7.0
 # incompatible avec langchain-core 0.3.x (packaging<25)
 virtualenv<21
 
-# OCR engine comparison (evaluation/ocr_bench.py). numpy stays < 2 for
-# langchain-community 0.3.0: OpenCV and onnx are held at versions built for it.
-rapidocr==3.10.0
-pypdfium2==5.15.2
+# OCR engine comparison (evaluation/ocr_bench.py): docTR is only measured there
 python-doctr==1.2.0
-opencv-python==4.10.0.84
-opencv-python-headless==4.10.0.84
-onnx==1.17.0
-ml-dtypes==0.4.1

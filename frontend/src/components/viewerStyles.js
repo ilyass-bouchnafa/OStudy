@@ -30,6 +30,11 @@ export const VIEWER_CSS = `
     font: inherit; font-size: 11px; padding: 0 7px; color: var(--accent-2); cursor: pointer;
   }
   .pv-note { font-size: 12px; color: var(--amber); padding: 6px 14px; background: rgba(217,119,6,0.08); }
+  .pv-note--ocr { color: var(--text-2); background: var(--surface-2); }
+  .pv-ocr-text {
+    margin: 6px 0 2px; padding: 6px 10px; border-left: 3px solid rgba(250, 204, 21, 0.8); background: var(--surface);
+    color: var(--text); white-space: pre-line; max-height: 140px; overflow-y: auto;
+  }
   .pv-body { flex: 1; overflow: auto; padding: 16px; }
   .pv-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; min-height: 200px; min-width: 200px; color: var(--text-3); }
   .pv-spin { animation: pvSpin 0.9s linear infinite; }

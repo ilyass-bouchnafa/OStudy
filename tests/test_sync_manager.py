@@ -19,7 +19,8 @@ def _drive_file(id_, modified="t1"):
 @pytest.fixture
 def fake(monkeypatch):
     calls = []
-    state = {"drive": [], "fail_download": set(), "empty": set(), "points": 1000, "qdrant_files": {}}
+    state = {"drive": [], "fail_download": set(), "empty": set(), "ocr": set(), "extracted": [], "points": 1000,
+             "qdrant_files": {}}
 
     def download(drive_id, name, mime):
         if drive_id in state["fail_download"]:
@@ -28,6 +29,9 @@ def fake(monkeypatch):
 
     def extract(file_bytes, name, fmt):
         drive_id = file_bytes.decode()
+        state["extracted"].append(drive_id)
+        if drive_id in state["ocr"]:   # page sans texte, lue par OCR
+            return [{"text": f"Cours scanne {drive_id}.", "page": 1, "source": name, "total_pages": 1, "ocr": True}]
         if drive_id in state["empty"]:
             return []  # PDF scanne : aucun texte
         return [{"text": f"Contenu du cours {drive_id}.", "page": 1, "source": name, "total_pages": 1}]
@@ -214,3 +218,38 @@ def test_restored_file_is_synced_again(fake, monkeypatch):
     assert sync_manager.restore_file("a") is True and started == [True]
     fake["drive"] = [_drive_file("a")]
     assert sync_manager.smart_sync()["new"] == 1
+
+
+# ─── Files read before OCR existed ─────────────────────────
+
+def test_an_unchanged_scan_read_before_ocr_is_indexed_at_the_next_sync(fake):
+    file_registry.record(_drive_file("scan"), n_chunks=0)            # "empty", read without OCR
+    fake["drive"] = [_drive_file("scan")]
+    fake["ocr"] = {"scan"}
+
+    stats = sync_manager.smart_sync()
+
+    assert stats["updated"] == 1
+    assert fake["calls"] == [("index", "scan"), ("delete_stale", "scan", ("scan_p1_c0",))]
+    assert {f["drive_id"]: f["status"] for f in file_registry.list_files()} == {"scan": "indexed"}
+    fake["calls"].clear()
+    fake["extracted"].clear()
+    assert sync_manager.smart_sync()["skipped"] == 1 and fake["extracted"] == []   # not read a third time
+
+
+def test_an_unchanged_pdf_with_nothing_for_ocr_is_read_once_and_not_reindexed(fake):
+    _already_indexed("cours")                                         # extraction version 1
+    fake["drive"] = [_drive_file("cours")]
+
+    assert sync_manager.smart_sync()["skipped"] == 1
+    assert fake["calls"] == [] and fake["extracted"] == ["cours"]     # read, nothing to re-embed
+    fake["extracted"].clear()
+    sync_manager.smart_sync()
+    assert fake["extracted"] == []                                    # the new version is remembered
+
+
+def test_files_indexed_with_the_current_rules_are_not_read_again(fake):
+    file_registry.record(_drive_file("recent"), n_chunks=1, extraction_version=sync_manager.EXTRACTION_VERSION)
+    fake["drive"] = [_drive_file("recent")]
+    sync_manager.smart_sync()
+    assert fake["extracted"] == []

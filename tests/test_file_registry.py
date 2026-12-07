@@ -54,3 +54,18 @@ def test_excluded_file_leaves_the_registry_until_restored():
     assert registry.restore("a") is True
     assert registry.excluded_ids() == set() and registry.list_files() == []
     assert registry.exclude("unknown") is False and registry.restore("a") is False
+
+
+def test_a_registry_from_before_the_reading_rules_is_migrated(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE files (drive_id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, "
+                     "format TEXT NOT NULL, modified_time TEXT NOT NULL, status TEXT NOT NULL, "
+                     "n_chunks INTEGER NOT NULL DEFAULT 0, last_error TEXT, updated_at REAL NOT NULL)")
+        conn.execute("INSERT INTO files VALUES ('scan', 'Cours.pdf', 'Cours.pdf', 'pdf', 't1', 'empty', 0, NULL, 0)")
+        conn.execute("INSERT INTO files VALUES ('notes', 'n.md', 'n.md', 'md', 't1', 'indexed', 3, NULL, 0)")
+    monkeypatch.setattr(registry, "DB_PATH", db)
+    assert registry.read_with_older_rules(2, ("pdf", "gdoc")) == {"scan"}     # only PDFs are read again
+    registry.set_extraction_version("scan", 2)
+    assert registry.read_with_older_rules(2, ("pdf",)) == set()

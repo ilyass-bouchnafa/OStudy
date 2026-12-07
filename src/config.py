@@ -67,6 +67,14 @@ class Settings(BaseSettings):
     # Copie locale de chaque fichier Drive, cle = (drive_id, modifiedTime) : une
     # reindexation ne retelecharge que les fichiers modifies. Vide = desactive.
     drive_cache_dir: str = "data/drive_cache"
+    # OCR of PDF pages without text (scans, photos of slides), local with
+    # RapidOCR (src/ingestion/ocr.py). Only pages under ocr_min_chars are read;
+    # lines read with less confidence are dropped. Engine chosen by measure:
+    # evaluation/ocr_bench.py.
+    ocr_enabled: bool = True
+    ocr_min_chars: int = Field(20, ge=0)
+    ocr_min_confidence: float = Field(0.5, ge=0, le=1)
+    ocr_max_pages: int = Field(300, ge=1)   # per file: beyond, pages stay unread (a book takes ~1 h)
     # Base des conversations ; vide = data/conversations.db. L'evaluation et
     # les tests utilisent la leur.
     conversations_db: Optional[str] = None
@@ -265,6 +273,10 @@ QDRANT_URL = settings.qdrant_url
 QDRANT_COLLECTION = settings.qdrant_collection
 QDRANT_TIMEOUT = settings.qdrant_timeout
 DRIVE_CACHE_DIR = settings.drive_cache_dir
+OCR_ENABLED = settings.ocr_enabled
+OCR_MIN_CHARS = settings.ocr_min_chars
+OCR_MIN_CONFIDENCE = settings.ocr_min_confidence
+OCR_MAX_PAGES = settings.ocr_max_pages
 CONVERSATIONS_DB = Path(settings.conversations_db) if settings.conversations_db else ROOT_DIR / "data" / "conversations.db"
 SETTINGS_DB = Path(settings.settings_db) if settings.settings_db else ROOT_DIR / "data" / "settings.db"
 SECRET_KEY_FILE = Path(settings.secret_key_file) if settings.secret_key_file else ROOT_DIR / "data" / "secret.key"

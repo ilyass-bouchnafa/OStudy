@@ -53,3 +53,17 @@ test("a refusal without close passages shows none", () => {
   expect(container.querySelector(".near")).toBeNull();
   expect(container.textContent).not.toContain("Search all my documents");
 });
+
+test("a source read by OCR says so, and opens in the viewer", () => {
+  const openViewer = jest.fn();
+  const source = { file: "Cours Final.pdf", drive_id: "cf1", page: 5, format: "pdf", excerpt: "SEQUENCE", ocr: true };
+  const answer = { id: "a2", role: "assistant", mode: "rag", content: "Une séquence génère des numéros uniques.",
+                   sources: [source, { ...source, page: 2, ocr: false }] };
+  act(() => root.render(
+    <ViewerContext.Provider value={openViewer}><MessageBubble message={answer} /></ViewerContext.Provider>));
+  act(() => container.querySelector(".sources-toggle").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const chips = [...container.querySelectorAll(".source-chip")];
+  expect(chips.map(c => Boolean(c.querySelector(".source-ocr")))).toEqual([true, false]);
+  act(() => chips[0].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(openViewer).toHaveBeenCalledWith(expect.objectContaining({ ocr: true, page: 5 }));
+});

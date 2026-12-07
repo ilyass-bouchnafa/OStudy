@@ -54,6 +54,7 @@ function SourceChip({ src, n, highlighted }) {
       <FileText size={12} className="source-chip-icon" />
       <span className="source-file">{label}</span>
       {src.page != null && <span className="source-page">{unit} {src.page}</span>}
+      {src.ocr && <span className="source-ocr" title="Scanned page: its text was read by OCR">OCR</span>}
       {open && !inViewer && <ExternalLink size={10} className="source-open" />}
     </button>
   );
@@ -435,6 +436,10 @@ ${scope.notice}` : "")}>
           border-radius: 5px;
           padding: 0 6px;
           white-space: nowrap;
+        }
+        .source-ocr {
+          font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-2);
+          border: 1px solid var(--border-hi); border-radius: 5px; padding: 0 4px; white-space: nowrap;
         }
         .source-open { opacity: 0; transition: opacity 0.15s; flex-shrink: 0; }
         .source-chip:hover .source-open { opacity: 0.8; }

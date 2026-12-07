@@ -25,7 +25,7 @@ from typing import Optional
 
 from src.ingestion import file_registry
 from src.ingestion.gdrive_loader import list_files_recursive, download_file
-from src.ingestion.file_router import extract_text_from_bytes
+from src.ingestion.file_router import EXTRACTION_VERSION, PDF_FORMATS, extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
 from src.generation.injection_guard import score_chunks
 
@@ -98,7 +98,7 @@ def _reconcile_registry() -> None:
         logger.warning("Qdrant vide mais registre non vide : registre reinitialise")
 
 
-def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
+def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] = None) -> list:
     """
     Extraction -> chunking -> indexation Qdrant d'UN fichier Drive.
 
@@ -111,8 +111,10 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
     file_meta doit contenir : id, name, path, format, modifiedTime.
     Le resultat (nombre de chunks, ou fichier vide) est enregistre dans le
     registre de fichiers. Retourne les chunk_uid indexes.
+    pages : pages deja extraites (relecture par le sync), sinon extraites ici.
     """
-    pages = extract_text_from_bytes(file_bytes, file_meta["name"], file_meta["format"])
+    if pages is None:
+        pages = extract_text_from_bytes(file_bytes, file_meta["name"], file_meta["format"])
 
     for page in pages:
         page["drive_id"] = file_meta["id"]
@@ -123,7 +125,8 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes) -> int:
     chunks = chunk_pages(pages)
     score_chunks(chunks)  # score anti-injection, stocke avec le chunk
     index_chunks(chunks)
-    file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest())
+    file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest(),
+                         extraction_version=EXTRACTION_VERSION)
     return [c["metadata"]["chunk_uid"] for c in chunks]
 
 
@@ -210,6 +213,8 @@ def _run_sync(force_all: bool) -> dict:
     excluded = file_registry.excluded_ids()
     from src.ingestion import import_queue
     importing = import_queue.pending_ids()   # envoyes depuis l'interface, indexes par la file d'import
+    # PDF lus avant les regles de lecture actuelles (OCR des pages sans texte)
+    older_rules = file_registry.read_with_older_rules(EXTRACTION_VERSION, PDF_FORMATS)
 
     for file in drive_files:
         drive_id = file["id"]
@@ -219,14 +224,24 @@ def _run_sync(force_all: bool) -> dict:
             continue
 
         stored_timestamp = up_to_date.get(drive_id)
-        if stored_timestamp and stored_timestamp == drive_mod_time and not force_all:
+        unchanged = stored_timestamp and stored_timestamp == drive_mod_time and not force_all
+        if unchanged and drive_id not in older_rules:
             stats["skipped"] += 1
             continue
         action = "updated" if drive_id in known else "new"
 
         try:
             file_bytes = download_cached(file)
-            chunk_uids = ingest_drive_file(file, file_bytes)
+            pages = None
+            if unchanged:
+                # Same file, read again with the current rules: re-indexed only
+                # if a page is now read by OCR (no needless re-embedding)
+                pages = extract_text_from_bytes(file_bytes, file["name"], file["format"])
+                if not any(page.get("ocr") for page in pages):
+                    file_registry.set_extraction_version(drive_id, EXTRACTION_VERSION)
+                    stats["skipped"] += 1
+                    continue
+            chunk_uids = ingest_drive_file(file, file_bytes, pages=pages)
 
             # Indexer d'abord, supprimer ensuite : si le telechargement ou
             # l'extraction echoue, l'ancienne version reste interrogeable.

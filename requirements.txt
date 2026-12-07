@@ -21,3 +21,12 @@ pypdf==4.3.0
 docx2txt==0.8
 python-pptx==0.6.23
 mammoth==1.13.0
+
+# OCR of PDF pages without text (src/ingestion/ocr.py). numpy stays < 2 for
+# langchain-community 0.3.0: OpenCV and onnx are held at versions built for it.
+rapidocr==3.10.0
+pypdfium2==5.15.2
+opencv-python==4.10.0.84
+opencv-python-headless==4.10.0.84
+onnx==1.17.0
+ml-dtypes==0.4.1

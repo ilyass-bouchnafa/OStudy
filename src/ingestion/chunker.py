@@ -227,6 +227,8 @@ def chunk_pages(pages: List[dict]) -> List[dict]:
                     "drive_path": page.get("drive_path", page["source"]),
                     "file_format": page.get("file_format", "unknown"),
                     "drive_modified_time": page.get("drive_modified_time", ""),
+                    # Read by OCR from a page without text: no text layer to highlight
+                    **({"ocr": True} if page.get("ocr") else {}),
                 },
             })
 

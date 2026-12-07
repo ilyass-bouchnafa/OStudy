@@ -224,6 +224,7 @@ def near_topics(chunks: list[dict]) -> list[dict]:
             "total_pages": meta.get("total_pages", "?"),
             "format": meta.get("file_format", "?"),
             "excerpt": chunk["text"][:EXCERPT_CHARS],
+            "ocr": bool(meta.get("ocr")),
         })
         if len(topics) == MAX_SUGGESTIONS:
             break

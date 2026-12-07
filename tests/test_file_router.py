@@ -20,7 +20,8 @@ def _minimal_pdf(text: str) -> bytes:
         b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     ]
-    out = io.BytesIO(b"%PDF-1.4\n")
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")      # io.BytesIO(header) would write the objects over it
     offsets = []
     for i, obj in enumerate(objects, start=1):
         offsets.append(out.tell())
