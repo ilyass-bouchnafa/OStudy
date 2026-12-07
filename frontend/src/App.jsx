@@ -180,6 +180,7 @@ export default function App() {
         unsourced: Boolean(result.unsourced),
         notice: result.notice || null,   // another provider answered (daily quota used up)
         scope: result.scope || null,     // documents searched (none: all documents)
+        suggestions: result.suggestions || [],   // refused but close: the closest passages
         mode: result.mode || sendMode,
         question: text,
         timestamp: now(),

@@ -59,6 +59,33 @@ function SourceChip({ src, n, highlighted }) {
   );
 }
 
+// A refusal that came close: the closest passages, to read and rephrase with the course's words
+function NearPassages({ items }) {
+  const openViewer = useContext(ViewerContext);
+  return (
+    <div className="near">
+      <span className="near-label">Closest passages in your documents, not enough to answer. Their wording may help you rephrase:</span>
+      <div className="near-list">
+        {items.map((s, i) => {
+          const inViewer = Boolean(s.drive_id && openViewer && VIEWABLE_FORMATS.has(s.format));
+          const open = !s.drive_id ? undefined
+            : inViewer ? () => openViewer({ ...s, excerpts: s.excerpt ? [s.excerpt] : [] })
+            : () => window.open(driveUrl(s.drive_id), "_blank", "noopener");
+          return (
+            <button key={i} className="near-item" onClick={open} disabled={!open}
+                    title={inViewer ? `Open "${s.file}" at ${unitOf(s)} ${s.page}, passage highlighted` : s.file}>
+              <span className="near-title">{s.title}</span>
+              <span className="near-where">
+                {(s.file || "").replace(/\.[a-z0-9]+$/i, "")}{s.page != null && ` · ${unitOf(s) === "slide" ? "slide" : "p."} ${s.page}`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const BASE_COMPONENTS = {
   // react-markdown 9 no longer passes `inline` : a block is a <pre>, everything else is inline code
   pre({ children }) { return <pre className="code-block">{children}</pre>; },
@@ -170,6 +197,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
               <SearchX size={16} className="refused-icon" />
               <div className="refused-body">
                 <p>{message.content}</p>
+                {message.suggestions?.length > 0 && <NearPassages items={message.suggestions} />}
                 {canSearchAll && (
                   <button className="ask-direct-btn" onClick={() => onSearchAll(message)} disabled={disabled}>
                     <Library size={12} /> Search all my documents
@@ -308,6 +336,18 @@ ${scope.notice}` : "")}>
         .refused { display: flex; gap: 10px; align-items: flex-start; }
         .refused-icon { color: var(--text-3); flex-shrink: 0; margin-top: 3px; }
         .refused-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+        .near { display: flex; flex-direction: column; gap: 6px; }
+        .near-label { font-size: 12px; color: var(--text-3); }
+        .near-list { display: flex; flex-direction: column; gap: 4px; }
+        .near-item {
+          display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left;
+          padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-hi); background: var(--surface);
+          font: inherit; cursor: pointer; max-width: 100%;
+        }
+        .near-item:hover:not(:disabled) { border-color: var(--accent-2); }
+        .near-item:disabled { cursor: default; }
+        .near-title { font-size: 13px; color: var(--text); font-weight: 500; }
+        .near-where { font-size: 11px; color: var(--text-3); }
         .ask-direct-btn {
           display: inline-flex;
           align-items: center;

@@ -1,0 +1,55 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import MessageBubble from "./MessageBubble";
+import { ViewerContext } from "../viewerContext";
+
+jest.mock("react-markdown", () => ({ children }) => <div className="md-stub">{children}</div>);
+jest.mock("remark-gfm", () => () => {});
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let container;
+let root;
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const refusal = {
+  id: "a1", role: "assistant", mode: "rag", refused: true, question: "les algorithmes de parcours ?",
+  content: "Je ne trouve pas cette information dans les documents choisis pour cette conversation.",
+  scope: { items: [{ type: "folder", id: "IA", name: "IA" }], file_count: 4, searched_all: false },
+  suggestions: [{ title: "Stratégies d'exploration non informées", file: "IA_Exploration.pdf", drive_id: "d1",
+                  page: 18, format: "pdf", excerpt: "Stratégies d'exploration..." }],
+};
+
+test("a close refusal shows the closest passages, which open in the viewer", () => {
+  const openViewer = jest.fn();
+  const onSearchAll = jest.fn();
+  act(() => root.render(
+    <ViewerContext.Provider value={openViewer}>
+      <MessageBubble message={refusal} onSearchAll={onSearchAll} onAskDirect={() => {}} />
+    </ViewerContext.Provider>));
+
+  const item = container.querySelector(".near-item");
+  expect(item.textContent).toContain("Stratégies d'exploration non informées");
+  expect(item.textContent).toContain("IA_Exploration · p. 18");
+  act(() => item.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(openViewer).toHaveBeenCalledWith(expect.objectContaining({ page: 18, excerpts: ["Stratégies d'exploration..."] }));
+
+  const searchAll = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Search all my documents"));
+  act(() => searchAll.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(onSearchAll).toHaveBeenCalledWith(refusal);
+  expect(container.querySelector(".msg-badge--scope").textContent).toContain("4 documents");
+});
+
+test("a refusal without close passages shows none", () => {
+  act(() => root.render(<MessageBubble message={{ ...refusal, suggestions: [], scope: null }} />));
+  expect(container.querySelector(".near")).toBeNull();
+  expect(container.textContent).not.toContain("Search all my documents");
+});
