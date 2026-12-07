@@ -186,7 +186,7 @@ Current index: 23 documents, 1,555 chunks.
 - **Relative margin** — keep at most 10 chunks within `RERANK_MARGIN = 4` points of the best score. The first margin of 2.5 was never measured. An ablation over 2.5 / 4 / 6 / ∞ showed it dropped relevant pages: Recall@10 after rerank went 0.912 → 0.928 with 4, and judge faithfulness on 28 items 0.88 → 0.94.
 - **Refusal gate** — if the best score, taken over all sub-questions, is below `REFUSAL_THRESHOLD = −2.25`, the code answers "I cannot find this information in your documents." in the question's language, with no LLM call. The threshold is calibrated on the reranker scores of answerable and unanswerable test questions (`evaluation/calibrate_refusal.py`).
 - **Second chance before a refusal** — the reranker is small and does not always link a student's words to the course's terms ("algorithmes de parcours" for a course that says "stratégies d'exploration"). Before refusing, one short LLM call gets the question and the closest passages, and either rewrites the question with the documents' terms or says the passages are unrelated. The search and rerank run again, in the same documents; the gate decides on the new ranking, and the answer is written for the user's own question. No extra call when the gate lets a question through (`SECOND_CHANCE`, on by default).
-- **Closest passages** — a refusal that came close (best score within 1.5 of the threshold) shows its closest passages, which open in the viewer: their wording helps to rephrase.
+- **Closest passages** — a refusal that came close (best score within 1.5 of the threshold) shows its closest passages, which open in the viewer: their wording helps to rephrase. Passages the second chance judged unrelated are not shown.
 
 ### 4. Generation
 
