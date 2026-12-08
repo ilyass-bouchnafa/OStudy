@@ -1,0 +1,562 @@
+{
+  "run_id": "2026-12-08_1314_compare_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 5,
+    "errors": 0,
+    "questions": 40,
+    "asked": 40,
+    "supported": 0.975,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 0.975,
+    "all_three": 0.975
+  },
+  "judge_usage": {
+    "requests": 5,
+    "prompt_tokens": 7677,
+    "completion_tokens": 4272
+  },
+  "documents": [
+    {
+      "file": "trigger vs procédure stockée",
+      "seconds": 29.8,
+      "passages_used": 4,
+      "passages_total": 4,
+      "rows": 5,
+      "empty_cells": 3,
+      "asked": 7,
+      "kept": 7,
+      "usage": {
+        "input_tokens": 1164,
+        "output_tokens": 365,
+        "total_tokens": 1529,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "notion": "trigger",
+          "aspect": "Définition",
+          "text": "Un programme PL/SQL qui s’exécute automatiquement lorsqu’un événement survient sur une table",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 11,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a trigger exactly as the cell states"
+        },
+        {
+          "notion": "procédure stockée",
+          "aspect": "Définition",
+          "text": "Un bloc de code réutilisable qui exécute une série d'instructions",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 16,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a stored procedure exactly as the cell states"
+        },
+        {
+          "notion": "trigger",
+          "aspect": "Rôle",
+          "text": "Automatiser certaines actions, garantir l’intégrité des données, effectuer des contrôles",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 11,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists the trigger's objectives matching the cell"
+        },
+        {
+          "notion": "procédure stockée",
+          "aspect": "Rôle",
+          "text": "Exécuter une action comme ajouter un client ou mettre à jour un stock",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 16,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives examples of actions a procedure performs, as in the cell"
+        },
+        {
+          "notion": "procédure stockée",
+          "aspect": "Paramètres et retour",
+          "text": "Peut recevoir des paramètres, mais ne retourne pas une valeur",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 16,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states procedures take parameters and return no value, matching the cell"
+        },
+        {
+          "notion": "trigger",
+          "aspect": "Exécution",
+          "text": "S’exécute automatiquement lorsqu’un événement survient sur une table",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 11,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage repeats the automatic execution of a trigger on an event, as the cell says"
+        },
+        {
+          "notion": "trigger",
+          "aspect": "Types",
+          "text": "BEFORE, AFTER, FOR EACH ROW, STATEMENT",
+          "file_cited": "3 PARTIE 2 Cours_TP_PLSQL.pdf",
+          "page": 11,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage enumerates the trigger types listed in the cell"
+        }
+      ]
+    },
+    {
+      "file": "filtre moyenneur vs filtre médian",
+      "seconds": 10.6,
+      "passages_used": 5,
+      "passages_total": 6,
+      "rows": 4,
+      "empty_cells": 1,
+      "asked": 7,
+      "kept": 7,
+      "usage": {
+        "input_tokens": 1148,
+        "output_tokens": 271,
+        "total_tokens": 1419,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "notion": "filtre moyenneur",
+          "aspect": "Définition",
+          "text": "modifier la valeur des pixels d'une image",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 59,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "passage defines generic filtering, not specifically moyenneur"
+        },
+        {
+          "notion": "filtre médian",
+          "aspect": "Définition",
+          "text": "remplace la valeur d’un pixel par la médiane des valeurs de ses voisins",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 86,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage states median filter replaces pixel by median of neighbours"
+        },
+        {
+          "notion": "filtre moyenneur",
+          "aspect": "Rôle",
+          "text": "lissée l’image",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 75,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage says averaging filter smooths (lisses) the image"
+        },
+        {
+          "notion": "filtre médian",
+          "aspect": "Rôle",
+          "text": "supprime le bruit",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 86,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage says median filter removes noise"
+        },
+        {
+          "notion": "filtre moyenneur",
+          "aspect": "Effet sur les contours",
+          "text": "rend l’image floue, en particulier les contours",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 76,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage says averaging filter makes image blurry, especially edges"
+        },
+        {
+          "notion": "filtre médian",
+          "aspect": "Effet sur les contours",
+          "text": "préserve l’information de contour",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 86,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage says median filter preserves contour information"
+        },
+        {
+          "notion": "filtre médian",
+          "aspect": "Utilisation",
+          "text": "utile pour contrer l’effet « Poivre et Sel »",
+          "file_cited": "Chapitre I-II_Pr AMINE.pdf",
+          "page": 87,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "passage says median filter is useful against salt‑and‑pepper noise"
+        }
+      ]
+    },
+    {
+      "file": "A* vs recherche gloutonne",
+      "seconds": 10.1,
+      "passages_used": 4,
+      "passages_total": 5,
+      "rows": 4,
+      "empty_cells": 1,
+      "asked": 7,
+      "kept": 7,
+      "usage": {
+        "input_tokens": 1207,
+        "output_tokens": 309,
+        "total_tokens": 1516,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "notion": "A*",
+          "aspect": "Définition",
+          "text": "minimisation du coût total estimé de la solution",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 27,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage directly defines A* as minimising the estimated total solution cost"
+        },
+        {
+          "notion": "recherche gloutonne",
+          "aspect": "Définition",
+          "text": "essaie de développer le noeud le plus proche du but",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 25,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states greedy search tries to expand the node closest to the goal"
+        },
+        {
+          "notion": "A*",
+          "aspect": "Fonction d'évaluation",
+          "text": "g + h",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 27,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says A* uses the evaluation g+h"
+        },
+        {
+          "notion": "recherche gloutonne",
+          "aspect": "Fonction d'évaluation",
+          "text": "f(n) = h(n)",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 25,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives greedy’s evaluation function f(n)=h(n)"
+        },
+        {
+          "notion": "A*",
+          "aspect": "Complexité",
+          "text": "manque habituellement d'espace bien avant de manquer de temps",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 38,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage notes A* usually runs out of memory before time"
+        },
+        {
+          "notion": "A*",
+          "aspect": "Utilisation",
+          "text": "n'est pas pratique pour beaucoup de problèmes à grande échelle",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 38,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions A* is not practical for many large‑scale problems"
+        },
+        {
+          "notion": "recherche gloutonne",
+          "aspect": "Utilisation",
+          "text": "problèmes de découverte d'itinéraires",
+          "file_cited": "IA_Exploration_informée.pdf",
+          "page": 25,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage cites route‑discovery problems as an example use of greedy search"
+        }
+      ]
+    },
+    {
+      "file": "HDFS vs MapReduce",
+      "seconds": 14.4,
+      "passages_used": 10,
+      "passages_total": 10,
+      "rows": 6,
+      "empty_cells": 2,
+      "asked": 10,
+      "kept": 10,
+      "usage": {
+        "input_tokens": 2408,
+        "output_tokens": 363,
+        "total_tokens": 2771,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "notion": "HDFS",
+          "aspect": "Définition",
+          "text": "système de fichiers distribué",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 47,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines HDFS as a distributed file system"
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Définition",
+          "text": "framework pour traiter les données en parallèle",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 66,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage calls MapReduce a parallel processing framework"
+        },
+        {
+          "notion": "HDFS",
+          "aspect": "Rôle",
+          "text": "stocke les fichiers sur Hadoop",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 47,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states Hadoop stores files on HDFS"
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Rôle",
+          "text": "traiter les données en mode batch",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 70,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says MapReduce is suited for batch processing"
+        },
+        {
+          "notion": "HDFS",
+          "aspect": "Fonctionnement",
+          "text": "découpe les fichiers en blocs de taille réduite",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 47,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes HDFS splitting files into blocks"
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Fonctionnement",
+          "text": "comprend deux étapes : map et reduce",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 67,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains MapReduce consists of map and reduce steps"
+        },
+        {
+          "notion": "HDFS",
+          "aspect": "Syntaxe",
+          "text": "utilise des commandes comme hdfs dfs -ls",
+          "file_cited": "atelier_spark.pdf",
+          "page": 11,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage shows HDFS commands like hdfs dfs -ls"
+        },
+        {
+          "notion": "HDFS",
+          "aspect": "Avantages",
+          "text": "fournit sa scalabilité et sa haute disponibilité",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 47,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions HDFS provides scalability and high availability"
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Avantages",
+          "text": "permet de traiter des volumes massifs de données",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 71,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage notes MapReduce handles massive data volumes"
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Cas d'utilisation",
+          "text": "analytique, data mining, indexation full-text",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 71,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists analytics, data mining, full‑text indexing as uses"
+        }
+      ]
+    },
+    {
+      "file": "MapReduce vs Spark",
+      "seconds": 14.8,
+      "passages_used": 10,
+      "passages_total": 10,
+      "rows": 5,
+      "empty_cells": 1,
+      "asked": 9,
+      "kept": 9,
+      "usage": {
+        "input_tokens": 2273,
+        "output_tokens": 367,
+        "total_tokens": 2640,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "notion": "MapReduce",
+          "aspect": "Définition",
+          "text": "framework pour traiter les données en parallèle sur plusieurs machines",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 66,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines MapReduce as a parallel framework."
+        },
+        {
+          "notion": "Spark",
+          "aspect": "Définition",
+          "text": "point d'entrée de toute application Spark",
+          "file_cited": "atelier_spark.pdf",
+          "page": 5,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states SparkContext is the entry point for Spark apps."
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Fonctionnement",
+          "text": "fait référence à deux tâches distinctes : map et reduce",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 67,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes MapReduce consisting of map and reduce tasks."
+        },
+        {
+          "notion": "Spark",
+          "aspect": "Fonctionnement",
+          "text": "construit un DAG (Directed Acyclic Graph) des transformations et l'exécute quand une action est appelée",
+          "file_cited": "atelier_spark.pdf",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains Spark builds and runs a DAG on actions."
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Cas d'utilisation",
+          "text": "parfaitement adapté pour les traitements batch",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 70,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says MapReduce is well suited for batch processing."
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Architecture",
+          "text": "fonctionne en coopération avec HDFS pour une meilleure scalabilité et de meilleures performances",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 71,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage notes MapReduce works with HDFS for scalability and performance."
+        },
+        {
+          "notion": "Spark",
+          "aspect": "Architecture",
+          "text": "utilise un SparkContext (sc) pour créer des RDDs",
+          "file_cited": "atelier_spark.pdf",
+          "page": 5,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage indicates SparkContext (sc) creates RDDs."
+        },
+        {
+          "notion": "MapReduce",
+          "aspect": "Traitement des données",
+          "text": "les Maptournent toujours en premier, optionnellement suivi par un reduce",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 67,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states map runs first, optionally followed by reduce."
+        },
+        {
+          "notion": "Spark",
+          "aspect": "Traitement des données",
+          "text": "Transformations (filter, map, flatMap, union, subtract, zip) : lazy, ne s'exécutent pas immédiatement",
+          "file_cited": "atelier_spark.pdf",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions Spark transformations are lazy until an action."
+        }
+      ]
+    }
+  ]
+}
