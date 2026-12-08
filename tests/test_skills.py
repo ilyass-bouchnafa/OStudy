@@ -248,14 +248,20 @@ def test_each_notion_is_searched_and_each_cell_cites_its_page(client, fake_llm, 
     fake_llm.reply({"rows": [
         {"aspect": "Déclenchement", "cells": [{"text": "Automatique après INSERT | UPDATE", "source": "C1"},
                                                {"text": "Appel explicite", "source": "C2"}]},
-        {"aspect": "Paramètres", "cells": [{"text": "", "source": ""}, {"text": "IN et OUT", "source": "C2"}]},
+        # By name, whatever the order of the keys (accents and case ignored)
+        {"aspect": "Paramètres", "cells": {"Procedure": {"text": "IN et OUT", "source": "C2"},
+                                           "trigger": {"text": "", "source": ""}}},
+        {"aspect": "Nom inconnu", "cells": {"trigger": {"text": "x", "source": "C1"}, "fonction": {"text": "y", "source": "C2"}}},
         {"aspect": "Inventé", "cells": [{"text": "Plus rapide", "source": "C9"}, {"text": "", "source": ""}]},
         {"aspect": "Répété", "cells": [{"text": "", "source": ""}, {"text": "appel explicite", "source": "C2"}]},
+        # C2 was found for "procédure" only: what it says cannot go in the trigger column
+        {"aspect": "Échangé", "cells": [{"text": "appelé explicitement", "source": "C2"}, {"text": "", "source": ""}]},
         {"aspect": "Une seule case", "cells": [{"text": "x", "source": "C1"}]},
         {"aspect": "déclenchement", "cells": [{"text": "Doublon", "source": "C1"}, {"text": "", "source": ""}]},
     ]})
     body = client.post("/study", json={"thread_id": "t1", "skill": "compare", "topic": "trigger vs procédure"}).json()
-    assert sorted(searched) == ["procédure", "trigger"]
+    assert sorted(searched) == ["procédure", "procédure : définition et fonctionnement",
+                                "trigger", "trigger : définition et fonctionnement"]
     table = body["study"]["table"]
     assert table["notions"] == ["trigger", "procédure"]
     assert [r["aspect"] for r in table["rows"]] == ["Déclenchement", "Paramètres"]
@@ -265,7 +271,10 @@ def test_each_notion_is_searched_and_each_cell_cites_its_page(client, fake_llm, 
         "| **Déclenchement** | Automatique après INSERT \| UPDATE [PLSQL.pdf, Page 11] | Appel explicite [PLSQL.pdf, Page 16] |",
         "| **Paramètres** | — | IN et OUT [PLSQL.pdf, Page 16] |"]
     assert body["answer"].endswith("— : not stated in the passages read.")
-    assert '"trigger" | "procédure"' in fake_llm.requests[0]["messages"][0]["content"]
+    system = fake_llm.requests[0]["messages"][0]["content"]
+    assert '"trigger" | "procédure"' in system
+    assert 'Excerpts found for "trigger": C1.' in system and 'Excerpts found for "procédure": C2.' in system
+    assert '"cells": {"trigger": {"text": "...", "source": "C1"}, "procédure": {"text": "", "source": ""}}' in system
     assert body["title"] == "Compare · trigger vs procédure"
 
 
@@ -398,3 +407,11 @@ def test_check_my_answer_is_a_built_in_text_skill_under_the_same_rules(client, f
     assert f"<user_text>\n{text}\n</user_text>" in fake_llm.prompts[0]
     assert "[Cours Final.pdf, Page 5]" in body["answer"] and body["study"]["skill"]["id"] == "correct"
     assert client.post("/study", json={"thread_id": "t1", "skill": "correct"}).status_code == 422   # needs a text
+
+
+def test_stars_in_a_notion_do_not_turn_into_bold_or_italics():
+    source = {"file": "IA.pdf", "page": 27, "format": "pdf"}
+    rows = [{"aspect": "f(n)", "cells": [{"text": "g + h, comme A*", "source": source}, None]}]
+    lines = study.table_markdown(["A*", "glouton"], rows).splitlines()
+    assert lines[0] == "| | **A\*** | **glouton** |"
+    assert lines[2] == "| **f(n)** | g + h, comme A\* [IA.pdf, Page 27] | — |"

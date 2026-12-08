@@ -31,9 +31,11 @@ choice is wrong ("wrong_because", read by no one: it makes the model check).
 """
 
 import asyncio
+import json
 import logging
 import random
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -86,6 +88,7 @@ TEXT_QUERY_CHARS = 300
 # pages does not push the other out of the excerpts
 COMPARE_PASSAGES_PER_NOTION = 5
 COMPARE_MAX_ROWS, CELL_MAX_CHARS = 10, 300
+NOTION_QUERY = "{notion} : définition et fonctionnement"
 _NOTION_LEAD = re.compile(r"^(?:compare[rz]?\s+|(?:the\s+|les?\s+|la\s+)?diff[ée]rences?\s+(?:between|entre)\s+)",
                           re.IGNORECASE)
 _NOTION_SPLITS = (re.compile(r"\s+(?:vs\.?|versus|contre)\s+", re.IGNORECASE),
@@ -219,13 +222,27 @@ async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope]) -> t
 async def gather_notions(notions: list[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], int]:
     """The best passages about each notion, all of them needed."""
     drive_ids = scope.drive_ids if scope and scope.active else None
-    groups = await asyncio.gather(*(_best_passages(n, drive_ids, COMPARE_PASSAGES_PER_NOTION) for n in notions))
-    groups = [_relevant(g) for g in groups]
+    # Searched by its name, and by "name : définition et fonctionnement": a short name
+    # ("A*") alone found 2 weak passages, the second query the pages that define it
+    queries = [q for n in notions for q in (n, NOTION_QUERY.format(notion=n))]
+    found = await asyncio.gather(*(_best_passages(q, drive_ids, COMPARE_PASSAGES_PER_NOTION) for q in queries))
+    groups = [_merge([_relevant(found[2 * i]), _relevant(found[2 * i + 1])])[:COMPARE_PASSAGES_PER_NOTION + 1]
+              for i in range(len(notions))]
     missing = [n for n, g in zip(notions, groups, strict=True) if not g]
     if missing:
         raise StudyError(f'No passage of your documents is about "{missing[0]}". Try the words of your documents.')
-    merged = sorted(_merge(groups), key=_reading_order)
+    # Which notion(s) each passage was found for: a cell may cite only a passage
+    # found for its own notion (else facts about one go into the other's column)
+    found_for: dict = {}
+    for index, group in enumerate(groups):
+        for chunk in group:
+            found_for.setdefault(_uid(chunk), set()).add(index)
+    merged = [{**c, "found_for": sorted(found_for[_uid(c)])} for c in sorted(_merge(groups), key=_reading_order)]
     return spread(merged), len(merged)
+
+
+def _uid(chunk: dict):
+    return chunk["metadata"].get("chunk_uid") or chunk["text"]
 
 
 async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
@@ -298,8 +315,10 @@ _COMPARE = _COMMON + """
 
 <task>
 Compare these notions for a student, in a table: {notions}.
+{found_for}
+- An excerpt often names several notions, e.g. a page about one method that mentions the other to contrast them: read which notion each sentence is about. What it says of one notion never goes in the column of another.
 - 4 to 8 rows, one per aspect the excerpts let you compare: definition, role, how it works, syntax, when to use it, advantages, limits, examples. Keep the aspects that the excerpts state for at least one notion.
-- "cells": one per notion, in the order above. A cell is a short phrase (25 words at most) about that notion for that aspect, with "source": the id of the ONE excerpt that states it.
+- "cells": an object with one key per notion, its exact name as written above. A cell is a short phrase (25 words at most) about THAT notion for that aspect, with "source": the id of the ONE excerpt that states it.
 - If the excerpts say nothing about a notion for an aspect, leave its cell empty: {{"text": "", "source": ""}}. Never fill a cell from general knowledge, and never write about one notion what an excerpt says of another.
 - Each cell says something new: never put the same text, or the same fact, in two rows of a column.
 - "aspect": a few words, e.g. "Definition", "Returns a value".
@@ -307,7 +326,7 @@ Compare these notions for a student, in a table: {notions}.
 </task>
 
 Reply with only this JSON object:
-{{"rows": [{{"aspect": "...", "cells": [{{"text": "...", "source": "C1"}}, {{"text": "", "source": ""}}]}}]}}"""
+{example}"""
 
 _EXAM = _COMMON + """
 
@@ -421,8 +440,18 @@ def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int
     else:
         template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY, "flashcards": _FLASHCARDS,
                     "compare": _COMPARE, "mindmap": _MINDMAP}[skill.renderer]
-        notions = " | ".join(f'"{n}"' for n in split_notions(topic)) if skill.renderer == "compare" else ""
-        system = template.format(count=count, language=language, format_rules=FORMAT_RULES, notions=notions)
+        names = split_notions(topic) if skill.renderer == "compare" else []
+        notions = " | ".join(f'"{n}"' for n in names)
+        found_for = "\n".join(
+            f'- Excerpts found for "{name}": '
+            + (", ".join(cid for cid, c in id_to_chunk.items() if i in c.get("found_for", [i])) or "none")
+            + ". A cell of this column may cite only one of them."
+            for i, name in enumerate(names))
+        example = json.dumps({"rows": [{"aspect": "...", "cells": {
+            name: {"text": "...", "source": "C1"} if i == 0 else {"text": "", "source": ""}
+            for i, name in enumerate(names)}}]}, ensure_ascii=False)
+        system = template.format(count=count, language=language, format_rules=FORMAT_RULES, notions=notions,
+                                 found_for=found_for, example=example)
         pasted = False
     focus = "" if not topic else (f"<user_text>\n{topic}\n</user_text>\n\n" if pasted else f"Focus on: {topic}\n\n")
     return ([{"role": "system", "content": system},
@@ -487,23 +516,37 @@ def check_cards(data: dict, id_to_chunk: dict, count: int) -> list[dict]:
     return cards
 
 
+def _plain(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower().split())
+
+
 def check_table(data: dict, id_to_chunk: dict, notions: list[str]) -> list[dict]:
-    """Rows with one cell per notion; a cell is kept only with an excerpt that was sent (else empty).
-    A row with no cited cell, or an aspect seen before, is dropped."""
+    """Rows with one cell per notion; a cell is kept only with an excerpt that was sent and found for
+    its own notion (else empty). A row with no cited cell, or an aspect seen before, is dropped."""
     rows, seen = [], set()
+
+    def found_for(cid: str, column: int) -> bool:
+        chunk = id_to_chunk.get(cid) or {}
+        return column in chunk.get("found_for", [column])
+    keys = [_plain(n) for n in notions]
     for item in data.get("rows") or []:
-        if not isinstance(item, dict) or not isinstance(item.get("cells"), list):
+        if not isinstance(item, dict):
             continue
+        given = item.get("cells")
+        if isinstance(given, dict):          # {"A*": {...}, "recherche gloutonne": {...}}: by name, not by position
+            by_name = {_plain(str(k)): v for k, v in given.items()}
+            given = [by_name.get(k) for k in keys] if set(keys) <= set(by_name) else None
         aspect = str(item.get("aspect") or "").strip()
-        if not aspect or aspect.lower() in seen or len(item["cells"]) != len(notions):
+        if not isinstance(given, list) or not aspect or aspect.lower() in seen or len(given) != len(notions):
             continue
         cells = []
-        for column, cell in enumerate(item["cells"]):
+        for column, cell in enumerate(given):
             cell = cell if isinstance(cell, dict) else {}
             text = " ".join(str(cell.get("text") or "").split())
-            source = _source_of(str(cell.get("source") or "").strip(), id_to_chunk) if text else None
+            cid = str(cell.get("source") or "").strip()
+            source = _source_of(cid, id_to_chunk) if text else None
             repeated = any(r["cells"][column] and r["cells"][column]["text"].lower() == text.lower() for r in rows)
-            ok = source and len(text) <= CELL_MAX_CHARS and not repeated
+            ok = source and len(text) <= CELL_MAX_CHARS and not repeated and found_for(cid, column)
             cells.append({"text": text, "source": source} if ok else None)
         if any(cells):
             seen.add(aspect.lower())
@@ -579,7 +622,8 @@ def mindmap_markdown(title: str, branches: list[dict]) -> str:
 
 
 def _table_cell(text: str) -> str:
-    return text.replace("|", "\\|")
+    """"A*" stays "A*" (not the start of italics), a "|" does not cut the cell."""
+    return text.replace("\\", "\\\\").replace("|", "\\|").replace("*", "\\*")
 
 
 def table_markdown(notions: list[str], rows: list[dict]) -> str:
