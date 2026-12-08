@@ -61,3 +61,14 @@ test("without a past exam, it says so and how to mark one", () => {
   render({ examFiles: [] });
   expect(container.textContent).toContain("Mark your past exams in DOCUMENTS");
 });
+
+test("a same page model is cited once, and an exercise's solution says to check it", () => {
+  const page = src("QCM_VF.pdf", 10);
+  act(() => root.render(<ExamQuestions renderSource={(s) => <span className="chip">{s.file} p. {s.page}</span>} questions={[
+    { kind: "exercise", question: "Octet 3500 ?", answer: "7 blocs.", source: page, from_exam: page }]} />));
+  act(() => button("Show the answer").click());
+  const answer = container.querySelector(".ex-answer");
+  expect(answer.querySelectorAll(".chip")).toHaveLength(1);
+  expect(answer.textContent).toContain("Modelled on this past exam page");
+  expect(answer.textContent).toContain("Generated solution: check the steps.");
+});

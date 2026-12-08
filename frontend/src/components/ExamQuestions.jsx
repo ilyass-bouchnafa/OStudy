@@ -4,6 +4,8 @@ import { Eye, EyeOff, GraduationCap } from "lucide-react";
 // Probable exam questions: try to answer, then show the expected answer and
 // the page that states it. A question modelled on a past exam says so; which
 // page, only with the answer (that page holds the answer key).
+const samePage = (a, b) => a && b && a.file === b.file && a.page === b.page;
+
 export default function ExamQuestions({ questions, examFiles = [], renderSource }) {
   const [shown, setShown] = useState({});
   const allShown = questions.every((_, i) => shown[i]);
@@ -28,10 +30,13 @@ export default function ExamQuestions({ questions, examFiles = [], renderSource 
           {shown[i] ? (
             <div className="ex-answer">
               <span className="ex-answer-text">{q.answer}</span>
+              {q.kind === "exercise" && <span className="ex-check">Generated solution: check the steps.</span>}
               {renderSource(q.source)}
               {q.from_exam && (
                 // Shown with the answer only: the past exam page holds its answer key
-                <span className="ex-model">Modelled on {renderSource(q.from_exam)}</span>
+                samePage(q.from_exam, q.source)
+                  ? <span className="ex-model">Modelled on this past exam page</span>
+                  : <span className="ex-model">Modelled on {renderSource(q.from_exam)}</span>
               )}
             </div>
           ) : (
@@ -62,6 +67,7 @@ export default function ExamQuestions({ questions, examFiles = [], renderSource 
         }
         .ex-tag--exercise { color: var(--accent-2); background: var(--accent-glow); border-color: var(--accent); }
         .ex-answer-text { white-space: pre-wrap; }
+        .ex-check { font-size: 11.5px; font-style: italic; color: var(--amber); }
         .ex-model { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
         .ex-answer {
           display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-left: 28px;

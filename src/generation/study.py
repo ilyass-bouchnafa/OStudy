@@ -419,7 +419,8 @@ _EXAM = _COMMON + """
 Write {count} questions the teacher of this course would most likely give at the exam, each with its expected answer.
 {exam_note}
 - Choose what the course insists on, whatever the subject: definitions, properties, theorems and rules, differences, steps of a method, syntax, and the kinds of exercises the course works through (a calculation, a proof, a query or a program to write, an algorithm to run by hand, a method to apply to a case). Not trivia: never about the plan of the course (which chapter or part covers what), titles, page numbers or names of authors.
-- "kind": "question" when an excerpt states the answer; "exercise" when the student must apply a method, formula, rule or syntax of the course to a new case. Give an exercise its own data (a new message, new values, a new example): never the data of a worked example of the excerpts, whose solution the student already has. A true/false statement that needs a calculation is an exercise.
+- "kind": "question" when an excerpt states the answer: citing, listing, defining, explaining, comparing are questions, never exercises ("Citez trois ressources..." is a question). "exercise" only when the student must apply a method, formula, rule or syntax of the course to a new case. Give an exercise its own data (a new message, new values, a new example): never the data of a worked example of the excerpts, whose solution the student already has. A true/false statement that needs a calculation is an exercise.
+- When the excerpts contain exercises (exercise sheets, TD, TP, exercise statements) or worked examples, model your exercises on them: the same kind of task, other data.
 - An exercise only on a method whose formula, rule or steps an excerpt gives, or that a worked calculation of an excerpt shows (an answer key's calculation counts). Never on a method an excerpt only names or describes in general (a list of algorithms, a title): ask a question about it instead.
 - Solve an exercise exactly as the documents do: the same formula and conventions (if the answer key computes ⌊n ÷ 512⌋ + 1, never write ⌈n ÷ 512⌉). Then check the result by redoing the calculation another way (the parts add up to the whole, the times to the durations).
 - "answer": for a question, the expected answer, short (one to three sentences). For an exercise, the solution: the steps, then the result; work it out step by step and check every calculation. For a true/false statement, the verdict AND its reason ("Faux : un processus demande à l'OS, qui contrôle les droits"), never the verdict alone.
@@ -768,10 +769,15 @@ def exam_markdown(questions: list[dict]) -> str:
     for n, q in enumerate(questions, start=1):
         # The past exam page comes after the answer: it would give the answer away (its answer key)
         lines += [f"**{n}. {q['question']}**", ""]
-        label = "Solution" if q.get("kind") == "exercise" else "Answer"
-        lines.append(f"{label}: {q['answer']} {_reference(q['source'])}" + ("  " if q["from_exam"] else ""))
+        exercise = q.get("kind") == "exercise"
+        lines.append(f"{'Solution' if exercise else 'Answer'}: {q['answer']} {_reference(q['source'])}"
+                     + ("  " if q["from_exam"] or exercise else ""))
+        if exercise:
+            lines.append("*Generated solution: check the steps.*" + ("  " if q["from_exam"] else ""))
         if q["from_exam"]:
-            lines.append(f"*Modelled on a past exam question* {_reference(q['from_exam'])}")
+            same = (q["from_exam"].get("file"), q["from_exam"].get("page")) == (q["source"].get("file"), q["source"].get("page"))
+            lines.append("*Modelled on this past exam page*" if same
+                         else f"*Modelled on a past exam question* {_reference(q['from_exam'])}")
         lines.append("")
     return "\n".join(lines).strip()
 

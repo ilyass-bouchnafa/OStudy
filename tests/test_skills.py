@@ -496,3 +496,17 @@ def test_the_next_part_reads_the_pages_after(client, fake_llm, monkeypatch):
     assert coverage["spread"] is False and body["study"]["count"] == 8
     assert body["title"] == "Flashcards · Chap2_SGF.pdf · part 2 of 4"
     assert body["sources"][0]["page"] == 16                  # part 1 = pages 1 to 15
+
+
+def test_an_exercise_answer_says_to_check_it_and_a_same_page_model_is_not_cited_twice():
+    page = {"file": "QCM_VF.pdf", "page": 10, "format": "pdf"}
+    text = study.exam_markdown([
+        {"kind": "exercise", "question": "Octet 3500 ?", "answer": "⌊3500 ÷ 512⌋ + 1 = 7.", "source": page,
+         "from_exam": page},
+        {"kind": "question", "question": "Que contient l'inode ?", "answer": "Tout sauf le nom.",
+         "source": {"file": "Chap2.pdf", "page": 14, "format": "pdf"}, "from_exam": page}])
+    assert "Solution: ⌊3500 ÷ 512⌋ + 1 = 7. [QCM_VF.pdf, Page 10]  \n*Generated solution: check the steps.*  \n" \
+           "*Modelled on this past exam page*" in text
+    assert "*Modelled on a past exam question* [QCM_VF.pdf, Page 10]" in text
+    system = study._EXAM.format(count=6, language="French", exam_note="")
+    assert "is a question" in system and "TD, TP" in system
