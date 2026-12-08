@@ -216,11 +216,11 @@ export default function DocumentsPanel({
           width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
           border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--text-2); cursor: pointer;
         }
-        .doc-add:hover, .doc-add--open { border-color: var(--accent); color: var(--accent-2); background: rgba(79,70,229,0.08); }
+        .doc-add:hover, .doc-add--open { border-color: var(--accent); color: var(--accent-2); background: var(--teal-tint); }
         .doc-menu {
           position: absolute; top: calc(100% + 6px); right: 0; width: 236px; z-index: 50;
           background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px;
-          box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+          box-shadow: 0 8px 32px var(--shadow-tint);
         }
         .doc-menu-item {
           display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: none; border-radius: 8px;

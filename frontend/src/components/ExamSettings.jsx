@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Lightbulb, X } from "lucide-react";
 
 const last = (path) => path.split("/").pop();
 
@@ -64,12 +64,12 @@ export default function ExamSettings({ file, folders, courseFiles, onMarkExam, o
             <div className="exs-row exs-row--suggest">
               {suggestion === undefined ? (
                 <button className="exs-suggest" onClick={ask} disabled={busy}>
-                  <Sparkles size={12} /> {busy ? "Looking…" : "Suggest a course"}
+                  <Lightbulb size={12} /> {busy ? "Looking…" : "Suggest a course"}
                 </button>
               ) : suggestion ? (
                 <button className="exs-suggest exs-suggest--use"
                         onClick={() => onChange(file, { type: "folder", id: suggestion.id })}>
-                  <Sparkles size={12} /> Use {suggestion.name}
+                  <Lightbulb size={12} /> Use {suggestion.name}
                 </button>
               ) : (
                 <span className="exs-none">No clear match: choose one above.</span>

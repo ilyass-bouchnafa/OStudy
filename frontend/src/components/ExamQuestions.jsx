@@ -23,7 +23,7 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
                 Course only: no past exam among these documents. Mark your past exams in DOCUMENTS.
               </span>}
         </p>
-        <button className="ex-all" onClick={showAll}>
+        <button className="os-btn os-btn--quiet ex-all" onClick={showAll}>
           {allShown ? <><EyeOff size={13} /> Hide all answers</> : <><Eye size={13} /> Show all answers</>}
         </button>
       </div>
@@ -31,13 +31,13 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
       {suggestions.map(exam => (
         // An exam of this course outside the chosen documents: never used without the user's click
         <div key={exam.drive_id} className="ex-suggest" role="note">
-          <Lightbulb size={16} className="ex-suggest-icon" />
+          <span className="os-note-icon"><Lightbulb /></span>
           <div className="ex-suggest-text">
             <strong>A past exam of this course is in your library</strong>
             <span>{bare(exam.name)} is not among this conversation's documents.</span>
           </div>
           {onAddExam && (
-            <button className="ex-suggest-btn" onClick={() => onAddExam(exam)} disabled={disabled}>
+            <button className="os-btn os-btn--secondary ex-suggest-btn" onClick={() => onAddExam(exam)} disabled={disabled}>
               Add it and write again
             </button>
           )}
@@ -81,60 +81,61 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
         ))}
       </ol>
       <style>{`
-        .ex { display: flex; flex-direction: column; gap: 12px; }
-        .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .ex-basis { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--text-3); }
-        .ex-basis svg { flex-shrink: 0; color: var(--accent); }
-        .ex-basis strong { color: var(--text-2); font-weight: 600; }
-        .ex-all {
-          flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
-          border: 1px solid var(--border-hi); background: var(--surface); color: var(--text-2);
-          font: inherit; font-size: 12px; cursor: pointer; transition: all 0.12s;
-        }
-        .ex-all:hover { color: var(--accent-2); border-color: var(--accent); }
+        .ex { display: flex; flex-direction: column; gap: var(--space-3); }
+        .ex-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+        .ex-basis { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; font-size: 12.5px; color: var(--ink-3); }
+        .ex-basis svg { flex-shrink: 0; color: var(--teal-strong); }
+        .ex-basis strong { color: var(--ink-2); font-weight: 600; }
+        .ex-all { flex-shrink: 0; height: 32px; font-size: 12.5px; }
+        .ex-all svg { width: 14px; height: 14px; }
+        /* A suggestion: a note in the tutor's teal, never a warning */
         .ex-suggest {
-          display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
-          background: rgba(217,119,6,0.06); border: 1px solid rgba(217,119,6,0.28);
+          display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+          border-radius: var(--radius-md); background: var(--canvas); border: 1px solid var(--teal-line);
+          box-shadow: var(--shadow-xs); animation: os-rise var(--dur-3) var(--ease-out) both;
         }
-        .ex-suggest-icon { flex-shrink: 0; color: var(--amber); }
-        .ex-suggest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--text-2); }
-        .ex-suggest-text strong { color: var(--text); font-size: 13px; }
-        .ex-suggest-btn {
-          flex-shrink: 0; padding: 7px 12px; border-radius: 8px; border: none; background: var(--amber); color: white;
-          font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-        }
-        .ex-suggest-btn:hover:not(:disabled) { filter: brightness(0.95); }
-        .ex-suggest-btn:disabled { opacity: 0.5; cursor: default; }
-        .ex-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+        .ex-suggest .os-note-icon { grid-row: auto; flex-shrink: 0; }
+        .ex-suggest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--ink-2); }
+        .ex-suggest-text strong { color: var(--ink); font-size: 13px; }
+        .ex-suggest-btn { flex-shrink: 0; height: 34px; font-size: 13px; }
+        .ex-suggest-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+        .ex-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
         .ex-card {
-          border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden;
+          border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--canvas);
+          box-shadow: var(--shadow-xs); overflow: hidden;
         }
-        .ex-card-head { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 8px; }
+        .ex-card-head { display: flex; align-items: flex-start; gap: 10px; padding: var(--space-3) var(--space-4) var(--space-2); }
         .ex-n {
-          flex-shrink: 0; width: 22px; height: 22px; border-radius: 11px; background: var(--accent-glow); color: var(--accent-2);
-          font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+          flex-shrink: 0; width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--teal-soft); color: var(--teal-strong);
+          font: 600 11.5px/1 var(--font-mono); display: inline-flex; align-items: center; justify-content: center;
         }
-        .ex-question { flex: 1; min-width: 0; margin: 1px 0 0; font-weight: 600; color: var(--text); line-height: 1.5; }
+        .ex-question { flex: 1; min-width: 0; margin: 1px 0 0; font-weight: 600; color: var(--ink); line-height: 1.5; }
         .ex-tags { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
         .ex-tag {
-          font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
-          color: var(--amber); background: rgba(217,119,6,0.08); border-radius: 5px; padding: 2px 7px;
+          font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+          color: var(--blue); background: var(--blue-soft); border-radius: 6px; padding: 2px 7px;
         }
-        .ex-tag--exercise { color: var(--accent-2); background: var(--accent-glow); }
+        .ex-tag--exercise { color: var(--teal-strong); background: var(--teal-soft); }
+        /* The expected answer: the tutor's note, in teal */
         .ex-answer {
-          margin: 0 14px 4px 46px; padding: 10px 12px; border-radius: 9px; background: rgba(22,163,74,0.06);
-          border-left: 3px solid rgba(22,163,74,0.5); display: flex; flex-direction: column; gap: 8px;
+          margin: 0 var(--space-4) var(--space-1) 46px; padding: 10px var(--space-3); border-radius: var(--radius-md);
+          background: var(--teal-tint); border-left: 3px solid var(--teal); display: flex; flex-direction: column; gap: var(--space-2);
+          animation: os-rise var(--dur-3) var(--ease-out) both;
         }
-        .ex-answer-text { margin: 0; white-space: pre-wrap; font-size: 13.5px; color: var(--text); line-height: 1.55; }
+        .ex-answer-text { margin: 0; white-space: pre-wrap; font-size: 14px; color: var(--ink); line-height: 1.6; }
         .ex-answer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-        .ex-model { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
-        .ex-check { margin: 0; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--amber); }
-        .ex-reveal {
-          display: inline-flex; align-items: center; gap: 3px; margin: 0 0 8px 40px; padding: 4px 6px; border: none;
-          background: none; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 500; color: var(--accent-2);
-          cursor: pointer;
+        .ex-model { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
+        /* A generated solution may be wrong: a real warning */
+        .ex-check {
+          margin: 0; display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; padding: 3px 8px;
+          border-radius: var(--radius-sm); background: var(--warning-soft); font-size: 12px; color: var(--warning);
         }
-        .ex-reveal:hover { background: var(--accent-glow); }
+        .ex-reveal {
+          display: inline-flex; align-items: center; gap: 3px; margin: 0 0 var(--space-2) 40px; padding: 4px 6px; border: none;
+          background: none; border-radius: var(--radius-sm); font: inherit; font-size: 12.5px; font-weight: 500; color: var(--teal-strong);
+          cursor: pointer; transition: background-color var(--dur-2) var(--ease-out);
+        }
+        .ex-reveal:hover { background: var(--teal-soft); }
         @media (max-width: 560px) {
           .ex-head { flex-direction: column; align-items: flex-start; }
           .ex-suggest { flex-wrap: wrap; }

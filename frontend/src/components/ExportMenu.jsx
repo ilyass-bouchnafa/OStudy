@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Download, FileDown, FileText, Loader2, Printer } from "lucide-react";
 import { api } from "../api";
+import { PAPER } from "../styles/paper";
 import { downloadBlob, downloadText, fileNameOf } from "../download";
 
 const escape = (text) => String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -25,13 +26,13 @@ export async function printableHtml(title, content, sources) {
   const body = renderToStaticMarkup(<ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>);
   const lines = sourceLines(sources);
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title)}</title><style>
-    body { font-family: Georgia, "Times New Roman", serif; max-width: 760px; margin: 32px auto; padding: 0 24px; line-height: 1.55; color: #111; }
-    h1 { font-size: 22px; margin-bottom: 2px; } .date { color: #6b7280; font-size: 12px; margin-bottom: 20px; }
-    table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid #9ca3af; padding: 6px 8px; vertical-align: top; text-align: left; }
-    th { background: #f3f4f6; } code { font-family: Consolas, monospace; background: #f3f4f6; padding: 0 3px; }
-    li { margin: 2px 0; } .sources { margin-top: 24px; font-size: 13px; color: #374151; }
+    body { font-family: Georgia, "Times New Roman", serif; max-width: 760px; margin: 32px auto; padding: 0 24px; line-height: 1.55; color: ${PAPER.ink}; background: ${PAPER.page}; }
+    h1 { font-size: 22px; margin-bottom: 2px; } .date { color: ${PAPER.muted}; font-size: 12px; margin-bottom: 20px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; } th, td { border: 1px solid ${PAPER.line}; padding: 6px 8px; vertical-align: top; text-align: left; }
+    th { background: ${PAPER.tint}; } code { font-family: Consolas, monospace; background: ${PAPER.tint}; padding: 0 3px; }
+    li { margin: 2px 0; } .sources { margin-top: 24px; font-size: 13px; color: ${PAPER.muted}; }
     @media print { body { margin: 0 auto; } }
-  </style></head><body><h1>${escape(title)}</h1><div class="date">DriveRAG · ${new Date().toLocaleDateString()}</div>${body}${
+  </style></head><body><h1>${escape(title)}</h1><div class="date">OStudy · ${new Date().toLocaleDateString()}</div>${body}${
     lines.length ? `<div class="sources"><h2>Sources</h2><ul>${lines.map(l => `<li>${escape(l)}</li>`).join("")}</ul></div>` : ""
   }</body></html>`;
 }
@@ -95,7 +96,7 @@ export default function ExportMenu({ title, content, sources = [] }) {
         .export-menu {
           position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 20; min-width: 170px;
           background: var(--surface); border: 1px solid var(--border-hi); border-radius: 9px; padding: 4px;
-          box-shadow: 0 8px 24px rgba(15, 15, 26, 0.12); display: flex; flex-direction: column;
+          box-shadow: 0 8px 24px var(--shadow-tint); display: flex; flex-direction: column;
         }
         .export-menu button {
           display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: none; background: none; border-radius: 6px;

@@ -166,7 +166,7 @@ export default function PdfViewer({ source, onClose }) {
       <style>{VIEWER_CSS + `
         .pv-page-wrap {
           position: relative; width: max-content; margin: 0 auto;
-          background: #fff; box-shadow: 0 2px 12px rgba(15, 15, 26, 0.12);
+          background: var(--paper); box-shadow: 0 2px 12px var(--shadow-tint);
         }
         .pv-page-wrap canvas { display: block; }
         /* Text layer (positions follow pdf.js): transparent text over the canvas, selectable */
@@ -177,8 +177,8 @@ export default function PdfViewer({ source, onClose }) {
         .pv-text span, .pv-text br {
           color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%;
         }
-        .pv-text ::selection { background: rgba(79, 70, 229, 0.25); }
-        .pv-text .pv-mark { background: rgba(250, 204, 21, 0.45); border-radius: 2px; }
+        .pv-text ::selection { background: var(--teal-line); }
+        .pv-text .pv-mark { background: var(--mark); border-radius: 2px; }
         .pv-text .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
 
       `}</style>

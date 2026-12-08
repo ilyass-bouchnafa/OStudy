@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, CircleAlert, ExternalLink, Highlighter, Load
 import { api, driveUrl } from "../api";
 import { highlightPassages } from "../highlight";
 import { VIEWER_CSS } from "./viewerStyles";
+import { PAPER } from "../styles/paper";
 
 // Built-in viewer for the formats that are not PDF: a Word document as HTML,
 // a PowerPoint deck as its slides (text, tables, pictures, speaker notes), a
@@ -17,18 +18,18 @@ const MAX_SCALE = 2;
 // Styles of the Word document, inside its frame
 const DOC_CSS = `
   html { font-size: 100%; }
-  body { margin: 0; padding: 28px 36px 48px; background: #fff; color: #1f2030;
+  body { margin: 0; padding: 28px 36px 48px; background: ${PAPER.page}; color: ${PAPER.ink};
          font: 0.95rem/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow-wrap: break-word; }
   h1, h2, h3, h4, h5, h6 { line-height: 1.3; margin: 1.3em 0 0.5em; }
   h1 { font-size: 1.6em; } h2 { font-size: 1.35em; } h3 { font-size: 1.15em; } h4, h5, h6 { font-size: 1em; }
   p { margin: 0 0 0.7em; }
   ul, ol { padding-left: 1.6em; margin: 0 0 0.7em; }
   table { border-collapse: collapse; margin: 0.8em 0; max-width: 100%; }
-  td, th { border: 1px solid #d6d6e4; padding: 0.35em 0.6em; vertical-align: top; }
+  td, th { border: 1px solid ${PAPER.line}; padding: 0.35em 0.6em; vertical-align: top; }
   td p, th p { margin: 0; }
   img { max-width: 100%; height: auto; }
-  a { color: #4f46e5; }
-  mark.dv-mark { background: rgba(250, 204, 21, 0.45); color: inherit; border-radius: 2px; }
+  a { color: ${PAPER.link}; }
+  mark.dv-mark { background: ${PAPER.mark}; color: inherit; border-radius: 2px; }
 `;
 
 // The document runs no script and loads nothing from outside (the backend
@@ -257,31 +258,31 @@ export default function DocViewer({ source, onClose }) {
       <style>{VIEWER_CSS + `
         .pv-info { font-size: 12px; color: var(--text-2); padding: 6px 14px; background: var(--surface); border-bottom: 1px solid var(--border); }
         .dv-frame-body { padding: 0; overflow: hidden; display: flex; }
-        .dv-frame { flex: 1; width: 100%; border: none; background: #fff; }
+        .dv-frame { flex: 1; width: 100%; border: none; background: var(--paper); }
         .dv-zoom { max-width: 760px; margin: 0 auto; }
-        .dv-doc { color: #1f2030; line-height: 1.6; overflow-wrap: break-word; }
-        .dv-doc mark.dv-mark { background: rgba(250, 204, 21, 0.45); color: inherit; border-radius: 2px; }
-        .dv-text { background: #fff; padding: 24px 28px; box-shadow: 0 2px 12px rgba(15, 15, 26, 0.12); }
+        .dv-doc { color: var(--paper-ink); line-height: 1.6; overflow-wrap: break-word; }
+        .dv-doc mark.dv-mark { background: var(--mark); color: inherit; border-radius: 2px; }
+        .dv-text { background: var(--paper); padding: 24px 28px; box-shadow: 0 2px 12px var(--shadow-tint); }
         .dv-pre { margin: 0; white-space: pre-wrap; font: 0.9em/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; }
         .dv-md h1 { font-size: 1.6em; } .dv-md h2 { font-size: 1.35em; } .dv-md h3 { font-size: 1.15em; }
         .dv-md h1, .dv-md h2, .dv-md h3, .dv-md h4 { line-height: 1.3; margin: 1.2em 0 0.5em; }
         .dv-md p, .dv-md ul, .dv-md ol { margin: 0 0 0.7em; }
         .dv-md pre { background: var(--surface-2); padding: 10px 12px; border-radius: 6px; overflow: auto; }
         .dv-md code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
-        .dv-md table { border-collapse: collapse; } .dv-md td, .dv-md th { border: 1px solid #d6d6e4; padding: 0.3em 0.6em; }
+        .dv-md table { border-collapse: collapse; } .dv-md td, .dv-md th { border: 1px solid var(--paper-line); padding: 0.3em 0.6em; }
         .dv-img-alt { color: var(--text-2); font-style: italic; }
         .dv-slides { display: flex; flex-direction: column; gap: 16px; }
         .dv-slide {
-          background: #fff; padding: 18px 26px 20px; border-radius: 6px;
-          box-shadow: 0 2px 12px rgba(15, 15, 26, 0.12); scroll-margin-top: 12px;
+          background: var(--paper); padding: 18px 26px 20px; border-radius: 6px;
+          box-shadow: 0 2px 12px var(--shadow-tint); scroll-margin-top: 12px;
         }
         .dv-slide-num { font-size: 0.75em; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
         .dv-slide-title { font-size: 1.3em; line-height: 1.3; margin: 0.2em 0 0.6em; }
         .dv-block { margin-bottom: 0.6em; }
         .dv-block p { margin: 0 0 0.3em; white-space: pre-wrap; }
-        .dv-block p.dv-sub { font-size: 0.93em; color: #3c3d52; }
+        .dv-block p.dv-sub { font-size: 0.93em; color: var(--paper-ink-2); }
         .dv-table { border-collapse: collapse; margin: 0.4em 0 0.8em; font-size: 0.92em; }
-        .dv-table td { border: 1px solid #d6d6e4; padding: 0.3em 0.6em; vertical-align: top; white-space: pre-wrap; }
+        .dv-table td { border: 1px solid var(--paper-line); padding: 0.3em 0.6em; vertical-align: top; white-space: pre-wrap; }
         .dv-img { display: block; max-width: 100%; max-height: 420px; margin: 0.4em 0 0.8em; }
         .dv-notes { margin-top: 0.8em; padding: 0.6em 0.8em; background: var(--surface-2); border-radius: 6px; font-size: 0.9em; }
         .dv-notes-label { font-size: 0.8em; font-weight: 600; color: var(--text-2); margin-bottom: 0.2em; }

@@ -191,7 +191,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
       {uploadMsg && <div className={`upload-msg upload-msg--${uploadMsg.type}`}>{uploadMsg.text}</div>}
       {transcribing && <div className="upload-msg upload-msg--ok">Transcribing audio…</div>}
 
-      <div className="inputbar">
+      <div className="os-composer inputbar">
         {choices.length > 0 && (
           <div className="mention-list" role="listbox" aria-label="Skills">
             <div className="menu-section-label">Skills<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
@@ -235,11 +235,10 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         </div>
 
         <button
-          className={`mode-pill ${mode === "rag" ? "mode-pill--rag" : "mode-pill--direct"}`}
+          className={`os-mode mode-pill ${mode === "rag" ? "mode-pill--rag" : "mode-pill--direct"}`}
           onClick={() => onModeChange(mode === "rag" ? "direct" : "rag")}
           title={mode === "rag" ? "Answers from your documents (click for Direct mode)" : "General knowledge answers (click for RAG mode)"}
         >
-          {mode === "rag" ? <Database size={10} /> : <Cpu size={10} />}
           {mode === "rag" ? "RAG" : "Direct"}
           <ChevronDown size={10} />
         </button>
@@ -267,9 +266,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           disabled={disabled || transcribing}
         />
 
-        <button className={`send-btn ${ready ? "send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
+        <button className={`os-send send-btn ${ready ? "os-send--ready send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
                 title={tool ? `Run ${tool.name} (Enter)` : "Send (Enter)"}>
-          <Send size={15} />
+          <Send />
         </button>
 
         <button
@@ -293,7 +292,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         </button>
       </div>
 
-      <p className="inputbar-hint">
+      <p className="os-composer-hint inputbar-hint">
         {mode === "rag" ? `Answers from ${fileCount} document${fileCount > 1 ? "s" : ""}, with the page cited` : "Direct mode: no documents, no sources"}
         {" · "}Enter to send, Shift+Enter for a new line
       </p>
@@ -301,14 +300,13 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
       <style>{`
         .inputbar-shell { width: 100%; display: flex; flex-direction: column; gap: 10px; }
         .upload-msg { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; }
-        .upload-msg--ok  { background: rgba(22,163,74,0.08);  border: 1px solid rgba(22,163,74,0.2);  color: var(--green); }
-        .upload-msg--err { background: rgba(220,38,38,0.08);  border: 1px solid rgba(220,38,38,0.2);  color: var(--red); }
-        .inputbar { display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 16px; padding: 10px; box-shadow: 0 6px 24px rgba(79,70,229,0.07); transition: border-color 0.2s, box-shadow 0.2s; }
-        .inputbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .upload-msg--ok  { background: var(--success-soft);  border: 1px solid var(--success-line);  color: var(--green); }
+        .upload-msg--err { background: var(--danger-soft);  border: 1px solid var(--danger-line);  color: var(--red); }
+        .inputbar { align-items: flex-end; gap: var(--space-1); }
         .menu-wrap { position: relative; flex-shrink: 0; }
-        .icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-2); transition: all 0.15s; cursor: pointer; }
-        .icon-btn:hover, .icon-btn.active { border-color: var(--accent); color: var(--accent-2); background: rgba(79,70,229,0.08); }
-        .floating-menu { position: absolute; bottom: calc(100% + 10px); left: 0; width: 270px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .icon-btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 0; background: transparent; color: var(--ink-3); transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); cursor: pointer; }
+        .icon-btn:hover, .icon-btn.active { color: var(--teal-strong); background: var(--teal-soft); }
+        .floating-menu { position: absolute; bottom: calc(100% + 10px); left: 0; width: 270px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px var(--shadow-tint); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
         @keyframes menuIn { from { opacity:0; transform: translateY(8px) scale(0.97); } to { opacity:1; transform: translateY(0) scale(1); } }
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
@@ -318,35 +316,32 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-text { display: flex; flex-direction: column; gap: 1px; }
         .menu-text small { font-size: 10.5px; color: var(--text-3); }
         .menu-item--active { color: var(--accent-2); }
-        .menu-item--active:hover { background: rgba(79,70,229,0.08); }
-        .menu-item--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
+        .menu-item--active:hover { background: var(--teal-tint); }
+        .menu-item--danger:hover { background: var(--danger-soft); color: var(--red); }
         .menu-check { margin-left: auto; font-size: 12px; color: var(--accent-2); }
-        .mode-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-3); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; transition: all 0.15s; height: 26px; }
-        .mode-pill--rag    { color: var(--accent-2); border-color: rgba(79,70,229,0.3); }
-        .mode-pill--direct { color: var(--green);    border-color: rgba(22,163,74,0.3); }
-        .mode-pill:hover { opacity: 0.8; }
+        .mode-pill { flex-shrink: 0; align-self: flex-end; margin: 0 var(--space-1) 7px; transition: filter var(--dur-2) var(--ease-out); }
+        .mode-pill--direct { color: var(--blue); background: var(--blue-soft); }
+        .mode-pill--direct::before { background: var(--blue); }
+        .mode-pill:hover { filter: brightness(0.97); }
         .inputbar { position: relative; }
-        .mention-list { position: absolute; bottom: calc(100% + 8px); left: 0; width: 300px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .mention-list { position: absolute; bottom: calc(100% + 8px); left: 0; width: 300px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px var(--shadow-tint); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
         .menu-section-label--sub { padding-top: 6px; padding-bottom: 2px; }
         .menu-item--quiet { font-size: 12.5px; color: var(--text-3); }
         .floating-menu, .mention-list { max-height: min(70vh, 520px); overflow-y: auto; }
         .mention-item--active { background: var(--surface-2); color: var(--text); }
-        .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; height: 26px; padding: 0 4px 0 9px; border-radius: 7px; background: var(--accent); color: white; font-size: 12px; font-weight: 600; }
-        .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: rgba(255,255,255,0.18); color: white; cursor: pointer; }
-        .study-tag-x:hover { background: rgba(255,255,255,0.32); }
-        .input-textarea { flex: 1; background: none; border: none; outline: none; resize: none; font-family: var(--font-body); font-size: 14.5px; color: var(--text); line-height: 1.55; min-height: 24px; max-height: 160px; overflow-y: auto; padding: 4px 0; }
+        .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 7px; height: 26px; padding: 0 4px 0 9px; border-radius: var(--radius-full); background: var(--teal-soft); color: var(--teal-strong); font-size: 12px; font-weight: 600; }
+        .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: transparent; color: var(--teal-strong); cursor: pointer; }
+        .study-tag-x:hover { background: var(--teal-glow); }
+        .os-composer .input-textarea { height: auto; min-height: 40px; max-height: 160px; overflow-y: auto; }
         .input-textarea::placeholder { color: var(--text-3); }
         .input-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
-        .send-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-3); flex-shrink: 0; transition: all 0.15s; cursor: pointer; }
-        .send-btn--ready { background: var(--accent); border-color: var(--accent); color: white; box-shadow: 0 4px 16px var(--accent-glow); }
-        .send-btn--ready:hover { transform: scale(1.05); }
         .send-btn:disabled { cursor: not-allowed; }
-        .mic-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-2); flex-shrink: 0; transition: all 0.2s; cursor: pointer; }
-        .mic-btn:hover { border-color: var(--accent); color: var(--accent-2); }
-        .mic-btn--recording { background: var(--red); border-color: var(--red); color: white; animation: micPulse 1s ease-in-out infinite; }
+        .mic-btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--ink-3); flex-shrink: 0; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); cursor: pointer; }
+        .mic-btn:hover { color: var(--teal-strong); background: var(--teal-soft); }
+        .mic-btn--recording, .mic-btn--recording:hover { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); animation: micPulse 1s ease-in-out infinite; }
         .mic-btn--transcribing { opacity: 0.6; cursor: not-allowed; }
-        @keyframes micPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.4); } 50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
-        .inputbar-hint { font-size: 11px; color: var(--text-3); text-align: center; }
+        @keyframes micPulse { 0%,100% { box-shadow: 0 0 0 0 var(--danger-line); } 50% { box-shadow: 0 0 0 8px transparent; } }
+        .inputbar-hint { margin: 0; }
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>
     </div>

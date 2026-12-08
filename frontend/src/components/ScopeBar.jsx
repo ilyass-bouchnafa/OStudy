@@ -69,7 +69,7 @@ export default function ScopeBar({ view, files, mode, onChange }) {
         .sb-chip--pending { background: var(--surface-2); color: var(--text-2); }
         .sb-chip--unavailable { background: var(--surface-2); color: var(--text-3); text-decoration: line-through; }
         .sb-chip-x { display: inline-flex; border: none; background: none; color: inherit; cursor: pointer; padding: 1px; border-radius: 50%; opacity: 0.7; }
-        .sb-chip-x:hover:not(:disabled) { opacity: 1; background: rgba(79,70,229,0.12); }
+        .sb-chip-x:hover:not(:disabled) { opacity: 1; background: var(--teal-glow); }
         .sb-count { color: var(--text-3); }
         .sb-edit { display: inline-flex; border: none; background: none; color: var(--text-3); cursor: pointer; padding: 3px; border-radius: 6px; }
         .sb-edit:hover:not(:disabled) { color: var(--accent-2); background: var(--surface-2); }
@@ -180,8 +180,8 @@ function ScopePicker({ files, initial, onClose, onSave }) {
       </div>
 
       <style>{`
-        .sp-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(15,15,26,0.32); display: flex; align-items: center; justify-content: center; padding: 16px; }
-        .sp-panel { width: min(560px, 100%); max-height: min(640px, 100%); display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; box-shadow: 0 16px 48px rgba(15,15,26,0.2); }
+        .sp-backdrop { position: fixed; inset: 0; z-index: 70; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .sp-panel { width: min(560px, 100%); max-height: min(640px, 100%); display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; box-shadow: 0 16px 48px var(--shadow-tint); }
         .sp-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 16px 18px 10px; }
         .sp-title { font-weight: 600; font-size: 15px; color: var(--text); }
         .sp-sub { font-size: 12px; color: var(--text-2); margin-top: 3px; }
@@ -206,8 +206,8 @@ function ScopePicker({ files, initial, onClose, onSave }) {
         .sp-spacer { flex: 1; }
         .sp-btn { border: 1px solid var(--border-hi); background: var(--surface); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; }
         .sp-btn:hover:not(:disabled) { color: var(--accent-2); border-color: var(--accent-2); }
-        .sp-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .sp-btn--primary:hover:not(:disabled) { background: var(--accent-2); color: #fff; }
+        .sp-btn--primary { background: var(--grad-ink); border-color: transparent; color: var(--on-ink); box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); }
+        .sp-btn--primary:hover:not(:disabled) { color: var(--on-ink); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
         .sp-btn:disabled { opacity: 0.45; cursor: default; }
         @media (max-width: 560px) { .sp-foot { flex-wrap: wrap; } .sp-spacer { display: none; } }
       `}</style>

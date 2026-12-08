@@ -1,0 +1,133 @@
+/* OStudy — tokens of the app on top of tokens.css (generated, left as is):
+   the tints the components need as variables, and the dark theme.
+   Load after tokens.css and ostudy-components.css. */
+
+:root, [data-theme="light"] {
+  color-scheme: light;
+  /* Teal light, as tints */
+  --teal-tint: rgba(14, 140, 149, 0.06);       /* hover background */
+  --teal-glow: rgba(14, 140, 149, 0.14);       /* selection, soft ring */
+  --teal-line: rgba(14, 140, 149, 0.35);       /* hover border */
+  --halo: rgba(14, 140, 149, 0.09);            /* the halo that follows the mouse */
+  --halo-2: rgba(29, 74, 124, 0.04);
+  --mark: rgba(14, 140, 149, 0.20);            /* a cited passage in the viewer */
+  --mark-strong: rgba(14, 140, 149, 0.34);
+  /* System states and the student's answers, with their lines */
+  --success-line: rgba(21, 122, 74, 0.35);
+  --warning-line: rgba(154, 86, 0, 0.30);
+  --danger-line: rgba(190, 51, 41, 0.30);
+  /* Layers */
+  --overlay: rgba(16, 28, 46, 0.45);           /* behind a modal or full screen */
+  --scrim: rgba(16, 28, 46, 0.06);             /* a pressed or dragged surface */
+  --on-image: rgba(255, 255, 255, 0.92);       /* a label over a page image */
+  --shadow-tint: rgba(16, 28, 46, 0.12);       /* a shadow written by hand */
+  --sheen: rgba(255, 255, 255, 0.18);          /* a light reflection on a filled button */
+  --on-teal: #ffffff;                          /* text on a teal or a branch fill */
+  --paper: #ffffff;                            /* a document page: white in both themes */
+  --paper-ink: #101c2e;
+  --paper-ink-2: #465062;
+  --paper-line: #c9d0d9;
+  /* Mind map branches: calm hues of the brand family, told apart by place and label too */
+  --branch-1: #0a6e76;
+  --branch-2: #1d4a7c;
+  --branch-3: #3d6f8f;
+  --branch-4: #0e5e66;
+  --branch-5: #5b6b7f;
+  --branch-6: #8a6a2a;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b131d;
+  --canvas-tint: #101a26;
+  --surface-ai: #122030;
+  --hairline: #213042;
+  --hairline-strong: #6f7d8f;
+  --ink: #e7edf4;
+  --ink-2: #b3bfcc;
+  --ink-3: #8b98a7;
+  --navy-2: #1b2f4a;
+  --teal-deep: #0e5e66;
+  --teal: #2bb3bc;
+  --teal-strong: #4fc6ce;
+  --teal-soft: #11303a;
+  --blue: #86b4e8;
+  --blue-soft: #14253a;
+  --success: #4cc38a;
+  --success-soft: #0f2a1f;
+  --warning: #e3a54d;
+  --warning-soft: #2c2113;
+  --danger: #f07a70;
+  --danger-soft: #34181a;
+  --on-ink: #ffffff;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.30), 0 12px 28px -6px rgba(0, 0, 0, 0.50);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.30), 0 28px 64px -12px rgba(0, 0, 0, 0.65);
+  --glow-teal: 0 0 0 1px rgba(43, 179, 188, 0.30), 0 10px 32px -4px rgba(43, 179, 188, 0.30);
+  --glow-ink: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 2px #0b131d, 0 0 0 4px #2bb3bc;
+
+  /* The ink gradient stays dark on a dark page, lifted to stand out from it */
+  --grad-ink: linear-gradient(135deg, #24476b 0%, #183452 48%, #0e5e66 140%);
+  --grad-teal: linear-gradient(135deg, #2bb3bc 0%, #0a8a93 100%);
+  --aura:
+    radial-gradient(60% 45% at 50% -5%, rgba(43, 179, 188, 0.14), transparent 70%),
+    radial-gradient(35% 35% at 88% 8%, rgba(134, 180, 232, 0.07), transparent 70%);
+  --glass: rgba(16, 26, 38, 0.78);
+
+  --teal-tint: rgba(43, 179, 188, 0.08);
+  --teal-glow: rgba(43, 179, 188, 0.20);
+  --teal-line: rgba(43, 179, 188, 0.45);
+  --halo: rgba(43, 179, 188, 0.08);
+  --halo-2: rgba(134, 180, 232, 0.04);
+  --mark: rgba(43, 179, 188, 0.28);
+  --mark-strong: rgba(43, 179, 188, 0.45);
+  --success-line: rgba(76, 195, 138, 0.40);
+  --warning-line: rgba(227, 165, 77, 0.40);
+  --danger-line: rgba(240, 122, 112, 0.40);
+  --overlay: rgba(0, 0, 0, 0.62);
+  --scrim: rgba(255, 255, 255, 0.04);
+  --on-image: rgba(11, 19, 29, 0.92);
+  --shadow-tint: rgba(0, 0, 0, 0.45);
+  --sheen: rgba(255, 255, 255, 0.10);
+  --on-teal: #0b131d;
+  --branch-1: #4fc6ce;
+  --branch-2: #86b4e8;
+  --branch-3: #7fa9c4;
+  --branch-4: #3fa7a0;
+  --branch-5: #9aa8b8;
+  --branch-6: #d2ad6a;
+}
+
+/* The logo and the tutor's icon: the white versions on a dark page */
+.only-dark { display: none !important; }
+[data-theme="dark"] .only-dark { display: block !important; }
+[data-theme="dark"] .only-light { display: none !important; }
+
+/* Quiz: the right answer green with a check, a wrong pick red with a cross
+   (both themes). Overrides the neutral look of ostudy-components.css. */
+.os-choice:hover { border-color: var(--teal-line); }
+.os-choice--correct { border-color: var(--success); background: var(--success-soft); }
+.os-choice--correct .os-choice-key { background: var(--success); color: var(--canvas); }
+.os-choice--correct .os-choice-mark { color: var(--success); }
+.os-choice--wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--ink); }
+.os-choice--wrong .os-choice-key { background: var(--danger); color: var(--canvas); }
+.os-choice--wrong .os-choice-mark { color: var(--danger); }
+.os-hint:hover { border-color: var(--teal-line); }
+.os-btn--primary { box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); }
+.os-btn--primary:hover { box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
+
+@media (prefers-reduced-motion: reduce) {
+  .os-choice--correct, .os-choice--wrong { animation: none; }
+}
+
+/* The components' teal tints, as tokens so the dark theme gets its own */
+.os-card::before { background: radial-gradient(220px circle at var(--mx) var(--my), var(--teal-glow), transparent 70%); }
+.os-card:hover { border-color: var(--teal-line); }
+.os-cite[aria-current="true"] { box-shadow: 0 0 0 3px var(--teal-glow); }
+.os-source:hover { border-color: var(--teal-line); }
+.os-source[aria-current="true"] { box-shadow: 0 0 0 3px var(--teal-glow); }
+.os-scope button:hover { border-color: var(--teal-line); }
+.os-cite[aria-current="true"] { color: var(--on-teal); }
+.os-composer::before { background: conic-gradient(from var(--os-angle), var(--teal), var(--blue), var(--teal-glow), var(--teal)); }

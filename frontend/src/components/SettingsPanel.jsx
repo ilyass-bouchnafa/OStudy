@@ -354,14 +354,14 @@ export default function SettingsPanel({ onClose }) {
       <style>{`
         .st-backdrop {
           position: fixed; inset: 0; z-index: 50;
-          background: rgba(15, 15, 26, 0.28);
+          background: var(--overlay);
           display: flex; justify-content: flex-end;
         }
         .st-panel {
           width: min(520px, 100%); height: 100%;
           background: var(--surface); border-left: 1px solid var(--border-hi);
           display: flex; flex-direction: column;
-          box-shadow: -12px 0 32px rgba(15, 15, 26, 0.08);
+          box-shadow: -12px 0 32px var(--shadow-tint);
         }
         .st-header {
           display: flex; align-items: center; justify-content: space-between;
@@ -387,7 +387,7 @@ export default function SettingsPanel({ onClose }) {
           font-size: 11px; color: var(--text-2);
           background: var(--surface-2); border-radius: 999px; padding: 2px 8px;
         }
-        .st-badge--ok { color: var(--green); background: rgba(22, 163, 74, 0.08); }
+        .st-badge--ok { color: var(--green); background: var(--success-soft); }
         .st-row { display: flex; gap: 6px; align-items: center; }
         .st-row--end { justify-content: flex-end; margin-top: 8px; }
         .st-input {
@@ -405,8 +405,8 @@ export default function SettingsPanel({ onClose }) {
         }
         .st-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-2); }
         .st-btn:disabled { opacity: 0.45; cursor: default; }
-        .st-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .st-btn--primary:hover:not(:disabled) { background: var(--accent-2); color: #fff; }
+        .st-btn--primary { background: var(--grad-ink); border-color: transparent; color: var(--on-ink); box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); }
+        .st-btn--primary:hover:not(:disabled) { color: var(--on-ink); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
         .st-btn--danger:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
         .st-icon {
           display: inline-flex; align-items: center; justify-content: center;

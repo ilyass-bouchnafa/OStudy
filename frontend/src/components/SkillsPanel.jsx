@@ -201,10 +201,10 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
       </div>
 
       <style>{`
-        .sk-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(15, 15, 26, 0.28); display: flex; justify-content: flex-end; }
+        .sk-backdrop { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: flex; justify-content: flex-end; }
         .sk-panel {
           width: min(560px, 100%); height: 100%; background: var(--surface); border-left: 1px solid var(--border-hi);
-          display: flex; flex-direction: column; box-shadow: -12px 0 32px rgba(15, 15, 26, 0.08);
+          display: flex; flex-direction: column; box-shadow: -12px 0 32px var(--shadow-tint);
         }
         .sk-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
         .sk-header h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; }
@@ -228,8 +228,8 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
         }
         .sk-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-2); }
         .sk-btn:disabled { opacity: 0.45; cursor: default; }
-        .sk-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .sk-btn--primary:hover:not(:disabled) { background: var(--accent-2); color: #fff; }
+        .sk-btn--primary { background: var(--grad-ink); border-color: transparent; color: var(--on-ink); box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); }
+        .sk-btn--primary:hover:not(:disabled) { color: var(--on-ink); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
         .sk-btn--new { margin-top: 18px; }
         .sk-icon-btn {
           display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;

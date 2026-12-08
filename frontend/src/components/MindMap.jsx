@@ -9,7 +9,8 @@ import {
 // node's right edge), moves with the mouse and zooms. A click on a node shows
 // the page it comes from, below the map.
 
-const COLORS = ["#6366f1", "#0ea5e9", "#16a34a", "#d97706", "#db2777", "#7c3aed", "#0d9488", "#dc2626"];
+// Calm hues of the brand family (both themes); a branch is also told by its place and label
+const COLORS = [1, 2, 3, 4, 5, 6].map(n => `var(--branch-${n})`);
 const TEXT_MAX = 210;               // text width before it wraps (px)
 const PAD_X = 14, PAD_Y = 8, LINE = 18, MAX_LINES = 3;
 const GAP_X = 70, GAP_Y = 10, MARGIN = 28;
@@ -42,7 +43,7 @@ function buildTree(map) {
                                                        depth === 0 ? COLORS[i % COLORS.length] : color)),
     };
   };
-  return make({ label: map.title, source: null, children: map.branches }, "r", 0, "var(--accent)");
+  return make({ label: map.title, source: null, children: map.branches }, "r", 0, "var(--teal-strong)");
 }
 
 // Positions of the visible nodes: columns by depth, each parent centred on its children
@@ -267,8 +268,8 @@ export default function MindMap({ map, renderSource }) {
           display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px;
           background: var(--surface); overflow: hidden; width: 100%;
         }
-        .mm--full { position: fixed; inset: 24px; z-index: 1001; width: auto; box-shadow: 0 24px 80px rgba(0,0,0,0.25); }
-        .mm-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(15,23,42,0.45); }
+        .mm--full { position: fixed; inset: 24px; z-index: 1001; width: auto; box-shadow: 0 24px 80px var(--shadow-tint); }
+        .mm-backdrop { position: fixed; inset: 0; z-index: 1000; background: var(--overlay); }
         .mm-head {
           display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;
           border-bottom: 1px solid var(--border);
@@ -291,7 +292,7 @@ export default function MindMap({ map, renderSource }) {
         .mm-viewport {
           position: relative; height: 440px; overflow: hidden; cursor: grab; touch-action: none;
           background-color: var(--surface-2);
-          background-image: radial-gradient(circle, rgba(100,116,139,0.18) 1px, transparent 1px);
+          background-image: radial-gradient(circle, var(--hairline) 1px, transparent 1px);
           background-size: 20px 20px;
         }
         .mm--full .mm-viewport { flex: 1; height: auto; }
@@ -310,17 +311,17 @@ export default function MindMap({ map, renderSource }) {
           width: 100%; height: 100%; padding: ${PAD_Y}px ${PAD_X}px; border-radius: 12px; cursor: pointer;
           font: inherit; font-size: 13px; line-height: ${LINE}px; text-align: left; color: var(--text);
           background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent);
-          box-shadow: 0 1px 3px rgba(15,23,42,0.08); overflow: hidden;
+          box-shadow: var(--shadow-xs); overflow: hidden;
           display: -webkit-box; -webkit-line-clamp: ${MAX_LINES}; -webkit-box-orient: vertical;
           transition: box-shadow 0.15s, border-color 0.15s;
         }
-        .mm-label:hover { box-shadow: 0 3px 10px rgba(15,23,42,0.14); border-color: var(--c); }
+        .mm-label:hover { box-shadow: var(--shadow-sm); border-color: var(--c); }
         .mm-node--d0 .mm-label {
-          font-size: 15px; font-weight: 600; color: white; background: var(--c); border-color: var(--c);
+          font-size: 15px; font-weight: 600; color: var(--on-teal); background: var(--c); border-color: var(--c);
           border-radius: 14px; cursor: default;
         }
         .mm-node--d1 .mm-label {
-          font-size: 13.5px; font-weight: 600; color: color-mix(in srgb, var(--c) 80%, black);
+          font-size: 13.5px; font-weight: 600; color: color-mix(in srgb, var(--c) 75%, var(--ink));
           background: color-mix(in srgb, var(--c) 12%, var(--surface));
         }
         .mm-node--on .mm-label { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
@@ -329,10 +330,10 @@ export default function MindMap({ map, renderSource }) {
           display: inline-flex; align-items: center; justify-content: center; gap: 1px; height: 22px; min-width: 22px;
           padding: 0 5px; border-radius: 11px; border: 1.5px solid var(--c); background: var(--surface);
           color: var(--c); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer;
-          box-shadow: 0 1px 3px rgba(15,23,42,0.12); transition: background 0.15s, color 0.15s;
+          box-shadow: var(--shadow-xs); transition: background 0.15s, color 0.15s;
         }
-        .mm-toggle:hover, .mm-toggle--open { background: var(--c); color: white; }
-        .mm-node--d0 .mm-toggle { border-color: white; }
+        .mm-toggle:hover, .mm-toggle--open { background: var(--c); color: var(--on-teal); }
+        .mm-node--d0 .mm-toggle { border-color: var(--canvas); }
         .mm-foot {
           display: flex; align-items: center; min-height: 40px; padding: 8px 12px; border-top: 1px solid var(--border);
           font-size: 12.5px;
@@ -340,7 +341,7 @@ export default function MindMap({ map, renderSource }) {
         .mm-hint { color: var(--text-3); font-size: 11.5px; }
         .mm-detail { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
         .mm-path { color: var(--text-3); font-size: 11.5px; }
-        .mm-detail strong { color: color-mix(in srgb, var(--c) 80%, black); }
+        .mm-detail strong { color: color-mix(in srgb, var(--c) 75%, var(--ink)); }
         @keyframes mm-in { from { opacity: 0; } to { opacity: 1; } }
       `}</style>
     </>

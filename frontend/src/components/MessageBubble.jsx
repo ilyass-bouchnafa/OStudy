@@ -2,14 +2,15 @@ import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles,
-  RotateCcw, ThumbsDown, ThumbsUp, User,
+  AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX,
+  CircleCheck, CircleX, RotateCcw, ThumbsDown, ThumbsUp, User, X,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
 import Flashcards from "./Flashcards";
 import ExamQuestions from "./ExamQuestions";
 import MindMap from "./MindMap";
+import { TutorAvatar } from "./Brand";
 import ExportMenu from "./ExportMenu";
 
 // One chip per cited page (two excerpts of the same page give one chip,
@@ -124,19 +125,32 @@ function Quiz({ questions, pages }) {
             <p className="quiz-question"><span className="quiz-n">{i + 1}</span>{q.question}</p>
             <div className="quiz-choices">
               {q.choices.map((choice, c) => {
-                const state = !done ? "" : c === q.answer ? " quiz-choice--right" : c === picked[i] ? " quiz-choice--wrong" : " quiz-choice--off";
+                // The right answer in green with a check, the student's wrong pick in red with a cross
+                const right = done && c === q.answer, wrong = done && !right && c === picked[i];
+                const state = !done ? "" : right ? " os-choice--correct quiz-choice--right"
+                  : wrong ? " os-choice--wrong quiz-choice--wrong" : " quiz-choice--off";
                 return (
-                  <button key={c} className={`quiz-choice${state}`} disabled={done}
+                  <button key={c} className={`os-choice quiz-choice${state}`} disabled={done}
                           onClick={() => setPicked(p => ({ ...p, [i]: c }))}>
-                    <span className="quiz-letter">{String.fromCharCode(65 + c)}</span>{choice}
+                    <span className="os-choice-key">{String.fromCharCode(65 + c)}</span>
+                    <span className="quiz-choice-text">{choice}</span>
+                    {right && <Check className="os-choice-mark" aria-label="Right answer" />}
+                    {wrong && <X className="os-choice-mark" aria-label="Your answer, wrong" />}
                   </button>
                 );
               })}
             </div>
             {done && (
-              <div className={`quiz-feedback ${picked[i] === q.answer ? "quiz-feedback--right" : "quiz-feedback--wrong"}`}>
-                <span>{picked[i] === q.answer ? "Right." : `Not quite: the answer is ${String.fromCharCode(65 + q.answer)}.`} {q.explanation}</span>
-                <SourceChip src={{ ...(n >= 0 ? pages[n] : q.source) }} n={n >= 0 ? n + 1 : "·"} />
+              <div className={`os-verdict quiz-feedback ${picked[i] === q.answer ? "quiz-feedback--right" : "quiz-feedback--wrong"}`}
+                   role="status">
+                {picked[i] === q.answer ? <CircleCheck /> : <CircleX />}
+                <div className="quiz-feedback-body">
+                  <span>
+                    <strong>{picked[i] === q.answer ? "Right." : `Not quite: the answer is ${String.fromCharCode(65 + q.answer)}.`}</strong>{" "}
+                    {q.explanation}
+                  </span>
+                  <SourceChip src={{ ...(n >= 0 ? pages[n] : q.source) }} n={n >= 0 ? n + 1 : "·"} />
+                </div>
               </div>
             )}
           </div>
@@ -345,9 +359,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
   return (
     <div className={`msg-row ${isUser ? "msg-row--user" : "msg-row--ai"}`}>
       {!isUser && (
-        <div className="msg-avatar msg-avatar--ai">
-          <Sparkles size={14} />
-        </div>
+        <TutorAvatar className="msg-avatar--ai" />
       )}
 
       <div className="msg-body">
@@ -483,11 +495,11 @@ ${scope.notice}` : "")}>
       <style>{`
         .msg-row {
           display: flex;
-          gap: 12px;
+          gap: var(--space-3);
           align-items: flex-start;
-          animation: slideUp 0.3s cubic-bezier(0.16,1,0.3,1) both;
+          animation: os-msg-ai var(--dur-3) var(--ease-out) both;
         }
-        .msg-row--user { flex-direction: row-reverse; }
+        .msg-row--user { animation-name: os-msg-user; }
         @keyframes slideUp {
           from { opacity:0; transform: translateY(12px); }
           to   { opacity:1; transform: translateY(0); }
@@ -503,15 +515,11 @@ ${scope.notice}` : "")}>
           flex-shrink: 0;
           margin-top: 2px;
         }
-        .msg-avatar--ai {
-          background: linear-gradient(135deg, #7c6bff22, #a89bff22);
-          border: 1px solid var(--accent);
-          color: var(--accent-2);
-        }
+        .msg-avatar--ai { margin-top: 2px; }
         .msg-avatar--user {
-          background: var(--surface-3);
-          border: 1px solid var(--border-hi);
-          color: var(--text-2);
+          background: var(--canvas-tint);
+          border: 1px solid var(--hairline);
+          color: var(--ink-3);
         }
 
         .msg-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -519,28 +527,30 @@ ${scope.notice}` : "")}>
 
         .msg-bubble {
           max-width: 82%;
-          padding: 12px 16px;
-          border-radius: 14px;
-          word-break: break-word;
-          line-height: 1.65;
-          font-size: 14.5px;
+          padding: var(--space-3) var(--space-4);
+          border-radius: var(--radius-lg);
+          overflow-wrap: anywhere;
+          font-size: 15px;
+          line-height: 24px;
         }
         .msg-row--ai .msg-bubble { max-width: 100%; }
         .msg-bubble--user {
-          background: linear-gradient(135deg, var(--accent), #9b8cff);
-          color: white;
-          border-radius: 14px 4px 14px 14px;
-          box-shadow: 0 4px 24px var(--accent-glow);
+          background: var(--grad-ink);
+          color: var(--on-ink);
+          border-top-right-radius: 4px;
+          box-shadow: var(--glow-ink);
           white-space: pre-wrap;
         }
         .msg-bubble--ai {
-          background: var(--surface-2);
-          border: 1px solid var(--border);
-          border-radius: 4px 14px 14px 14px;
-          color: var(--text);
+          background: var(--surface-ai);
+          border: 1px solid var(--hairline);
+          border-top-left-radius: 4px;
+          color: var(--ink);
+          font-size: 16px;
+          line-height: 27px;
         }
         .msg-bubble--refused { background: var(--surface); border-style: dashed; color: var(--text-2); }
-        .msg-bubble--error { background: rgba(220,38,38,0.05); border-color: rgba(220,38,38,0.25); color: var(--red); }
+        .msg-bubble--error { background: var(--danger-soft); border-color: var(--danger-line); color: var(--red); }
 
         .refused { display: flex; gap: 10px; align-items: flex-start; }
         .refused-icon { color: var(--text-3); flex-shrink: 0; margin-top: 3px; }
@@ -561,16 +571,18 @@ ${scope.notice}` : "")}>
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          padding: 6px 12px;
-          border-radius: 8px;
-          border: 1px solid rgba(22,163,74,0.3);
-          background: rgba(22,163,74,0.06);
-          color: var(--green);
-          font-size: 12.5px;
-          font-weight: 500;
-          transition: all 0.15s;
+          height: 34px;
+          padding: 0 var(--space-3);
+          border-radius: var(--radius-md);
+          border: 1px solid var(--hairline);
+          background: var(--canvas);
+          box-shadow: var(--shadow-xs);
+          color: var(--teal-strong);
+          font: 500 13px/18px var(--font-sans);
+          transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
         }
-        .ask-direct-btn:hover:not(:disabled) { background: rgba(22,163,74,0.12); border-color: var(--green); }
+        .ask-direct-btn:hover:not(:disabled) { background: var(--teal-soft); border-color: var(--teal-line); }
+        .ask-direct-btn:active:not(:disabled) { transform: scale(0.97); }
         .ask-direct-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
         .sources-list {
@@ -597,52 +609,52 @@ ${scope.notice}` : "")}>
         .source-chip {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: var(--space-2);
           max-width: 100%;
-          padding: 4px 10px;
-          background: var(--surface);
-          border: 1px solid var(--border-hi);
-          border-radius: 8px;
-          font-size: 12px;
-          color: var(--text-2);
-          transition: all 0.15s;
+          height: 30px;
+          padding: 0 var(--space-3) 0 5px;
+          background: var(--canvas);
+          border: 1px solid var(--hairline);
+          border-radius: var(--radius-full);
+          box-shadow: var(--shadow-xs);
+          font: 500 12.5px/18px var(--font-sans);
+          color: var(--ink);
+          animation: os-rise var(--dur-3) var(--ease-out) both;
+          transition: border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
         }
-        .source-chip:hover { border-color: var(--accent); color: var(--accent-2); box-shadow: 0 2px 10px var(--accent-glow); }
+        .source-chip:hover { border-color: var(--teal-line); transform: translateY(-1px); }
         .source-chip--static { cursor: default; }
         .source-chip--static:hover { border-color: var(--border-hi); color: var(--text-2); box-shadow: none; }
-        .source-chip-icon { color: var(--accent-2); flex-shrink: 0; }
+        .source-chip-icon { color: var(--teal); flex-shrink: 0; }
         .source-num, .cite {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          min-width: 16px;
-          height: 16px;
-          padding: 0 4px;
-          border-radius: 8px;
-          background: var(--accent);
-          color: white;
-          font-size: 10px;
-          font-weight: 700;
-          line-height: 1;
+          min-width: 19px;
+          height: 19px;
+          padding: 0 5px;
+          border-radius: 6px;
+          background: var(--teal-strong);
+          color: var(--on-teal);
+          font: 600 11.5px/1 var(--font-mono);
           flex-shrink: 0;
         }
         .cite {
           border: none;
-          margin: 0 1px 0 3px;
+          margin: 0 2px;
           vertical-align: 2px;
-          background: var(--surface-3);
-          color: var(--accent);
-          transition: all 0.12s;
+          background: var(--teal-soft);
+          color: var(--teal-strong);
+          cursor: pointer;
+          animation: os-pop var(--dur-3) var(--ease-spring) both;
+          transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
         }
-        .cite:hover { background: var(--accent); color: white; }
+        .cite:hover { background: var(--teal-strong); color: var(--on-teal); transform: translateY(-1px); }
         .source-file { font-weight: 500; color: var(--text); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .source-page {
-          font-size: 11px;
-          font-weight: 600;
-          color: var(--accent-2);
-          background: var(--surface-3);
-          border-radius: 5px;
-          padding: 0 6px;
+          font-size: 12px;
+          font-weight: 400;
+          color: var(--ink-3);
           white-space: nowrap;
         }
         .source-ocr {
@@ -667,7 +679,7 @@ ${scope.notice}` : "")}>
           padding: 2px 7px; border-radius: 5px;
         }
         .msg-badge--scope { color: var(--accent); background: var(--accent-glow); border: 1px solid var(--border-hi); }
-        .msg-badge--scope-warn { color: var(--amber); background: rgba(217,119,6,0.08); border-color: rgba(217,119,6,0.25); }
+        .msg-badge--scope-warn { color: var(--amber); background: var(--warning-soft); border-color: var(--warning-line); }
         .msg-badge--study { color: var(--accent-2); background: var(--surface-3); border: 1px solid var(--border-hi); text-transform: uppercase; }
         .study-coverage { margin-top: 10px; font-size: 11.5px; color: var(--text-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
         .study-coverage--parts {
@@ -680,34 +692,37 @@ ${scope.notice}` : "")}>
         .study-coverage-text { flex: 1; min-width: 0; }
         .study-next {
           flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px;
-          border: none; background: var(--accent); color: white; font: inherit; font-size: 12px; font-weight: 600;
+          border: none; background: var(--grad-ink); color: var(--on-ink); box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); font: inherit; font-size: 12px; font-weight: 600;
           cursor: pointer; transition: background 0.12s;
         }
         .study-next:hover:not(:disabled) { background: var(--accent-2); }
         .study-next:disabled { opacity: 0.5; cursor: default; }
-        .quiz { display: flex; flex-direction: column; gap: 16px; }
-        .quiz-q { display: flex; flex-direction: column; gap: 8px; }
-        .quiz-question { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }
-        .quiz-n { flex-shrink: 0; min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: white; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
-        .quiz-choices { display: flex; flex-direction: column; gap: 6px; }
-        .quiz-choice {
-          display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px 12px; border-radius: 9px;
-          border: 1px solid var(--border-hi); background: var(--surface); font: inherit; font-size: 14px; color: var(--text); cursor: pointer;
-          transition: all 0.12s;
+        .quiz { display: flex; flex-direction: column; gap: var(--space-5); }
+        .quiz-q { display: flex; flex-direction: column; gap: var(--space-2); }
+        .quiz-question { font-weight: 600; color: var(--ink); display: flex; gap: var(--space-2); align-items: baseline; }
+        .quiz-n {
+          flex-shrink: 0; min-width: 22px; height: 22px; border-radius: var(--radius-full); background: var(--teal-soft);
+          color: var(--teal-strong); font: 600 11.5px/1 var(--font-mono); display: inline-flex; align-items: center; justify-content: center;
         }
-        .quiz-choice:hover:not(:disabled) { border-color: var(--accent); }
+        .quiz-choices { display: flex; flex-direction: column; gap: var(--space-2); }
         .quiz-choice:disabled { cursor: default; }
-        .quiz-letter { font-weight: 700; color: var(--accent-2); flex-shrink: 0; }
-        .quiz-choice--right { border-color: var(--green); background: rgba(22,163,74,0.08); }
-        .quiz-choice--wrong { border-color: var(--red); background: rgba(220,38,38,0.06); }
+        .quiz-choice:disabled:hover { border-color: var(--hairline); }
+        .quiz-choice.os-choice--correct:hover { border-color: var(--success); }
+        .quiz-choice.os-choice--wrong:hover { border-color: var(--danger); }
+        .quiz-choice-text { flex: 1; min-width: 0; }
         .quiz-choice--off { opacity: 0.55; }
-        .quiz-feedback { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; padding: 8px 12px; border-radius: 9px; }
-        .quiz-feedback--right { background: rgba(22,163,74,0.06); color: var(--text-2); }
-        .quiz-feedback--wrong { background: rgba(217,119,6,0.07); color: var(--text-2); }
-        .quiz-score { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+        .quiz-feedback {
+          padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid;
+        }
+        .quiz-feedback--right { background: var(--success-soft); border-color: var(--success-line); }
+        .quiz-feedback--right > svg { color: var(--success); }
+        .quiz-feedback--wrong { background: var(--danger-soft); border-color: var(--danger-line); }
+        .quiz-feedback--wrong > svg { color: var(--danger); }
+        .quiz-feedback-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+        .quiz-score { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
         .quiz-score .edit-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; }
-        .msg-badge--direct { color: var(--green); background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.2); text-transform: uppercase; }
-        .msg-badge--unsourced { color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3); }
+        .msg-badge--direct { color: var(--green); background: var(--success-soft); border: 1px solid var(--success-line); text-transform: uppercase; }
+        .msg-badge--unsourced { color: var(--amber); background: var(--warning-soft); border: 1px solid var(--warning-line); }
         .msg-badge--fallback { color: var(--accent-2); background: var(--accent-glow); border: 1px solid var(--border-hi); cursor: help; }
 
         .copy-btn {
@@ -728,7 +743,7 @@ ${scope.notice}` : "")}>
         .rating { display: inline-flex; gap: 4px; }
         .rating--set .rate-btn--on { opacity: 1; pointer-events: auto; }
         .rate-btn--on { color: var(--accent-2); border-color: var(--accent); }
-        .rate-btn--down { color: var(--amber); border-color: rgba(217,119,6,0.5); }
+        .rate-btn--down { color: var(--amber); border-color: var(--warning-line); }
         .rate-form {
           flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; max-width: 520px;
           padding: 8px; border: 1px solid var(--border-hi); border-radius: 10px; background: var(--surface);
@@ -773,8 +788,8 @@ ${scope.notice}` : "")}>
           transition: all 0.15s;
         }
         .edit-btn:hover { border-color: var(--accent); color: var(--accent-2); }
-        .edit-btn--primary { background: var(--accent); border-color: var(--accent); color: white; }
-        .edit-btn--primary:hover { color: white; box-shadow: 0 4px 16px var(--accent-glow); }
+        .edit-btn--primary { background: var(--grad-ink); border-color: transparent; color: var(--on-ink); box-shadow: inset 0 1px 0 var(--sheen), var(--glow-ink); }
+        .edit-btn--primary:hover { color: var(--on-ink); transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md); }
         .edit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
         /* Markdown */
@@ -797,18 +812,18 @@ ${scope.notice}` : "")}>
           border-radius: 4px;
           padding: 1px 6px;
           font-size: 13px;
-          font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+          font-family: var(--font-mono);
           color: var(--accent);
         }
         .code-block {
-          background: #f3f3fb;
+          background: var(--canvas-tint);
           border: 1px solid var(--border-hi);
           border-radius: 8px;
           padding: 12px 14px;
           margin: 10px 0;
           overflow-x: auto;
           font-size: 13px;
-          font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+          font-family: var(--font-mono);
           color: var(--text);
           line-height: 1.5;
         }

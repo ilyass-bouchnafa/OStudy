@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Settings, Trash2 } from "lucide-react";
+import { MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2 } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
@@ -15,6 +15,8 @@ import SettingsPanel from "./components/SettingsPanel";
 import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
+import { BrandLink } from "./components/Brand";
+import { useTheme } from "./theme";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
 
@@ -65,6 +67,7 @@ export default function App() {
   threadIdRef.current = threadId;
 
   useCursorGlow();
+  const { choice: themeChoice, choose: chooseTheme } = useTheme();
 
   const closeSidebarIfNarrow = () => { if (window.innerWidth <= NARROW) setSidebarOpen(false); };
 
@@ -481,8 +484,7 @@ export default function App() {
         <div className="sidebar-header">
           {sidebarOpen && (
             <div className="sidebar-logo">
-              <span className="logo-mark">D</span>
-              <span className="logo-text">DriveRAG</span>
+              <BrandLink start onClick={handleNewConversation} />
             </div>
           )}
           <button
@@ -547,6 +549,15 @@ export default function App() {
               <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
                 <Settings size={14} /> Settings
               </button>
+              <div className="theme-switch" role="radiogroup" aria-label="Theme">
+                {[["system", Monitor, "Like the system"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]].map(([value, Icon, label]) => (
+                  <button key={value} role="radio" aria-checked={themeChoice === value} aria-label={label} title={label}
+                          className={`theme-option${themeChoice === value ? " theme-option--on" : ""}`}
+                          onClick={() => chooseTheme(value)}>
+                    <Icon size={13} />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -666,29 +677,8 @@ export default function App() {
           flex-shrink: 0;
         }
         .sidebar--closed .sidebar-header { justify-content: center; }
-        .sidebar-logo { display: flex; align-items: center; gap: 10px; overflow: hidden; }
-        .logo-mark {
-          width: 28px;
-          height: 28px;
-          background: linear-gradient(135deg, var(--accent), var(--accent-2));
-          border-radius: 8px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-family: var(--font-display);
-          font-size: 14px;
-          font-weight: 700;
-          color: white;
-          flex-shrink: 0;
-          box-shadow: 0 4px 12px var(--accent-glow);
-        }
-        .logo-text {
-          font-family: var(--font-display);
-          font-size: 17px;
-          font-weight: 700;
-          color: var(--text);
-          white-space: nowrap;
-        }
+        .sidebar-logo { display: flex; align-items: center; min-width: 0; padding-left: 4px; }
+        .sidebar-logo .os-brand { --reveal-w: 150px; }
         .sidebar-toggle, .sidebar-icon-btn {
           width: 28px; height: 28px;
           display: flex; align-items: center; justify-content: center;
@@ -733,7 +723,18 @@ export default function App() {
           color: var(--text-2);
         }
         .sidebar-icon-btn--bottom { margin-top: auto; margin-bottom: 12px; }
-        .sidebar-footer { padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .sidebar-footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .sidebar-footer .settings-btn { flex: 1; width: auto; }
+        .theme-switch {
+          display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm);
+          background: var(--canvas-tint); border: 1px solid var(--hairline);
+        }
+        .theme-option {
+          display: grid; place-items: center; width: 26px; height: 24px; border: none; border-radius: 6px;
+          background: none; color: var(--ink-3); transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+        }
+        .theme-option:hover { color: var(--ink); }
+        .theme-option--on { background: var(--canvas); color: var(--teal-strong); box-shadow: var(--shadow-xs); }
         .settings-btn {
           display: flex; align-items: center; gap: 8px; width: 100%;
           padding: 7px 8px; border: none; border-radius: 8px; background: none;
@@ -759,7 +760,7 @@ export default function App() {
           gap: 6px;
         }
         .new-conv-btn:hover {
-          background: rgba(79, 70, 229, 0.08);
+          background: var(--teal-tint);
           border-color: var(--accent);
           color: var(--accent-2);
         }
@@ -794,8 +795,8 @@ export default function App() {
         .list-row:hover { background: var(--surface-2); }
         .list-row .thread-item, .list-row .file-item { flex: 1; min-width: 0; }
         .list-row:hover .thread-item, .list-row:hover .file-item { color: var(--text); }
-        .list-row--active { background: rgba(79, 70, 229, 0.1); }
-        .list-row--active:hover { background: rgba(79, 70, 229, 0.14); }
+        .list-row--active { background: var(--teal-glow); }
+        .list-row--active:hover { background: var(--teal-glow); }
         .list-row--active .thread-item, .list-row--active:hover .thread-item { color: var(--accent-2); font-weight: 500; }
         .row-action {
           display: flex;
@@ -814,7 +815,7 @@ export default function App() {
         }
         .list-row:hover .row-action, .row-action--visible { opacity: 1; }
         .row-action:hover { background: var(--surface-3); color: var(--accent-2); }
-        .row-action--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
+        .row-action--danger:hover { background: var(--danger-soft); color: var(--red); }
         .row-action--on { opacity: 1; color: var(--accent-2); }
         .exs {
           margin: 2px 4px 8px 18px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2);
@@ -825,13 +826,13 @@ export default function App() {
         .exs-label { width: 56px; flex-shrink: 0; color: var(--text-2); font-weight: 500; }
         .exs-switch {
           position: relative; width: 30px; height: 17px; border-radius: 9px; border: none; padding: 0;
-          background: var(--border-hi); cursor: pointer; transition: background 0.15s;
+          background: var(--hairline-strong); cursor: pointer; transition: background 0.15s;
         }
         .exs-switch span {
-          position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: white;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.15s;
+          position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--paper);
+          box-shadow: 0 1px 2px var(--shadow-tint); transition: transform 0.15s;
         }
-        .exs-switch--on { background: var(--accent); }
+        .exs-switch--on { background: var(--teal); }
         .exs-switch--on span { transform: translateX(13px); }
         .exs-close {
           margin-left: auto; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
@@ -853,7 +854,7 @@ export default function App() {
           flex-shrink: 0; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
           color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-left: 4px;
         }
-        .file-exam--unlinked { color: var(--amber); background: rgba(217,119,6,0.1); }
+        .file-exam--unlinked { color: var(--amber); background: var(--warning-soft); }
         .list-row--excluded .file-name { text-decoration: line-through; }
         .file-item--excluded { color: var(--text-3); }
         .thread-icon, .file-icon { flex-shrink: 0; opacity: 0.6; }
@@ -887,11 +888,11 @@ export default function App() {
         .file-item:hover .file-icon { color: var(--accent-2); opacity: 1; }
         .drop-overlay {
           position: fixed; inset: 0; z-index: 80; pointer-events: none;
-          background: rgba(79, 70, 229, 0.08); border: 2px dashed var(--accent-2);
+          background: var(--teal-tint); border: 2px dashed var(--accent-2);
           display: flex; align-items: center; justify-content: center;
         }
         .drop-card {
-          background: var(--surface); border-radius: 12px; padding: 18px 26px; box-shadow: 0 8px 28px rgba(15, 15, 26, 0.15);
+          background: var(--surface); border-radius: 12px; padding: 18px 26px; box-shadow: 0 8px 28px var(--shadow-tint);
           font-weight: 600; color: var(--accent); display: flex; flex-direction: column; align-items: center; gap: 4px;
         }
         .drop-card span { font-size: 12px; font-weight: 400; color: var(--text-2); }
@@ -921,7 +922,7 @@ export default function App() {
           gap: 16px;
           padding: 10px 24px;
           border-bottom: 1px solid var(--border);
-          background: rgba(255,255,255,0.8);
+          background: var(--glass);
           backdrop-filter: blur(8px);
           flex-shrink: 0;
           min-height: 56px;
@@ -977,13 +978,13 @@ export default function App() {
           .sidebar--open {
             position: absolute;
             top: 0; bottom: 0; left: 0;
-            box-shadow: 8px 0 32px rgba(15,15,26,0.12);
+            box-shadow: 8px 0 32px var(--shadow-tint);
           }
           .sidebar-backdrop {
             display: block;
             position: absolute;
             inset: 0;
-            background: rgba(15,15,26,0.2);
+            background: var(--overlay);
             z-index: 15;
           }
           .topbar { padding: 10px 16px; }

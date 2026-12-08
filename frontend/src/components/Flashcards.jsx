@@ -138,7 +138,7 @@ export default function Flashcards({ cards, renderSource, name = "flashcards" })
         .fc-card--knew .fc-face { border-color: var(--green); }
         .fc-card--review .fc-face { border-color: var(--amber); }
         .fc-n {
-          align-self: flex-start; min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: white;
+          align-self: flex-start; min-width: 20px; height: 20px; border-radius: 10px; background: var(--teal-soft); color: var(--teal-strong); font-family: var(--font-mono); font-weight: 600;
           font-size: 11px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px;
         }
         .fc-text { flex: 1; overflow-y: auto; font-size: 14px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
