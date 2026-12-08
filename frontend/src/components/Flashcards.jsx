@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, RotateCcw, Undo2 } from "lucide-react";
+import { downloadText } from "../download";
 
 // Flashcards, 4 at a time: the question on the front, a click turns the card
 // over to its answer and the page it comes from. "Knew it" / "Review again"
@@ -16,17 +17,6 @@ const csvCell = (text) => `"${String(text).replace(/"/g, '""')}"`;
 export function ankiCsv(cards) {
   const rows = cards.map(c => `${csvCell(c.front)},${csvCell(`${c.back} (${where(c.source)})`)}`);
   return ["#separator:Comma", "#html:false", "#columns:Front,Back", ...rows].join("\n") + "\n";
-}
-
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
@@ -120,7 +110,7 @@ export default function Flashcards({ cards, renderSource, name = "flashcards" })
         {(marked > 0 || deck.length < cards.length) && (
           <button className="edit-btn" onClick={() => { setMarks({}); restart(all); }}><RotateCcw size={11} /> Start again</button>
         )}
-        <button className="edit-btn" onClick={() => download(`${name}.csv`, ankiCsv(cards))} title="A CSV file Anki imports (File > Import)">
+        <button className="edit-btn" onClick={() => downloadText(`${name}.csv`, ankiCsv(cards), "text/csv")} title="A CSV file Anki imports (File > Import)">
           <Download size={11} /> Export for Anki
         </button>
       </div>

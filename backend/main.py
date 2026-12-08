@@ -53,6 +53,7 @@ from backend.schemas import (
     StudyResponse,
     ErrorResponse,
     ExamMark,
+    ExportRequest,
     FileAction,
     FileEntry,
     Health,
@@ -68,6 +69,7 @@ from src.generation.conversation_store import (append_message, delete_messages, 
                                                   set_scope)
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
+from src.export_docx import markdown_to_docx
 from src.generation.study import StudyError, make_study
 from src import skills as skill_library
 from src.ingestion import file_registry, import_queue
@@ -269,6 +271,18 @@ async def _run_skill(skill, thread_id: str, topic, count, save: bool) -> dict:
     return {"title": result.title, "answer": result.content, "sources": result.sources, "study": study_data,
             "message_ids": message_ids, "thread_id": thread_id, "model": usage.get("model"),
             "notice": _fallback_notice(usage), "scope": scope_summary}
+
+
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+@app.post("/export/docx", responses={200: {"content": {DOCX_TYPE: {}}, "description": "The Word document"}})
+def export_docx(req: ExportRequest):
+    """Un resultat (reponse, fiche, tableau...) en document Word : titres, listes, tableaux et pages citees."""
+    data = markdown_to_docx(req.title, req.content, [s.model_dump() for s in req.sources])
+    name = " ".join("".join(c if c.isalnum() or c in "-_" else " " for c in req.title).split())[:80] or "DriveRAG"
+    return Response(content=data, media_type=DOCX_TYPE,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}.docx"})
 
 
 @app.post("/study", response_model=StudyResponse, responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})

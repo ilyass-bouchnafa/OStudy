@@ -10,6 +10,12 @@ const handle = async (res) => {
   return res.json();
 };
 
+// A file sent back (Word export): errors read like the others
+const handleFile = async (res) => {
+  if (!res.ok) await handle(res);
+  return res.blob();
+};
+
 const sendJson = (method, path, body) =>
   fetch(`${BASE}${path}`, {
     method,
@@ -72,6 +78,11 @@ export const api = {
 
   // Runs a skill: { thread_id, skill, topic } (no topic: the conversation's documents)
   study: (payload) => sendJson("POST", "/study", payload),
+
+  // A result as a Word document: { title, content (Markdown), sources }
+  exportDocx: (payload) => fetch(`${BASE}/export/docx`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  }).then(handleFile),
 
   // Skills library: built-in ones can only be (de)activated; the user's own are edited and deleted
   getSkills: () => fetch(`${BASE}/skills`).then(handle),

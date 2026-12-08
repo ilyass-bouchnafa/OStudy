@@ -10,6 +10,7 @@ import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
 import Flashcards from "./Flashcards";
 import ExamQuestions from "./ExamQuestions";
 import MindMap from "./MindMap";
+import ExportMenu from "./ExportMenu";
 
 // One chip per cited page (two excerpts of the same page give one chip,
 // whose passages are all highlighted in the viewer)
@@ -92,6 +93,12 @@ function NearPassages({ items }) {
 }
 
 const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards", compare: "Compare", exam: "Exam questions", mindmap: "Mind map" };
+// Title of an exported result: the skill and what it was about, or the question answered
+const exportTitle = (message) => {
+  const study = message.study;
+  if (study) return `${study.skill?.name || STUDY_LABELS[study.kind] || "Result"} · ${study.topic || "documents of the conversation"}`;
+  return message.question || "DriveRAG answer";
+};
 const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
 // The chip of a card or a question: same number as in the list of sources
 const chipFor = (pages, src) => {
@@ -369,6 +376,9 @@ ${scope.notice}` : "")}>
             <button className="copy-btn" onClick={handleCopy} title="Copy message">
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
+          )}
+          {!isUser && !message.error && !message.refused && message.content && (
+            <ExportMenu title={exportTitle(message)} content={message.content} sources={message.sources || []} />
           )}
           {!isUser && !message.error && message.dbId != null && onRate && <Rating message={message} onRate={onRate} />}
           {isUser && onEditQuestion && !editing && message.mode !== "study" && (

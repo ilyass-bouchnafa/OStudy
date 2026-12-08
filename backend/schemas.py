@@ -262,6 +262,19 @@ class SkillTry(SkillDraft):
     topic: Optional[str] = Field(default=None, max_length=4000)
 
 
+class ExportSource(BaseModel):
+    """A cited page, as listed at the end of an export (the other fields of a source are ignored)."""
+    file: str
+    page: Union[int, str, None] = None
+    format: Optional[str] = None
+
+
+class ExportRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    content: str = Field(min_length=1, max_length=200_000, description="The result, in Markdown")
+    sources: list[ExportSource] = Field(default=[], max_length=500, description="Listed at the end")
+
+
 class StudyResponse(BaseModel):
     title: str = Field(description="What was asked, shown as the user's message")
     answer: str = Field(description="Markdown with resolved citations")
