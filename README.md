@@ -113,6 +113,8 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 - **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
 - **Edit a question** — the edited question replaces its answer and the turns after it
 - **Voice input** — local Whisper transcription with automatic FR/EN language detection
+- **Study tools** — a multiple-choice quiz, a revision sheet or a summary, on a topic typed in the question box or on the documents of the conversation. Every question, bullet or sentence cites its page; the code drops quiz questions that cite no excerpt or whose answer is not among their choices, and shuffles the choices. Long documents are read evenly from start to end within one model call, and the result says how many passages it used
+- **Rate an answer** — 👍 / 👎 with an optional comment; `python -m evaluation.candidates` turns the 👎 into candidate test questions (question, earlier turns, the answer given, its pages), reviewed by hand before they join the test set
 
 ---
 
@@ -289,6 +291,8 @@ python -m evaluation.run --config no_expansion --judge       # full pipeline + j
 python -m evaluation.run --config no_expansion --judge --resume evaluation/runs/<file>.json   # after a quota stop
 python -m evaluation.injection                               # prompt-injection scenarios
 python -m evaluation.report                                  # regenerate evaluation/runs/REPORT.md
+python -m evaluation.study_check                             # quiz questions checked by the judge against the page they cite
+python -m evaluation.candidates                              # answers rated 👎 -> evaluation/candidates.jsonl, to review
 ```
 
 On Groq's free tier, each model gets 200k tokens per day. When that daily quota runs out, the run stops cleanly, and `--resume` continues from the last finished item.
