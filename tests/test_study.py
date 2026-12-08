@@ -65,6 +65,7 @@ def test_a_quiz_keeps_only_the_questions_that_pass_the_checks(fake_llm, document
     assert history[1]["study"]["questions"][1]["question"] == "Que stocke un BLOB ?"
     assert conversation_store.get_history("t1", modes=("rag",)) == []
     assert fake_llm.requests[0]["response_format"] == {"type": "json_object"}
+    assert fake_llm.requests[0]["max_tokens"] == study.STUDY_MAX_TOKENS     # OpenRouter reserves credit for it
 
 
 def test_a_sheet_cites_its_pages_and_drops_invented_ids(fake_llm, documents):

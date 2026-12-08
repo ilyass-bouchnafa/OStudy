@@ -55,6 +55,9 @@ TOPIC_PASSAGES = 10               # best passages about a topic
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
 QUIZ_DEFAULT, QUIZ_MAX = 5, 10
 STUDY_TEMPERATURE = 0.3
+# Output cap, reasoning included: a 5-question quiz is ~400 tokens, a sheet
+# ~1,500. Without it OpenRouter reserves ~17,000 tokens of credit per call.
+STUDY_MAX_TOKENS = 3_000
 
 
 class StudyError(ValueError):
@@ -280,7 +283,8 @@ async def make_study(kind: str, topic: Optional[str] = None, scope: Optional[Res
     language = answer_language(detect_dominant_language(kept))
     messages, id_to_chunk = _messages(kind, kept, topic, count, language)
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE,
-                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind == "quiz")
+                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind == "quiz",
+                                   max_tokens=STUDY_MAX_TOKENS)
     result = StudyResult(kind=kind, title=title_of(kind, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage)
     if kind == "quiz":

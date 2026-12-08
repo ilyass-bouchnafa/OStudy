@@ -127,8 +127,14 @@ def reset_clients() -> None:
 
 
 def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional[float] = None,
-                   reasoning_effort: Optional[str] = None, json_mode: bool = False) -> dict:
-    """Arguments de chat.completions.create, limites a ce que le modele accepte."""
+                   reasoning_effort: Optional[str] = None, json_mode: bool = False,
+                   max_tokens: Optional[int] = None) -> dict:
+    """
+    Arguments de chat.completions.create, limites a ce que le modele accepte.
+    max_tokens : plafond de la sortie (raisonnement compris). OpenRouter reserve
+    le credit du plafond AVANT l'appel : sans plafond, il reserve tout le reste
+    du contexte (~17 000 tokens) et refuse (402) un compte presque vide.
+    """
     caps = ref.capabilities
     if not ref.known and ref not in _warned:
         _warned.add(ref)
@@ -143,6 +149,8 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
             kwargs["reasoning_effort"] = reasoning_effort
     if json_mode and caps.json_mode:
         kwargs["response_format"] = {"type": "json_object"}
+    if max_tokens:
+        kwargs["max_tokens"] = max_tokens
     return kwargs
 
 
@@ -262,7 +270,7 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception, last: bool) 
 
 
 async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,
-               reasoning_effort: Optional[str] = None, json_mode: bool = False,
+               reasoning_effort: Optional[str] = None, json_mode: bool = False, max_tokens: Optional[int] = None,
                max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
     candidates = _candidates(role_or_ref, primary)
@@ -270,7 +278,7 @@ async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, tempe
         try:
             raw = await _client_for(ref, True, max_retries, timeout).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
-                                 json_mode=json_mode))
+                                 json_mode=json_mode, max_tokens=max_tokens))
         except Exception as e:
             _on_failure(ref, primary, e, last=i == len(candidates) - 1)
             continue
