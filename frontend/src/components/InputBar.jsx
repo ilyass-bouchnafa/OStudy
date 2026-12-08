@@ -2,12 +2,16 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, ListChecks, BookOpen, AlignLeft } from "lucide-react";
 import { api } from "../api";
 
-// Study tools: on the text typed (a topic), else on the conversation's documents
+// Study tools: chosen in "+" (or typed "@quiz", "@fiche", "@résumé"...), they sit as
+// a tag in the box; the text typed after is the topic, nothing = the conversation's documents
 const STUDY = [
   { kind: "quiz", label: "Quiz", Icon: ListChecks },
   { kind: "sheet", label: "Revision sheet", Icon: BookOpen },
   { kind: "summary", label: "Summary", Icon: AlignLeft },
 ];
+const STUDY_BY_KIND = Object.fromEntries(STUDY.map(t => [t.kind, t]));
+const TYPED_TOOLS = { quiz: "quiz", qcm: "quiz", sheet: "sheet", fiche: "sheet", summary: "summary", resume: "summary", "résumé": "summary" };
+const TYPED_RE = /^@(\S+)\s/;
 
 // "+" acts on this conversation: files added here join the library and this
 // conversation's scope; study tools; the mode; clearing it. Adding to the
@@ -40,27 +44,44 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const submit = () => {
-    const text = value.trim();
-    if (!text || disabled) return;
-    onSend(text);
-    setValue("");
+  const [tool, setTool] = useState(null);     // study tool waiting for its topic
+  const topic = value.trim();
+  const ready = tool ? (Boolean(topic) || scoped) && !disabled : Boolean(topic) && !disabled;
+
+  const pickTool = (kind) => {
+    setTool(kind);
+    setMenuOpen(false);
+    textareaRef.current?.focus();
   };
 
-  const topic = value.trim();
-  const canStudy = Boolean(onStudy) && !disabled && (Boolean(topic) || scoped);
-  const studyOn = topic ? `On "${topic.length > 40 ? topic.slice(0, 40) + "…" : topic}"`
-    : scoped ? "On the documents of this conversation"
-    : "Type a topic first, or choose documents (Searching in)";
-  const study = (kind) => {
-    if (!canStudy) return;
-    setMenuOpen(false);
+  const changeText = (text) => {
+    const typed = onStudy && TYPED_RE.exec(text);
+    const kind = typed && TYPED_TOOLS[typed[1].toLowerCase()];
+    if (kind) { setTool(kind); setValue(text.slice(typed[0].length)); return; }
+    setValue(text);
+  };
+
+  const submit = () => {
+    if (disabled) return;
+    if (tool) {
+      if (!topic && !scoped) {
+        setUploadMsg({ type: "err", text: "Type a topic, or choose the documents of this conversation (Searching in)" });
+        setTimeout(() => setUploadMsg(null), 4000);
+        return;
+      }
+      onStudy(tool, topic || null);
+      setTool(null);
+      setValue("");
+      return;
+    }
+    if (!topic) return;
+    onSend(topic);
     setValue("");
-    onStudy(kind, topic || null);
   };
 
   const handleKey = (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+    if (e.key === "Backspace" && tool && !value) setTool(null);
   };
 
   // Several files at once: their progress is shown by the import panel
@@ -130,10 +151,10 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
               {onStudy && (
                 <>
                   <div className="menu-divider" />
-                  <div className="menu-section-label">Study<small className="menu-section-hint">{studyOn}</small></div>
+                  <div className="menu-section-label">Study<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
                   {STUDY.map(({ kind, label, Icon }) => (
-                    <button key={kind} className="menu-item" onClick={() => study(kind)} disabled={!canStudy}>
-                      <Icon size={14} />{label}
+                    <button key={kind} className={`menu-item ${tool === kind ? "menu-item--active" : ""}`} onClick={() => pickTool(kind)}>
+                      <Icon size={14} />{label}{tool === kind && <span className="menu-check">✓</span>}
                     </button>
                   ))}
                 </>
@@ -162,18 +183,29 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           <ChevronDown size={10} />
         </button>
 
+        {tool && (
+          <span className="study-tag" data-testid="study-tag">
+            {React.createElement(STUDY_BY_KIND[tool].Icon, { size: 12 })}
+            {STUDY_BY_KIND[tool].label}
+            <button className="study-tag-x" onClick={() => setTool(null)} title="Cancel"><X size={11} /></button>
+          </span>
+        )}
+
         <textarea
           ref={textareaRef}
           className="input-textarea"
           rows={1}
-          placeholder={recording ? "Recording… click the mic to stop" : transcribing ? "Transcribing…" : mode === "rag" ? "Ask anything about your documents…" : "Ask the AI directly…"}
+          placeholder={recording ? "Recording… click the mic to stop" : transcribing ? "Transcribing…"
+            : tool ? (scoped ? "Topic (optional): leave empty for this conversation's documents" : "Topic, e.g. triggers, chapter 3…")
+            : mode === "rag" ? "Ask anything about your documents… (@quiz, @fiche, @résumé)" : "Ask the AI directly…"}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => changeText(e.target.value)}
           onKeyDown={handleKey}
           disabled={disabled || transcribing}
         />
 
-        <button className={`send-btn ${value.trim() && !disabled ? "send-btn--ready" : ""}`} onClick={submit} disabled={!value.trim() || disabled} title="Send (Enter)">
+        <button className={`send-btn ${ready ? "send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
+                title={tool ? `Write the ${STUDY_BY_KIND[tool].label.toLowerCase()} (Enter)` : "Send (Enter)"}>
           <Send size={15} />
         </button>
 
@@ -218,8 +250,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
         .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: none; background: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); text-align: left; transition: all 0.12s; cursor: pointer; }
-        .menu-item:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-        .menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+        .menu-item:hover { background: var(--surface-2); color: var(--text); }
         .menu-section-hint { display: block; font-size: 10.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-3); margin-top: 2px; }
         .menu-text { display: flex; flex-direction: column; gap: 1px; }
         .menu-text small { font-size: 10.5px; color: var(--text-3); }
@@ -231,6 +262,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .mode-pill--rag    { color: var(--accent-2); border-color: rgba(79,70,229,0.3); }
         .mode-pill--direct { color: var(--green);    border-color: rgba(22,163,74,0.3); }
         .mode-pill:hover { opacity: 0.8; }
+        .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; height: 26px; padding: 0 4px 0 9px; border-radius: 7px; background: var(--accent); color: white; font-size: 12px; font-weight: 600; }
+        .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: rgba(255,255,255,0.18); color: white; cursor: pointer; }
+        .study-tag-x:hover { background: rgba(255,255,255,0.32); }
         .input-textarea { flex: 1; background: none; border: none; outline: none; resize: none; font-family: var(--font-body); font-size: 14.5px; color: var(--text); line-height: 1.55; min-height: 24px; max-height: 160px; overflow-y: auto; padding: 4px 0; }
         .input-textarea::placeholder { color: var(--text-3); }
         .input-textarea:disabled { opacity: 0.5; cursor: not-allowed; }

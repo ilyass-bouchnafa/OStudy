@@ -44,26 +44,62 @@ test("files imported here are sent to be used in this conversation", () => {
   expect(menuItem("Add files to this conversation")).toBeUndefined();      // the menu closed
 });
 
-test("study tools work on the documents of the conversation, or on the topic typed", () => {
-  const onStudy = jest.fn();
-  render({ onStudy, scoped: true });
-  expect(container.textContent).toContain("On the documents of this conversation");
-  click(menuItem("Quiz"));
-  expect(onStudy).toHaveBeenCalledWith("quiz", null);
-
+const type = (text) => {
   const textarea = container.querySelector("textarea");
   const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-  act(() => { setValue.call(textarea, "les triggers"); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
-  click(container.querySelector(".icon-btn"));
-  expect(container.textContent).toContain('On "les triggers"');
-  click(menuItem("Revision sheet"));
-  expect(onStudy).toHaveBeenLastCalledWith("sheet", "les triggers");
+  act(() => { setValue.call(textarea, text); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
+  return textarea;
+};
+const pressEnter = (el) => act(() => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+const tag = () => container.querySelector("[data-testid=study-tag]");
+
+test("a study tool chosen in + waits in the box for its topic", () => {
+  const h = render({ onStudy: jest.fn(), scoped: false });
+  expect(menuItem("Quiz").disabled).toBe(false);
+  click(menuItem("Quiz"));
+  expect(tag().textContent).toContain("Quiz");
+  const textarea = type("les triggers");
+  pressEnter(textarea);
+  expect(h.onSend).not.toHaveBeenCalled();
+  expect(tag()).toBeNull();
   expect(textarea.value).toBe("");
 });
 
-test("without documents chosen nor a topic, study tools wait for one", () => {
+test("with the conversation's documents chosen, no topic is needed", () => {
+  const onStudy = jest.fn();
+  render({ onStudy, scoped: true });
+  click(menuItem("Summary"));
+  pressEnter(container.querySelector("textarea"));
+  expect(onStudy).toHaveBeenCalledWith("summary", null);
+});
+
+test("without documents chosen nor a topic, the tool says what it needs", () => {
   const onStudy = jest.fn();
   render({ onStudy, scoped: false });
-  expect(menuItem("Summary").disabled).toBe(true);
-  expect(container.textContent).toContain("Type a topic first");
+  click(menuItem("Revision sheet"));
+  pressEnter(container.querySelector("textarea"));
+  expect(onStudy).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("Type a topic");
+  expect(tag()).not.toBeNull();
+});
+
+test("@quiz, @fiche or @résumé typed at the start choose the tool; Backspace removes it", () => {
+  const onStudy = jest.fn();
+  render({ onStudy, scoped: false });
+  const textarea = type("@fiche les séquences");
+  expect(tag().textContent).toContain("Revision sheet");
+  expect(textarea.value).toBe("les séquences");
+  pressEnter(textarea);
+  expect(onStudy).toHaveBeenCalledWith("sheet", "les séquences");
+  type("@quiz ");
+  expect(tag().textContent).toContain("Quiz");
+  act(() => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true })));
+  expect(tag()).toBeNull();
+});
+
+test("an e-mail-like @ inside a question is left alone", () => {
+  render({ onStudy: jest.fn() });
+  const textarea = type("contact@ensa.ma c'est quoi ?");
+  expect(tag()).toBeNull();
+  expect(textarea.value).toBe("contact@ensa.ma c'est quoi ?");
 });
