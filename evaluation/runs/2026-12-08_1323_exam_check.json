@@ -1,0 +1,300 @@
+{
+  "run_id": "2026-12-08_1323_exam_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 1,
+    "questions": 18,
+    "asked": 24,
+    "supported": 0.778,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 0.778,
+    "all_three": 0.778
+  },
+  "judge_usage": {
+    "requests": 3,
+    "prompt_tokens": 5256,
+    "completion_tokens": 1973
+  },
+  "documents": [
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap2_SGF_Pr_Ouatik.pdf + Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 17.1,
+      "passages_used": 20,
+      "passages_total": 150,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 4023,
+        "output_tokens": 413,
+        "total_tokens": 4436,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "from_exam": 3,
+      "answer_from_exam": 3,
+      "questions": [
+        {
+          "question": "Vrai ou faux : Le système de fichiers est stocké dans la RAM.",
+          "answer": "Faux, car le système de fichiers est généralement stocké sur le disque dur.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage does not mention where the file system is stored"
+        },
+        {
+          "question": "Qu'est-ce qu'un processus ?",
+          "answer": "Un processus est un programme en cours d'exécution qui a son propre environnement.",
+          "file_cited": "Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+          "page": 8,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a process exactly as the answer states"
+        },
+        {
+          "question": "Vrai ou faux : Un processus peut lire directement les blocs d'un fichier sur le disque, sans passer par l'OS.",
+          "answer": "Faux, car un processus n'accède jamais directement à une ressource, il demande à l'OS qui contrôle les droits puis fait l'opération.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explicitly marks the statement false and gives the same explanation"
+        },
+        {
+          "question": "Qu'est-ce qu'un i-noeud ?",
+          "answer": "Un i-noeud est une structure de données qui contient des informations sur un fichier, notamment son adresse sur le disque.",
+          "file_cited": "Chap2_SGF_Pr_Ouatik.pdf",
+          "page": 50,
+          "from_exam_page": null,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage only names i‑noeud without defining it"
+        },
+        {
+          "question": "Vrai ou faux : Une distribution d'un SE est le noyau seul.",
+          "answer": "Faux, car une distribution d'un SE est le noyau plus un ensemble d'applications rangées dans une arborescence de fichiers.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states the distribution is kernel + applications, matching the answer"
+        },
+        {
+          "question": "Quels sont les algorithmes d'ordonnancement ?",
+          "answer": "Il existe plusieurs algorithmes d'ordonnancement, notamment FCFS, SJF, Ordonnancement par priorité, Ordonnancement de type Tourniquet, Files d'attente à Multi-niveaux.",
+          "file_cited": "Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+          "page": 28,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists the scheduling algorithms that the answer enumerates"
+        }
+      ]
+    },
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 6.1,
+      "passages_used": 17,
+      "passages_total": 81,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 4300,
+        "output_tokens": 395,
+        "total_tokens": 4695,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "from_exam": 3,
+      "answer_from_exam": 3,
+      "questions": [
+        {
+          "question": "Vrai ou faux : Le système de fichiers est stocké dans la RAM.",
+          "answer": "Faux, car le système de fichiers est généralement stocké sur le disque dur.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage does not address whether the file system is stored in RAM"
+        },
+        {
+          "question": "Qu'est-ce que la mémoire virtuelle ?",
+          "answer": "La mémoire virtuelle est la somme de la mémoire physique et de la mémoire secondaire.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 33,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines virtual memory as physical plus secondary memory"
+        },
+        {
+          "question": "Vrai ou faux : Un processus peut lire directement les blocs d'un fichier sur le disque, sans passer par l'OS.",
+          "answer": "Faux, car un processus n'accède jamais directement à une ressource, il demande à l'OS, qui contrôle les droits puis fait l'opération.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states a process never accesses a resource directly, only via the OS"
+        },
+        {
+          "question": "Qu'est-ce que l'allocation contiguë avec partitions fixes ?",
+          "answer": "L'allocation contiguë avec partitions fixes est une technique de gestion de la mémoire où les processus sont alloués à des partitions de tailles fixes.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 14,
+          "from_exam_page": null,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists fixed‑partition allocation but does not give the definition provided in the answer"
+        },
+        {
+          "question": "Vrai ou faux : Un même bloc peut appartenir à deux fichiers différents.",
+          "answer": "Faux, car un bloc appartient à un seul fichier.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 7,
+          "from_exam_page": 7,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explicitly says a block belongs to a single file, making the statement false"
+        },
+        {
+          "question": "Qu'est-ce que la pagination ?",
+          "answer": "La pagination est une technique de gestion de la mémoire où les données d'un processus sont divisées en pages et stockées sur le disque ou en mémoire physique.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 36,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes paging as dividing memory into pages that may reside in RAM or on disk"
+        }
+      ]
+    },
+    {
+      "file": "Cours Final.pdf",
+      "exams_in_scope": [],
+      "exam_files_used": [],
+      "seconds": 7.1,
+      "passages_used": 15,
+      "passages_total": 33,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3432,
+        "output_tokens": 448,
+        "total_tokens": 3880,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "from_exam": 0,
+      "answer_from_exam": 0,
+      "questions": [
+        {
+          "question": "Quel est le but de la création d'un utilisateur pour le projet e-commerce ?",
+          "answer": "Le but est de créer un utilisateur Oracle dédié au projet e-commerce afin qu’il puisse se connecter à la base et créer toutes les tables, séquences et objets nécessaires.",
+          "file_cited": "Cours Final.pdf",
+          "page": 1,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states the purpose and answer matches"
+        },
+        {
+          "question": "Quelles sont les tables créées pour le projet e-commerce ?",
+          "answer": "Les tables créées sont : Client, Produit, Commande, Commande_ligne et Audit_log.",
+          "file_cited": "Cours Final.pdf",
+          "page": 2,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists the tables and answer matches"
+        },
+        {
+          "question": "Qu'est-ce qu'une séquence dans Oracle ?",
+          "answer": "Une séquence est un objet Oracle qui sert à générer automatiquement des numéros uniques et croissants, généralement utilisés pour remplir les identifiants (PRIMARY KEY) dans une table.",
+          "file_cited": "Cours Final.pdf",
+          "page": 5,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a sequence and answer matches"
+        },
+        {
+          "question": "Qu'est-ce qu'un package en PL/SQL ?",
+          "answer": "Un package est un ensemble organisé d'éléments PL/SQL regroupés sous un même nom, qui contient généralement des procédures, fonctions, variables, constantes, curseurs et exceptions.",
+          "file_cited": "Cours Final.pdf",
+          "page": 11,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a package and answer matches"
+        },
+        {
+          "question": "Quel est le but de la création d'un package spec pour le projet e-commerce ?",
+          "answer": "Le but est de regrouper l'ensemble des procédures et fonctions nécessaires à la gestion du système e-commerce, tout en assurant une organisation propre et réutilisable du code.",
+          "file_cited": "Cours Final.pdf",
+          "page": 13,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains the package spec purpose and answer matches"
+        },
+        {
+          "question": "Qu'est-ce qu'un BLOB dans une base de données ?",
+          "answer": "Un BLOB (Binary Large Object) est un type de données utilisé pour stocker des fichiers binaires de grande taille, comme des images, des vidéos, des audio, des documents PDF, etc.",
+          "file_cited": "Cours Final.pdf",
+          "page": 22,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a BLOB and answer matches"
+        }
+      ]
+    },
+    {
+      "file": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+      "error": "APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_REDACTED'}",
+      "asked": 6,
+      "questions": []
+    }
+  ]
+}
