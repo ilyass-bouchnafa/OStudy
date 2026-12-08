@@ -15,8 +15,8 @@ from src.config import MAX_MESSAGE_CHARS
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
 MessageMode = Literal["rag", "direct", "study"]
-StudyKind = Literal["quiz", "sheet", "summary", "flashcards"]          # built-in skills that can be named by kind
-Renderer = Literal["quiz", "sheet", "summary", "flashcards", "text"]   # how a skill's result is built and shown
+StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare"]          # built-in skills that can be named by kind
+Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -154,6 +154,21 @@ class Flashcard(BaseModel):
     source: Source
 
 
+class TableCell(BaseModel):
+    text: str
+    source: Source
+
+
+class TableRow(BaseModel):
+    aspect: str
+    cells: list[Optional[TableCell]] = Field(description="One per notion; None: not stated in the passages read")
+
+
+class CompareTable(BaseModel):
+    notions: list[str]
+    rows: list[TableRow]
+
+
 class SkillRef(BaseModel):
     id: str
     name: str
@@ -165,6 +180,7 @@ class Study(BaseModel):
     skill: Optional[SkillRef] = Field(default=None, description="The skill that wrote it")
     questions: list[QuizQuestion] = Field(default=[], description="Quiz only")
     cards: list[Flashcard] = Field(default=[], description="Flashcards only")
+    table: Optional[CompareTable] = Field(default=None, description="Compare only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
 
@@ -201,7 +217,8 @@ class SkillView(BaseModel):
     builtin: bool = Field(description="Built-in skills can be deactivated, not edited or deleted")
     active: bool = Field(description='In the "@" list; otherwise only in the library')
     instructions: Optional[str] = Field(default=None, description="The user's skills only")
-    input_mode: InputMode = Field(description="topic: a topic to search; text: a text to work on")
+    input_mode: Literal["topic", "text", "notions"] = Field(
+        description='topic: a topic to search; text: a text to work on; notions: "A vs B" (built-in Compare)')
     length: Length
     keywords: list[str] = []
 

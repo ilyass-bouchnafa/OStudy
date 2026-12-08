@@ -44,7 +44,7 @@ def documents(monkeypatch):
 
 def test_built_in_skills_come_first_and_are_active(client):
     listed = client.get("/skills").json()
-    assert [s["id"] for s in listed] == ["quiz", "sheet", "summary", "flashcards"]
+    assert [s["id"] for s in listed] == ["quiz", "sheet", "summary", "flashcards", "compare"]
     assert all(s["builtin"] and s["active"] and s["instructions"] is None for s in listed)
 
 
@@ -67,7 +67,7 @@ def test_the_users_skills_are_created_edited_deactivated_and_deleted(client):
     edited = client.put(f"/skills/{skill['id']}", json={**ORAL, "name": "Oral", "length": "long"}).json()
     assert edited["handle"] == "oral" and edited["length"] == "long"
     assert client.put(f"/skills/{skill['id']}/active", json={"active": False}).json()["active"] is False
-    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == ["quiz", "sheet", "summary", "flashcards"]
+    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == ["quiz", "sheet", "summary", "flashcards", "compare"]
     assert client.delete(f"/skills/{skill['id']}").status_code == 404
 
 
@@ -214,3 +214,64 @@ def test_flashcards_are_called_by_their_words():
     assert {"cartes", "flash"} <= set(skills.get_skill("flashcards").keywords)
     with pytest.raises(skills.SkillError):
         skills.create_skill("Cartes", "", "Des cartes à apprendre par cœur.")
+
+
+# ─── Compare ─────────────────────────────────────────────
+
+@pytest.mark.parametrize("typed, notions", [
+    ("trigger vs procédure", ["trigger", "procédure"]),
+    ("HDFS versus MapReduce", ["HDFS", "MapReduce"]),
+    ("la différence entre filtre moyenneur et filtre médian ?", ["filtre moyenneur", "filtre médian"]),
+    ("Compare A*, glouton, BFS", ["A*", "glouton", "BFS"]),
+    ("clé primaire / clé étrangère", ["clé primaire", "clé étrangère"]),
+    ("trigger", []),
+    ("a vs b vs c vs d", []),
+])
+def test_the_notions_to_compare_are_read_from_what_is_typed(typed, notions):
+    assert study.split_notions(typed) == notions
+
+
+def test_each_notion_is_searched_and_each_cell_cites_its_page(client, fake_llm, monkeypatch):
+    trig = make_chunk("t", "Un trigger s'execute automatiquement apres un INSERT, UPDATE ou DELETE sur une table. " * 2,
+                      source="PLSQL.pdf", drive_id="pl", page=11, file_format="pdf")
+    proc = make_chunk("p", "Une procedure stockee est appelee explicitement et peut recevoir des parametres IN OUT. " * 2,
+                      source="PLSQL.pdf", drive_id="pl", page=16, file_format="pdf")
+    searched = []
+
+    async def fake_retrieve(question, k, **options):
+        searched.append(question)
+        return RetrievalResult([trig if "trigger" in question else proc], QueryPlan(question))
+    monkeypatch.setattr(study, "advanced_retrieve_async", fake_retrieve)
+    monkeypatch.setattr(study, "rerank", lambda q, chunks, k: [{**c, "rerank_score": 5.0} for c in chunks])
+    fake_llm.reply({"rows": [
+        {"aspect": "Déclenchement", "cells": [{"text": "Automatique après INSERT | UPDATE", "source": "C1"},
+                                               {"text": "Appel explicite", "source": "C2"}]},
+        {"aspect": "Paramètres", "cells": [{"text": "", "source": ""}, {"text": "IN et OUT", "source": "C2"}]},
+        {"aspect": "Inventé", "cells": [{"text": "Plus rapide", "source": "C9"}, {"text": "", "source": ""}]},
+        {"aspect": "Répété", "cells": [{"text": "", "source": ""}, {"text": "appel explicite", "source": "C2"}]},
+        {"aspect": "Une seule case", "cells": [{"text": "x", "source": "C1"}]},
+        {"aspect": "déclenchement", "cells": [{"text": "Doublon", "source": "C1"}, {"text": "", "source": ""}]},
+    ]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "compare", "topic": "trigger vs procédure"}).json()
+    assert sorted(searched) == ["procédure", "trigger"]
+    table = body["study"]["table"]
+    assert table["notions"] == ["trigger", "procédure"]
+    assert [r["aspect"] for r in table["rows"]] == ["Déclenchement", "Paramètres"]
+    assert table["rows"][1]["cells"][0] is None and table["rows"][1]["cells"][1]["source"]["page"] == 16
+    assert body["answer"].splitlines()[:4] == [
+        "| | **trigger** | **procédure** |", "|---|---|---|",
+        "| **Déclenchement** | Automatique après INSERT \| UPDATE [PLSQL.pdf, Page 11] | Appel explicite [PLSQL.pdf, Page 16] |",
+        "| **Paramètres** | — | IN et OUT [PLSQL.pdf, Page 16] |"]
+    assert body["answer"].endswith("— : not stated in the passages read.")
+    assert '"trigger" | "procédure"' in fake_llm.requests[0]["messages"][0]["content"]
+    assert body["title"] == "Compare · trigger vs procédure"
+
+
+def test_compare_needs_notions_and_passages_for_each(client, fake_llm, documents, monkeypatch):
+    response = client.post("/study", json={"thread_id": "t1", "skill": "compare", "topic": "trigger"})
+    assert response.status_code == 422 and "vs" in response.json()["detail"]
+    assert client.post("/study", json={"thread_id": "t1", "skill": "compare"}).status_code == 422
+    monkeypatch.setattr(study, "rerank", lambda q, chunks, k: [{**c, "rerank_score": -9.0 if "Pig" in q else 5.0}
+                                                               for c in chunks])
+    response = client.post("/study", json={"thread_id": "t1", "skill": "compare", "topic": "séquence vs Pig"})
+    assert response.status_code == 422 and '"Pig"' in response.json()["detail"] and fake_llm.requests == []

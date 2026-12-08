@@ -69,7 +69,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
 
   const [tool, setTool] = useState(null);     // skill waiting for its topic or text
   const topic = value.trim();
-  const needsText = tool?.input_mode === "text";
+  // Something must be typed after these skills, even with documents chosen
+  const needsText = tool?.input_mode === "text" || tool?.input_mode === "notions";
   const ready = tool ? (Boolean(topic) || (scoped && !needsText)) && !disabled : Boolean(topic) && !disabled;
   const activeSkills = skills.filter(s => s.active);
 
@@ -106,7 +107,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     if (disabled) return;
     if (tool) {
       if (!topic && (needsText || !scoped)) {
-        setUploadMsg({ type: "err", text: needsText ? `Type or paste the text for ${tool.name} to work on`
+        setUploadMsg({ type: "err", text: tool.input_mode === "notions" ? "Type the notions to compare, e.g. trigger vs procedure"
+          : needsText ? `Type or paste the text for ${tool.name} to work on`
           : "Type a topic, or choose the documents of this conversation (Searching in)" });
         setTimeout(() => setUploadMsg(null), 4000);
         return;
@@ -255,6 +257,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           className="input-textarea"
           rows={1}
           placeholder={recording ? "Recording… click the mic to stop" : transcribing ? "Transcribing…"
+            : tool?.input_mode === "notions" ? "Notions to compare, e.g. trigger vs procedure"
             : needsText ? "Type or paste the text to work on"
             : tool ? (scoped ? "Topic (optional): leave empty for this conversation's documents" : "Topic")
             : mode === "rag" ? "Ask anything about your documents, or type @ for study tools" : "Ask the AI directly…"}

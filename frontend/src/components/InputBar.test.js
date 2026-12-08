@@ -111,7 +111,7 @@ describe("typing @", () => {
   test("lists the study tools, filtered as you type, in French or English", () => {
     render({ onStudy: jest.fn() });
     type("@");
-    expect(options()).toHaveLength(4);
+    expect(options()).toHaveLength(5);
     type("@cartes");
     expect(options()).toEqual([expect.stringContaining("Flashcards")]);
     type("@r");                                        // révision, résumé
@@ -190,4 +190,18 @@ describe("skills from the library", () => {
     click(menuItem("Manage skills"));
     expect(onManageSkills).toHaveBeenCalled();
   });
+});
+
+test("Compare asks for the notions, even with documents chosen", () => {
+  const onStudy = jest.fn();
+  render({ onStudy, scoped: true });
+  const textarea = type("@vs ");
+  expect(tag().textContent).toContain("Compare");
+  expect(textarea.placeholder).toContain("trigger vs procedure");
+  pressEnter(textarea);
+  expect(onStudy).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("Type the notions to compare");
+  type("HDFS vs MapReduce");
+  pressEnter(textarea);
+  expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "compare" }), "HDFS vs MapReduce");
 });

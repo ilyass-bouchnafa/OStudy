@@ -12,6 +12,8 @@ each question or card, the passage it cites and says:
     python -m evaluation.study_check                 # 4 documents, 5 questions each
     python -m evaluation.study_check --docs 6 --count 5
     python -m evaluation.study_check --skill flashcards --count 8
+    python -m evaluation.study_check --skill compare            # COMPARE_PAIRS, in all documents
+    python -m evaluation.study_check --skill compare --pair "HDFS vs MapReduce"
     python -m evaluation.study_check --drive-id <id> --drive-id <id>
 
 Cost: one generation call per document (role "rag") and one judge call per
@@ -51,6 +53,18 @@ Judge only from the passage:
 Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
 
 
+CELLS_JUDGE_SYSTEM = """You check the cells of a table comparing notions, written from a student's course documents.
+For each cell you get the passage it cites, the notion (column), the aspect (row) and the text of the cell.
+Judge only from the passage:
+- "supported": true if the passage states what the cell says, about THIS notion (not about another one).
+- "useful": true if the cell says something that helps tell the notions apart or understand this one.
+Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
+
+# Notions found in the test library (each has passages), one pair per course
+COMPARE_PAIRS = ["trigger vs procédure stockée", "filtre moyenneur vs filtre médian", "A* vs recherche gloutonne",
+                 "HDFS vs MapReduce", "MapReduce vs Spark"]
+
+
 def pick_documents(count: int) -> list[dict]:
     """The largest indexed document of each top folder, largest folders first."""
     best = {}
@@ -81,6 +95,38 @@ def judge_cards(cards: list[dict]) -> list[dict]:
     verdicts = {v.get("n"): v for v in eval_llm.chat_json(CARDS_JUDGE_SYSTEM, _cards_judge_input(cards)).get("verdicts", [])}
     return [{key: bool(verdicts.get(n, {}).get(key)) for key in ("supported", "useful")}
             | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(cards) + 1)]
+
+
+def table_cells(table: dict) -> list[dict]:
+    return [{"notion": notion, "aspect": row["aspect"], "text": cell["text"], "source": cell["source"]}
+            for row in table["rows"] for notion, cell in zip(table["notions"], row["cells"], strict=True) if cell]
+
+
+def judge_cells(cells: list[dict]) -> list[dict]:
+    text = "\n\n".join(f"<cell n=\"{n}\">\n<passage>\n{c['source']['excerpt']}\n</passage>\n"
+                       f"Notion: {c['notion']}\nAspect: {c['aspect']}\nCell: {c['text']}\n</cell>"
+                       for n, c in enumerate(cells, start=1))
+    verdicts = {v.get("n"): v for v in eval_llm.chat_json(CELLS_JUDGE_SYSTEM, text).get("verdicts", [])}
+    return [{key: bool(verdicts.get(n, {}).get(key)) for key in ("supported", "useful")}
+            | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(cells) + 1)]
+
+
+async def check_pair(pair: str) -> dict:
+    start = time.perf_counter()
+    try:
+        result = await study.make_study("compare", pair)
+        seconds = round(time.perf_counter() - start, 1)
+        cells = table_cells(result.table)
+        verdicts = await asyncio.to_thread(judge_cells, cells)
+    except Exception as e:
+        print(f"   error: {type(e).__name__}: {e}", flush=True)
+        return {"file": pair, "error": f"{type(e).__name__}: {e}", "asked": 0, "questions": []}
+    empty = sum(1 for row in result.table["rows"] for c in row["cells"] if c is None)
+    return {"file": pair, "seconds": seconds, "passages_used": result.passages_used,
+            "passages_total": result.passages_total, "rows": len(result.table["rows"]), "empty_cells": empty,
+            "asked": len(cells), "kept": len(cells), "usage": result.usage,
+            "questions": [{"notion": c["notion"], "aspect": c["aspect"], "text": c["text"], "file_cited": c["source"]["file"],
+                           "page": c["source"]["page"]} | v for c, v in zip(cells, verdicts, strict=True)]}
 
 
 def judge(questions: list[dict]) -> list[dict]:
@@ -140,9 +186,18 @@ async def run(docs: list[dict], count: int, skill: str = "quiz") -> list[dict]:
     return results
 
 
+async def run_pairs(pairs: list[str]) -> list[dict]:
+    results = []
+    for i, pair in enumerate(pairs, start=1):
+        print(f"[{i}/{len(pairs)}] {pair}", flush=True)
+        results.append(await check_pair(pair))
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Checks quiz questions or flashcards against the pages they cite.")
-    parser.add_argument("--skill", choices=("quiz", "flashcards"), default="quiz")
+    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare"), default="quiz")
+    parser.add_argument("--pair", action="append", help='compare: "A vs B" (default: COMPARE_PAIRS)')
     parser.add_argument("--docs", type=int, default=4, help="documents, one per course folder")
     parser.add_argument("--drive-id", action="append", help="these documents instead")
     parser.add_argument("--count", type=int, default=5, help="questions or cards per document")
@@ -150,9 +205,12 @@ def main() -> None:
 
     known = {f["drive_id"]: f for f in file_registry.list_files()}
     docs = [known[d] for d in args.drive_id] if args.drive_id else pick_documents(args.docs)
-    documents = asyncio.run(run(docs, args.count, args.skill))
+    if args.skill == "compare":
+        documents = asyncio.run(run_pairs(args.pair or COMPARE_PAIRS))
+    else:
+        documents = asyncio.run(run(docs, args.count, args.skill))
     summary = summarize(documents)
-    suffix = "flashcards_check" if args.skill == "flashcards" else "study_check"
+    suffix = {"flashcards": "flashcards_check", "compare": "compare_check"}.get(args.skill, "study_check")
     report = {"run_id": f"{datetime.now():%Y-%m-%d_%H%M}_{suffix}", "judge_model": eval_llm.EVAL_MODEL,
               "summary": summary, "judge_usage": eval_llm.usage, "documents": documents}
     RUNS_DIR.mkdir(exist_ok=True)

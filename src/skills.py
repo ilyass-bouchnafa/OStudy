@@ -29,6 +29,7 @@ from src import settings_store
 from src.settings_store import LOCAL_OWNER
 
 INPUT_MODES = ("topic", "text")       # what is typed after the tag: a topic to search, or a text to work on
+# (built-in "compare" takes "notions": "trigger vs procedure")
 LENGTHS = ("short", "medium", "long")
 NAME_MAX, DESCRIPTION_MAX, INSTRUCTIONS_MIN, INSTRUCTIONS_MAX = 40, 120, 10, 2000
 MAX_CUSTOM = 50
@@ -44,7 +45,7 @@ class Skill:
     name: str
     handle: str                       # "@handle" in the box
     description: str
-    renderer: str                     # quiz | sheet | summary | flashcards | text (how it is built and shown)
+    renderer: str                     # quiz | sheet | summary | flashcards | compare | text (how it is built and shown)
     builtin: bool
     instructions: Optional[str] = None   # the user's skills only
     input_mode: str = "topic"
@@ -65,6 +66,8 @@ BUILTINS = (
     Skill("summary", "Summary", "summary", "The main ideas", "summary", True, keywords=("resume", "synthese")),
     Skill("flashcards", "Flashcards", "flashcards", "A question on the front, its answer on the back", "flashcards",
           True, keywords=("cartes", "cards", "flash")),
+    Skill("compare", "Compare", "compare", "Two or three notions side by side, in a table", "compare", True,
+          input_mode="notions", keywords=("comparer", "comparaison", "versus", "vs", "difference")),
 )
 _BUILTIN_BY_ID = {s.id: s for s in BUILTINS}
 _INACTIVE_PREFERENCE = "skills.inactive"

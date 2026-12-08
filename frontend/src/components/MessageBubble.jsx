@@ -89,7 +89,7 @@ function NearPassages({ items }) {
   );
 }
 
-const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards" };
+const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards", compare: "Compare" };
 const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
 // The chip of a card or a question: same number as in the list of sources
 const chipFor = (pages, src) => {

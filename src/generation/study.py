@@ -2,7 +2,8 @@
 src/generation/study.py
 
 Study tools written from the student's documents: a multiple-choice quiz,
-flashcards, a revision sheet, a summary, or a skill the user wrote. Each question, line or sentence points to the
+flashcards, a comparison table, a revision sheet, a summary, or a skill the
+user wrote. Each question, line or sentence points to the
 page it comes from, like an answer.
 
 Which passages are used:
@@ -49,7 +50,7 @@ from src.skills import Skill, get_skill
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("quiz", "sheet", "summary", "flashcards", "text")      # renderers; "text" = a user's skill
+KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
 TOPIC_PASSAGES = 10               # best passages about a topic
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
@@ -69,6 +70,15 @@ LENGTH_MAX_TOKENS = {"short": 1_500, "medium": 2_500, "long": 4_000}
 TEXT_QUERIES = 4                  # sentences searched (the longest, in their order)
 TEXT_PASSAGES_PER_QUERY = 4
 TEXT_QUERY_CHARS = 300
+# Compare: each notion is searched on its own, so that one notion with more
+# pages does not push the other out of the excerpts
+COMPARE_PASSAGES_PER_NOTION = 5
+COMPARE_MAX_ROWS, CELL_MAX_CHARS = 10, 300
+_NOTION_LEAD = re.compile(r"^(?:compare[rz]?\s+|(?:the\s+|les?\s+|la\s+)?diff[ée]rences?\s+(?:between|entre)\s+)",
+                          re.IGNORECASE)
+_NOTION_SPLITS = (re.compile(r"\s+(?:vs\.?|versus|contre)\s+", re.IGNORECASE),
+                  re.compile(r"\s*[,;/|]\s*"),
+                  re.compile(r"\s+(?:et|and|ou|or|&)\s+", re.IGNORECASE))
 
 
 class StudyError(ValueError):
@@ -83,6 +93,7 @@ class StudyResult:
     sources: list
     questions: list = field(default_factory=list)      # quiz only
     cards: list = field(default_factory=list)          # flashcards only
+    table: Optional[dict] = None   # compare only: {"notions", "rows": [{"aspect", "cells": [cell or None]}]}
     passages_used: int = 0
     passages_total: int = 0
     usage: Optional[dict] = None
@@ -90,7 +101,8 @@ class StudyResult:
 
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
-        return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "skill": self.skill,
+        return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "table": self.table,
+                "skill": self.skill,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
 
@@ -141,6 +153,38 @@ def _relevant(chunks: list[dict]) -> list[dict]:
     return [c for c in chunks if c.get("rerank_score") is None or c["rerank_score"] >= REFUSAL_THRESHOLD]
 
 
+def _merge(groups) -> list[dict]:
+    merged, seen = [], set()
+    for chunk in (c for group in groups for c in group):
+        uid = chunk["metadata"].get("chunk_uid") or id(chunk)
+        if uid not in seen:
+            seen.add(uid)
+            merged.append(chunk)
+    return merged
+
+
+def split_notions(text: Optional[str]) -> list[str]:
+    """"trigger vs procédure", "la différence entre HDFS et MapReduce" -> the 2 or 3 notions; [] if not found."""
+    text = _NOTION_LEAD.sub("", (text or "").strip().rstrip("?.! "))
+    for separator in _NOTION_SPLITS:
+        parts = [p.strip() for p in separator.split(text) if p.strip()]
+        if 2 <= len(parts) <= 3:
+            return parts
+    return []
+
+
+async def gather_notions(notions: list[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], int]:
+    """The best passages about each notion, all of them needed."""
+    drive_ids = scope.drive_ids if scope and scope.active else None
+    groups = await asyncio.gather(*(_best_passages(n, drive_ids, COMPARE_PASSAGES_PER_NOTION) for n in notions))
+    groups = [_relevant(g) for g in groups]
+    missing = [n for n, g in zip(notions, groups, strict=True) if not g]
+    if missing:
+        raise StudyError(f'No passage of your documents is about "{missing[0]}". Try the words of your documents.')
+    merged = sorted(_merge(groups), key=_reading_order)
+    return spread(merged), len(merged)
+
+
 async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
                           pasted: bool = False) -> tuple[list[dict], int]:
     """(passages to send, passages available). pasted: topic is a text to work on, searched sentence by sentence."""
@@ -149,12 +193,7 @@ async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
         if pasted:
             groups = await asyncio.gather(*(_best_passages(q, drive_ids, TEXT_PASSAGES_PER_QUERY)
                                             for q in text_queries(topic)))
-            merged, seen = [], set()
-            for chunk in (c for group in groups for c in _relevant(group)):
-                uid = chunk["metadata"].get("chunk_uid") or id(chunk)
-                if uid not in seen:
-                    seen.add(uid)
-                    merged.append(chunk)
+            merged = _merge(_relevant(g) for g in groups)
             if not merged:
                 raise StudyError("No passage of your documents relates to your text.")
             ranked = merged
@@ -211,6 +250,21 @@ Write {count} flashcards to learn the important notions of the excerpts by heart
 
 Reply with only this JSON object:
 {{"cards": [{{"front": "...", "back": "...", "source": "C1"}}]}}"""
+
+_COMPARE = _COMMON + """
+
+<task>
+Compare these notions for a student, in a table: {notions}.
+- 4 to 8 rows, one per aspect the excerpts let you compare: definition, role, how it works, syntax, when to use it, advantages, limits, examples. Keep the aspects that the excerpts state for at least one notion.
+- "cells": one per notion, in the order above. A cell is a short phrase (25 words at most) about that notion for that aspect, with "source": the id of the ONE excerpt that states it.
+- If the excerpts say nothing about a notion for an aspect, leave its cell empty: {{"text": "", "source": ""}}. Never fill a cell from general knowledge, and never write about one notion what an excerpt says of another.
+- Each cell says something new: never put the same text, or the same fact, in two rows of a column.
+- "aspect": a few words, e.g. "Definition", "Returns a value".
+- Write in {language}. Keep technical terms and code as the documents write them.
+</task>
+
+Reply with only this JSON object:
+{{"rows": [{{"aspect": "...", "cells": [{{"text": "...", "source": "C1"}}, {{"text": "", "source": ""}}]}}]}}"""
 
 _SHEET = _COMMON + """
 
@@ -269,8 +323,10 @@ def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int
                                 name=skill.name.replace('"', "'"), instructions=skill.instructions)
         pasted = skill.input_mode == "text"
     else:
-        template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY, "flashcards": _FLASHCARDS}[skill.renderer]
-        system = template.format(count=count, language=language, format_rules=FORMAT_RULES)
+        template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY, "flashcards": _FLASHCARDS,
+                    "compare": _COMPARE}[skill.renderer]
+        notions = " | ".join(f'"{n}"' for n in split_notions(topic)) if skill.renderer == "compare" else ""
+        system = template.format(count=count, language=language, format_rules=FORMAT_RULES, notions=notions)
         pasted = False
     focus = "" if not topic else (f"<user_text>\n{topic}\n</user_text>\n\n" if pasted else f"Focus on: {topic}\n\n")
     return ([{"role": "system", "content": system},
@@ -333,6 +389,48 @@ def check_cards(data: dict, id_to_chunk: dict, count: int) -> list[dict]:
         if len(cards) == count:
             break
     return cards
+
+
+def check_table(data: dict, id_to_chunk: dict, notions: list[str]) -> list[dict]:
+    """Rows with one cell per notion; a cell is kept only with an excerpt that was sent (else empty).
+    A row with no cited cell, or an aspect seen before, is dropped."""
+    rows, seen = [], set()
+    for item in data.get("rows") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("cells"), list):
+            continue
+        aspect = str(item.get("aspect") or "").strip()
+        if not aspect or aspect.lower() in seen or len(item["cells"]) != len(notions):
+            continue
+        cells = []
+        for column, cell in enumerate(item["cells"]):
+            cell = cell if isinstance(cell, dict) else {}
+            text = " ".join(str(cell.get("text") or "").split())
+            source = _source_of(str(cell.get("source") or "").strip(), id_to_chunk) if text else None
+            repeated = any(r["cells"][column] and r["cells"][column]["text"].lower() == text.lower() for r in rows)
+            ok = source and len(text) <= CELL_MAX_CHARS and not repeated
+            cells.append({"text": text, "source": source} if ok else None)
+        if any(cells):
+            seen.add(aspect.lower())
+            rows.append({"aspect": aspect, "cells": cells})
+        if len(rows) == COMPARE_MAX_ROWS:
+            break
+    return rows
+
+
+def _table_cell(text: str) -> str:
+    return text.replace("|", "\\|")
+
+
+def table_markdown(notions: list[str], rows: list[dict]) -> str:
+    """The comparison as a Markdown table, each cell with its page; "—": not said by the passages read."""
+    lines = ["| | " + " | ".join(f"**{_table_cell(n)}**" for n in notions) + " |",
+             "|---" * (len(notions) + 1) + "|"]
+    for row in rows:
+        cells = [f"{_table_cell(c['text'])} {_reference(c['source'])}" if c else "—" for c in row["cells"]]
+        lines.append(f"| **{_table_cell(row['aspect'])}** | " + " | ".join(cells) + " |")
+    if any(c is None for row in rows for c in row["cells"]):
+        lines += ["", "— : not stated in the passages read."]
+    return "\n".join(lines)
 
 
 def _reference(source: dict) -> str:
@@ -399,14 +497,20 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
         raise StudyError(f'Type or paste the text for "{skill.name}" to work on, after its tag.')
     default, most = (FLASHCARDS_DEFAULT, FLASHCARDS_MAX) if kind == "flashcards" else (QUIZ_DEFAULT, QUIZ_MAX)
     count = max(1, min(count or default, most))
-    passages, available = await gather_passages(topic, scope, pasted=pasted)
+    notions = split_notions(topic) if kind == "compare" else []
+    if kind == "compare" and not notions:
+        raise StudyError("Type the notions to compare after the tag, separated by \"vs\": e.g. trigger vs procedure.")
+    if notions:
+        passages, available = await gather_notions(notions, scope)
+    else:
+        passages, available = await gather_passages(topic, scope, pasted=pasted)
     kept, _ = filter_chunks(passages)
     if not kept:
         raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
     language = answer_language(detect_dominant_language(kept))
     messages, id_to_chunk = _messages(skill, kept, topic, count, language)
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE,
-                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind in ("quiz", "flashcards"),
+                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind in ("quiz", "flashcards", "compare"),
                                    max_tokens=LENGTH_MAX_TOKENS[skill.length] if kind == "text" else STUDY_MAX_TOKENS)
     result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
@@ -422,6 +526,18 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
             raise StudyError("No question could be checked against your documents. Try again, or narrow the topic.")
         result.sources = _unique_sources(result.questions)
         result.content = quiz_markdown(result.questions)
+    elif kind == "compare":
+        try:
+            data = parse_json_object(completion.content)
+        except ValueError as e:
+            logger.warning("study: unreadable comparison (%s)", e)
+            data = {}
+        rows = check_table(data, id_to_chunk, notions)
+        if not rows:
+            raise StudyError("No line of the comparison could be checked against your documents. Try again.")
+        result.table = {"notions": notions, "rows": rows}
+        result.sources = _unique_sources([c for row in rows for c in row["cells"] if c])
+        result.content = table_markdown(notions, rows)
     elif kind == "flashcards":
         try:
             data = parse_json_object(completion.content)
