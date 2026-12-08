@@ -1,0 +1,386 @@
+{
+  "run_id": "2026-12-08_1201_flashcards_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 0,
+    "questions": 32,
+    "asked": 32,
+    "supported": 0.938,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 0.938,
+    "all_three": 0.938
+  },
+  "judge_usage": {
+    "requests": 4,
+    "prompt_tokens": 7770,
+    "completion_tokens": 3278
+  },
+  "documents": [
+    {
+      "file": "ORACLE_ELHAMI/Version Final.pdf",
+      "drive_id": "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+      "seconds": 19.5,
+      "passages_used": 13,
+      "passages_total": 247,
+      "asked": 8,
+      "kept": 8,
+      "usage": {
+        "input_tokens": 3259,
+        "output_tokens": 478,
+        "total_tokens": 3737,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "front": "Qu'est-ce que l'option SQL_NO_CACHE ?",
+          "back": "L'option SQL_NO_CACHE est utilisée pour spécifier qu'aucun cache ne doit être appliqué sur une requête.",
+          "page": 8,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines SQL_NO_CACHE exactly as the back states."
+        },
+        {
+          "front": "À quoi sert l'opérateur BETWEEN ?",
+          "back": "L'opérateur BETWEEN est utilisé pour sélectionner un intervalle de données dans une requête utilisant WHERE.",
+          "page": 19,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains BETWEEN selects an interval in WHERE, matching the back."
+        },
+        {
+          "front": "Qu'est-ce que la clé primaire (PRIMARY KEY) ?",
+          "back": "La clé primaire permet d'identifier chaque enregistrement dans une table de base de données et doit être UNIQUE et non NULL.",
+          "page": 60,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes PRIMARY KEY identification, uniqueness and non‑null constraints as in the back."
+        },
+        {
+          "front": "Qu'est-ce que la commande CROSS JOIN ?",
+          "back": "La commande CROSS JOIN est un type de jointure qui permet de retourner le produit cartésien de deux tables.",
+          "page": 69,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states CROSS JOIN returns the Cartesian product, which the back repeats."
+        },
+        {
+          "front": "Comment créer un index unique ?",
+          "back": "Un index unique peut être créé en utilisant la syntaxe CREATE UNIQUE INDEX `index_nom` ON `table` (`colonne1`);",
+          "page": 90,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage provides the CREATE UNIQUE INDEX syntax identical to the back."
+        },
+        {
+          "front": "Qu'est-ce que la fonction GROUP_CONCAT() ?",
+          "back": "La fonction GROUP_CONCAT() permet de regrouper les valeurs non nulles d'un groupe en une chaîne de caractère.",
+          "page": 121,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes GROUP_CONCAT grouping non‑null values into a string, matching the back."
+        },
+        {
+          "front": "Qu'est-ce que la commande SELECT COUNT(*) ?",
+          "back": "La commande SELECT COUNT(*) compte toutes les lignes d'une table.",
+          "page": 99,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains SELECT COUNT(*) counts all rows, consistent with the back."
+        },
+        {
+          "front": "Qu'est-ce que le type de données VARBINARY ?",
+          "back": "VARBINARY est un type de données qui stocke des chaînes d'octets binaires.",
+          "page": 110,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines VARBINARY as storing binary byte strings, as the back states."
+        }
+      ]
+    },
+    {
+      "file": "BIGDATA_GAHI/Technologies big data II_CH4-CH5-CH6.pdf",
+      "drive_id": "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+      "seconds": 5.6,
+      "passages_used": 14,
+      "passages_total": 210,
+      "asked": 8,
+      "kept": 8,
+      "usage": {
+        "input_tokens": 3313,
+        "output_tokens": 460,
+        "total_tokens": 3773,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "front": "Qu'est-ce que le bucketing dans Hive ?",
+          "back": "Le bucketing est une approche qui améliore la gestion et l'accès aux données, en particulier lors de jointures ou de filtres, en divisant les données en buckets en fonction des valeurs d'une colonne spécifique.",
+          "page": 12,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines bucketing exactly as back states"
+        },
+        {
+          "front": "Comment fonctionne le bucketing ?",
+          "back": "Le bucketing est réalisé en appliquant une fonction de hachage sur les valeurs d'une colonne, le résultat de cette fonction détermine dans quel bucket les enregistrements seront placés.",
+          "page": 12,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains hashing mechanism of bucketing"
+        },
+        {
+          "front": "Qu'est-ce qu'un Shuffle Join ?",
+          "back": "Un Shuffle Join est une opération qui combine les données de deux tables en fonction d'une colonne commune.",
+          "page": 22,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage shows a join but does not define 'shuffle join' explicitly"
+        },
+        {
+          "front": "Qu'est-ce que la clause TRANSFORM dans Hive ?",
+          "back": "La clause TRANSFORM permet de spécifier un script personnalisé pour traiter les données dans Hive.",
+          "page": 33,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes TRANSFORM clause matching the back"
+        },
+        {
+          "front": "Comment exécuter des requêtes Hive avec Tez ?",
+          "back": "Il faut définir la propriété hive.execution.engine=tez; dans le fichier hive-site.xml ou dans le script.",
+          "page": 43,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives the exact property setting for Tez"
+        },
+        {
+          "front": "Qu'est-ce qu'un Process Group dans NiFi ?",
+          "back": "Un Process Group est un composant qui permet d'organiser un ensemble de processeurs et de connexions en un seul composant.",
+          "page": 61,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines Process Group as described"
+        },
+        {
+          "front": "Qu'est-ce qu'un Port de sortie dans NiFi ?",
+          "back": "Un Port de sortie permet de transférer des données depuis un groupe de processus vers des destinations extérieures.",
+          "page": 67,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines output port consistent with back"
+        },
+        {
+          "front": "Qu'est-ce qu'un Sensor dans Airflow ?",
+          "back": "Un Sensor est un type d'opérateur qui attend qu'un certain événement ou condition soit rempli avant de continuer l'exécution du DAG.",
+          "page": 117,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines Airflow Sensor matching the answer"
+        }
+      ]
+    },
+    {
+      "file": "SE_OUATIK/Chap5_Shell_Pr_Ouatik.pdf",
+      "drive_id": "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+      "seconds": 11.0,
+      "passages_used": 33,
+      "passages_total": 101,
+      "asked": 8,
+      "kept": 8,
+      "usage": {
+        "input_tokens": 4599,
+        "output_tokens": 339,
+        "total_tokens": 4938,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "front": "Qu'est-ce qu'un shell?",
+          "back": "Un shell est un interpréteur de commandes : il permet à l'utilisateur de dialoguer avec le système.",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage defines a shell as a command interpreter that lets the user interact with the system."
+        },
+        {
+          "front": "Qu'est-ce qu'un chemin absolu?",
+          "back": "Un chemin absolu commence à la racine : '/'",
+          "page": 23,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage states that an absolute path starts at the root '/'."
+        },
+        {
+          "front": "Qu'est-ce que la commande tar?",
+          "back": "La commande tar permet de créer, d'extraire et de manipuler des archives.",
+          "page": 43,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The tar options listed show it can create, extract and list archive contents, matching the back."
+        },
+        {
+          "front": "Qu'est-ce que la commande find?",
+          "back": "La commande find permet de rechercher des fichiers en fonction de différents critères.",
+          "page": 46,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The description of find’s options shows it searches files by various criteria."
+        },
+        {
+          "front": "Qu'est-ce que la commande chmod?",
+          "back": "La commande chmod permet de modifier les droits d'accès aux fichiers.",
+          "page": 69,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage explains chmod changes file access permissions."
+        },
+        {
+          "front": "Qu'est-ce qu'un pipe?",
+          "back": "Un pipe permet la communication des entrées/sorties entre les processus.",
+          "page": 72,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage defines a pipe as enabling I/O communication between processes."
+        },
+        {
+          "front": "Qu'est-ce que la variable d'environnement SHELL?",
+          "back": "La variable d'environnement SHELL spécifie le shell utilisé.",
+          "page": 78,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage lists SHELL as the variable that holds the used shell."
+        },
+        {
+          "front": "Qu'est-ce que la syntaxe de la commande if?",
+          "back": "La syntaxe de la commande if est : if condition then liste_commandes1 else liste_commandes2 fi",
+          "page": 90,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage provides the if‑else syntax, matching the back description."
+        }
+      ]
+    },
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "seconds": 6.9,
+      "passages_used": 29,
+      "passages_total": 100,
+      "asked": 8,
+      "kept": 8,
+      "usage": {
+        "input_tokens": 4342,
+        "output_tokens": 444,
+        "total_tokens": 4786,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "front": "Qu'est-ce que le traitement d'images ?",
+          "back": "L'ensemble des opérations sur les images numériques, qui transforment une image en une autre image ou en une autre représentation formelle.",
+          "page": 2,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Qu'est-ce que la vision par ordinateur ?",
+          "back": "La compréhension d'une scène ou d'un phénomène à partir d'informations issues d'images, liant perception, comportement et contrôle.",
+          "page": 2,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Quels sont les objectifs du traitement d'images ?",
+          "back": "La restauration, l'amélioration, la compression et la transmission d'images.",
+          "page": 5,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "transmission not stated in passage"
+        },
+        {
+          "front": "Qu'est-ce qu'une image vectorielle ?",
+          "back": "Une image représentée par des formes géométriques simples, comme des lignes et des triangles.",
+          "page": 24,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Qu'est-ce qu'une image matricielle ?",
+          "back": "Une image représentée par des matrices de pixels, comme les images en niveaux de gris ou en couleurs de type photo.",
+          "page": 24,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Qu'est-ce que le filtrage d'images ?",
+          "back": "Le principe du filtrage est de modifier la valeur des pixels d'une image, généralement dans le but d'améliorer son aspect.",
+          "page": 59,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Qu'est-ce qu'un filtre passe-haut ?",
+          "back": "Un filtre qui accentue les contours et les détails de l'image, mais amplifie le bruit si le noyau contient des coefficients positifs et négatifs.",
+          "page": 74,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        },
+        {
+          "front": "Qu'est-ce que la convolution ?",
+          "back": "La convolution de I par h est définie par le produit scalaire entre le noyau de convolution et le voisinage du pixel.",
+          "page": 66,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "definition matches passage"
+        }
+      ]
+    }
+  ]
+}
