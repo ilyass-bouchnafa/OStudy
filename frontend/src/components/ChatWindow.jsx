@@ -105,7 +105,7 @@ export default function ChatWindow({ messages, loading, progress, files, scoped 
 
         <style>{`
           .chat-empty { flex: 1; justify-content: center; padding-top: var(--space-10); padding-bottom: var(--space-10); }
-          .chat-empty .os-brand { cursor: default; }
+          .chat-empty .os-brand { cursor: default; --reveal-w: 270px; }
           .chat-empty > p { margin-bottom: var(--space-4); }
           .empty-badge {
             display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--space-8);
