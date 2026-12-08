@@ -800,23 +800,44 @@ export default function App() {
         .row-action:hover { background: var(--surface-3); color: var(--accent-2); }
         .row-action--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
         .row-action--on { opacity: 1; color: var(--accent-2); }
-        .exam-course {
-          display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -2px 0 4px 26px;
-          font-size: 11px; color: var(--text-3);
+        .exs {
+          margin: 2px 4px 8px 18px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2);
+          border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; font-size: 12px;
         }
-        .exam-course select {
-          font: inherit; font-size: 11px; max-width: 150px; padding: 1px 4px; border-radius: 5px;
-          border: 1px solid var(--border-hi); background: var(--surface); color: var(--text-2);
+        .exs-row { display: flex; align-items: center; gap: 8px; }
+        .exs-row--suggest { padding-left: 64px; }
+        .exs-label { width: 56px; flex-shrink: 0; color: var(--text-2); font-weight: 500; }
+        .exs-switch {
+          position: relative; width: 30px; height: 17px; border-radius: 9px; border: none; padding: 0;
+          background: var(--border-hi); cursor: pointer; transition: background 0.15s;
         }
-        .exam-course-btn {
-          font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 5px; cursor: pointer;
-          border: 1px solid var(--accent); background: none; color: var(--accent-2);
+        .exs-switch span {
+          position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: white;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.15s;
         }
-        .exam-course-none { font-style: italic; }
+        .exs-switch--on { background: var(--accent); }
+        .exs-switch--on span { transform: translateX(13px); }
+        .exs-close {
+          margin-left: auto; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+          border: none; border-radius: 5px; background: none; color: var(--text-3); cursor: pointer;
+        }
+        .exs-close:hover { background: var(--surface-3); color: var(--text); }
+        .exs-select {
+          flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 7px;
+          border: 1px solid var(--border-hi); background: var(--surface); color: var(--text);
+        }
+        .exs-suggest {
+          display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+          font: inherit; font-size: 11.5px; border: 1px dashed var(--accent); background: none; color: var(--accent-2);
+        }
+        .exs-suggest--use { border-style: solid; background: var(--accent-glow); font-weight: 600; }
+        .exs-none { font-size: 11.5px; color: var(--text-3); font-style: italic; }
+        .exs-help { margin: 0; font-size: 11px; color: var(--text-3); }
         .file-exam {
           flex-shrink: 0; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
           color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-left: 4px;
         }
+        .file-exam--unlinked { color: var(--amber); background: rgba(217,119,6,0.1); }
         .list-row--excluded .file-name { text-decoration: line-through; }
         .file-item--excluded { color: var(--text-3); }
         .thread-icon, .file-icon { flex-shrink: 0; opacity: 0.6; }

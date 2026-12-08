@@ -217,16 +217,18 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   }
   const next = () => onStudy(study.skill, study.topic, { part: part + 1, ...(study.count ? { count: study.count } : {}) });
   return (
-    <p className="study-coverage">
-      Part {part} of {parts} · {read} of {total} pages{spread ? ", taken across the whole course" : ""}.
-      {part < parts
-        ? onStudy && study.skill && (
-          <button className="edit-btn study-next" onClick={next} disabled={disabled}>
-            Next part <ChevronRight size={11} />
-          </button>
-        )
-        : " Last part: every page has been read."}
-    </p>
+    <div className="study-coverage study-coverage--parts">
+      <span className="study-progress" aria-hidden="true"><span style={{ width: `${(100 * part) / parts}%` }} /></span>
+      <span className="study-coverage-text">
+        Part {part} of {parts} · {read} of {total} pages{spread ? ", taken across the whole course" : ""}.
+        {part === parts && " Last part: every page has been read."}
+      </span>
+      {part < parts && onStudy && study.skill && (
+        <button className="study-next" onClick={next} disabled={disabled}>
+          Next part <ChevronRight size={13} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -616,7 +618,21 @@ ${scope.notice}` : "")}>
         .msg-badge--scope-warn { color: var(--amber); background: rgba(217,119,6,0.08); border-color: rgba(217,119,6,0.25); }
         .msg-badge--study { color: var(--accent-2); background: var(--surface-3); border: 1px solid var(--border-hi); text-transform: uppercase; }
         .study-coverage { margin-top: 10px; font-size: 11.5px; color: var(--text-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-        .study-next { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; }
+        .study-coverage--parts {
+          margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); flex-wrap: nowrap; gap: 12px;
+        }
+        .study-progress {
+          flex-shrink: 0; width: 56px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden;
+        }
+        .study-progress span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+        .study-coverage-text { flex: 1; min-width: 0; }
+        .study-next {
+          flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px;
+          border: none; background: var(--accent); color: white; font: inherit; font-size: 12px; font-weight: 600;
+          cursor: pointer; transition: background 0.12s;
+        }
+        .study-next:hover:not(:disabled) { background: var(--accent-2); }
+        .study-next:disabled { opacity: 0.5; cursor: default; }
         .quiz { display: flex; flex-direction: column; gap: 16px; }
         .quiz-q { display: flex; flex-direction: column; gap: 8px; }
         .quiz-question { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }

@@ -96,15 +96,18 @@ test("the filter lists matching documents without folders", () => {
   expect(names()).toEqual(["SQL.pdf"]);
 });
 
-test("a document is marked as a past exam, or not, from its row", () => {
+test("a document is marked as a past exam, or not, from its exam settings, closed by default", () => {
   const onMarkExam = jest.fn();
-  const withExam = files.map(f => (f.drive_id === "td" ? { ...f, exam: true } : f));
-  render({ files: withExam, onMarkExam });
-  const td = [...container.querySelectorAll(".list-row")].find(r => r.textContent.includes("TD3.pdf"));
-  expect(td.querySelector(".file-exam").textContent).toBe("Exam");
-  click(td.querySelector("[title='Not a past exam']"));
+  const withExam = files.map(f => (f.drive_id === "td" ? { ...f, exam: true, exam_for: null } : f));
+  render({ files: withExam, onMarkExam, onExamCourse: () => {} });
+  const row = (name) => [...container.querySelectorAll(".list-row")].find(r => r.textContent.includes(name));
+  expect(row("TD3.pdf").querySelector(".file-exam").textContent).toBe("Exam");
+  expect(row("TD3.pdf").querySelector(".file-exam--unlinked")).not.toBeNull();     // no course yet
+  expect(container.querySelector(".exs")).toBeNull();                              // nothing open
+  click(row("TD3.pdf").querySelector("[title='Past exam settings']"));
+  click(container.querySelector(".exs [role=switch]"));
   expect(onMarkExam).toHaveBeenLastCalledWith(expect.objectContaining({ drive_id: "td" }), false);
-  click(byTitle("Mark as a past exam")[0]);
-  expect(onMarkExam).toHaveBeenLastCalledWith(expect.objectContaining({ drive_id: "ia1" }), true);
-  expect(byTitle("Mark as a past exam")).toHaveLength(1);       // indexed documents only
+  click(row("TD3.pdf").querySelector("[title='Past exam settings']"));             // closes it
+  expect(container.querySelector(".exs")).toBeNull();
+  expect(byTitle("Past exam settings")).toHaveLength(files.filter(f => f.status === "indexed").length);  // indexed only
 });

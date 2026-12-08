@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { buildTree, countFiles } from "../scopeTree";
 import { ACCEPTED_EXTENSIONS } from "../imports";
-import ExamCourse from "./ExamCourse";
+import ExamSettings from "./ExamSettings";
 
 const PENDING = new Set(["queued", "indexing"]);
 const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" · ");
@@ -20,6 +20,7 @@ export default function DocumentsPanel({
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [closed, setClosed] = useState(() => new Set());
+  const [examOpen, setExamOpen] = useState(null);       // drive_id whose exam settings are open
   const menuRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -56,13 +57,15 @@ export default function DocumentsPanel({
     return { courseFolders: [...folders].sort(), rootCourses: courses.filter(f => !f.path.includes("/")) };
   }, [files]);
 
-  const fileRow = (f) => f.exam && f.status === "indexed" && onExamCourse ? (
+  const fileRow = (f) => examOpen === f.drive_id && f.status === "indexed" ? (
     <React.Fragment key={f.drive_id}>
       {plainRow(f)}
-      <ExamCourse file={f} folders={courseFolders} courseFiles={rootCourses} onChange={onExamCourse}
-                  suggest={suggestExamCourse} />
+      <ExamSettings file={f} folders={courseFolders} courseFiles={rootCourses} onMarkExam={onMarkExam}
+                    onChange={onExamCourse} suggest={suggestExamCourse} onClose={() => setExamOpen(null)} />
     </React.Fragment>
   ) : plainRow(f);
+  const examTitle = (f) => !f.exam_for ? "Past exam, for no course yet: open its exam settings to choose one"
+    : `Past exam for ${f.exam_for.name}${f.exam_for_auto ? " (its folder)" : ""}`;
 
   const plainRow = (f) => PENDING.has(f.status) ? (
     <div key={f.drive_id} className="list-row list-row--pending"
@@ -85,13 +88,15 @@ export default function DocumentsPanel({
       >
         <FileText size={12} className="file-icon" />
         <span className="file-name">{f.name}</span>
-        {f.exam && f.status === "indexed" && <span className="file-exam" title="Past exam: used by Exam questions">Exam</span>}
+        {f.exam && f.status === "indexed" && (
+          <span className={`file-exam${f.exam_for ? "" : " file-exam--unlinked"}`} title={examTitle(f)}>Exam</span>
+        )}
         {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
       </button>
       {f.status === "indexed" && onMarkExam && (
-        <button className={`row-action${f.exam ? " row-action--on" : ""}`} onClick={() => onMarkExam(f, !f.exam)}
-                aria-pressed={Boolean(f.exam)}
-                title={f.exam ? "Not a past exam" : "Mark as a past exam: Exam questions use its questions and answers"}>
+        <button className={`row-action${examOpen === f.drive_id ? " row-action--on" : ""}`}
+                onClick={() => setExamOpen(o => (o === f.drive_id ? null : f.drive_id))}
+                aria-expanded={examOpen === f.drive_id} title="Past exam settings">
           <GraduationCap size={12} />
         </button>
       )}
