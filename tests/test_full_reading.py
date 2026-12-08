@@ -127,3 +127,36 @@ def test_a_per_minute_limit_is_waited_for_a_daily_quota_is_not(monkeypatch):
     monkeypatch.setattr(study.client, "chat", daily)
     with pytest.raises(openai.RateLimitError):
         asyncio.run(study._chat_waiting([]))
+
+
+def _too_large():
+    response = httpx.Response(413, request=httpx.Request("POST", "https://x"))
+    return openai.APIStatusError("Request too large for model: tokens per minute (TPM): Limit 8000, Requested 8083",
+                                 response=response, body=None)
+
+
+def test_a_piece_refused_as_too_large_is_read_in_two_halves(client, fake_llm, course):
+    # The first piece (2 pages) is refused: each page on its own, then the other pieces and the writing
+    fake_llm.reply(_too_large(), NOTES, NOTES, NOTES, NOTES, SUMMARY)
+    body = client.post("/study", json={"thread_id": "t1", "skill": "summary", "depth": "full"}).json()
+    assert len(fake_llm.requests) == 6 and body["study"]["coverage"]["depth"] == "full"
+    halves = fake_llm.prompts[1:3]
+    assert "(page 1)" in halves[0] and "(page 2)" not in halves[0] and "(page 2)" in halves[1]
+
+
+def test_the_writing_refused_as_too_large_starts_again_from_fewer_notes(client, fake_llm, course, monkeypatch):
+    many = {"notes": [{"text": f"Note {i} : l'ordonnanceur élit un processus prêt.", "source": "C1"} for i in range(20)]}
+    monkeypatch.setattr(study, "NOTES_CHARS", 1_500)
+    monkeypatch.setattr(study, "NOTES_CHARS_MIN", 600)
+    fake_llm.reply(many, many, many, _too_large(), SUMMARY)
+    body = client.post("/study", json={"thread_id": "t1", "skill": "summary", "depth": "full"}).json()
+    assert len(fake_llm.requests) == 5 and body["study"]["coverage"]["depth"] == "full"
+    assert len(fake_llm.prompts[4]) < len(fake_llm.prompts[3])
+
+
+def test_a_refusal_as_too_large_is_not_retried_forever(client, fake_llm, course, monkeypatch):
+    monkeypatch.setattr(study, "NOTES_CHARS", 1_500)
+    monkeypatch.setattr(study, "NOTES_CHARS_MIN", 1_000)
+    fake_llm.reply(NOTES, NOTES, NOTES, _too_large(), _too_large(), _too_large())
+    response = client.post("/study", json={"thread_id": "t1", "skill": "summary", "depth": "full"})
+    assert response.status_code >= 400 and len(fake_llm.requests) == 5

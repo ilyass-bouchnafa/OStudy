@@ -68,10 +68,11 @@ WHOLE_VIEW = ("summary", "sheet", "mindmap")
 # the next set ("More questions") from the pages in between
 PRACTICE = ("quiz", "flashcards", "exam")
 DIGEST_CHARS = 16_000             # course read per note-taking call (~5,000 tokens: Groq's free tier
-                                  # allows 8,000 a minute)
+                                  # allows 8,000 a minute; a denser piece refused as too large is read in halves)
 NOTES_PER_PIECE = 20                # measured: 12 notes for 35 pages left whole topics out
 NOTE_MAX_CHARS = 400
 NOTES_CHARS = 14_000              # notes sent to the last call; beyond, some are left out, evenly
+NOTES_CHARS_MIN = 6_000           # fewest when the provider refuses the last call as too large
 DIGEST_MAX_TOKENS = 2_500
 DIGEST_VERSION = "2"              # in the notes' key: a new way of taking notes takes them again
 RATE_LIMIT_TRIES = 4              # a provider's per-minute limit: wait and try again
@@ -452,11 +453,37 @@ async def _chat_waiting(messages: list[dict], **options):
             await asyncio.sleep(min(RATE_LIMIT_PAUSE_MAX, pause + 1))
 
 
+def too_large(error: Exception) -> bool:
+    """The provider refuses one request as larger than it allows (Groq: 413, the request alone is over the
+    tokens per minute): waiting does not help, a smaller request does."""
+    return isinstance(error, openai.APIStatusError) and error.status_code == 413
+
+
+def evenly(items: list, most: int) -> list:
+    """At most `most` items, taken evenly from the start to the end."""
+    if len(items) <= most:
+        return items
+    return [items[i * len(items) // most] for i in range(most)]
+
+
 async def take_notes(piece: list[dict]) -> list[dict]:
     """Notes on a piece of the course: [{"text", "metadata"}], each with the metadata of the passage it comes from."""
     kept, _ = filter_chunks(piece)
     if not kept:
         return []
+    try:
+        return await _notes_on(kept)
+    except openai.APIStatusError as e:
+        if not too_large(e) or len(kept) < 2:
+            raise
+    # Too dense for one request (code, formulas): each half on its own, the notes spread over both
+    half = len(kept) // 2
+    logger.info("study: piece too large for the provider, read in two halves")
+    notes = await take_notes(kept[:half]) + await take_notes(kept[half:])
+    return evenly(notes, NOTES_PER_PIECE)
+
+
+async def _notes_on(kept: list[dict]) -> list[dict]:
     language = answer_language(detect_dominant_language(kept))
     context, id_to_chunk = build_context_with_ids(kept)
     messages = [{"role": "system", "content": _DIGEST.format(count=NOTES_PER_PIECE, language=language)},
@@ -1134,14 +1161,31 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     else:
         passages, available, coverage = await gather_passages(topic, scope, pasted=pasted, part=part,
                                                               spread_out=kind in PRACTICE)
-    kept, _ = filter_chunks(passages)
-    if not kept:
-        raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
-    language = answer_language(detect_dominant_language(kept))
-    messages, id_to_chunk = _messages(skill, kept, topic, count, language, exam_drive_ids)
-    completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
-                                   json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
-                                   max_tokens=_max_tokens(skill, count))
+    full = kind in WHOLE_VIEW and depth == "full"
+    budget = NOTES_CHARS
+    while True:
+        kept, _ = filter_chunks(passages)
+        if not kept:
+            raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
+        language = answer_language(detect_dominant_language(kept))
+        messages, id_to_chunk = _messages(skill, kept, topic, count, language, exam_drive_ids)
+        options = dict(temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
+                       json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
+                       max_tokens=_max_tokens(skill, count))
+        if not full:
+            completion = await client.chat("rag", messages, **options)
+            break
+        # After the reading, the provider's per-minute limit is often reached: wait for it.
+        # Notes too many for one request: fewer of them, still spread across the course.
+        try:
+            completion = await _chat_waiting(messages, **options)
+            break
+        except openai.APIStatusError as e:
+            if not too_large(e) or budget <= NOTES_CHARS_MIN:
+                raise
+        budget = max(NOTES_CHARS_MIN, budget * 2 // 3)
+        logger.info("study: notes too many for the provider, writing from %d characters of them", budget)
+        passages = notes_as_passages(notes, budget)
     title = title_of(skill, topic, scope)
     if coverage and coverage["parts"] > 1 and kind not in PRACTICE:
         title += f" · part {coverage['part']} of {coverage['parts']}"
