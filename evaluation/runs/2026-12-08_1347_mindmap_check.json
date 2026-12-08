@@ -1,0 +1,419 @@
+{
+  "run_id": "2026-12-08_1347_mindmap_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 1,
+    "questions": 37,
+    "asked": 20,
+    "supported": 0.946,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 0.946,
+    "all_three": 0.946
+  },
+  "judge_usage": {
+    "requests": 3,
+    "prompt_tokens": 6630,
+    "completion_tokens": 3807
+  },
+  "documents": [
+    {
+      "file": "ORACLE_ELHAMI/Version Final.pdf",
+      "drive_id": "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+      "seconds": 18.9,
+      "passages_used": 13,
+      "passages_total": 247,
+      "asked": 5,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3109,
+        "output_tokens": 3000,
+        "total_tokens": 6109,
+        "reasoning_tokens": 2864,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "parent": "Principaux concepts SQL",
+          "label": "SQL_NO_CACHE",
+          "page": 8,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines SQL_NO_CACHE option"
+        },
+        {
+          "parent": "SQL_NO_CACHE",
+          "label": "Désactive le cache",
+          "page": 8,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says option disables cache"
+        },
+        {
+          "parent": "SQL_NO_CACHE",
+          "label": "SQL_CACHE active le cache",
+          "page": 8,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions SQL_CACHE but not as child of SQL_NO_CACHE"
+        },
+        {
+          "parent": "Principaux concepts SQL",
+          "label": "BETWEEN",
+          "page": 19,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines BETWEEN operator"
+        },
+        {
+          "parent": "BETWEEN",
+          "label": "Sélectionne intervalle de valeurs",
+          "page": 19,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states BETWEEN selects an interval"
+        },
+        {
+          "parent": "BETWEEN",
+          "label": "Intervalle peut être chaîne, nombre ou date",
+          "page": 19,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage notes interval can be string, number or date"
+        }
+      ]
+    },
+    {
+      "file": "BIGDATA_GAHI/Technologies big data II_CH4-CH5-CH6.pdf",
+      "drive_id": "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+      "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_REDACTED` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5205, Requested 6146. Please try again in 25.1325s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}",
+      "asked": 5,
+      "questions": []
+    },
+    {
+      "file": "SE_OUATIK/Chap5_Shell_Pr_Ouatik.pdf",
+      "drive_id": "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+      "seconds": 38.8,
+      "passages_used": 33,
+      "passages_total": 101,
+      "asked": 5,
+      "kept": 20,
+      "usage": {
+        "input_tokens": 4473,
+        "output_tokens": 1941,
+        "total_tokens": 6414,
+        "reasoning_tokens": 1580,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "parent": "UNIX et Shell",
+          "label": "Historique d’UNIX",
+          "page": 4,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists UNIX history, matching label"
+        },
+        {
+          "parent": "Historique d’UNIX",
+          "label": "Première version (Version 6)",
+          "page": 4,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions first UNIX version (Version 6)"
+        },
+        {
+          "parent": "Historique d’UNIX",
+          "label": "Version 7",
+          "page": 4,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage includes Version 7"
+        },
+        {
+          "parent": "Historique d’UNIX",
+          "label": "Système III (1973)",
+          "page": 4,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage shows Système III (1973)"
+        },
+        {
+          "parent": "Historique d’UNIX",
+          "label": "BSD 4.3",
+          "page": 4,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists BSD 4.3"
+        },
+        {
+          "parent": "UNIX et Shell",
+          "label": "Caractéristiques d’UNIX",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage headings ‘Caractéristiques d’UNIX’"
+        },
+        {
+          "parent": "Caractéristiques d’UNIX",
+          "label": "Outils de communication intégrés",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Bullet point ‘Outils de communication intégrés’ is present"
+        },
+        {
+          "parent": "Caractéristiques d’UNIX",
+          "label": "Système de commandes très riche",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states the command system is very rich"
+        },
+        {
+          "parent": "Caractéristiques d’UNIX",
+          "label": "Plusieurs interpréteurs (sh, ksh, csh)",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Mentions multiple interpreters (sh, ksh, csh)"
+        },
+        {
+          "parent": "Caractéristiques d’UNIX",
+          "label": "Interchangeables sans redémarrage",
+          "page": 10,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Notes shells can be changed without reboot"
+        },
+        {
+          "parent": "UNIX et Shell",
+          "label": "SHELL",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines what a SHELL is"
+        },
+        {
+          "parent": "SHELL",
+          "label": "Interpréteur de commandes",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "States SHELL is a command interpreter"
+        },
+        {
+          "parent": "SHELL",
+          "label": "Programme exécuté à la connexion",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Says SHELL runs at user login"
+        },
+        {
+          "parent": "SHELL",
+          "label": "Langage de programmation interprété",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Describes SHELL as an interpreted programming language"
+        },
+        {
+          "parent": "SHELL",
+          "label": "Environnement de variables",
+          "page": 14,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Mentions SHELL provides a variable environment"
+        },
+        {
+          "parent": "UNIX et Shell",
+          "label": "Commandes de base",
+          "page": 17,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage introduces basic commands for shell use"
+        },
+        {
+          "parent": "Commandes de base",
+          "label": "Taper commande à l’invite",
+          "page": 17,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Bullet ‘Taper une commande à l’invite du shell’ matches label"
+        },
+        {
+          "parent": "Commandes de base",
+          "label": "Script = fichier de commandes",
+          "page": 17,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Explains a script is a file of commands"
+        },
+        {
+          "parent": "UNIX et Shell",
+          "label": "Scripts",
+          "page": 17,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage discusses scripts in shell usage"
+        },
+        {
+          "parent": "Scripts",
+          "label": "Fichier contenant séquence de commandes",
+          "page": 17,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Defines a script file as a sequence of commands"
+        }
+      ]
+    },
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "seconds": 47.3,
+      "passages_used": 29,
+      "passages_total": 100,
+      "asked": 5,
+      "kept": 11,
+      "usage": {
+        "input_tokens": 4181,
+        "output_tokens": 3000,
+        "total_tokens": 7181,
+        "reasoning_tokens": 2782,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "parent": "Traitement d'images et vision par ordinateur",
+          "label": "Traitement d'images",
+          "page": 2,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines traitement d'images as operations on digital images, matching label and parent"
+        },
+        {
+          "parent": "Traitement d'images",
+          "label": "Vision par ordinateur",
+          "page": 2,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines vision par ordinateur as scene understanding, fitting label under traitement d'images"
+        },
+        {
+          "parent": "Traitement d'images et vision par ordinateur",
+          "label": "Image vectorielle",
+          "page": 24,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes image vectorielle, aligning label with its parent topic"
+        },
+        {
+          "parent": "Image vectorielle",
+          "label": "Image matricielle",
+          "page": 24,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes image matricielle but does not make it a sub‑concept of image vectorielle"
+        },
+        {
+          "parent": "Image vectorielle",
+          "label": "Formes géométriques simples",
+          "page": 24,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists formes géométriques simples as components of image vectorielle"
+        },
+        {
+          "parent": "Image vectorielle",
+          "label": "Applications PAO/DAO",
+          "page": 24,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives PAO/DAO as applications of image vectorielle"
+        },
+        {
+          "parent": "Traitement d'images et vision par ordinateur",
+          "label": "Stockage des images",
+          "page": 26,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains stockage des images, matching label and parent"
+        },
+        {
+          "parent": "Stockage des images",
+          "label": "En-tête du fichier image",
+          "page": 26,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage details l’en‑tête du fichier image as part of stockage des images"
+        },
+        {
+          "parent": "Stockage des images",
+          "label": "Données pixels",
+          "page": 26,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes données pixels within image storage"
+        },
+        {
+          "parent": "Stockage des images",
+          "label": "Format PGM (P2)",
+          "page": 29,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage identifies format PGM (P2) as a storage format"
+        },
+        {
+          "parent": "Stockage des images",
+          "label": "Format BMP",
+          "page": 31,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage provides description of format BMP under stockage des images"
+        }
+      ]
+    }
+  ]
+}
