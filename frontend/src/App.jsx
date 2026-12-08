@@ -338,6 +338,19 @@ export default function App() {
     }
   }, [threadId]);
 
+  // A past exam of the course, outside the conversation's documents: added to
+  // them on the user's click, then the same questions are written again with it
+  const handleAddExam = useCallback(async (study, exam) => {
+    try {
+      const items = (scopeView?.items || []).map(i => ({ type: i.type, id: i.id }));
+      setScopeView(await api.setScope(threadId, [...items, { type: "file", id: exam.drive_id }]));
+    } catch (err) {
+      window.alert(`The exam could not be added to this conversation: ${err.message}`);
+      return;
+    }
+    handleStudy(study.skill, study.topic, study.count ? { count: study.count } : {});
+  }, [threadId, scopeView, handleStudy]);
+
   // "Chat about this document / folder": a new conversation limited to it.
   // The scope is saved before switching, so the conversation opens with it.
   const handleChatAbout = useCallback(async (item) => {
@@ -402,6 +415,15 @@ export default function App() {
   const handleMarkExam = useCallback(async (file, exam) => {
     try {
       await api.markExam(file.drive_id, exam);
+    } catch (err) {
+      window.alert(err.message);
+    }
+    loadFiles();
+  }, [loadFiles]);
+
+  const handleExamCourse = useCallback(async (file, course) => {
+    try {
+      await api.setExamCourse(file.drive_id, course);
     } catch (err) {
       window.alert(err.message);
     }
@@ -502,6 +524,8 @@ export default function App() {
               onExclude={handleExcludeFile}
               onRestore={handleRestoreFile}
               onMarkExam={handleMarkExam}
+              onExamCourse={handleExamCourse}
+              suggestExamCourse={api.suggestExamCourse}
             />
 
             <div className="sidebar-footer">
@@ -563,6 +587,7 @@ export default function App() {
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}
+              onAddExam={handleAddExam}
             />
           </div>
         </div>
@@ -775,6 +800,19 @@ export default function App() {
         .row-action:hover { background: var(--surface-3); color: var(--accent-2); }
         .row-action--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
         .row-action--on { opacity: 1; color: var(--accent-2); }
+        .exam-course {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -2px 0 4px 26px;
+          font-size: 11px; color: var(--text-3);
+        }
+        .exam-course select {
+          font: inherit; font-size: 11px; max-width: 150px; padding: 1px 4px; border-radius: 5px;
+          border: 1px solid var(--border-hi); background: var(--surface); color: var(--text-2);
+        }
+        .exam-course-btn {
+          font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 5px; cursor: pointer;
+          border: 1px solid var(--accent); background: none; color: var(--accent-2);
+        }
+        .exam-course-none { font-style: italic; }
         .file-exam {
           flex-shrink: 0; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
           color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-left: 4px;

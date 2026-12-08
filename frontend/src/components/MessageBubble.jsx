@@ -230,7 +230,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -344,6 +344,8 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             <MindMap map={message.study.mindmap} renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "exam" && message.study.exam_questions?.length ? (
             <ExamQuestions questions={message.study.exam_questions} examFiles={message.study.exam_files}
+                           suggestions={message.study.exam_suggestions || []} disabled={disabled}
+                           onAddExam={onAddExam && ((exam) => onAddExam(message.study, exam))}
                            renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}

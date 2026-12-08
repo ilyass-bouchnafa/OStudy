@@ -6,7 +6,7 @@ import { Eye, EyeOff, GraduationCap } from "lucide-react";
 // page, only with the answer (that page holds the answer key).
 const samePage = (a, b) => a && b && a.file === b.file && a.page === b.page;
 
-export default function ExamQuestions({ questions, examFiles = [], renderSource }) {
+export default function ExamQuestions({ questions, examFiles = [], suggestions = [], onAddExam, disabled, renderSource }) {
   const [shown, setShown] = useState({});
   const allShown = questions.every((_, i) => shown[i]);
   const showAll = () => setShown(allShown ? {} : Object.fromEntries(questions.map((_, i) => [i, true])));
@@ -18,6 +18,17 @@ export default function ExamQuestions({ questions, examFiles = [], renderSource 
           ? <>Written from the course and the past exams: {examFiles.map(f => f.replace(/\.[a-z0-9]+$/i, "")).join(", ")}.</>
           : <>No past exam among these documents: written from the course only. Mark your past exams in DOCUMENTS.</>}
       </p>
+      {suggestions.map(exam => (
+        // An exam of this course outside the chosen documents: never used without the user's click
+        <p key={exam.drive_id} className="ex-suggest">
+          A past exam of this course is in your library: <strong>{exam.name.replace(/\.[a-z0-9]+$/i, "")}</strong>.
+          {onAddExam && (
+            <button className="edit-btn edit-btn--primary" onClick={() => onAddExam(exam)} disabled={disabled}>
+              Add it to this conversation and write again
+            </button>
+          )}
+        </p>
+      ))}
       {questions.map((q, i) => (
         <div key={i} className="ex-q">
           <p className="ex-question"><span className="ex-n">{i + 1}</span>{q.question}</p>
@@ -67,6 +78,11 @@ export default function ExamQuestions({ questions, examFiles = [], renderSource 
         }
         .ex-tag--exercise { color: var(--accent-2); background: var(--accent-glow); border-color: var(--accent); }
         .ex-answer-text { white-space: pre-wrap; }
+        .ex-suggest {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--text-2);
+          background: rgba(217,119,6,0.06); border: 1px solid rgba(217,119,6,0.25); border-radius: 9px; padding: 8px 12px;
+        }
+        .ex-suggest .edit-btn { padding: 3px 10px; }
         .ex-check { font-size: 11.5px; font-style: italic; color: var(--amber); }
         .ex-model { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
         .ex-answer {

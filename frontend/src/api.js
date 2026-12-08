@@ -101,6 +101,9 @@ export const api = {
   excludeFile: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
   // A past exam (true), not one (false), or from its name (null): used by Exam questions
   markExam: (driveId, exam) => sendJson("PUT", `/files/${encodeURIComponent(driveId)}/exam`, { exam }),
+  // course: { type: "auto" | "folder" | "file" | "none", id }
+  setExamCourse: (driveId, course) => sendJson("PUT", `/files/${encodeURIComponent(driveId)}/exam-course`, course),
+  suggestExamCourse: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}/exam-course/suggestion`).then(handle),
   restoreFile: (driveId) =>
     fetch(`${BASE}/files/${encodeURIComponent(driveId)}/restore`, { method: "POST" }).then(handle),
 

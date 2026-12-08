@@ -72,3 +72,13 @@ test("a same page model is cited once, and an exercise's solution says to check 
   expect(answer.textContent).toContain("Modelled on this past exam page");
   expect(answer.textContent).toContain("Generated solution: check the steps.");
 });
+
+test("an exam of the course outside the documents is suggested, added on a click", () => {
+  const onAddExam = jest.fn();
+  act(() => root.render(<ExamQuestions questions={QUESTIONS} renderSource={() => null} onAddExam={onAddExam}
+                                       suggestions={[{ drive_id: "qcm", name: "QCM_VF.pdf" }]} />));
+  const line = container.querySelector(".ex-suggest");
+  expect(line.textContent).toContain("A past exam of this course is in your library: QCM_VF.");
+  act(() => line.querySelector("button").click());
+  expect(onAddExam).toHaveBeenCalledWith({ drive_id: "qcm", name: "QCM_VF.pdf" });
+});

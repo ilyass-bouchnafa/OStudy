@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { buildTree, countFiles } from "../scopeTree";
 import { ACCEPTED_EXTENSIONS } from "../imports";
+import ExamCourse from "./ExamCourse";
 
 const PENDING = new Set(["queued", "indexing"]);
 const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" · ");
@@ -14,6 +15,7 @@ const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" ·
 // start a conversation limited to it.
 export default function DocumentsPanel({
   files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore, onMarkExam,
+  onExamCourse, suggestExamCourse,
 }) {
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -43,7 +45,26 @@ export default function DocumentsPanel({
     if (chosen.length) onImport(chosen);
   };
 
-  const fileRow = (f) => PENDING.has(f.status) ? (
+  // What an exam can be linked to: the folders and the root files of the courses
+  const { courseFolders, rootCourses } = useMemo(() => {
+    const courses = files.filter(f => f.status === "indexed" && !f.exam);
+    const folders = new Set();
+    courses.forEach(f => {
+      const parts = f.path.split("/").slice(0, -1);
+      parts.forEach((_, n) => folders.add(parts.slice(0, n + 1).join("/")));
+    });
+    return { courseFolders: [...folders].sort(), rootCourses: courses.filter(f => !f.path.includes("/")) };
+  }, [files]);
+
+  const fileRow = (f) => f.exam && f.status === "indexed" && onExamCourse ? (
+    <React.Fragment key={f.drive_id}>
+      {plainRow(f)}
+      <ExamCourse file={f} folders={courseFolders} courseFiles={rootCourses} onChange={onExamCourse}
+                  suggest={suggestExamCourse} />
+    </React.Fragment>
+  ) : plainRow(f);
+
+  const plainRow = (f) => PENDING.has(f.status) ? (
     <div key={f.drive_id} className="list-row list-row--pending"
          title={`${f.name}: ${f.status === "queued" ? "waiting to be indexed" : "indexing"}…`}>
       <div className="file-item file-item--pending" role="status">

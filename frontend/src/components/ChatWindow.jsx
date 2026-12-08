@@ -61,7 +61,7 @@ export function suggestionsFrom(files, scoped = false) {
   });
 }
 
-export default function ChatWindow({ messages, loading, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy }) {
+export default function ChatWindow({ messages, loading, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
   const bottomRef = useRef(null);
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
@@ -228,6 +228,7 @@ export default function ChatWindow({ messages, loading, files, scoped = false, o
           onEditQuestion={onEditQuestion}
           onRate={onRate}
           onStudy={onStudy}
+          onAddExam={onAddExam}
           hasFollowUps={i < messages.length - 2}
           disabled={Boolean(loading)}
         />
