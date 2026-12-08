@@ -1,0 +1,412 @@
+{
+  "run_id": "2026-12-08_1444_exam_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 5,
+    "errors": 1,
+    "questions": 24,
+    "asked": 30,
+    "supported": 0.833,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 0.833,
+    "all_three": 0.833
+  },
+  "judge_usage": {
+    "requests": 4,
+    "prompt_tokens": 7768,
+    "completion_tokens": 3984
+  },
+  "documents": [
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap2_SGF_Pr_Ouatik.pdf + Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 26.0,
+      "passages_used": 20,
+      "passages_total": 150,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 4103,
+        "output_tokens": 2852,
+        "total_tokens": 6955,
+        "reasoning_tokens": 1967,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 2,
+      "answer_from_exam": 2,
+      "questions": [
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Le disque USB est constitué de mémoire flash.",
+          "answer": "Vrai : le disque électronique (clé USB) utilise de la mémoire flash, pas de la SDRAM.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 5,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage corrects error and states USB uses flash, matching answer"
+        },
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Un lien symbolique possède la même entrée dans la i‑liste que le fichier cible.",
+          "answer": "Faux : le lien symbolique n’a pas la même entrée dans la i‑liste que le fichier cible.",
+          "file_cited": "Chap2_SGF_Pr_Ouatik.pdf",
+          "page": 66,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says a symbolic link does not share the i‑list entry, so answer false is correct"
+        },
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Avec une FAT et des blocs de 512 octets, accéder à l’octet 1500 nécessite de parcourir 3 blocs.",
+          "answer": "Vrai : 1500/512≈2,93, donc il faut parcourir 3 blocs.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 2,
+          "from_exam_page": 2,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage only gives examples for 1100 B and 2000 B, not the 1500 B case"
+        },
+        {
+          "kind": "exercise",
+          "question": "Un fichier de 9 Ko est stocké sur un disque dont la taille de bloc est de 2 Ko. Combien de blocs seront alloués et quel est le gaspillage d’espace (en Ko) ?",
+          "answer": "Nombre de blocs = ceil(9 Ko / 2 Ko) = 5 blocs. Gaspillage = 5 × 2 Ko – 9 Ko = 1 Ko.",
+          "file_cited": "Chap2_SGF_Pr_Ouatik.pdf",
+          "page": 36,
+          "from_exam_page": null,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains block allocation but provides no numeric example for 9 KB on 2 KB blocks"
+        },
+        {
+          "kind": "question",
+          "question": "Quelle différence le cours fait‑il entre un processus et un programme ?",
+          "answer": "Un processus est un programme en cours d’exécution doté de son propre environnement (espace d’adressage, pile, registres, etc.), alors qu’un programme est le code statique stocké sur le disque.",
+          "file_cited": "Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+          "page": 8,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a process as a program in execution, allowing the stated distinction"
+        },
+        {
+          "kind": "exercise",
+          "question": "Dans un ordonnanceur Round Robin avec un quantum de 4 ms, les processus P1 (burst 6 ms) et P2 (burst 10 ms) arrivent simultanément. Dessinez le diagramme de Gantt et calculez le temps moyen d’attente.",
+          "answer": "Diagramme de Gantt :\n0‑4 ms : P1\n4‑8 ms : P2\n8‑10 ms : P1 (termine)\n10‑14 ms : P2\n14‑16 ms : P2\n16‑20 ms : P2 (termine)\nTemps d’attente : P1 = 4 ms, P2 = 10 ms. Temps moyen d’attente = (4 + 10)/2 = 7 ms.",
+          "file_cited": "Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+          "page": 28,
+          "from_exam_page": null,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists Round Robin scheduling but gives no details to derive the Gantt chart or waiting times"
+        }
+      ]
+    },
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 44.0,
+      "passages_used": 17,
+      "passages_total": 81,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 4311,
+        "output_tokens": 2964,
+        "total_tokens": 7275,
+        "reasoning_tokens": 1811,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 3,
+      "answer_from_exam": 2,
+      "questions": [
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Dans une allocation contiguë avec partitions fixes, la fragmentation interne apparaît lorsque la taille d’un processus est inférieure à la taille de la partition allouée.",
+          "answer": "Vrai : la partition entière est occupée même si le processus utilise moins d’espace, créant une fragmentation interne.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 14,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines internal fragmentation when process smaller than partition, matching answer"
+        },
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Le journal de la journalisation est écrit après que les données ont été écrites dans la structure du disque.",
+          "answer": "Faux : la journalisation écrit d’abord dans le journal avant d’écrire les données sur le disque.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 7,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states journal is written before disk data, confirming false answer"
+        },
+        {
+          "kind": "question",
+          "question": "Vrai ou faux : Dans une table de pages, le bit de présence vaut 1 si la page est sur le disque.",
+          "answer": "Faux : le bit vaut 1 lorsque la page est en mémoire, 0 lorsqu’elle est sur le disque.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 36,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives bit=1 for page in memory, so answer false is correct"
+        },
+        {
+          "kind": "exercise",
+          "question": "Avec une FAT et des blocs de 512 octets, combien de blocs faut‑il parcourir pour atteindre l’octet 2500 ?",
+          "answer": "Il faut 5 blocs. 2500 ÷ 512 = 4,88 → on arrondit à l’entier supérieur, donc 5 blocs sont nécessaires.\nÉtapes :\n1. Taille du bloc = 512 octets.\n2. Nombre de blocs = ceil(2500/512) = 5.\n3. Le processus doit donc parcourir 5 blocs.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 2,
+          "from_exam_page": null,
+          "supported": false,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage does not provide rule for 2500‑byte case; examples are inconsistent, so answer not directly supported"
+        },
+        {
+          "kind": "exercise",
+          "question": "Dans un système à pagination de 1 KB, traduire l’adresse logique décimale 3000 en adresse physique sachant que la table de pages associe la page 2 au cadre 7 (présente).",
+          "answer": "Page = 2, offset = 3000 − 2·1024 = 952.\nAdresse physique = cadre 7·1024 + offset = 7·1024 + 952 = 8120.\nÉtapes :\n1. Taille de page = 1024 octets → 10 bits d’offset.\n2. Numéro de page = floor(3000/1024) = 2.\n3. Décalage = 3000 mod 1024 = 952.\n4. Cadre = 7 (donné par la table de pages).\n5. Adresse physique = 7·1024 + 952 = 8120.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 39,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains page/offset calculation; answer follows that method"
+        },
+        {
+          "kind": "exercise",
+          "question": "En utilisant la stratégie First‑fit, allouer les processus de tailles 120 KB, 80 KB et 250 KB aux partitions libres de tailles 100 KB, 200 KB et 300 KB. Indiquer les partitions restantes après chaque allocation.",
+          "answer": "Allocation :\n1. Processus 120 KB → première partition suffisante = 200 KB. Partition restante = 80 KB.\n2. Processus 80 KB → première partition suffisante = 100 KB. Partition restante = 20 KB.\n3. Processus 250 KB → première partition suffisante = 300 KB. Partition restante = 50 KB.\nRésultat final : partitions libres de 80 KB, 20 KB et 50 KB.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 30,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes first‑fit allocation; answer applies it correctly"
+        }
+      ]
+    },
+    {
+      "file": "Cours Final.pdf",
+      "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_REDACTED` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 3410, Requested 6540. Please try again in 14.625s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}",
+      "asked": 6,
+      "questions": []
+    },
+    {
+      "file": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+      "exams_in_scope": [],
+      "exam_files_used": [],
+      "seconds": 23.8,
+      "passages_used": 20,
+      "passages_total": 76,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3660,
+        "output_tokens": 1892,
+        "total_tokens": 5552,
+        "reasoning_tokens": 911,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 0,
+      "answer_from_exam": 0,
+      "questions": [
+        {
+          "kind": "question",
+          "question": "Selon le cours, quelles sont les trois caractéristiques principales du Big Data mentionnées dans le texte ?",
+          "answer": "Le Big Data sert à analyser les réseaux sociaux (données non structurées), il améliore le Business Intelligence et il implique de très gros volumes de données (petabytes).",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 3,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The three traits listed in the answer are explicitly mentioned in the passage."
+        },
+        {
+          "kind": "question",
+          "question": "Quelle est l’ambition principale du Big Data telle que décrite dans le cours ?",
+          "answer": "Tirer un avantage économique de l’analyse quantitative des données internes et externes de l’entreprise grâce à la technologie.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 6,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage states the main ambition exactly as phrased in the answer."
+        },
+        {
+          "kind": "question",
+          "question": "Quel mécanisme Hadoop utilise‑t‑il pour garantir la disponibilité des données lorsqu’un serveur tombe en panne ?",
+          "answer": "Il recrée automatiquement les répliques manquantes afin de retrouver le facteur de réplication configuré.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 13,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage describes Hadoop recreating missing replicas after a server failure."
+        },
+        {
+          "kind": "question",
+          "question": "Quel rôle YARN joue‑t‑il dans l’architecture Hadoop 2 ?",
+          "answer": "YARN est responsable de l’ordonnancement des tâches et de la gestion des ressources CPU et mémoire du cluster.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 55,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage defines YARN’s role as task scheduling and resource management."
+        },
+        {
+          "kind": "exercise",
+          "question": "Dans un job MapReduce où chaque enregistrement représente un clic d’utilisateur, décrivez les étapes du map et du reduce pour obtenir le nombre total de clics par utilisateur.",
+          "answer": "Étape 1 – Map : chaque enregistrement (user, click) est lu, le mapper émet la paire (user, 1). Étape 2 – Shuffle/Sort : Hadoop regroupe toutes les paires ayant la même clé « user ». Étape 3 – Reduce : le reducer reçoit (user, [1,1,…]) et calcule la somme des 1, produisant (user, totalClics). Le résultat final est la liste des utilisateurs avec leur nombre total de clics.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 67,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage provides the MapReduce model; the answer correctly applies it to count clicks per user."
+        },
+        {
+          "kind": "exercise",
+          "question": "Si le NameNode principal d’un cluster Hadoop tombe en panne, quelles sont les actions du système pour assurer la continuité du service ?",
+          "answer": "Le standby NameNode, préalablement configuré, prend la place du NameNode principal, utilise le dernier checkpoint et le journal des transactions pour restaurer l’état du système, assurant ainsi la haute disponibilité.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 51,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "The passage explains that a standby NameNode takes over using checkpoints and transaction logs."
+        }
+      ]
+    },
+    {
+      "file": "1-Cryptographie classique.pdf",
+      "exams_in_scope": [],
+      "exam_files_used": [],
+      "seconds": 46.5,
+      "passages_used": 20,
+      "passages_total": 24,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 4389,
+        "output_tokens": 2413,
+        "total_tokens": 6802,
+        "reasoning_tokens": 1221,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 0,
+      "answer_from_exam": 0,
+      "questions": [
+        {
+          "kind": "question",
+          "question": "Qu’est‑ce que la cryptographie ?",
+          "answer": "Ensemble des méthodes et techniques qui permettent de transformer un message afin de le rendre incompréhensible pour quiconque ne possède pas le moyen de le déchiffrer.",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 6,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines cryptography exactly as answer"
+        },
+        {
+          "kind": "question",
+          "question": "Quelle est la différence principale entre la cryptographie classique et la cryptographie moderne ?",
+          "answer": "La cryptographie classique utilise des opérations simples de substitution et de permutation, alors que la cryptographie moderne repose sur des calculs mathématiques complexes et exploite la puissance des ordinateurs.",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 8,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists classic vs modern differences matching answer"
+        },
+        {
+          "kind": "question",
+          "question": "Comment définit‑on un chiffrement par substitution monoalphabétique ?",
+          "answer": "C’est un codage où chaque lettre du texte clair est remplacée par une autre lettre ou symbole selon un alphabet désordonné, le plus simple à imaginer.",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 12,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes mono‑alphabetic substitution consistent with answer"
+        },
+        {
+          "kind": "exercise",
+          "question": "Chiffrer le mot « HELLO » avec le code de César en utilisant un décalage d = 5.",
+          "answer": "1. Convertir chaque lettre en son rang (A=0,…,Z=25) : H=7, E=4, L=11, L=11, O=14.\n2. Appliquer C = (X + d) mod 26 avec d=5 :\n   - H : (7+5)=12 → M\n   - E : (4+5)=9  → J\n   - L : (11+5)=16 → Q\n   - L : (11+5)=16 → Q\n   - O : (14+5)=19 → T\n3. Le texte chiffré est « MJQQT ».",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 14,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives Caesar shift formula and answer applies it correctly"
+        },
+        {
+          "kind": "exercise",
+          "question": "Chiffrer le texte clair « ATTACK » avec le chiffre de Vigenère en utilisant la clé « KEY ».",
+          "answer": "1. Répéter la clé pour obtenir la même longueur : KEYKEY.\n2. Convertir en nombres : A=0,T=19,T=19,A=0,C=2,K=10 ; K=10,E=4,Y=24,K=10,E=4,Y=24.\n3. Appliquer C = (X + clé) mod 26 :\n   - 0+10=10 → K\n   - 19+4=23 → X\n   - 19+24=43 mod 26 =17 → R\n   - 0+10=10 → K\n   - 2+4=6 → G\n   - 10+24=34 mod 26 =8 → I\n4. Le texte chiffré est « KXRKGI ».",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 16,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage provides Vigenère method; answer uses it correctly for KEY"
+        },
+        {
+          "kind": "question",
+          "question": "Quelle est la principale faiblesse du chiffrement mono‑alphabétique ?",
+          "answer": "Une même lettre du texte clair est toujours chiffrée de la même façon, ce qui rend possible l’analyse fréquentielle.",
+          "file_cited": "1-Cryptographie classique.pdf",
+          "page": 19,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states main weakness, which matches answer"
+        }
+      ]
+    }
+  ]
+}
