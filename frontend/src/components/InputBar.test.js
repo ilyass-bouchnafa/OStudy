@@ -43,3 +43,27 @@ test("files imported here are sent to be used in this conversation", () => {
   expect(h.onImportHere).toHaveBeenCalledWith(chosen);
   expect(menuItem("Add files to this conversation")).toBeUndefined();      // the menu closed
 });
+
+test("study tools work on the documents of the conversation, or on the topic typed", () => {
+  const onStudy = jest.fn();
+  render({ onStudy, scoped: true });
+  expect(container.textContent).toContain("On the documents of this conversation");
+  click(menuItem("Quiz"));
+  expect(onStudy).toHaveBeenCalledWith("quiz", null);
+
+  const textarea = container.querySelector("textarea");
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+  act(() => { setValue.call(textarea, "les triggers"); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
+  click(container.querySelector(".icon-btn"));
+  expect(container.textContent).toContain('On "les triggers"');
+  click(menuItem("Revision sheet"));
+  expect(onStudy).toHaveBeenLastCalledWith("sheet", "les triggers");
+  expect(textarea.value).toBe("");
+});
+
+test("without documents chosen nor a topic, study tools wait for one", () => {
+  const onStudy = jest.fn();
+  render({ onStudy, scoped: false });
+  expect(menuItem("Summary").disabled).toBe(true);
+  expect(container.textContent).toContain("Type a topic first");
+});

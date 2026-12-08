@@ -47,6 +47,8 @@ from backend.schemas import (
     ImportJob,
     ScopeRequest,
     ScopeView,
+    StudyRequest,
+    StudyResponse,
     ErrorResponse,
     FileAction,
     FileEntry,
@@ -59,10 +61,11 @@ from backend.schemas import (
 )
 from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
 from src.document_view import build_view
-from src.generation.conversation_store import (delete_messages, get_messages, get_scope, list_threads, set_feedback,
+from src.generation.conversation_store import (append_message, delete_messages, get_messages, get_scope, list_threads, set_feedback,
                                                   set_scope)
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
+from src.generation.study import StudyError, make_study
 from src.ingestion import file_registry, import_queue
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
@@ -241,6 +244,32 @@ async def chat(req: ChatRequest):
         "scope": result.get("scope"),
         "suggestions": result.get("suggestions", []),
     }
+
+
+@app.post("/study", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})
+async def study(req: StudyRequest):
+    """
+    Quiz, fiche de revision ou resume, sur un sujet (topic) ou sur les
+    documents de la conversation ; chaque element cite sa page. Enregistre
+    dans la conversation (mode "study", jamais relu comme historique RAG).
+    """
+    scope = resolve_scope(get_scope(req.thread_id))
+    try:
+        result = await make_study(req.kind, req.topic, scope, req.count)
+    except StudyError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    except Exception as e:
+        raise _http_error("Writing the study material", e) from e
+    topic = (req.topic or "").strip() or None
+    study_data = result.study(topic)
+    scope_summary = scope.summary() if not topic or scope.active else None
+    message_ids = [append_message(req.thread_id, "human", result.title, mode="study"),
+                   append_message(req.thread_id, "ai", result.content, mode="study", sources=result.sources,
+                                  scope=scope_summary, study=study_data)]
+    usage = result.usage or {}
+    return {"title": result.title, "answer": result.content, "sources": result.sources, "study": study_data,
+            "message_ids": message_ids, "thread_id": req.thread_id, "model": usage.get("model"),
+            "notice": _fallback_notice(usage), "scope": scope_summary}
 
 
 def _fallback_notice(usage: dict):

@@ -1,11 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload } from "lucide-react";
+import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, ListChecks, BookOpen, AlignLeft } from "lucide-react";
 import { api } from "../api";
 
+// Study tools: on the text typed (a topic), else on the conversation's documents
+const STUDY = [
+  { kind: "quiz", label: "Quiz", Icon: ListChecks },
+  { kind: "sheet", label: "Revision sheet", Icon: BookOpen },
+  { kind: "summary", label: "Summary", Icon: AlignLeft },
+];
+
 // "+" acts on this conversation: files added here join the library and this
-// conversation's scope; the mode; clearing it. Adding to the library alone is
-// in DOCUMENTS, choosing among existing documents in the scope bar.
-export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, disabled, fileCount }) {
+// conversation's scope; study tools; the mode; clearing it. Adding to the
+// library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
+export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, scoped = false, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -38,6 +45,18 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     if (!text || disabled) return;
     onSend(text);
     setValue("");
+  };
+
+  const topic = value.trim();
+  const canStudy = Boolean(onStudy) && !disabled && (Boolean(topic) || scoped);
+  const studyOn = topic ? `On "${topic.length > 40 ? topic.slice(0, 40) + "…" : topic}"`
+    : scoped ? "On the documents of this conversation"
+    : "Type a topic first, or choose documents (Searching in)";
+  const study = (kind) => {
+    if (!canStudy) return;
+    setMenuOpen(false);
+    setValue("");
+    onStudy(kind, topic || null);
   };
 
   const handleKey = (e) => {
@@ -108,6 +127,17 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
                 <Upload size={14} />
                 <span className="menu-text">Add files to this conversation<small>Also kept in your documents</small></span>
               </button>
+              {onStudy && (
+                <>
+                  <div className="menu-divider" />
+                  <div className="menu-section-label">Study<small className="menu-section-hint">{studyOn}</small></div>
+                  {STUDY.map(({ kind, label, Icon }) => (
+                    <button key={kind} className="menu-item" onClick={() => study(kind)} disabled={!canStudy}>
+                      <Icon size={14} />{label}
+                    </button>
+                  ))}
+                </>
+              )}
               <div className="menu-divider" />
               <div className="menu-section-label">Mode</div>
               <button className={`menu-item ${mode === "rag" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("rag"); setMenuOpen(false); }}>
@@ -188,7 +218,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
         .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: none; background: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); text-align: left; transition: all 0.12s; cursor: pointer; }
-        .menu-item:hover { background: var(--surface-2); color: var(--text); }
+        .menu-item:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+        .menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+        .menu-section-hint { display: block; font-size: 10.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-3); margin-top: 2px; }
         .menu-text { display: flex; flex-direction: column; gap: 1px; }
         .menu-text small { font-size: 10.5px; color: var(--text-3); }
         .menu-item--active { color: var(--accent-2); }

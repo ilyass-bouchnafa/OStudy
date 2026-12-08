@@ -102,3 +102,37 @@ describe("rating an answer", () => {
     expect(thumb("Good answer")).toBeNull();
   });
 });
+
+describe("a quiz", () => {
+  const source = { file: "Cours Final.pdf", drive_id: "cf1", page: 5, format: "pdf", excerpt: "Une séquence..." };
+  const quiz = {
+    id: "q1", dbId: 7, role: "assistant", mode: "study", content: "**1. ...**", sources: [source],
+    study: {
+      kind: "quiz", passages_used: 2, passages_total: 2,
+      questions: [
+        { question: "À quoi sert une séquence ?", choices: ["Stocker une image", "Générer des numéros"], answer: 1,
+          explanation: "Elle génère des numéros uniques.", source },
+        { question: "Que stocke un BLOB ?", choices: ["Des binaires", "Des dates"], answer: 0, explanation: "", source },
+      ],
+    },
+  };
+  const choice = (text) => [...container.querySelectorAll(".quiz-choice")].find(b => b.textContent.includes(text));
+
+  it("shows the right answer, why, and its page once a choice is picked", () => {
+    act(() => root.render(<MessageBubble message={quiz} />));
+    expect(container.querySelector(".quiz-feedback")).toBeNull();
+    act(() => choice("Stocker une image").click());
+    expect(container.querySelector(".quiz-feedback").textContent).toContain("the answer is B");
+    expect(container.querySelector(".quiz-feedback .source-page").textContent).toBe("p. 5");
+    expect(choice("Générer des numéros").className).toContain("quiz-choice--right");
+    act(() => choice("Des binaires").click());
+    expect(container.querySelector(".quiz-score").textContent).toContain("Score: 1 / 2");
+    expect(container.querySelector(".msg-badge--study").textContent).toBe("Quiz");
+  });
+
+  it("says when long documents were only partly read", () => {
+    const sheet = { ...quiz, content: "## Oracle", study: { kind: "sheet", passages_used: 15, passages_total: 120, questions: [] } };
+    act(() => root.render(<MessageBubble message={sheet} />));
+    expect(container.querySelector(".study-coverage").textContent).toContain("15 of 120 passages");
+  });
+});

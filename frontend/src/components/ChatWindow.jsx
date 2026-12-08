@@ -240,7 +240,7 @@ export default function ChatWindow({ messages, loading, files, scoped = false, o
           <div className="typing-bubble">
             <span className="dot" /><span className="dot" /><span className="dot" />
             <span className="typing-label">
-              {loading === "rag" ? "Searching your documents…" : "Thinking…"}
+              {loading === "rag" ? "Searching your documents…" : loading === "study" ? "Reading your documents and writing…" : "Thinking…"}
             </span>
           </div>
         </div>

@@ -310,6 +310,29 @@ def get_all_chunks() -> List[dict]:
     return all_chunks
 
 
+def get_file_chunks(drive_ids: Collection[str]) -> List[dict]:
+    """
+    Tous les passages de ces fichiers, texte compris, dans l'ordre de lecture
+    (fichier, page, position dans la page) : outils de revision sur un
+    document entier, sans requete.
+    """
+    client = get_client()
+    ensure_collection()
+    scope = Filter(must=[FieldCondition(key="drive_id", match=MatchAny(any=sorted(drive_ids)))])
+    chunks, offset = [], None
+    while True:
+        records, offset = client.scroll(QDRANT_COLLECTION, scroll_filter=scope, limit=256, offset=offset,
+                                        with_payload=True)
+        for record in records:
+            payload = dict(record.payload)
+            chunks.append({"text": payload.pop("text"), "metadata": payload})
+        if offset is None:
+            break
+    chunks.sort(key=lambda c: (c["metadata"].get("drive_path") or c["metadata"].get("source", ""),
+                               c["metadata"].get("page") or 0, c["metadata"].get("chunk_index") or 0))
+    return chunks
+
+
 def delete_chunks_by_drive_id(drive_id: str):
     """
     Supprime tous les chunks d'un fichier, identifie par drive_id (PAS par

@@ -71,6 +71,8 @@ _ADDED_COLUMNS = {
     "scope_json": "TEXT",
     # Refus de justesse : sujets les plus proches des documents (llm_chain.near_topics)
     "suggestions_json": "TEXT",
+    # Outil de revision (src/generation/study.py) : quiz, nombre de passages lus
+    "study_json": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -134,16 +136,18 @@ def init_db():
 
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
                    sources: Optional[list] = None, refused: bool = False, unsourced: bool = False,
-                   scope: Optional[dict] = None, suggestions: Optional[list] = None) -> int:
+                   scope: Optional[dict] = None, suggestions: Optional[list] = None,
+                   study: Optional[dict] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
-            "scope_json, suggestions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "scope_json, suggestions_json, study_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
              json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
              json.dumps(scope, ensure_ascii=False) if scope else None,
-             json.dumps(suggestions, ensure_ascii=False) if suggestions else None),
+             json.dumps(suggestions, ensure_ascii=False) if suggestions else None,
+             json.dumps(study, ensure_ascii=False) if study else None),
         )
         conn.commit()
         return cursor.lastrowid
@@ -154,7 +158,7 @@ def get_messages(thread_id: str) -> List[Dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT m.id, m.role, m.content, m.mode, m.sources_json, m.refused, m.unsourced, m.scope_json, "
-            "m.suggestions_json, f.rating, f.comment "
+            "m.suggestions_json, f.rating, f.comment, m.study_json "
             "FROM messages m LEFT JOIN feedback f ON f.message_id = m.id AND f.thread_id = m.thread_id "
             "WHERE m.thread_id = ? ORDER BY m.id",
             (thread_id,),
@@ -163,7 +167,8 @@ def get_messages(thread_id: str) -> List[Dict]:
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
          "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
-         "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None}
+         "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None,
+         "study": json.loads(r[11]) if r[11] else None}
         for r in rows
     ]
 

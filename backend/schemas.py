@@ -13,6 +13,9 @@ from pydantic import BaseModel, Field, StringConstraints
 from src.config import MAX_MESSAGE_CHARS
 
 Mode = Literal["rag", "direct"]
+# Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
+MessageMode = Literal["rag", "direct", "study"]
+StudyKind = Literal["quiz", "sheet", "summary"]
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -136,17 +139,53 @@ class FeedbackRequest(BaseModel):
     comment: Optional[str] = Field(default=None, max_length=2000)
 
 
+class QuizQuestion(BaseModel):
+    question: str
+    choices: list[str]
+    answer: int = Field(description="Index of the correct choice")
+    explanation: str = ""
+    source: Source
+
+
+class Study(BaseModel):
+    kind: StudyKind
+    topic: Optional[str] = None
+    questions: list[QuizQuestion] = Field(default=[], description="Quiz only")
+    passages_used: int = Field(description="Passages sent to the model")
+    passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
+
+
+class StudyRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    kind: StudyKind
+    topic: Optional[str] = Field(default=None, max_length=300, description="None: the conversation's documents")
+    count: int = Field(default=5, ge=1, le=10, description="Quiz questions")
+
+
+class StudyResponse(BaseModel):
+    title: str = Field(description="What was asked, shown as the user's message")
+    answer: str = Field(description="Markdown with resolved citations")
+    sources: list[Source]
+    study: Study
+    message_ids: list[int]
+    thread_id: str
+    model: Optional[str] = None
+    notice: Optional[str] = None
+    scope: Optional[AnswerScope] = None
+
+
 class HistoryMessage(BaseModel):
     id: int
     role: Literal["user", "assistant"]
     content: str
-    mode: Mode
+    mode: MessageMode
     sources: list[Source] = []
     refused: bool = False
     unsourced: bool = False
     scope: Optional[AnswerScope] = None
     suggestions: list[Suggestion] = []
     feedback: Optional[Feedback] = None
+    study: Optional[Study] = None
 
 
 class DeleteMessagesRequest(BaseModel):

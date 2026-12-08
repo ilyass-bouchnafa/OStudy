@@ -38,6 +38,8 @@ function useCursorGlow() {
   }, []);
 }
 
+const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary" };
+
 export default function App() {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
@@ -198,6 +200,42 @@ export default function App() {
   }, [mode, threadId]);
 
   const handleAskDirect = useCallback((question) => handleSend(question, "direct"), [handleSend]);
+
+  // ── Study tools: quiz, revision sheet, summary ────────────────────────────
+  // On a topic (the text typed), else on the conversation's documents
+  const handleStudy = useCallback(async (kind, topic) => {
+    if (loadingRef.current) return;
+    const userId = crypto.randomUUID();
+    setMessages(prev => [...prev, {
+      id: userId, role: "user", mode: "study", timestamp: now(),
+      content: `${STUDY_LABELS[kind]} · ${topic || "documents of this conversation"}`,
+    }]);
+    loadingRef.current = true;
+    setLoading("study");
+    try {
+      const result = await api.study({ thread_id: threadId, kind, topic });
+      const [questionId, answerId] = result.message_ids || [];
+      setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, content: result.title, dbId: questionId } : m)), {
+        id: crypto.randomUUID(),
+        dbId: answerId,
+        role: "assistant",
+        mode: "study",
+        content: result.answer,
+        sources: result.sources || [],
+        study: result.study,
+        scope: result.scope || null,
+        notice: result.notice || null,
+        timestamp: now(),
+      }]);
+    } catch (err) {
+      setMessages(prev => [...prev, {
+        id: crypto.randomUUID(), role: "assistant", error: true, content: err.message, timestamp: now(),
+      }]);
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }, [threadId]);
 
   // ── Import ────────────────────────────────────────────────────────────────
   // Several files at once, from the menu or dropped on the window; the server
@@ -516,6 +554,8 @@ export default function App() {
               onModeChange={setMode}
               onClear={handleClear}
               onImportHere={handleImportHere}
+              onStudy={handleStudy}
+              scoped={Boolean(scopeView && !scopeView.searched_all)}
               disabled={Boolean(loading) || !online}
               fileCount={indexedCount}
             />

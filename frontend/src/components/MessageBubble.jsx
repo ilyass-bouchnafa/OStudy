@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles,
-  ThumbsDown, ThumbsUp, User,
+  RotateCcw, ThumbsDown, ThumbsUp, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -83,6 +83,52 @@ function NearPassages({ items }) {
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary" };
+
+// A quiz: pick a choice to see if it is right, why, and the page it comes from
+function Quiz({ questions, pages }) {
+  const [picked, setPicked] = useState({});
+  const answered = Object.keys(picked).length;
+  const score = questions.filter((q, i) => picked[i] === q.answer).length;
+  const pageOf = (src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
+  return (
+    <div className="quiz">
+      {questions.map((q, i) => {
+        const done = picked[i] !== undefined;
+        const n = pageOf(q.source);
+        return (
+          <div key={i} className="quiz-q">
+            <p className="quiz-question"><span className="quiz-n">{i + 1}</span>{q.question}</p>
+            <div className="quiz-choices">
+              {q.choices.map((choice, c) => {
+                const state = !done ? "" : c === q.answer ? " quiz-choice--right" : c === picked[i] ? " quiz-choice--wrong" : " quiz-choice--off";
+                return (
+                  <button key={c} className={`quiz-choice${state}`} disabled={done}
+                          onClick={() => setPicked(p => ({ ...p, [i]: c }))}>
+                    <span className="quiz-letter">{String.fromCharCode(65 + c)}</span>{choice}
+                  </button>
+                );
+              })}
+            </div>
+            {done && (
+              <div className={`quiz-feedback ${picked[i] === q.answer ? "quiz-feedback--right" : "quiz-feedback--wrong"}`}>
+                <span>{picked[i] === q.answer ? "Right." : `Not quite: the answer is ${String.fromCharCode(65 + q.answer)}.`} {q.explanation}</span>
+                <SourceChip src={{ ...(n >= 0 ? pages[n] : q.source) }} n={n >= 0 ? n + 1 : "·"} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="quiz-score">
+        {answered === questions.length ? `Score: ${score} / ${questions.length}` : `${answered} / ${questions.length} answered`}
+        {answered > 0 && (
+          <button className="edit-btn" onClick={() => setPicked({})}><RotateCcw size={11} /> Start again</button>
+        )}
       </div>
     </div>
   );
@@ -252,15 +298,26 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
                 )}
               </div>
             </div>
+          ) : message.study?.kind === "quiz" && message.study.questions?.length ? (
+            <Quiz questions={message.study.questions} pages={pages} />
           ) : (
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
               {content}
             </ReactMarkdown>
           )}
+          {!isUser && message.study && message.study.passages_used < message.study.passages_total && (
+            <p className="study-coverage">
+              Written from {message.study.passages_used} of {message.study.passages_total} passages, taken evenly across
+              the documents. Type a topic before choosing a study tool to go deeper on one part.
+            </p>
+          )}
         </div>
 
         <div className="msg-meta">
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
+          {!isUser && message.study && (
+            <span className="msg-badge msg-badge--study">{STUDY_LABELS[message.study.kind]}</span>
+          )}
           {!isUser && message.mode === "direct" && (
             <span className="msg-badge msg-badge--direct" title="Answered without your documents">Direct</span>
           )}
@@ -295,7 +352,7 @@ ${scope.notice}` : "")}>
             </button>
           )}
           {!isUser && !message.error && message.dbId != null && onRate && <Rating message={message} onRate={onRate} />}
-          {isUser && onEditQuestion && !editing && (
+          {isUser && onEditQuestion && !editing && message.mode !== "study" && (
             <button className="copy-btn" onClick={startEdit} disabled={disabled} title="Edit question">
               <Pencil size={12} />
             </button>
@@ -502,6 +559,29 @@ ${scope.notice}` : "")}>
         }
         .msg-badge--scope { color: var(--accent); background: var(--accent-glow); border: 1px solid var(--border-hi); }
         .msg-badge--scope-warn { color: var(--amber); background: rgba(217,119,6,0.08); border-color: rgba(217,119,6,0.25); }
+        .msg-badge--study { color: var(--accent-2); background: var(--surface-3); border: 1px solid var(--border-hi); text-transform: uppercase; }
+        .study-coverage { margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+        .quiz { display: flex; flex-direction: column; gap: 16px; }
+        .quiz-q { display: flex; flex-direction: column; gap: 8px; }
+        .quiz-question { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }
+        .quiz-n { flex-shrink: 0; min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: white; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+        .quiz-choices { display: flex; flex-direction: column; gap: 6px; }
+        .quiz-choice {
+          display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px 12px; border-radius: 9px;
+          border: 1px solid var(--border-hi); background: var(--surface); font: inherit; font-size: 14px; color: var(--text); cursor: pointer;
+          transition: all 0.12s;
+        }
+        .quiz-choice:hover:not(:disabled) { border-color: var(--accent); }
+        .quiz-choice:disabled { cursor: default; }
+        .quiz-letter { font-weight: 700; color: var(--accent-2); flex-shrink: 0; }
+        .quiz-choice--right { border-color: var(--green); background: rgba(22,163,74,0.08); }
+        .quiz-choice--wrong { border-color: var(--red); background: rgba(220,38,38,0.06); }
+        .quiz-choice--off { opacity: 0.55; }
+        .quiz-feedback { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; padding: 8px 12px; border-radius: 9px; }
+        .quiz-feedback--right { background: rgba(22,163,74,0.06); color: var(--text-2); }
+        .quiz-feedback--wrong { background: rgba(217,119,6,0.07); color: var(--text-2); }
+        .quiz-score { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+        .quiz-score .edit-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; }
         .msg-badge--direct { color: var(--green); background: rgba(22,163,74,0.08); border: 1px solid rgba(22,163,74,0.2); text-transform: uppercase; }
         .msg-badge--unsourced { color: var(--amber); background: rgba(217,119,6,0.1); border: 1px solid rgba(217,119,6,0.3); }
         .msg-badge--fallback { color: var(--accent-2); background: var(--accent-glow); border: 1px solid var(--border-hi); cursor: help; }

@@ -70,6 +70,9 @@ export const api = {
       body: JSON.stringify({ thread_id: threadId, ids }),
     }).then(handle),
 
+  // Quiz, revision sheet or summary: { thread_id, kind, topic } (no topic: the conversation's documents)
+  study: (payload) => sendJson("POST", "/study", payload),
+
   // Rating of an answer: "up", "down" or null (removed), with an optional comment
   rateAnswer: (threadId, messageId, rating, comment) =>
     sendJson("PUT", `/messages/${messageId}/feedback`, { thread_id: threadId, rating, comment: comment || null }),
