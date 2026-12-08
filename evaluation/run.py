@@ -516,7 +516,7 @@ def main() -> int:
     for noisy in ("httpx", "src", "sentence_transformers", "googleapiclient"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Evaluation de DriveRAG")
+    parser = argparse.ArgumentParser(description="Evaluation de OStudy")
     parser.add_argument("--config", choices=sorted(CONFIGS), default="baseline")
     parser.add_argument("--judge", action="store_true", help="ajoute le juge LLM (faithfulness, correction)")
     parser.add_argument("--limit", type=int, help="n premiers items seulement")

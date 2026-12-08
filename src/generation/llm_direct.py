@@ -28,7 +28,7 @@ from src.generation.prompts import FORMAT_RULES
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT_DIRECT = f"""You are DriveRAG in Direct mode: an academic assistant that answers from general knowledge, without the student's documents.
+SYSTEM_PROMPT_DIRECT = f"""You are OStudy in Direct mode: an academic assistant that answers from general knowledge, without the student's documents.
 
 - Answer in a clear, structured and precise way, in the language of the student's question.
 - You can refer to earlier messages of the conversation.

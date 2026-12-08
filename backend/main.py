@@ -1,7 +1,7 @@
 """
 backend/main.py
 
-API FastAPI de DriveRAG. Modeles de requete et de reponse : backend/schemas.py.
+API FastAPI de OStudy. Modeles de requete et de reponse : backend/schemas.py.
 
 Concurrence : FastAPI execute les `async def` SUR la boucle d'evenements.
 Tout appel bloquant (Drive, Whisper, extraction, cross-encoder) y gele
@@ -101,7 +101,7 @@ from src.retrieval.scope import resolve as resolve_scope
 from src.retrieval.scope import validate as validate_scope
 from src.transcription.whisper_service import transcribe_audio
 
-logger = logging.getLogger("driverag.api")
+logger = logging.getLogger("ostudy.api")
 
 # Whisper appelle ffmpeg par le PATH
 if FFMPEG_DIR and os.path.isdir(FFMPEG_DIR):
@@ -162,7 +162,7 @@ async def lifespan(app: FastAPI):
 
 
 
-app = FastAPI(title="DriveRAG API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="OStudy API", version="2.0.0", lifespan=lifespan)
 app.include_router(settings_router)
 app.include_router(skills_router)
 
@@ -288,7 +288,7 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 def export_docx(req: ExportRequest):
     """Un resultat (reponse, fiche, tableau...) en document Word : titres, listes, tableaux et pages citees."""
     data = markdown_to_docx(req.title, req.content, [s.model_dump() for s in req.sources])
-    name = " ".join("".join(c if c.isalnum() or c in "-_" else " " for c in req.title).split())[:80] or "DriveRAG"
+    name = " ".join("".join(c if c.isalnum() or c in "-_" else " " for c in req.title).split())[:80] or "OStudy"
     return Response(content=data, media_type=DOCX_TYPE,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}.docx"})
 

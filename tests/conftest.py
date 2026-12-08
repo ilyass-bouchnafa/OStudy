@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 # Avant tout import de src.* : llm_chain cree (et migre) la base des
 # conversations a l'import ; les tests ne doivent jamais toucher la vraie.
-os.environ["CONVERSATIONS_DB"] = os.path.join(tempfile.mkdtemp(prefix="driverag_tests_"), "conversations.db")
+os.environ["CONVERSATIONS_DB"] = os.path.join(tempfile.mkdtemp(prefix="ostudy_tests_"), "conversations.db")
 
 import pytest  # noqa: E402
 

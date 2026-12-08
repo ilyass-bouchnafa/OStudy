@@ -103,7 +103,7 @@ def markdown_to_docx(title: str, markdown: str, sources: Optional[list] = None) 
     document = Document()
     document.styles["Normal"].font.size = Pt(11)
     document.add_heading(title, level=0)
-    note = document.add_paragraph(f"DriveRAG · {date.today():%d/%m/%Y}")
+    note = document.add_paragraph(f"OStudy · {date.today():%d/%m/%Y}")
     note.runs[0].font.color.rgb, note.runs[0].font.size = GREY, Pt(9)
 
     lines = markdown.replace("\r\n", "\n").split("\n")

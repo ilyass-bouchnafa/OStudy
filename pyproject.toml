@@ -1,5 +1,5 @@
 [project]
-name = "driverag"
+name = "ostudy"
 version = "2.0.0"
 description = "RAG multilingue sur un dossier Google Drive (FastAPI + Qdrant + React)"
 requires-python = ">=3.11"

@@ -15,4 +15,4 @@ export const downloadText = (name, text, type = "text/plain") =>
 
 // "Revision sheet · Oracle/PLSQL" -> "Revision sheet Oracle PLSQL"
 export const fileNameOf = (title) =>
-  (title || "").replace(/[^\p{L}\p{N}_-]+/gu, " ").trim().slice(0, 80).trim() || "DriveRAG";
+  (title || "").replace(/[^\p{L}\p{N}_-]+/gu, " ").trim().slice(0, 80).trim() || "OStudy";

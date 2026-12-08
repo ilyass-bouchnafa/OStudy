@@ -98,7 +98,7 @@ const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary"
 const exportTitle = (message) => {
   const study = message.study;
   if (study) return `${study.skill?.name || STUDY_LABELS[study.kind] || "Result"} · ${study.topic || "documents of the conversation"}`;
-  return message.question || "DriveRAG answer";
+  return message.question || "OStudy answer";
 };
 const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
 // The chip of a card or a question: same number as in the list of sources

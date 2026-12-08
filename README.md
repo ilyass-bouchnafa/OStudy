@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
 </p>
 
-<h1 align="center">🔍 DriveRAG — Academic Document Intelligence</h1>
+<h1 align="center">🔍 OStudy — Academic Document Intelligence</h1>
 
 <p align="center">
   <strong>A Retrieval-Augmented Generation (RAG) system that turns a student's Google Drive into a searchable, citation-backed knowledge base — and measures how well it does it.</strong>
@@ -38,7 +38,7 @@
 
 ## 🎯 Project Overview
 
-**DriveRAG** is a full-stack RAG application for engineering students. A student:
+**OStudy** (أستاذي, "my teacher") is a full-stack RAG application for engineering students. A student:
 
 1. **Connects a Google Drive folder** of lecture notes, slides and course PDFs
 2. **Asks questions in natural language** — French or English (Arabic is handled by the multilingual models and refusal messages, but is not evaluated)
@@ -48,7 +48,7 @@ It is a personal alternative to NotebookLM, built with full control over retriev
 
 ### Why This Project Exists
 
-| Problem | DriveRAG Solution |
+| Problem | OStudy Solution |
 |---------|-------------------|
 | Course material is scattered across dozens of unstructured PDFs | Incremental Drive sync, structure-aware chunking, hybrid search (semantic + keyword) |
 | Generic chatbots invent facts and cite nonexistent sources | Excerpts are labelled `[C1]`, `[C2]`…; the code resolves them to `[File, Page]` and drops any label it did not give — **0 % invalid citations** measured |

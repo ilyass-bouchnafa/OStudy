@@ -28,7 +28,7 @@ from src import config, settings_store, usage_store
 from src.llm import client
 from src.llm.providers import PROVIDERS, parse_model_ref
 
-logger = logging.getLogger("driverag.api")
+logger = logging.getLogger("ostudy.api")
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
