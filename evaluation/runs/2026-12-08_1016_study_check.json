@@ -1,0 +1,224 @@
+{
+  "run_id": "2026-12-08_1016_study_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 2,
+    "questions": 10,
+    "asked": 20,
+    "supported": 1.0,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 1.0,
+    "all_three": 1.0
+  },
+  "judge_usage": {
+    "requests": 2,
+    "prompt_tokens": 3399,
+    "completion_tokens": 1365
+  },
+  "documents": [
+    {
+      "file": "ORACLE_ELHAMI/Version Final.pdf",
+      "drive_id": "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+      "seconds": 24.6,
+      "passages_used": 13,
+      "passages_total": 247,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 3390,
+        "output_tokens": 911,
+        "total_tokens": 4301,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est l'objectif de l'option SQL_NO_CACHE dans une requête SQL ?",
+          "choices": [
+            "Optimiser le temps de chargement d'une requête",
+            "Mettre en cache les résultats d'une requête",
+            "Éviter la mise en cache des résultats d'une requête",
+            "Réduire la taille des données dans une table"
+          ],
+          "answer": 2,
+          "page": 8,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states SQL_NO_CACHE prevents caching of query results"
+        },
+        {
+          "question": "Quel est le rôle de l'opérateur BETWEEN dans une requête SQL ?",
+          "choices": [
+            "Sélectionner des données en fonction d'une condition",
+            "Mettre à jour des données dans une table",
+            "Insérer des données dans une table",
+            "Supprimer des données d'une table"
+          ],
+          "answer": 0,
+          "page": 19,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes BETWEEN selects rows within a range, i.e., based on a condition"
+        },
+        {
+          "question": "Qu'est-ce qu'une clé primaire dans une base de données ?",
+          "choices": [
+            "Un index qui permet de rechercher des données rapidement",
+            "Un mécanisme de sécurité pour protéger les données",
+            "Un identifiant unique pour chaque enregistrement dans une table",
+            "Un outil de sauvegarde pour les données"
+          ],
+          "answer": 2,
+          "page": 60,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines a primary key as a unique identifier for each record"
+        },
+        {
+          "question": "Quel est le résultat de la requête SQL SELECT COUNT(*) FROM table;",
+          "choices": [
+            "Un nombre de colonnes dans la table",
+            "Un nombre de lignes pour chaque catégorie",
+            "Un nombre de tables dans la base de données",
+            "Un nombre de lignes dans la table"
+          ],
+          "answer": 3,
+          "page": 99,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains SELECT COUNT(*) returns the number of rows in the table"
+        },
+        {
+          "question": "Qu'est-ce que la fonction GROUP_CONCAT() dans le langage SQL ?",
+          "choices": [
+            "Une fonction qui permet de supprimer des données d'une table",
+            "Une fonction qui permet de regrouper les valeurs non nulles d'un groupe en une chaîne de caractère",
+            "Une fonction qui permet d'insérer des données dans une table",
+            "Une fonction qui permet de mettre en cache les résultats d'une requête"
+          ],
+          "answer": 1,
+          "page": 121,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage says GROUP_CONCAT concatenates non‑null values of a group into a string"
+        }
+      ]
+    },
+    {
+      "file": "BIGDATA_GAHI/Technologies big data II_CH4-CH5-CH6.pdf",
+      "drive_id": "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+      "seconds": 14.0,
+      "passages_used": 14,
+      "passages_total": 210,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 3460,
+        "output_tokens": 1004,
+        "total_tokens": 4464,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est l'objectif principal de l'utilisation de Hive ?",
+          "choices": [
+            "Définir des schémas de priorisation pour les files d'attente",
+            "Stocker et interroger des données opérationnelles",
+            "Effectuer des transformations complexes sur les données",
+            "Gérer les workflows dans un écosystème Big Data"
+          ],
+          "answer": 1,
+          "page": 2,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states Hive stores and queries operational data"
+        },
+        {
+          "question": "Qu'est-ce que le bucketing dans Hive ?",
+          "choices": [
+            "Un processus de partitionnement des données en fonction de la date",
+            "Un processus de division des données en buckets en fonction des valeurs d'une colonne spécifique",
+            "Un processus de gestion des files d'attente",
+            "Un processus de transformation des données en utilisant des scripts externes"
+          ],
+          "answer": 1,
+          "page": 12,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines bucketing as dividing data into buckets by column values"
+        },
+        {
+          "question": "Qu'est-ce qu'un Process Group dans NiFi ?",
+          "choices": [
+            "Un groupe de processeurs qui exécutent des opérations spécifiques sur les données",
+            "Un groupe de workflows qui gèrent les tâches",
+            "Un groupe de files d'attente qui gèrent les données en attente",
+            "Un groupe de bases de données qui stockent les données"
+          ],
+          "answer": 0,
+          "page": 61,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes a Process Group as a set of processors and connections"
+        },
+        {
+          "question": "Qu'est-ce que la scalabilité dans un contexte Big Data ?",
+          "choices": [
+            "La capacité d'un système à gérer une augmentation du volume de données ou du nombre de tâches sans compromettre les performances",
+            "La capacité d'un système à gérer une diminution du volume de données ou du nombre de tâches",
+            "La capacité d'un système à gérer des workflows complexes",
+            "La capacité d'un système à gérer des données de différentes sources"
+          ],
+          "answer": 0,
+          "page": 94,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage gives the definition of scalability matching choice A"
+        },
+        {
+          "question": "Qu'est-ce qu'un Sensor dans Airflow ?",
+          "choices": [
+            "Un type d'opérateur qui gère les files d'attente",
+            "Un type d'opérateur qui attend qu'un certain événement ou condition soit rempli avant de continuer l'exécution du DAG",
+            "Un type d'opérateur qui gère les workflows",
+            "Un type d'opérateur qui exécute des tâches spécifiques"
+          ],
+          "answer": 1,
+          "page": 117,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains a Sensor waits for a condition before DAG proceeds"
+        }
+      ]
+    },
+    {
+      "file": "SE_OUATIK/Chap5_Shell_Pr_Ouatik.pdf",
+      "drive_id": "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+      "error": "APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None, 'previous_errors': [{'code': 402, 'message': 'This request requires more credits, or fewer max_tokens. You requested up to 17655 tokens, but can only afford 5176. To increase, visit https://openrouter.ai/settings/credits and upgrade to a paid account'}]}}, 'user_id': 'user_REDACTED'}",
+      "asked": 5,
+      "questions": []
+    },
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "error": "APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None}}, 'user_id': 'user_REDACTED'}",
+      "asked": 5,
+      "questions": []
+    }
+  ]
+}
