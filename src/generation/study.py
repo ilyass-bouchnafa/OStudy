@@ -69,11 +69,11 @@ WHOLE_VIEW = ("summary", "sheet", "mindmap")
 PRACTICE = ("quiz", "flashcards", "exam")
 DIGEST_CHARS = 16_000             # course read per note-taking call (~5,000 tokens: Groq's free tier
                                   # allows 8,000 a minute)
-NOTES_PER_PIECE = 12
+NOTES_PER_PIECE = 20                # measured: 12 notes for 35 pages left whole topics out
 NOTE_MAX_CHARS = 400
 NOTES_CHARS = 14_000              # notes sent to the last call; beyond, some are left out, evenly
-DIGEST_MAX_TOKENS = 2_000
-DIGEST_VERSION = "1"              # in the notes' key: a new way of taking notes takes them again
+DIGEST_MAX_TOKENS = 2_500
+DIGEST_VERSION = "2"              # in the notes' key: a new way of taking notes takes them again
 RATE_LIMIT_TRIES = 4              # a provider's per-minute limit: wait and try again
 RATE_LIMIT_PAUSE = 20.0           # seconds, when the provider does not say how long
 RATE_LIMIT_PAUSE_MAX = 65.0
