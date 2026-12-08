@@ -194,9 +194,9 @@ async def run(docs: list[dict], count: int, skill: str = "quiz") -> list[dict]:
 
 
 EXAM_JUDGE_SYSTEM = """You check exam questions written from a student's course documents, each with its expected answer.
-For each question you get the passage its answer cites (a course page, or a past exam with its answer key), the question and the answer.
+For each question you get its kind, the passage its answer cites (a course page, or a past exam with its answer key), the question and the answer.
 Judge only from the passage:
-- "supported": true if the passage states the answer, and the answer is a correct answer to the question.
+- "supported": for a question, true if the passage states the answer, and the answer is a correct answer to the question. For an exercise (a method of the course applied to a new case), true if the passage gives the method, formula or rule the solution uses, and the solution applies it correctly: check every step and the result.
 - "useful": true if the question tests a notion of the course, as an exam would, false if it asks about a title, a page, an author or wording without meaning.
 Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
 
@@ -206,6 +206,7 @@ EXAM_SCOPES = [
     ["QCM_VF_Systeme_exploitation", "Chap4_Gestion de la memoire"],
     ["Cours Final"],
     ["2026-Fondamentaux du Big Data"],
+    ["1-Cryptographie classique"],        # calculations: exercises with new values
 ]
 
 
@@ -237,8 +238,8 @@ def judge_nodes(nodes: list[dict]) -> list[dict]:
 
 
 def judge_exam(questions: list[dict]) -> list[dict]:
-    text = "\n\n".join(f"<question n=\"{n}\">\n<passage>\n{q['source']['excerpt']}\n</passage>\n"
-                       f"Question: {q['question']}\nAnswer: {q['answer']}\n</question>"
+    text = "\n\n".join(f"<question n=\"{n}\" kind=\"{q.get('kind', 'question')}\">\n<passage>\n{q['source']['excerpt']}\n"
+                       f"</passage>\nQuestion: {q['question']}\nAnswer: {q['answer']}\n</question>"
                        for n, q in enumerate(questions, start=1))
     verdicts = {v.get("n"): v for v in eval_llm.chat_json(EXAM_JUDGE_SYSTEM, text).get("verdicts", [])}
     return [{key: bool(verdicts.get(n, {}).get(key)) for key in ("supported", "useful")}
@@ -264,7 +265,7 @@ async def check_exam_scope(names: list[str], count: int) -> dict:
             "asked": count, "kept": len(result.exam_questions), "usage": result.usage,
             "from_exam": sum(1 for q in result.exam_questions if q["from_exam"]),
             "answer_from_exam": sum(1 for q in result.exam_questions if q["source"]["file"] in exams),
-            "questions": [{"question": q["question"], "answer": q["answer"], "file_cited": q["source"]["file"],
+            "questions": [{"kind": q["kind"], "question": q["question"], "answer": q["answer"], "file_cited": q["source"]["file"],
                            "page": q["source"]["page"],
                            "from_exam_page": q["from_exam"]["page"] if q["from_exam"] else None} | v
                           for q, v in zip(result.exam_questions, verdicts, strict=True)]}

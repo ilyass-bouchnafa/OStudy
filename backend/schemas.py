@@ -170,10 +170,12 @@ class CompareTable(BaseModel):
 
 
 class ExamQuestion(BaseModel):
+    kind: Literal["question", "exercise"] = Field(
+        default="question", description="exercise: a method of the course applied to a new case; its answer is worked out")
     question: str
-    answer: str = Field(description="Expected answer, stated by the cited page (course or answer key)")
+    answer: str = Field(description="Expected answer, supported by the cited page (course or answer key)")
     source: Source
-    from_exam: Optional[Source] = Field(default=None, description="The past exam it was taken from, if any")
+    from_exam: Optional[Source] = Field(default=None, description="The past exam question it is modelled on, if any")
 
 
 class MindMapNode(BaseModel):

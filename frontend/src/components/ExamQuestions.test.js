@@ -40,12 +40,21 @@ test("answers stay hidden until asked, each with its page", () => {
   expect(container.querySelectorAll(".ex-answer")).toHaveLength(0);
 });
 
-test("a question taken from a past exam says where", () => {
+test("a question modelled on a past exam says so, and which page only with the answer", () => {
   render({ examFiles: ["QCM_VF.pdf"] });
   const past = container.querySelectorAll(".ex-past");
   expect(past).toHaveLength(1);
-  expect(past[0].textContent).toContain("Asked in a past exam");
-  expect(past[0].textContent).toContain("QCM_VF.pdf p. 1");
+  expect(past[0].textContent).toBe("Like a past exam");
+  expect(container.textContent).not.toContain("p. 1");          // the page holds the answer key
+  act(() => button("Show the answer").click());
+  expect(container.querySelector(".ex-model").textContent).toBe("Modelled on QCM_VF.pdf p. 1");
+});
+
+test("an exercise is marked as one", () => {
+  act(() => root.render(<ExamQuestions renderSource={() => null} questions={[
+    { kind: "exercise", question: "Chiffrer « ABC » avec César, clé 3.", answer: "A→D, B→E, C→F : « DEF ».",
+      source: src("Crypto.pdf", 4), from_exam: null }]} />));
+  expect(container.querySelector(".ex-past").textContent).toBe("Exercise");
 });
 
 test("without a past exam, it says so and how to mark one", () => {

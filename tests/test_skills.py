@@ -338,10 +338,14 @@ def course_and_exam(monkeypatch):
     return asked
 
 
-def test_exam_questions_use_the_past_exam_for_style_and_its_answer_key_as_a_source(client, fake_llm, course_and_exam):
+def test_exam_questions_are_new_ones_in_the_style_of_the_past_exam(client, fake_llm, course_and_exam):
     fake_llm.reply({"questions": [
+        # the past exam's own statement, the student already has it
         {"question": "Vrai ou faux : copier un fichier crée un lien physique.", "answer": "Faux : la copie crée un deuxième objet.",
          "source": "C2", "evidence": "FAUX Copier crée un deuxième objet (deux inodes)", "from_exam": "C1"},
+        {"kind": "question", "question": "Vrai ou faux : l'inode contient le nom du fichier.",
+         "answer": "Faux : il contient tout sauf le contenu et le nom.", "source": "C3",
+         "evidence": "L'inode contient toutes les informations ... sauf son contenu et son nom", "from_exam": "C1"},
         {"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu et le nom.", "source": "C3",
          "evidence": "L'inode contient toutes les informations ... sauf son contenu et son nom", "from_exam": "C3"},
         {"question": "Inventée ?", "answer": "Rien.", "source": "C7", "evidence": "rien du tout ici", "from_exam": ""},
@@ -353,14 +357,57 @@ def test_exam_questions_use_the_past_exam_for_style_and_its_answer_key_as_a_sour
     body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
     assert course_and_exam == [["se"], ["qcm"]]          # course and past exams read separately
     system = fake_llm.requests[0]["messages"][0]["content"]
-    assert "Excerpts C1, C2 come from PAST EXAMS" in system and "At least 3 of the 6 questions" in system
+    assert "Excerpts C1, C2 come from PAST EXAMS" in system and "Never copy a past exam question" in system
+    assert fake_llm.requests[0]["max_tokens"] == 1_500 + 450 * 8          # room for the steps of exercises
+    assert "At least 4 of the 8 questions" in system and "Write 8 questions" in system   # 6 + 2 spare
     questions = body["study"]["exam_questions"]
-    assert len(questions) == 2
-    assert questions[0]["source"]["page"] == 7 and questions[0]["from_exam"]["page"] == 1   # answer key cited
+    assert [q["question"] for q in questions] == ["Vrai ou faux : l'inode contient le nom du fichier.", "Que contient l'inode ?"]
+    assert questions[0]["kind"] == "question" and questions[0]["from_exam"]["page"] == 1
     assert questions[1]["from_exam"] is None             # C3 is the course, not a past exam
     assert body["study"]["exam_files"] == ["QCM_VF_SE.pdf"]
-    assert "*Asked in a past exam* [QCM_VF_SE.pdf, Page 1]" in body["answer"]
+    # the past exam page comes after the answer, never before it
+    assert body["answer"].splitlines()[:4] == [
+        "**1. Vrai ou faux : l'inode contient le nom du fichier.**", "",
+        "Answer: Faux : il contient tout sauf le contenu et le nom. [Chap2_SGF.pdf, Page 14]  ",
+        "*Modelled on a past exam question* [QCM_VF_SE.pdf, Page 1]"]
     assert "Answer: Tout sauf le contenu et le nom. [Chap2_SGF.pdf, Page 14]" in body["answer"]
+
+
+def test_an_exercise_applies_the_course_to_new_values(client, fake_llm, course_and_exam):
+    fake_llm.reply({"questions": [{"kind": "exercise", "question": "Un fichier a 3 liens physiques ; on en supprime 2. Que reste-t-il ?",
+                                   "answer": "1. L'inode garde le contenu.\n2. Il reste 1 lien : le fichier existe toujours.",
+                                   "source": "C3", "evidence": "L'inode contient toutes les informations de l'objet",
+                                   "from_exam": ""}]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
+    system = fake_llm.requests[0]["messages"][0]["content"]
+    assert '"exercise" when the student must apply' in system and "exercises of the same kind" in system
+    assert body["study"]["exam_questions"][0]["kind"] == "exercise"
+    assert "Solution: 1. L'inode garde le contenu." in body["answer"]
+
+
+@pytest.mark.parametrize("question, copied", [
+    ("Vrai ou faux : Un processus peut lire directement les blocs d'un fichier sur le disque, sans passer par l'OS.", True),
+    ("Un processus peut-il lire directement les blocs d'un fichier sur le disque sans l'OS ?", True),   # reworded
+    ("Vrai ou faux : Deux processus de ntic 10 et 2 : le deuxième reçoit 20 % du CPU.", True),
+    ("Vrai ou faux : Deux processus de ntic 8 et 2 : le deuxième reçoit 20 % du CPU.", False),         # new values
+    ("Vrai ou faux : Un pilote de périphérique s'exécute en mode utilisateur.", False),                 # another notion
+    # rewordings seen in a real run, and the answer key's lines (a verdict first)
+    ("Vrai ou faux : Si un processus demande un accès à un fichier sans les droits nécessaires, le système "
+     "d'exploitation renvoie un code d'erreur au processus.", True),
+    ("Vrai ou faux : Une distribution d'un SE, c'est uniquement le noyau.", True),
+    ("Vrai ou faux : Le système de fichiers se trouve en mémoire vive (RAM).", True),
+    ("Vrai ou faux : En mode préemptif, un processus peut garder le processeur aussi longtemps qu'il le veut.", False),
+    ("Quel est le rôle de l'ordonnanceur (scheduler) dans un système d'exploitation multitâche ?", False),
+])
+def test_a_past_exam_question_is_recognised_through_ocr_splits(question, copied):
+    exam = ("Partie 1 : rôle du SE (Q1–Q6)\nN° Aﬃrmation Vrai Faux\n"
+            "1Le système de ﬁchiers est stock é dans la R AM.\n"
+            "6Un pr ocessus peut lir e directement les blocs d'un ﬁchier sur le disque, sans passer par l'OS.\n"
+            "16 Deux pr ocessus de ntic 10 et 2 : le deuxième r eçoit 20 % du CPU.\n"
+            "10 En mode coopératif, un pr ocessus qui ne r end jamais la main bloque les autr es.")
+    key = ("2 VRAISi les dr oits demandés ne sont pas accor dés, l'OS r envoie un code d'er reur au pr ocessus.\n"
+           "3 F A UXUne distribution d'un SE est le noyau seul.")
+    assert study.copies_past_exam(question, [exam, key]) is copied
 
 
 def test_without_a_past_exam_questions_come_from_the_course(client, fake_llm, course_and_exam):

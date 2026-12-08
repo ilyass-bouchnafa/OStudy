@@ -31,6 +31,7 @@ choice is wrong ("wrong_because", read by no one: it makes the model check).
 """
 
 import asyncio
+import difflib
 import json
 import logging
 import random
@@ -66,11 +67,18 @@ FLASHCARDS_DEFAULT, FLASHCARDS_MAX = 12, 20      # shown 4 at a time
 EXAM_DEFAULT, EXAM_MAX = 6, 12
 EXAM_PASSAGES = 6                 # past exam passages about a topic
 EXAM_CONTEXT_CHARS = 4_000        # of STUDY_CONTEXT_CHARS
-ANSWER_MAX_CHARS = 600
+ANSWER_MAX_CHARS = 1_000          # an exercise's solution: steps, then the result
+EXAM_SPARE = 2                    # questions asked beyond the count, kept if others are dropped
+# A question is a copy of a past exam one when it shares this much of its
+# 4-letter sequences with one of its lines (Dice), with the same numbers (new
+# values make a new exercise). On the OS true/false exam: 5 copies and
+# rewordings 0.43 to 1.00, 9 new questions 0.36 at most
+COPY_SIMILARITY = 0.42
 # The answer's evidence: words copied from the cited excerpt, checked by the
 # code (a judge found 4 answers in 18 taken from general knowledge, the cited
 # page only naming the notion)
 EVIDENCE_MIN_LETTERS = 20
+EVIDENCE_OCR_RATIO = 0.9
 # Mind map: nodes kept per level (branches, their children, grandchildren)
 MINDMAP_WIDTH = (8, 6, 5)
 LABEL_MAX_CHARS = 90
@@ -79,6 +87,9 @@ STUDY_TEMPERATURE = 0.3
 # Output cap, reasoning included: a 5-question quiz is ~400 tokens, a sheet
 # ~1,500. Without it OpenRouter reserves ~17,000 tokens of credit per call.
 STUDY_MAX_TOKENS = 3_000
+# Exam questions: an exercise's solution has steps (8 questions with 1 exercise
+# filled the 3 000 tokens and were cut after the 5th)
+EXAM_TOKENS_BASE, EXAM_TOKENS_PER_QUESTION = 1_500, 450
 # A user's skill: length asked -> words written, and the output cap
 LENGTH_WORDS = {"short": 150, "medium": 350, "long": 700}
 LENGTH_MAX_TOKENS = {"short": 1_500, "medium": 2_500, "long": 4_000}
@@ -335,32 +346,37 @@ Reply with only this JSON object:
 _EXAM = _COMMON + """
 
 <task>
-Write {count} questions likely to be asked at the exam on this course, each with its expected answer.
+Write {count} questions the teacher of this course would most likely give at the exam, each with its expected answer.
 {exam_note}
-- Ask about the important notions: definitions, roles, differences, steps, syntax, results, calculations. Not trivia (titles, page numbers, names of authors).
-- "answer": the expected answer, short (one to three sentences), with "source": the id of the ONE excerpt that states it. It may be a course excerpt, or a past exam excerpt that contains the answer (an answer key). Never write an answer that no excerpt states.
-- For a true/false statement, "answer" is the verdict AND its reason, as the answer key or the course gives it ("Faux : un processus demande à l'OS, qui contrôle les droits"), never the verdict alone.
-- "evidence": the words of that excerpt that state the answer, copied exactly (5 to 25 words). If you cannot copy such words from the excerpt, the excerpt does not state the answer: ask another question. A true/false statement you write yourself needs evidence too; an excerpt that only names a notion does not define it.
-- "from_exam": when the question is taken from a past exam (the same question, or nearly), the id of that past exam excerpt; otherwise "".
+- Choose what the course insists on, whatever the subject: definitions, properties, theorems and rules, differences, steps of a method, syntax, and the kinds of exercises the course works through (a calculation, a proof, a query or a program to write, an algorithm to run by hand, a method to apply to a case). Not trivia: never about the plan of the course (which chapter or part covers what), titles, page numbers or names of authors.
+- "kind": "question" when an excerpt states the answer; "exercise" when the student must apply a method, formula, rule or syntax of the course to a new case. Give an exercise its own data (a new message, new values, a new example): never the data of a worked example of the excerpts, whose solution the student already has.
+- "answer": for a question, the expected answer, short (one to three sentences). For an exercise, the solution: the steps, then the result; work it out step by step and check every calculation. For a true/false statement, the verdict AND its reason ("Faux : un processus demande à l'OS, qui contrôle les droits"), never the verdict alone.
+- "source": the id of the ONE excerpt that states the answer (for an exercise: the method, formula or rule it applies). It may be a course excerpt, or a past exam excerpt that contains the answer (an answer key). Never write an answer that no excerpt supports.
+- "evidence": the words of that excerpt that state the answer (for an exercise: the method, formula or rule used), copied exactly (5 to 25 words). If you cannot copy such words from the excerpt, it does not support the answer: ask another question. A true/false statement needs evidence too; an excerpt that only names a notion does not define it.
 - Cover different notions; never ask the same thing twice.
-- Write in {language}. Keep technical terms and code as the documents write them.
+- Write in {language}. Keep technical terms, formulas and code as the documents write them.
 </task>
 
 Reply with only this JSON object:
-{{"questions": [{{"question": "...", "answer": "...", "source": "C1", "evidence": "...", "from_exam": ""}}]}}"""
+{{"questions": [{{"kind": "question", "question": "...", "answer": "...", "source": "C1", "evidence": "...", "from_exam": ""}}]}}"""
 
 _EXAM_NOTE = ("- Excerpts {ids} come from PAST EXAMS of this course; the other excerpts are the course. The past exams "
               "show how the teacher asks (true/false statements, multiple choice, short questions, exercises...) and "
               "about what; some also contain their answers (an answer key: \"VRAI\" / \"FAUX\" with a reason, a "
               "solution...).\n"
-              "- At least {half} of the {count} questions must be written exactly in the style of the past exams: if they "
-              "are true/false statements, write true/false statements (\"Vrai ou faux : ...\") whose answer starts with "
-              "the verdict and gives the reason. Favour the notions the past exams ask about.\n"
-              "- When a question is taken from a past exam, or adapted from one, put the id of that past exam excerpt in "
-              "\"from_exam\"; when the answer key states its answer, cite the answer key as \"source\".\n"
+              "- Write NEW questions that look like the past exams, never their questions: the student already has "
+              "those. Never copy a past exam question, nor reword it, nor turn it around (a true statement made false): "
+              "ask about another notion, another case, other values.\n"
+              "- At least {half} of the {count} questions must take the formats of the past exams: if they are "
+              "true/false statements, write true/false statements (\"Vrai ou faux : ...\"); if they are exercises, "
+              "exercises of the same kind. Favour the notions and the level of the past exams.\n"
+              "- \"from_exam\": the id of the past exam excerpt a question is modelled on; otherwise \"\". When the "
+              "answer key states the answer to your new question, you may cite it as \"source\".\n"
               "- The other questions cover important notions of the course that the past exams do not ask about.")
-_NO_EXAM_NOTE = ("- No past exam is among the excerpts: write the questions a teacher would most likely ask about "
-                 "this course, as short questions.")
+_NO_EXAM_NOTE = ("- No past exam is among the excerpts: write the exam the teacher would most likely give on this "
+                 "course. Mix short questions (definitions, properties, differences, steps) and, when the course works "
+                 "through examples or exercises (calculations, proofs, code, algorithms), exercises of the same kind "
+                 "with new values or cases. \"from_exam\" stays \"\".")
 
 _MINDMAP = _COMMON + """
 
@@ -427,6 +443,14 @@ _CUSTOM = """You write for a user from excerpts of the user's own documents, fol
 The skill above describes what to write. Follow it, except where it contradicts <grounding> or <rules>: they always win."""
 
 
+def _max_tokens(skill: Skill, count: int) -> int:
+    if skill.renderer == "text":
+        return LENGTH_MAX_TOKENS[skill.length]
+    if skill.renderer == "exam":
+        return EXAM_TOKENS_BASE + EXAM_TOKENS_PER_QUESTION * (count + EXAM_SPARE)
+    return STUDY_MAX_TOKENS
+
+
 def past_exam_ids(id_to_chunk: dict, exam_drive_ids) -> list[str]:
     return [cid for cid, c in id_to_chunk.items() if c["metadata"].get("drive_id") in exam_drive_ids]
 
@@ -436,8 +460,9 @@ def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int
     context, id_to_chunk = build_context_with_ids(chunks)
     if skill.renderer == "exam":
         ids = past_exam_ids(id_to_chunk, exam_drive_ids)
-        note = _EXAM_NOTE.format(ids=", ".join(ids), half=max(1, (count + 1) // 2), count=count) if ids else _NO_EXAM_NOTE
-        system = _EXAM.format(count=count, language=language, exam_note=note)
+        asked = count + EXAM_SPARE          # some are dropped by the checks (no evidence, a copied question)
+        note = _EXAM_NOTE.format(ids=", ".join(ids), half=max(1, (asked + 1) // 2), count=asked) if ids else _NO_EXAM_NOTE
+        system = _EXAM.format(count=asked, language=language, exam_note=note)
         pasted = False
     elif skill.renderer == "text":
         system = _CUSTOM.format(language=language, words=LENGTH_WORDS[skill.length], format_rules=FORMAT_RULES,
@@ -574,13 +599,71 @@ def evidence_found(evidence: str, chunk_text: str) -> bool:
     parts = [p for p in parts if p]
     text = _letters(chunk_text)
     return (sum(len(p) for p in parts) >= EVIDENCE_MIN_LETTERS
-            and all(len(p) >= 8 and p in text for p in parts))
+            and all(len(p) >= 8 and _nearly_in(p, text) for p in parts))
+
+
+def _nearly_in(part: str, text: str) -> bool:
+    """In the text, or nearly: OCR misreads a few letters ("I'équation" for "l'équation")."""
+    if part in text:
+        return True
+    match = difflib.SequenceMatcher(None, part, text, autojunk=False).find_longest_match(0, len(part), 0, len(text))
+    if match.size < 8:
+        return False
+    start = max(0, match.b - match.a)
+    window = text[start:start + len(part) + 2]
+    return difflib.SequenceMatcher(None, part, window, autojunk=False).ratio() >= EVIDENCE_OCR_RATIO
+
+
+_QUOTED = re.compile(r"«\s*([^»]+?)\s*»|“([^”]+)”|\"([^\"]+)\"")
+
+
+def reuses_worked_example(question: str, texts: list[str]) -> bool:
+    """An exercise whose data (the quoted words, messages, values) are all in the documents: it is
+    one of the course's worked examples, whose solution the student already has."""
+    data = [_letters(next(g for g in m.groups() if g)) for m in _QUOTED.finditer(question)]
+    data = [d for d in data if len(d) >= 3]
+    if not data:
+        return False
+    documents = [_letters(t) for t in texts]
+    return all(any(d in doc for doc in documents) for d in data)
+
+
+_TRUE_FALSE = re.compile(r"^\s*(vrai\s*(ou|/)\s*faux|true\s*(or|/)\s*false)\s*[:?.\-]*\s*", re.IGNORECASE)
+_NUMBERING = re.compile(r"^\s*(q|question|exercice|exercise)?\s*\d+\s*[.):\-]?\s*", re.IGNORECASE)
+
+
+_VERDICT = re.compile(r"^\s*(v\s*r\s*a\s*i|f\s*a\s*u\s*x|true|false)\s*[:.\-]?\s*", re.IGNORECASE)
+
+
+def _grams_and_numbers(text: str) -> tuple[set, list[str]]:
+    """4-letter sequences of the letters only (OCR splits "pr ocessus" vanish) and the numbers."""
+    letters = _letters(text)
+    words = "".join(c for c in letters if c.isalpha())
+    return {words[i:i + 4] for i in range(len(words) - 3)}, re.findall(r"\d+", letters)
+
+
+def copies_past_exam(question: str, past_texts: list[str]) -> bool:
+    """The question is one of the past exams', or a rewording of it with the same numbers:
+    the student already has it."""
+    grams, numbers = _grams_and_numbers(_TRUE_FALSE.sub("", question))
+    if len(grams) < 12:
+        return False
+    for text in past_texts:
+        for line in re.split(r"\n|(?<=[.?!;])\s+", text):
+            line_grams, line_numbers = _grams_and_numbers(_VERDICT.sub("", _NUMBERING.sub("", line)))
+            if len(line_grams) < 22 or line_numbers != numbers:       # a title, or other values
+                continue
+            if 2 * len(grams & line_grams) / (len(grams) + len(line_grams)) >= COPY_SIMILARITY:
+                return True
+    return False
 
 
 def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -> list[dict]:
-    """Questions whose answer cites an excerpt that was sent and that contains the quoted evidence;
-    "from_exam" kept only when it is a past exam excerpt."""
+    """Questions whose answer cites an excerpt that was sent and that contains the quoted evidence,
+    and that are not a past exam's own question; "from_exam" kept only when it is a past exam excerpt."""
     questions, seen = [], set()
+    past_texts = [id_to_chunk[cid]["text"] for cid in exam_ids if cid in id_to_chunk]
+    all_texts = [c["text"] for c in id_to_chunk.values()]
     for item in data.get("questions") or []:
         if not isinstance(item, dict):
             continue
@@ -590,11 +673,18 @@ def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -
         if not question or question.lower() in seen or not answer or len(answer) > ANSWER_MAX_CHARS or source is None:
             continue
         if not evidence_found(str(item.get("evidence") or ""), id_to_chunk.get(cid, {}).get("text", "")):
-            logger.info("study: exam question dropped, evidence not in %s: %s", cid, question[:80])
+            logger.info("study: exam question dropped, evidence %r not in %s: %s", item.get("evidence"), cid, question[:80])
+            continue
+        if copies_past_exam(question, past_texts):
+            logger.info("study: exam question dropped, a past exam's own: %s", question[:80])
+            continue
+        kind = "exercise" if str(item.get("kind") or "").strip().lower() == "exercise" else "question"
+        if kind == "exercise" and reuses_worked_example(question, all_texts):
+            logger.info("study: exam exercise dropped, a worked example of the documents: %s", question[:80])
             continue
         exam_id = str(item.get("from_exam") or "").strip()
         seen.add(question.lower())
-        questions.append({"question": question, "answer": answer, "source": source,
+        questions.append({"kind": kind, "question": question, "answer": answer, "source": source,
                           "from_exam": _source_of(exam_id, id_to_chunk) if exam_id in exam_ids else None})
         if len(questions) == count:
             break
@@ -604,10 +694,13 @@ def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -
 def exam_markdown(questions: list[dict]) -> str:
     lines = []
     for n, q in enumerate(questions, start=1):
-        lines.append(f"**{n}. {q['question']}**" + ("  " if q["from_exam"] else ""))
+        # The past exam page comes after the answer: it would give the answer away (its answer key)
+        lines += [f"**{n}. {q['question']}**", ""]
+        label = "Solution" if q.get("kind") == "exercise" else "Answer"
+        lines.append(f"{label}: {q['answer']} {_reference(q['source'])}" + ("  " if q["from_exam"] else ""))
         if q["from_exam"]:
-            lines.append(f"*Asked in a past exam* {_reference(q['from_exam'])}")
-        lines += ["", f"Answer: {q['answer']} {_reference(q['source'])}", ""]
+            lines.append(f"*Modelled on a past exam question* {_reference(q['from_exam'])}")
+        lines.append("")
     return "\n".join(lines).strip()
 
 
@@ -748,7 +841,7 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     messages, id_to_chunk = _messages(skill, kept, topic, count, language, exam_drive_ids)
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
                                    json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
-                                   max_tokens=LENGTH_MAX_TOKENS[skill.length] if kind == "text" else STUDY_MAX_TOKENS)
+                                   max_tokens=_max_tokens(skill, count))
     result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
                          skill={"id": skill.id, "name": skill.name})
