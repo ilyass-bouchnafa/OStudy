@@ -70,8 +70,17 @@ export const api = {
       body: JSON.stringify({ thread_id: threadId, ids }),
     }).then(handle),
 
-  // Quiz, revision sheet or summary: { thread_id, kind, topic } (no topic: the conversation's documents)
+  // Runs a skill: { thread_id, skill, topic } (no topic: the conversation's documents)
   study: (payload) => sendJson("POST", "/study", payload),
+
+  // Skills library: built-in ones can only be (de)activated; the user's own are edited and deleted
+  getSkills: () => fetch(`${BASE}/skills`).then(handle),
+  createSkill: (draft) => sendJson("POST", "/skills", draft),
+  updateSkill: (id, draft) => sendJson("PUT", `/skills/${encodeURIComponent(id)}`, draft),
+  deleteSkill: (id) => fetch(`${BASE}/skills/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  setSkillActive: (id, active) => sendJson("PUT", `/skills/${encodeURIComponent(id)}/active`, { active }),
+  // Runs a draft in this conversation without saving anything
+  trySkill: (draft, threadId, topic) => sendJson("POST", "/skills/try", { ...draft, thread_id: threadId, topic: topic || null }),
 
   // Rating of an answer: "up", "down" or null (removed), with an optional comment
   rateAnswer: (threadId, messageId, rating, comment) =>

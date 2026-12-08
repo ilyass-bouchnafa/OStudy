@@ -12,6 +12,8 @@ import ImportTray from "./components/ImportTray";
 import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
+import SkillsPanel from "./components/SkillsPanel";
+import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
@@ -38,8 +40,6 @@ function useCursorGlow() {
   }, []);
 }
 
-const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary" };
-
 export default function App() {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
@@ -56,6 +56,8 @@ export default function App() {
   const [dragging, setDragging] = useState(false);          // files dragged over the window
   const [scopeView, setScopeView] = useState(null);         // documents this conversation searches
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skills, setSkills] = useState(DEFAULT_SKILLS);      // the library (GET /skills)
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
   const threadIdRef = useRef(threadId);
@@ -203,17 +205,22 @@ export default function App() {
 
   // ── Study tools: quiz, revision sheet, summary ────────────────────────────
   // On a topic (the text typed), else on the conversation's documents
-  const handleStudy = useCallback(async (kind, topic) => {
+  const loadSkills = useCallback(async () => {
+    try { setSkills(await api.getSkills()); } catch {}
+  }, []);
+  useEffect(() => { loadSkills(); }, [loadSkills]);
+
+  const handleStudy = useCallback(async (skill, topic) => {
     if (loadingRef.current) return;
     const userId = crypto.randomUUID();
     setMessages(prev => [...prev, {
       id: userId, role: "user", mode: "study", timestamp: now(),
-      content: `${STUDY_LABELS[kind]} · ${topic || "documents of this conversation"}`,
+      content: `${skill.name} · ${topic || "documents of this conversation"}`,
     }]);
     loadingRef.current = true;
     setLoading("study");
     try {
-      const result = await api.study({ thread_id: threadId, kind, topic });
+      const result = await api.study({ thread_id: threadId, skill: skill.id, topic });
       const [questionId, answerId] = result.message_ids || [];
       setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, content: result.title, dbId: questionId } : m)), {
         id: crypto.randomUUID(),
@@ -496,6 +503,10 @@ export default function App() {
       </aside>
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {skillsOpen && (
+        <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
+                     onClose={() => setSkillsOpen(false)} />
+      )}
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-card">Drop your files to import them<span>PDF · DOCX · PPTX · TXT · MD · 20 files at most</span></div>
@@ -555,6 +566,8 @@ export default function App() {
               onClear={handleClear}
               onImportHere={handleImportHere}
               onStudy={handleStudy}
+              onManageSkills={() => setSkillsOpen(true)}
+              skills={skills}
               scoped={Boolean(scopeView && !scopeView.searched_all)}
               disabled={Boolean(loading) || !online}
               fileCount={indexedCount}

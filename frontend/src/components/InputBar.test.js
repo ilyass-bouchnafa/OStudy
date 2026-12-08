@@ -70,7 +70,7 @@ test("with the conversation's documents chosen, no topic is needed", () => {
   render({ onStudy, scoped: true });
   click(menuItem("Summary"));
   pressEnter(container.querySelector("textarea"));
-  expect(onStudy).toHaveBeenCalledWith("summary", null);
+  expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "summary" }), null);
 });
 
 test("without documents chosen nor a topic, the tool says what it needs", () => {
@@ -90,7 +90,7 @@ test("@quiz, @fiche or @résumé typed at the start choose the tool; Backspace r
   expect(tag().textContent).toContain("Revision sheet");
   expect(textarea.value).toBe("les séquences");
   pressEnter(textarea);
-  expect(onStudy).toHaveBeenCalledWith("sheet", "les séquences");
+  expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "sheet" }), "les séquences");
   type("@quiz ");
   expect(tag().textContent).toContain("Quiz");
   act(() => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true })));
@@ -143,5 +143,49 @@ describe("typing @", () => {
     key(textarea, "Escape");
     expect(container.querySelector(".mention-list")).toBeNull();
     expect(textarea.value).toBe("@");
+  });
+});
+
+describe("skills from the library", () => {
+  const mine = { id: "my-1", name: "Corrige ma réponse", handle: "corrige-ma-reponse", description: "Compare to the course",
+                 renderer: "text", builtin: false, active: true, input_mode: "text", length: "medium", keywords: [] };
+  const library = (extra = {}) => [
+    { id: "quiz", name: "Quiz", handle: "quiz", builtin: true, active: true, input_mode: "topic", keywords: ["qcm"] },
+    { id: "sheet", name: "Revision sheet", handle: "sheet", builtin: true, active: false, input_mode: "topic", keywords: ["fiche"] },
+    { ...mine, ...extra },
+  ];
+
+  test("only active skills are offered, the user's own under My skills", () => {
+    render({ onStudy: jest.fn(), skills: library() });
+    type("@");
+    const labels = [...container.querySelectorAll(".mention-list .menu-section-label--sub")].map(l => l.textContent);
+    expect(labels).toEqual(["Study", "My skills"]);
+    const options = [...container.querySelectorAll("[role=option]")].map(o => o.textContent);
+    expect(options).toHaveLength(2);
+    expect(options[1]).toContain("Corrige ma réponse");
+    type("@fiche ");                                 // a removed skill is not called by its word either
+    expect(tag()).toBeNull();
+  });
+
+  test("a skill working on a text asks for it, even with documents chosen", () => {
+    const onStudy = jest.fn();
+    render({ onStudy, scoped: true, skills: library() });
+    const textarea = type("@corr");
+    pressEnter(textarea);
+    expect(tag().textContent).toContain("Corrige ma réponse");
+    expect(textarea.placeholder).toContain("text to work on");
+    pressEnter(textarea);
+    expect(onStudy).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Type or paste the text for Corrige ma réponse");
+    type("Une séquence sert à trier les lignes.");
+    pressEnter(textarea);
+    expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "my-1" }), "Une séquence sert à trier les lignes.");
+  });
+
+  test("+ offers to manage the skills", () => {
+    const onManageSkills = jest.fn();
+    render({ onStudy: jest.fn(), onManageSkills, skills: library() });
+    click(menuItem("Manage skills"));
+    expect(onManageSkills).toHaveBeenCalled();
   });
 });

@@ -316,7 +316,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
         <div className="msg-meta">
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
           {!isUser && message.study && (
-            <span className="msg-badge msg-badge--study">{STUDY_LABELS[message.study.kind]}</span>
+            <span className="msg-badge msg-badge--study">{message.study.skill?.name || STUDY_LABELS[message.study.kind] || "Skill"}</span>
           )}
           {!isUser && message.mode === "direct" && (
             <span className="msg-badge msg-badge--direct" title="Answered without your documents">Direct</span>

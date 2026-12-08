@@ -1,25 +1,45 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, ListChecks, BookOpen, AlignLeft } from "lucide-react";
+import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2 } from "lucide-react";
 import { api } from "../api";
+import { DEFAULT_SKILLS, iconOf, matchingSkills, skillNamed } from "../skills";
 
-// Study tools: chosen in "+" or by typing "@" at the start of the box (a list
-// opens, filtered as you type), they sit as a tag in the box; the text typed
-// after is the topic, nothing = the conversation's documents
-const STUDY = [
-  { kind: "quiz", label: "Quiz", Icon: ListChecks, hint: "Multiple-choice questions", words: ["quiz", "qcm", "mcq"] },
-  { kind: "sheet", label: "Revision sheet", Icon: BookOpen, hint: "What to know, point by point", words: ["revision", "sheet", "fiche"] },
-  { kind: "summary", label: "Summary", Icon: AlignLeft, hint: "The main ideas", words: ["summary", "resume", "synthese"] },
-];
-const STUDY_BY_KIND = Object.fromEntries(STUDY.map(t => [t.kind, t]));
-const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const matching = (query) => STUDY.filter(t => t.words.some(w => w.startsWith(plain(query))));
+// Skills (quiz, revision sheet... and the user's own): chosen in "+" or by
+// typing "@" at the start of the box (a list opens, filtered as you type), they
+// sit as a tag in the box; the text typed after is the topic (or the text to
+// work on), nothing = the conversation's documents
 const MENTION_RE = /^@(\S*)$/;          // "@", "@qu"... while the word is being typed
 const TYPED_RE = /^@(\S+)\s/;           // "@quiz " typed in full
+
+function SkillOptions({ skills, isActive, onPick, onHover, role }) {
+  const groups = [["Study", skills.filter(s => s.builtin)], ["My skills", skills.filter(s => !s.builtin)]];
+  let index = -1;
+  return groups.filter(([, list]) => list.length).map(([label, list]) => (
+    <React.Fragment key={label}>
+      <div className="menu-section-label menu-section-label--sub">{label}</div>
+      {list.map((skill) => {
+        index += 1;
+        const i = index;
+        const Icon = iconOf(skill);
+        return (
+          <button key={skill.id} role={role} aria-selected={role === "option" ? isActive(skill, i) : undefined}
+                  className={`menu-item${isActive(skill, i) ? (role === "option" ? " mention-item--active" : " menu-item--active") : ""}`}
+                  onMouseEnter={onHover ? () => onHover(i) : undefined}
+                  onMouseDown={role === "option" ? (e) => { e.preventDefault(); onPick(skill); } : undefined}
+                  onClick={role === "option" ? undefined : () => onPick(skill)}>
+            <Icon size={14} />
+            <span className="menu-text">{skill.name}<small>{skill.description || `@${skill.handle}`}</small></span>
+          </button>
+        );
+      })}
+    </React.Fragment>
+  ));
+}
 
 // "+" acts on this conversation: files added here join the library and this
 // conversation's scope; study tools; the mode; clearing it. Adding to the
 // library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
-export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, scoped = false, disabled, fileCount }) {
+export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
+                                   skills = DEFAULT_SKILLS, scoped = false, disabled, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -47,24 +67,28 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const [tool, setTool] = useState(null);     // study tool waiting for its topic
+  const [tool, setTool] = useState(null);     // skill waiting for its topic or text
   const topic = value.trim();
-  const ready = tool ? (Boolean(topic) || scoped) && !disabled : Boolean(topic) && !disabled;
+  const needsText = tool?.input_mode === "text";
+  const ready = tool ? (Boolean(topic) || (scoped && !needsText)) && !disabled : Boolean(topic) && !disabled;
+  const activeSkills = skills.filter(s => s.active);
 
-  const pickTool = (kind) => {
-    setTool(kind);
+  const pickTool = (skill) => {
+    setTool(skill);
     setMenuOpen(false);
     textareaRef.current?.focus();
   };
 
-  // "@" at the start of an empty box: the list of study tools
+  // "@" at the start of an empty box: the list of active skills
   const [active, setActive] = useState(0);
   const [listClosed, setListClosed] = useState(false);
   const mention = onStudy && !tool && !listClosed ? MENTION_RE.exec(value) : null;
-  const choices = mention ? matching(mention[1]) : [];
+  const matched = mention ? matchingSkills(activeSkills, mention[1]) : [];
+  // Listed as shown: Study first, then My skills (arrow keys follow this order)
+  const choices = [...matched.filter(s => s.builtin), ...matched.filter(s => !s.builtin)];
 
-  const chooseFromList = (kind) => {
-    setTool(kind);
+  const chooseFromList = (skill) => {
+    setTool(skill);
     setValue("");
     textareaRef.current?.focus();
   };
@@ -73,16 +97,17 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     setListClosed(false);
     setActive(0);
     const typed = onStudy && !tool && TYPED_RE.exec(text);
-    const [found] = typed ? matching(typed[1]).filter(t => t.words.includes(plain(typed[1]))) : [];
-    if (found) { setTool(found.kind); setValue(text.slice(typed[0].length)); return; }
+    const found = typed && skillNamed(activeSkills, typed[1]);
+    if (found) { setTool(found); setValue(text.slice(typed[0].length)); return; }
     setValue(text);
   };
 
   const submit = () => {
     if (disabled) return;
     if (tool) {
-      if (!topic && !scoped) {
-        setUploadMsg({ type: "err", text: "Type a topic, or choose the documents of this conversation (Searching in)" });
+      if (!topic && (needsText || !scoped)) {
+        setUploadMsg({ type: "err", text: needsText ? `Type or paste the text for ${tool.name} to work on`
+          : "Type a topic, or choose the documents of this conversation (Searching in)" });
         setTimeout(() => setUploadMsg(null), 4000);
         return;
       }
@@ -104,7 +129,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         setActive(i => (i + step) % choices.length);
         return;
       }
-      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); chooseFromList(choices[Math.min(active, choices.length - 1)].kind); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); chooseFromList(choices[Math.min(active, choices.length - 1)]); return; }
       if (e.key === "Escape") { e.preventDefault(); setListClosed(true); return; }
     }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
@@ -166,16 +191,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
 
       <div className="inputbar">
         {choices.length > 0 && (
-          <div className="mention-list" role="listbox" aria-label="Study tools">
-            <div className="menu-section-label">Study tools<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
-            {choices.map(({ kind, label, Icon, hint }, i) => (
-              <button key={kind} role="option" aria-selected={i === active}
-                      className={`menu-item${i === active ? " mention-item--active" : ""}`}
-                      onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); chooseFromList(kind); }}>
-                <Icon size={14} />
-                <span className="menu-text">{label}<small>{hint}</small></span>
-              </button>
-            ))}
+          <div className="mention-list" role="listbox" aria-label="Skills">
+            <div className="menu-section-label">Skills<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
+            <SkillOptions skills={choices} role="option" isActive={(s, i) => i === active} onPick={chooseFromList} onHover={setActive} />
           </div>
         )}
         <div className="menu-wrap" ref={menuRef}>
@@ -191,12 +209,13 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
               {onStudy && (
                 <>
                   <div className="menu-divider" />
-                  <div className="menu-section-label">Study<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
-                  {STUDY.map(({ kind, label, Icon }) => (
-                    <button key={kind} className={`menu-item ${tool === kind ? "menu-item--active" : ""}`} onClick={() => pickTool(kind)}>
-                      <Icon size={14} />{label}{tool === kind && <span className="menu-check">✓</span>}
+                  <div className="menu-section-label">Skills<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
+                  <SkillOptions skills={activeSkills} isActive={(s) => tool?.id === s.id} onPick={pickTool} />
+                  {onManageSkills && (
+                    <button className="menu-item menu-item--quiet" onClick={() => { setMenuOpen(false); onManageSkills(); }}>
+                      <Settings2 size={14} />Manage skills…
                     </button>
-                  ))}
+                  )}
                 </>
               )}
               <div className="menu-divider" />
@@ -225,8 +244,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
 
         {tool && (
           <span className="study-tag" data-testid="study-tag">
-            {React.createElement(STUDY_BY_KIND[tool].Icon, { size: 12 })}
-            {STUDY_BY_KIND[tool].label}
+            {React.createElement(iconOf(tool), { size: 12 })}
+            {tool.name}
             <button className="study-tag-x" onClick={() => setTool(null)} title="Cancel"><X size={11} /></button>
           </span>
         )}
@@ -236,6 +255,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           className="input-textarea"
           rows={1}
           placeholder={recording ? "Recording… click the mic to stop" : transcribing ? "Transcribing…"
+            : needsText ? "Type or paste the text to work on"
             : tool ? (scoped ? "Topic (optional): leave empty for this conversation's documents" : "Topic")
             : mode === "rag" ? "Ask anything about your documents, or type @ for study tools" : "Ask the AI directly…"}
           value={value}
@@ -245,7 +265,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         />
 
         <button className={`send-btn ${ready ? "send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
-                title={tool ? `Write the ${STUDY_BY_KIND[tool].label.toLowerCase()} (Enter)` : "Send (Enter)"}>
+                title={tool ? `Run ${tool.name} (Enter)` : "Send (Enter)"}>
           <Send size={15} />
         </button>
 
@@ -304,6 +324,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .mode-pill:hover { opacity: 0.8; }
         .inputbar { position: relative; }
         .mention-list { position: absolute; bottom: calc(100% + 8px); left: 0; width: 300px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .menu-section-label--sub { padding-top: 6px; padding-bottom: 2px; }
+        .menu-item--quiet { font-size: 12.5px; color: var(--text-3); }
+        .floating-menu, .mention-list { max-height: min(70vh, 520px); overflow-y: auto; }
         .mention-item--active { background: var(--surface-2); color: var(--text); }
         .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; height: 26px; padding: 0 4px 0 9px; border-radius: 7px; background: var(--accent); color: white; font-size: 12px; font-weight: 600; }
         .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: rgba(255,255,255,0.18); color: white; cursor: pointer; }

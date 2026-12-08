@@ -198,7 +198,8 @@ _CUSTOM = """You write for a user from excerpts of the user's own documents, fol
 
 <rules>
 - End every sentence, bullet or table row that uses an excerpt with the excerpt id in brackets, e.g. [C2]. Each one carries its own id.
-- Use only ids that appear in <documents>. Leave out what the excerpts do not say; if they do not allow doing what the skill asks, say so in one sentence.
+- Use only ids that appear in <documents>, and no other text in square brackets: when the excerpts say nothing about a point, write it in plain words.
+- Leave out what the excerpts do not say; if they do not allow doing what the skill asks, say so in one sentence.
 - Write in {language}, about {words} words at most.
 {format_rules}
 </rules>
