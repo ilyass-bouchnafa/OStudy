@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown, ChevronRight, FileText, Folder, FolderSync, GraduationCap, Loader2, MessageSquarePlus, Plus, RotateCcw, Search,
-  Trash2, Upload,
+  ChevronDown, ChevronRight, FileText, FileWarning, Folder, FolderPlus, FolderSync, GraduationCap, Loader2, MessageSquarePlus,
+  OctagonAlert, Plus, RotateCcw, Search, SearchX, Trash2, Upload,
 } from "lucide-react";
 import { buildTree, countFiles } from "../scopeTree";
 import { ACCEPTED_EXTENSIONS } from "../imports";
 import ExamSettings from "./ExamSettings";
+import { EmptyState } from "./States";
 
 const PENDING = new Set(["queued", "indexing"]);
 const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" · ");
@@ -15,7 +16,7 @@ const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" ·
 // start a conversation limited to it.
 export default function DocumentsPanel({
   files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore, onMarkExam,
-  onExamCourse, suggestExamCourse,
+  onExamCourse, suggestExamCourse, onAsk,
 }) {
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,8 +82,8 @@ export default function DocumentsPanel({
       <button
         className={`file-item file-item--${f.status}`}
         onClick={() => onOpen(f)}
-        title={f.status === "empty" ? `${f.path}: no text extracted (scanned PDF?)`
-          : f.status === "error" ? `${f.path}: indexing error`
+        title={f.status === "empty" ? `${f.path}: no text could be read (a scan where OCR found nothing, or only pictures), so it is not searchable`
+          : f.status === "error" ? `${f.path}: indexing failed${f.last_error ? ` (${f.last_error})` : ""}; it is tried again at the next sync`
           : f.status === "excluded" ? `${f.path}: removed from the index`
           : `${f.path} · ${f.n_chunks} chunks`}
       >
@@ -91,7 +92,8 @@ export default function DocumentsPanel({
         {f.exam && f.status === "indexed" && (
           <span className={`file-exam${f.exam_for ? "" : " file-exam--unlinked"}`} title={examTitle(f)}>Exam</span>
         )}
-        {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
+        {f.status === "empty" && <span className="file-tag file-tag--warning"><FileWarning size={11} aria-hidden="true" />No text</span>}
+        {f.status === "error" && <span className="file-tag file-tag--danger"><OctagonAlert size={11} aria-hidden="true" />Error</span>}
       </button>
       {f.status === "indexed" && onMarkExam && (
         <button className={`row-action${examOpen === f.drive_id ? " row-action--on" : ""}`}
@@ -198,9 +200,28 @@ export default function DocumentsPanel({
           </div>
         ))}
         {files.length === 0 && uploading.length === 0 ? (
-          <p className="sidebar-empty">No documents yet. Use + to import files or sync your Google Drive.</p>
+          <EmptyState icon={FolderPlus} title="No documents yet" variant="dashed" compact
+                      actions={<>
+                        <button className="os-btn os-btn--primary" onClick={() => inputRef.current?.click()}>
+                          <Upload /> Upload files
+                        </button>
+                        <button className="os-btn os-btn--secondary" onClick={onSync} disabled={syncing}>
+                          <FolderSync /> Sync Drive
+                        </button>
+                      </>}>
+            Import your course files, or sync your Google Drive folder.
+          </EmptyState>
         ) : matching ? (
-          matching.length ? matching.map(fileRow) : <p className="sidebar-empty">No matching documents.</p>
+          matching.length ? matching.map(fileRow) : (
+            <EmptyState icon={SearchX} title={`No document matches “${filter.trim()}”`} compact
+                        actions={onAsk && (
+                          <button className="os-btn os-btn--quiet" onClick={() => onAsk(filter.trim())}>
+                            Ask the tutor about “{filter.trim()}”
+                          </button>
+                        )}>
+              This filter reads file names. The tutor searches inside the pages.
+            </EmptyState>
+          )
         ) : (
           <>
             {[...tree.folders.values()].map(folderRow)}

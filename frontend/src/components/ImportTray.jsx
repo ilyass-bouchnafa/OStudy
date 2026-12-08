@@ -1,12 +1,15 @@
 import React, { useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Copy, FileText, Loader2, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Clock, Copy, FileText, Loader2, X } from "lucide-react";
 import { ACTIVE, describe, summary } from "../imports";
+import { Notice } from "./States";
 
 // Progress of the files being imported, one line per file
 export default function ImportTray({ items, onDismiss, onClearFinished }) {
   const [collapsed, setCollapsed] = useState(false);
   if (!items.length) return null;
   const anyFinished = items.some(i => !ACTIVE.has(i.status));
+  // A PDF being read may hold scanned pages: OCR takes about 7 s a page
+  const readingPdf = items.some(i => i.status === "indexing" && /\.pdf$/i.test(i.name || ""));
 
   return (
     <div className="it" role="status" aria-live="polite">
@@ -37,11 +40,17 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
           ))}
         </ul>
       )}
+      {!collapsed && readingPdf && (
+        <Notice icon={Clock} title="Scanned pages take longer" className="it-note">
+          About 7 seconds a page. You can keep asking meanwhile: each file joins the search as soon as it's read.
+        </Notice>
+      )}
 
       <style>{`
         .it { border: 1px solid var(--border-hi); border-radius: 10px; background: var(--surface); margin-bottom: 8px; overflow: hidden; }
         .it-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
         .it-summary { flex: 1; }
+        .it-note { margin: 0 8px 8px; box-shadow: none; }
         .it-link { border: none; background: none; color: var(--accent-2); font: inherit; font-weight: 500; cursor: pointer; padding: 0 4px; }
         .it-icon { display: inline-flex; border: none; background: none; color: var(--text-3); cursor: pointer; padding: 2px; border-radius: 4px; }
         .it-icon:hover { color: var(--text); background: var(--surface-2); }

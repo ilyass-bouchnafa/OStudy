@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import MessageBubble from "./MessageBubble";
 import { Database } from "lucide-react";
 import { BrandLink, TutorAvatar } from "./Brand";
+import { AnswerSkeleton } from "./States";
 
 const FALLBACK_SUGGESTIONS = [
   { title: "A definition", text: "What is an operating system?" },
@@ -148,6 +149,8 @@ export default function ChatWindow({ messages, loading, progress, files, scoped 
           </div>
         </div>
       )}
+      {/* The shape of the answer on its way (a study tool shows its own progress instead) */}
+      {loading && loading !== "study" && <AnswerSkeleton />}
 
       <div ref={bottomRef} />
 

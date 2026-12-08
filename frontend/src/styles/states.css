@@ -1,0 +1,67 @@
+/* OStudy — empty states, notices from the app, and the answer skeleton.
+   Tokens only: each one has its dark value in app-tokens.css. */
+
+/* ── Empty states ─────────────────────────────────────────── */
+
+.os-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2);
+  padding: var(--space-8) var(--space-5);
+  animation: os-rise var(--dur-3) var(--ease-out) both;
+}
+.os-empty--dashed { border: 1px dashed var(--hairline-strong); border-radius: var(--radius-md); }
+.os-empty--card { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: var(--shadow-xs); }
+.os-empty--compact { padding: var(--space-5) var(--space-3); gap: 6px; }
+
+.os-empty-icon {
+  display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--space-2);
+  border-radius: var(--radius-md); background: var(--teal-soft); color: var(--teal-strong);
+}
+.os-empty-icon svg { width: 26px; height: 26px; stroke-width: 1.8; }
+.os-empty--compact .os-empty-icon { width: auto; height: auto; margin-bottom: 2px; background: none; }
+.os-empty--compact .os-empty-icon svg { width: 22px; height: 22px; }
+
+.os-empty-title { font: 600 17px/24px var(--font-sans); color: var(--ink); }
+.os-empty--compact .os-empty-title { font-size: 13.5px; line-height: 20px; }
+.os-empty-text { max-width: 36ch; font: 400 14px/22px var(--font-sans); color: var(--ink-2); }
+.os-empty--compact .os-empty-text { font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.os-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
+.os-empty--compact .os-empty-actions { margin-top: var(--space-1); }
+.os-empty-actions .os-btn { height: 36px; font-size: 13.5px; }
+
+/* ── Notices ──────────────────────────────────────────────── */
+
+.os-notice {
+  display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid; text-align: start;
+  animation: os-rise var(--dur-3) var(--ease-out) both;
+}
+.os-notice-icon { flex: none; display: grid; place-items: center; margin-top: 1px; }
+.os-notice-icon svg { width: 18px; height: 18px; }
+.os-notice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.os-notice-title { font: 600 14px/20px var(--font-sans); }
+.os-notice-text { font: 400 13.5px/21px var(--font-sans); color: var(--ink-2); }
+.os-notice-action { margin-top: var(--space-2); }
+.os-notice-action .os-btn { height: 32px; font-size: 13px; }
+
+.os-notice--info { background: var(--canvas); border-color: var(--hairline); box-shadow: var(--shadow-xs); }
+.os-notice--info .os-notice-icon { width: 28px; height: 28px; margin-top: -3px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-strong); }
+.os-notice--info .os-notice-icon svg { width: 16px; height: 16px; }
+.os-notice--info .os-notice-title { color: var(--ink); }
+.os-notice--warning { background: var(--warning-soft); border-color: var(--warning-line); }
+.os-notice--warning .os-notice-icon, .os-notice--warning .os-notice-title { color: var(--warning); }
+.os-notice--danger { background: var(--danger-soft); border-color: var(--danger-line); }
+.os-notice--danger .os-notice-icon, .os-notice--danger .os-notice-title { color: var(--danger); }
+
+/* ── Answer skeleton ─────────────────────────────────────── */
+
+.os-skeleton { display: flex; flex-direction: column; gap: 10px; padding: var(--space-3) 0 0 calc(32px + var(--space-3)); }
+.os-skeleton-chips { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.os-sk {
+  display: block; border-radius: 6px;
+  background: linear-gradient(90deg, var(--canvas-tint) 25%, var(--hairline) 50%, var(--canvas-tint) 75%);
+  background-size: 200% 100%; animation: os-sk 1.4s linear infinite;
+}
+.os-sk--line { height: 12px; }
+.os-sk--chip { width: 150px; height: 26px; border-radius: var(--radius-full); }
+@keyframes os-sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .os-sk { animation: none; } }

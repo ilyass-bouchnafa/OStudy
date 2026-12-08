@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2 } from "lucide-react";
+import { MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
@@ -16,6 +16,8 @@ import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
 import { BrandLink } from "./components/Brand";
+import { EmptyState, Notice } from "./components/States";
+import Onboarding, { shouldOnboard } from "./components/Onboarding";
 import { useTheme } from "./theme";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
@@ -48,6 +50,9 @@ export default function App() {
   const [mode, setMode]               = useState("rag");
   const [syncStatus, setSyncStatus]   = useState("idle"); // idle | syncing | error
   const [files, setFiles]             = useState([]);
+  const [filesLoaded, setFilesLoaded] = useState(false);
+  const [syncError, setSyncError]     = useState(null);
+  const [onboarding, setOnboarding]   = useState(false);
   const [online, setOnline]           = useState(true);
   // Sync state reported by the backend (its own auto-sync thread is the only scheduler)
   const [backendSync, setBackendSync] = useState({ syncing: false, last_time: null });
@@ -125,10 +130,23 @@ export default function App() {
     try {
       const data = await api.getFiles();
       setFiles(Array.isArray(data) ? data : []);
+      setFilesLoaded(true);
     } catch {}
   }, []);
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
+
+  // First launch with an empty library: the onboarding (once opened, it stays until finished or skipped)
+  useEffect(() => {
+    if (shouldOnboard({ filesLoaded, files })) setOnboarding(true);
+  }, [filesLoaded, files]);
+  // localhost:3000/#welcome opens it again, whatever the library holds
+  useEffect(() => {
+    const open = () => { if (window.location.hash === "#welcome") setOnboarding(true); };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
 
   // A sync started elsewhere (auto-sync, restored file) just finished: refresh the list
   const wasSyncing = useRef(false);
@@ -143,6 +161,7 @@ export default function App() {
   const handleSync = useCallback(async () => {
     if (syncStatus === "syncing" || backendSync.syncing) return;
     setSyncStatus("syncing");
+    setSyncError(null);
     try {
       // The backend answers at once and syncs in the background: wait for it
       await api.sync();
@@ -153,9 +172,10 @@ export default function App() {
       }
       setBackendSync(status);
       await loadFiles();
-      if (status.last_result?.errors?.length) throw new Error("sync finished with errors");
+      if (status.last_result?.errors?.length) throw new Error(status.last_result.errors[0]);
       setSyncStatus("idle");
-    } catch {
+    } catch (e) {
+      setSyncError(e.message || "The sync failed.");
       setSyncStatus("error");
       setTimeout(() => setSyncStatus("idle"), 4000);
     }
@@ -515,7 +535,11 @@ export default function App() {
               </button>
               <div className="sidebar-section-header">Conversations</div>
               <div className="thread-list">
-                {pastThreads.length === 0 && <p className="sidebar-empty">No conversations yet.</p>}
+                {pastThreads.length === 0 && (
+                  <EmptyState icon={MessageCircle} title="Your conversations will appear here" variant="dashed" compact>
+                    Each one keeps its own documents, so you can have one per course.
+                  </EmptyState>
+                )}
                 {pastThreads.map((t) => (
                   <div key={t.thread_id} className={`list-row ${t.thread_id === threadId ? "list-row--active" : ""}`}>
                     <button className="thread-item" onClick={() => handleSelectThread(t.thread_id)} title={t.preview}>
@@ -536,6 +560,7 @@ export default function App() {
               syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
               onImport={addFiles}
               onSync={handleSync}
+              onAsk={(term) => handleSend(term)}
               onOpen={handleOpenFile}
               onChatAbout={handleChatAbout}
               onExclude={handleExcludeFile}
@@ -590,7 +615,6 @@ export default function App() {
             <span className="topbar-title">{messages.length ? currentTitle : "New conversation"}</span>
           </div>
           <div className="topbar-right">
-            {!online && <span className="offline-label">Offline</span>}
             <SyncBadge
               status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
               lastSync={backendSync.last_time}
@@ -621,6 +645,11 @@ export default function App() {
 
         <div className="input-area">
           <div className="input-container">
+            {!online && (
+              <Notice tone="danger" icon={WifiOff} title="OStudy can't reach its server" className="offline-notice">
+                Your question stays in the box: send it once the server is back. Is the backend running?
+              </Notice>
+            )}
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
             <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
             <InputBar
@@ -741,7 +770,6 @@ export default function App() {
           color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer;
         }
         .settings-btn:hover { background: var(--surface-2); color: var(--accent-2); }
-        .sidebar-empty { font-size: 12px; color: var(--text-3); padding: 2px 8px; line-height: 1.5; }
 
         .new-conv-btn {
           width: 100%;
@@ -872,7 +900,6 @@ export default function App() {
           color: var(--text-3);
           transition: border-color 0.15s;
         }
-        .file-search:focus-within { border-color: var(--accent); }
         .file-search input {
           flex: 1;
           min-width: 0;
@@ -896,10 +923,14 @@ export default function App() {
           font-weight: 600; color: var(--accent); display: flex; flex-direction: column; align-items: center; gap: 4px;
         }
         .drop-card span { font-size: 12px; font-weight: 400; color: var(--text-2); }
-        .file-status { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-        .file-item--empty { color: var(--text-3); }
-        .file-item--empty .file-status { background: var(--amber); }
-        .file-item--error .file-status { background: var(--red); }
+        .file-item--empty, .file-item--error { color: var(--text-3); }
+        .file-tag {
+          margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
+          border-radius: var(--radius-full); font-size: 10.5px; font-weight: 600;
+        }
+        .file-tag--warning { color: var(--warning); background: var(--warning-soft); }
+        .file-tag--danger { color: var(--danger); background: var(--danger-soft); }
+        .offline-notice { margin-bottom: var(--space-3); }
         .list-row--pending:hover { background: none; }
         .file-item--pending, .list-row--pending:hover .file-item--pending { color: var(--text-3); cursor: progress; }
         .file-spinner { margin-left: auto; margin-right: 6px; flex-shrink: 0; color: var(--accent-2); animation: fileSpin 0.9s linear infinite; }
@@ -947,7 +978,6 @@ export default function App() {
           0%,100% { opacity:1; }
           50% { opacity:0.5; }
         }
-        .offline-label { font-size: 12px; font-weight: 500; color: var(--red); }
         .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
         .scroll-area {
@@ -992,6 +1022,12 @@ export default function App() {
           .input-area { padding: 10px 16px 14px; }
         }
       `}</style>
+      {onboarding && (
+        <Onboarding files={files} imports={imports.items} syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
+                    syncError={syncError} onSync={handleSync} onImport={addFiles} onRefresh={loadFiles}
+                    onAsk={(question) => handleSend(question)}
+                    onDone={() => { setOnboarding(false); if (window.location.hash === "#welcome") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} />
+      )}
     </div>
     </ViewerContext.Provider>
   );

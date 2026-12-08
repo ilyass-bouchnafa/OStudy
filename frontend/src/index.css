@@ -79,3 +79,6 @@ button { cursor: pointer; font-family: var(--font-body); }
 
 /* Every interactive element shows the focus ring from the keyboard */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* A field drawn inside its own box: the box shows the focus, not a second frame inside it */
+.file-search input:focus-visible, .sp-search input:focus-visible { box-shadow: none; }
+.file-search:focus-within, .sp-search:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-glow); }

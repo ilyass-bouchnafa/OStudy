@@ -11,6 +11,7 @@ import Flashcards from "./Flashcards";
 import ExamQuestions from "./ExamQuestions";
 import MindMap from "./MindMap";
 import { TutorAvatar } from "./Brand";
+import { Notice } from "./States";
 import ExportMenu from "./ExportMenu";
 
 // One chip per cited page (two excerpts of the same page give one chip,
@@ -71,7 +72,7 @@ function NearPassages({ items }) {
   const openViewer = useContext(ViewerContext);
   return (
     <div className="near">
-      <span className="near-label">Closest passages in your documents, not enough to answer. Their wording may help you rephrase:</span>
+      <span className="near-label">The closest passages, not enough to answer. Their wording may help you rephrase:</span>
       <div className="near-list">
         {items.map((s, i) => {
           const inViewer = Boolean(s.drive_id && openViewer && VIEWABLE_FORMATS.has(s.format));
@@ -388,9 +389,8 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             <p>{message.content}</p>
           ) : message.refused ? (
             <div className="refused">
-              <SearchX size={16} className="refused-icon" />
               <div className="refused-body">
-                <p>{message.content}</p>
+                <p className="refused-title"><SearchX size={16} className="refused-icon" aria-hidden="true" />{message.content}</p>
                 {message.suggestions?.length > 0 && <NearPassages items={message.suggestions} />}
                 {canSearchAll && (
                   <button className="ask-direct-btn" onClick={() => onSearchAll(message)} disabled={disabled}>
@@ -398,9 +398,12 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
                   </button>
                 )}
                 {canAskDirect && (
-                  <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
-                    <Cpu size={12} /> Ask in Direct mode (general knowledge)
-                  </button>
+                  <span className="ask-direct">
+                    <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
+                      <Cpu size={12} /> Ask without my documents
+                    </button>
+                    <span className="ask-direct-hint">General knowledge, no sources</span>
+                  </span>
                 )}
               </div>
             </div>
@@ -431,6 +434,11 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
           )}
         </div>
 
+        {!isUser && message.notice && (
+          // Another provider answered (the chosen one used up its daily quota)
+          <Notice tone="warning" title="Answered by a backup model" className="msg-notice">{message.notice}</Notice>
+        )}
+
         <div className="msg-meta">
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
           {!isUser && message.study && (
@@ -451,11 +459,6 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
 ${scope.notice}` : "")}>
               <Library size={11} />
               {scope.searched_all ? "All documents" : `${scope.file_count} document${scope.file_count > 1 ? "s" : ""}`}
-            </span>
-          )}
-          {!isUser && message.notice && (
-            <span className="msg-badge msg-badge--fallback" title={message.notice} role="note">
-              <AlertTriangle size={11} /> Other provider
             </span>
           )}
           {pages.length > 0 && (
@@ -549,21 +552,26 @@ ${scope.notice}` : "")}>
           font-size: 16px;
           line-height: 27px;
         }
-        .msg-bubble--refused { background: var(--surface); border-style: dashed; color: var(--text-2); }
+        .msg-bubble--refused { background: var(--canvas); border: 1px dashed var(--hairline-strong); color: var(--ink-2); }
         .msg-bubble--error { background: var(--danger-soft); border-color: var(--danger-line); color: var(--red); }
 
         .refused { display: flex; gap: 10px; align-items: flex-start; }
-        .refused-icon { color: var(--text-3); flex-shrink: 0; margin-top: 3px; }
-        .refused-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+        .refused-title { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--ink); }
+        .refused-icon { color: var(--ink-3); flex-shrink: 0; margin-top: 5px; }
+        .refused-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+        .ask-direct { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+        .ask-direct-hint { font-size: 12px; color: var(--ink-3); }
+        .msg-notice { margin-top: var(--space-1); max-width: 82%; }
         .near { display: flex; flex-direction: column; gap: 6px; }
         .near-label { font-size: 12px; color: var(--text-3); }
         .near-list { display: flex; flex-direction: column; gap: 4px; }
         .near-item {
           display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left;
-          padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-hi); background: var(--surface);
-          font: inherit; cursor: pointer; max-width: 100%;
+          padding: 6px var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--hairline); background: var(--canvas);
+          box-shadow: var(--shadow-xs); font: inherit; cursor: pointer; max-width: 100%;
+          transition: border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
         }
-        .near-item:hover:not(:disabled) { border-color: var(--accent-2); }
+        .near-item:hover:not(:disabled) { border-color: var(--teal-line); transform: translateY(-1px); }
         .near-item:disabled { cursor: default; }
         .near-title { font-size: 13px; color: var(--text); font-weight: 500; }
         .near-where { font-size: 11px; color: var(--text-3); }
@@ -723,7 +731,6 @@ ${scope.notice}` : "")}>
         .quiz-score .edit-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; }
         .msg-badge--direct { color: var(--green); background: var(--success-soft); border: 1px solid var(--success-line); text-transform: uppercase; }
         .msg-badge--unsourced { color: var(--amber); background: var(--warning-soft); border: 1px solid var(--warning-line); }
-        .msg-badge--fallback { color: var(--accent-2); background: var(--accent-glow); border: 1px solid var(--border-hi); cursor: help; }
 
         .copy-btn {
           display: inline-flex;

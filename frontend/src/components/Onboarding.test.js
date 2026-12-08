@@ -1,0 +1,87 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import Onboarding, { ONBOARDED_KEY, shouldOnboard } from "./Onboarding";
+
+jest.mock("react-markdown", () => ({ children }) => children);
+jest.mock("remark-gfm", () => () => {});
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const storage = (value) => ({ getItem: () => value, setItem: jest.fn() });
+
+describe("when the onboarding shows", () => {
+  test("at the first launch, once the empty library is known", () => {
+    expect(shouldOnboard({ filesLoaded: true, files: [], storage: storage(null) })).toBe(true);
+  });
+  test("not before the list of files is known (the server may be down)", () => {
+    expect(shouldOnboard({ filesLoaded: false, files: [], storage: storage(null) })).toBe(false);
+  });
+  test("not when there are documents already", () => {
+    expect(shouldOnboard({ filesLoaded: true, files: [{ name: "a.pdf", status: "indexed" }], storage: storage(null) }))
+      .toBe(false);
+  });
+  test("never again once finished or skipped", () => {
+    expect(shouldOnboard({ filesLoaded: true, files: [], storage: storage("1") })).toBe(false);
+  });
+});
+
+let container;
+let root;
+beforeEach(() => {
+  localStorage.clear();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const props = (over = {}) => ({
+  files: [], imports: [], syncing: false, syncError: null, onSync: jest.fn(), onImport: jest.fn(),
+  onRefresh: jest.fn(), onAsk: jest.fn(), onDone: jest.fn(), ...over,
+});
+const button = (text) => [...container.querySelectorAll("button")].find(b => b.textContent.includes(text));
+
+test("Skip for now closes it for good", () => {
+  const p = props();
+  act(() => root.render(<Onboarding {...p} />));
+  act(() => button("Skip for now").click());
+  expect(p.onDone).toHaveBeenCalled();
+  expect(localStorage.getItem(ONBOARDED_KEY)).toBe("1");
+});
+
+test("Google Drive starts the real sync and shows the files as they are read", () => {
+  const p = props();
+  act(() => root.render(<Onboarding {...p} />));
+  act(() => button("Google Drive").click());
+  expect(p.onSync).toHaveBeenCalled();
+  expect(container.textContent).toContain("Step 2 of 3");
+  expect(button("Continue").disabled).toBe(true);                  // nothing read yet
+
+  act(() => root.render(<Onboarding {...p} syncing
+                                    files={[{ drive_id: "d1", name: "Chap1_Les processus.pdf", status: "indexed" }]} />));
+  expect(container.textContent).toContain("1 file ready to search, more on the way.");
+  expect(container.querySelector(".ob-file--indexed").textContent).toContain("Chap1_Les processus.pdf");
+  expect(button("Continue").disabled).toBe(false);
+});
+
+test("a failed sync says why, from the server's own message", () => {
+  act(() => root.render(<Onboarding {...props({ syncError: "Google Drive is not authorized: run python -m src.ingestion.auth" })} />));
+  const alert = container.querySelector("[role=alert]");
+  expect(alert.textContent).toContain("python -m src.ingestion.auth");
+});
+
+test("the last step asks a first question drawn from the courses", () => {
+  const p = props({ files: [{ drive_id: "d1", name: "Cours TP PLSQL.pdf", status: "indexed" }] });
+  act(() => root.render(<Onboarding {...p} />));
+  act(() => button("Google Drive").click());
+  act(() => button("Continue").click());
+  expect(container.textContent).toContain("Your tutor is ready.");
+  const card = container.querySelector(".os-card");
+  expect(card.textContent).toContain("Cours TP PLSQL");
+  act(() => card.click());
+  expect(p.onAsk).toHaveBeenCalledWith(expect.stringContaining("Cours TP PLSQL"));
+  expect(localStorage.getItem(ONBOARDED_KEY)).toBe("1");
+});
