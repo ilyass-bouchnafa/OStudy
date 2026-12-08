@@ -14,7 +14,7 @@ each question or card, the passage it cites and says:
     python -m evaluation.study_check --skill flashcards --count 8
     python -m evaluation.study_check --skill compare            # COMPARE_PAIRS, in all documents
     python -m evaluation.study_check --skill compare --pair "HDFS vs MapReduce"
-    python -m evaluation.study_check --skill exam --count 6     # EXAM_SCOPES, with and without a past exam
+    python -m evaluation.study_check --skill exam --count 6     # EXAM_CASES: exam used / suggested / none
     python -m evaluation.study_check --skill mindmap            # 4 documents, every node judged
     python -m evaluation.study_check --drive-id <id> --drive-id <id>
 
@@ -182,7 +182,8 @@ def summarize(documents: list[dict]) -> dict:
         "useful": rate(lambda q: q["useful"]),
         "checkable": rate(lambda q: q["supported"] and q["unique"]),
         "all_three": rate(lambda q: q["supported"] and q["unique"] and q["useful"]),
-    }
+    } | ({"exam_choice_ok": round(sum(d["exam_choice_ok"] for d in choices) / len(choices), 3)}
+         if (choices := [d for d in documents if "exam_choice_ok" in d]) else {})
 
 
 async def run(docs: list[dict], count: int, skill: str = "quiz") -> list[dict]:
@@ -200,14 +201,21 @@ Judge only from the passage:
 - "useful": true if the question tests a notion of the course, as an exam would, false if it asks about a title, a page, an author or wording without meaning.
 Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
 
-# Conversations to write exam questions for: file names (start), with and without a past exam
-EXAM_SCOPES = [
-    ["QCM_VF_Systeme_exploitation", "Chap2_SGF", "Chap3_Les processus_Partie I"],
-    ["QCM_VF_Systeme_exploitation", "Chap4_Gestion de la memoire"],
-    ["Cours Final"],
-    ["2026-Fondamentaux du Big Data"],
-    ["1-Cryptographie classique"],        # calculations: exercises with new values
+# Conversations to write exam questions for: the documents chosen (file names, start) or a topic with
+# none chosen, and what must happen to the past exam: "used", "suggested" (an exam of the course outside
+# the chosen documents: never used without the user's click) or "none". The suggested and topic cases
+# need the exam linked to its course (DOCUMENTS: "Exam for").
+EXAM_EXAM = "QCM_VF_Systeme_exploitation"
+EXAM_CASES = [
+    {"files": [EXAM_EXAM, "Chap2_SGF", "Chap3_Les processus_Partie I"], "expect": "used"},
+    {"files": [EXAM_EXAM, "Chap4_Gestion de la memoire"], "expect": "used"},
+    {"files": ["Cours Final"], "expect": "none"},
+    {"files": ["2026-Fondamentaux du Big Data"], "expect": "none"},
+    {"files": ["1-Cryptographie classique"], "expect": "none"},        # calculations: exercises with new values
+    {"files": ["Chap4_Gestion de la memoire"], "expect": "suggested"},
+    {"topic": "système d'exploitation", "expect": "used"},
 ]
+RATE_LIMIT_PAUSE = 30                     # seconds before trying a case again after a 429
 
 
 NODES_JUDGE_SYSTEM = """You check the nodes of a mind map written from a student's course documents.
@@ -246,36 +254,64 @@ def judge_exam(questions: list[dict]) -> list[dict]:
             | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(questions) + 1)]
 
 
-async def check_exam_scope(names: list[str], count: int) -> dict:
+def exam_choice(case: dict, used: list[str], suggested: list[str]) -> bool:
+    """Was the past exam used, suggested or left out as the case expects?"""
+    has = {"used": any(n.startswith(EXAM_EXAM) for n in used),
+           "suggested": any(n.startswith(EXAM_EXAM) for n in suggested)}
+    if case["expect"] == "used":
+        return has["used"]
+    if case["expect"] == "suggested":
+        return has["suggested"] and not has["used"]
+    return not used and not suggested
+
+
+async def check_exam_case(case: dict, count: int) -> dict:
     files = [f for f in file_registry.list_files() if f["status"] == "indexed"]
-    chosen = [next(f for f in files if f["name"].startswith(n)) for n in names]
-    scope = resolve_scope(validate_scope([{"type": "file", "id": f["drive_id"]} for f in chosen]))
-    label = " + ".join(f["name"] for f in chosen)
-    exams = [f["name"] for f in chosen if f["exam"]]
-    start = time.perf_counter()
-    try:
-        result = await study.make_study("exam", scope=scope, count=count)
-        seconds = round(time.perf_counter() - start, 1)
-        verdicts = await asyncio.to_thread(judge_exam, result.exam_questions)
-    except Exception as e:
-        print(f"   error: {type(e).__name__}: {e}", flush=True)
-        return {"file": label, "error": f"{type(e).__name__}: {e}", "asked": count, "questions": []}
-    return {"file": label, "exams_in_scope": exams, "exam_files_used": result.exam_files, "seconds": seconds,
-            "passages_used": result.passages_used, "passages_total": result.passages_total,
+    chosen = [next(f for f in files if f["name"].startswith(n)) for n in case.get("files", [])]
+    scope = resolve_scope(validate_scope([{"type": "file", "id": f["drive_id"]} for f in chosen])) if chosen else None
+    label = " + ".join(f["name"] for f in chosen) or f"topic: {case['topic']}"
+    exams = [f["name"] for f in files if f["exam"]]
+    for attempt in (1, 2):
+        start = time.perf_counter()
+        try:
+            result = await study.make_study("exam", case.get("topic"), scope=scope, count=count)
+            seconds = round(time.perf_counter() - start, 1)
+            verdicts = await asyncio.to_thread(judge_exam, result.exam_questions)
+            break
+        except Exception as e:
+            if attempt == 1 and "429" in str(e):
+                print(f"   rate limited, trying again in {RATE_LIMIT_PAUSE} s", flush=True)
+                await asyncio.sleep(RATE_LIMIT_PAUSE)
+                continue
+            print(f"   error: {type(e).__name__}: {e}", flush=True)
+            return {"file": label, "expect": case["expect"], "error": f"{type(e).__name__}: {e}", "asked": count,
+                    "questions": []}
+    suggested = [x["name"] for x in result.exam_suggestions]
+    choice_ok = exam_choice(case, result.exam_files, suggested)
+    print(f"   exam {case['expect']}: {'ok' if choice_ok else 'WRONG'} (used {result.exam_files}, suggested {suggested})",
+          flush=True)
+    return {"file": label, "expect": case["expect"], "exam_choice_ok": choice_ok,
+            "exam_files_used": result.exam_files, "exam_suggestions": suggested, "seconds": seconds,
+            "coverage": result.coverage, "passages_used": result.passages_used, "passages_total": result.passages_total,
             "asked": count, "kept": len(result.exam_questions), "usage": result.usage,
             "from_exam": sum(1 for q in result.exam_questions if q["from_exam"]),
             "answer_from_exam": sum(1 for q in result.exam_questions if q["source"]["file"] in exams),
-            "questions": [{"kind": q["kind"], "question": q["question"], "answer": q["answer"], "file_cited": q["source"]["file"],
-                           "page": q["source"]["page"],
+            "questions": [{"kind": q["kind"], "question": q["question"], "answer": q["answer"],
+                           "file_cited": q["source"]["file"], "page": q["source"]["page"],
                            "from_exam_page": q["from_exam"]["page"] if q["from_exam"] else None} | v
                           for q, v in zip(result.exam_questions, verdicts, strict=True)]}
 
 
 async def run_exam(count: int) -> list[dict]:
+    exam = next((f for f in file_registry.list_files() if f["name"].startswith(EXAM_EXAM)), None)
+    if exam and not exam.get("exam_for"):
+        print(f"Warning: {exam['name']} is linked to no course (DOCUMENTS: Exam for): "
+              "the suggested and topic cases will fail.", flush=True)
     results = []
-    for i, names in enumerate(EXAM_SCOPES, start=1):
-        print(f"[{i}/{len(EXAM_SCOPES)}] {' + '.join(names)}", flush=True)
-        results.append(await check_exam_scope(names, count))
+    for i, case in enumerate(EXAM_CASES, start=1):
+        print(f"[{i}/{len(EXAM_CASES)}] {' + '.join(case.get('files', [])) or 'topic: ' + case['topic']}"
+              f" (exam {case['expect']})", flush=True)
+        results.append(await check_exam_case(case, count))
     return results
 
 
