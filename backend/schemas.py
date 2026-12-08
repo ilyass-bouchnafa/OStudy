@@ -15,8 +15,8 @@ from src.config import MAX_MESSAGE_CHARS
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
 MessageMode = Literal["rag", "direct", "study"]
-StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam"]          # built-in skills that can be named by kind
-Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "text"]   # how a skill's result is built and shown
+StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap"]          # built-in skills that can be named by kind
+Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -176,6 +176,17 @@ class ExamQuestion(BaseModel):
     from_exam: Optional[Source] = Field(default=None, description="The past exam it was taken from, if any")
 
 
+class MindMapNode(BaseModel):
+    label: str
+    source: Source
+    children: list["MindMapNode"] = []
+
+
+class MindMap(BaseModel):
+    title: str
+    branches: list[MindMapNode]
+
+
 class SkillRef(BaseModel):
     id: str
     name: str
@@ -190,6 +201,7 @@ class Study(BaseModel):
     table: Optional[CompareTable] = Field(default=None, description="Compare only")
     exam_questions: list[ExamQuestion] = Field(default=[], description="Exam questions only")
     exam_files: list[str] = Field(default=[], description="Exam questions only: the past exams read")
+    mindmap: Optional[MindMap] = Field(default=None, description="Mind map only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
 

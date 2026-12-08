@@ -1,4 +1,4 @@
-import { AlignLeft, BookOpen, Columns2, GraduationCap, Layers, ListChecks, Wand2 } from "lucide-react";
+import { AlignLeft, BookA, BookOpen, CheckCheck, Columns2, GraduationCap, Layers, ListChecks, Network, Wand2 } from "lucide-react";
 
 // Built-in skills as the server lists them (GET /skills), used until it answers
 export const DEFAULT_SKILLS = [
@@ -16,9 +16,17 @@ export const DEFAULT_SKILLS = [
   { id: "exam", name: "Exam questions", handle: "exam", description: "Questions likely at the exam, from your past exams and the course",
     renderer: "exam", builtin: true, active: true, input_mode: "topic", length: "medium",
     keywords: ["examen", "annales", "partiel", "probable"] },
+  { id: "mindmap", name: "Mind map", handle: "mindmap", description: "The notions and how they fit together, as a tree",
+    renderer: "mindmap", builtin: true, active: true, input_mode: "topic", length: "medium",
+    keywords: ["carte", "mentale", "mind", "map", "schema"] },
+  { id: "glossary", name: "Glossary", handle: "glossary", description: "The terms to know, each with its definition",
+    renderer: "text", builtin: true, active: false, input_mode: "topic", length: "long", keywords: ["glossaire", "lexique", "termes"] },
+  { id: "correct", name: "Check my answer", handle: "correct", description: "Paste your answer: what is right, wrong or missing",
+    renderer: "text", builtin: true, active: false, input_mode: "text", length: "medium",
+    keywords: ["corrige", "corriger", "correction", "verifie"] },
 ];
 
-const ICONS = { quiz: ListChecks, sheet: BookOpen, summary: AlignLeft, flashcards: Layers, compare: Columns2, exam: GraduationCap };
+const ICONS = { quiz: ListChecks, sheet: BookOpen, summary: AlignLeft, flashcards: Layers, compare: Columns2, exam: GraduationCap, mindmap: Network, glossary: BookA, correct: CheckCheck };
 export const iconOf = (skill) => ICONS[skill?.id] || Wand2;
 
 // Accents and case ignored: "résumé" finds "resume"

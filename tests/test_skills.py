@@ -45,7 +45,9 @@ def documents(monkeypatch):
 def test_built_in_skills_come_first_and_are_active(client):
     listed = client.get("/skills").json()
     assert [s["id"] for s in listed] == [s.id for s in skills.BUILTINS]
-    assert all(s["builtin"] and s["active"] and s["instructions"] is None for s in listed)
+    assert all(s["builtin"] for s in listed)
+    assert {s["id"] for s in listed if not s["active"]} == {"glossary", "correct"}      # wait in "Available"
+    assert all(s["instructions"] is None for s in listed if s["renderer"] != "text")
 
 
 def test_a_built_in_skill_goes_back_to_the_library_but_is_never_deleted(client):
@@ -164,7 +166,7 @@ def test_a_pasted_text_is_searched_sentence_by_sentence(client, fake_llm, monkey
         "A* est un filtre d'image qui fait la moyenne des pixels autour pour trouver la nouvelle valeur.",
         "Il permet de diminuer le contraste et de rendre l'image plus floue.",
         "Ce qui permet au parcours de graphe d'utiliser l'heuristique."]
-    skill = client.post("/skills", json={**ORAL, "name": "Corrige", "input_mode": "text",
+    skill = client.post("/skills", json={**ORAL, "name": "Ma correction", "input_mode": "text",
                                          "instructions": "Compare le texte de l'utilisateur au cours."}).json()
     fake_llm.reply("A* est un algorithme de recherche dans un graphe [C1] ; le filtre moyenneur floute [C2].")
     body = client.post("/study", json={"thread_id": "t1", "skill": skill["id"], "topic": text}).json()
@@ -354,3 +356,45 @@ def test_without_a_past_exam_questions_come_from_the_course(client, fake_llm, co
     body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
     assert "No past exam is among the excerpts" in fake_llm.requests[0]["messages"][0]["content"]
     assert body["study"]["exam_files"] == [] and body["study"]["exam_questions"][0]["from_exam"] is None
+
+
+# ─── Mind map, glossary, check my answer ─────────────────
+
+def test_skills_off_by_default_are_added_from_the_library_and_removed_again(client):
+    assert client.put("/skills/glossary/active", json={"active": True}).json()["active"] is True
+    assert {s["id"]: s["active"] for s in client.get("/skills").json()}["glossary"] is True
+    assert client.put("/skills/glossary/active", json={"active": False}).json()["active"] is False
+    assert client.delete("/skills/correct").status_code == 409          # built-in: never deleted
+    client.put("/skills/quiz/active", json={"active": False})
+    active = {s["id"] for s in client.get("/skills").json() if s["active"]}
+    assert "quiz" not in active and "glossary" not in active and "flashcards" in active
+
+
+def test_the_mind_map_keeps_only_cited_nodes(client, fake_llm, documents):
+    fake_llm.reply({"title": "Oracle", "branches": [
+        {"label": "Séquence", "source": "C1", "children": [
+            {"label": "Numéros uniques", "source": "C1", "children": [{"label": "Clé primaire", "source": "C1"}]},
+            {"label": "Inventé", "source": "C9", "children": [{"label": "Perdu avec son parent", "source": "C1"}]},
+            {"label": "x" * (study.LABEL_MAX_CHARS + 1), "source": "C1"}]},
+        {"label": "Sans source", "source": "", "children": []},
+        {"label": "séquence", "source": "C1", "children": []},                 # same label twice
+    ]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "mindmap"}).json()
+    tree = body["study"]["mindmap"]
+    assert tree["title"] == "Oracle" and [b["label"] for b in tree["branches"]] == ["Séquence"]
+    child = tree["branches"][0]["children"]
+    assert [c["label"] for c in child] == ["Numéros uniques"] and child[0]["children"][0]["source"]["page"] == 5
+    assert body["answer"].splitlines()[:3] == ["**Oracle**", "", "- **Séquence** [Cours Final.pdf, Page 5]"]
+    assert "    - Clé primaire [Cours Final.pdf, Page 5]" in body["answer"]
+
+
+def test_check_my_answer_is_a_built_in_text_skill_under_the_same_rules(client, fake_llm, documents):
+    client.put("/skills/correct/active", json={"active": True})
+    fake_llm.reply("### Wrong\n- « trie les lignes » : une séquence génère des numéros uniques [C1].")
+    text = "Une séquence sert à trier les lignes d'une table et elle est remise à zéro à chaque COMMIT."
+    body = client.post("/study", json={"thread_id": "t1", "skill": "correct", "topic": text}).json()
+    system = fake_llm.requests[0]["messages"][0]["content"]
+    assert "### Not checked" in system and system.index("<rules>") < system.index('<skill name="Check my answer">')
+    assert f"<user_text>\n{text}\n</user_text>" in fake_llm.prompts[0]
+    assert "[Cours Final.pdf, Page 5]" in body["answer"] and body["study"]["skill"]["id"] == "correct"
+    assert client.post("/study", json={"thread_id": "t1", "skill": "correct"}).status_code == 422   # needs a text

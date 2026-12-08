@@ -15,6 +15,7 @@ each question or card, the passage it cites and says:
     python -m evaluation.study_check --skill compare            # COMPARE_PAIRS, in all documents
     python -m evaluation.study_check --skill compare --pair "HDFS vs MapReduce"
     python -m evaluation.study_check --skill exam --count 6     # EXAM_SCOPES, with and without a past exam
+    python -m evaluation.study_check --skill mindmap            # 4 documents, every node judged
     python -m evaluation.study_check --drive-id <id> --drive-id <id>
 
 Cost: one generation call per document (role "rag") and one judge call per
@@ -139,6 +140,9 @@ def judge(questions: list[dict]) -> list[dict]:
 def _items(result, skill: str) -> list[dict]:
     if skill == "flashcards":
         return [{"front": c["front"], "back": c["back"], "page": c["source"]["page"]} for c in result.cards]
+    if skill == "mindmap":
+        return [{"parent": d["parent"], "label": d["label"], "page": d["source"]["page"]}
+                for d in mindmap_nodes(result.mindmap)]
     return [{"question": q["question"], "choices": q["choices"], "answer": q["answer"], "page": q["source"]["page"]}
             for q in result.questions]
 
@@ -149,8 +153,10 @@ async def check_document(doc: dict, count: int, skill: str = "quiz") -> dict:
     try:
         result = await study.make_study(skill, scope=scope, count=count, seed=0)
         seconds = round(time.perf_counter() - start, 1)
-        written = result.cards if skill == "flashcards" else result.questions
-        verdicts = await asyncio.to_thread(judge_cards if skill == "flashcards" else judge, written)
+        written = {"flashcards": result.cards, "mindmap": mindmap_nodes(result.mindmap) if result.mindmap else []
+                   }.get(skill, result.questions)
+        judge_of = {"flashcards": judge_cards, "mindmap": judge_nodes}.get(skill, judge)
+        verdicts = await asyncio.to_thread(judge_of, written)
     except Exception as e:      # one document failing (quota, provider error) does not lose the others
         print(f"   error: {type(e).__name__}: {e}", flush=True)
         return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {e}",
@@ -201,6 +207,33 @@ EXAM_SCOPES = [
     ["Cours Final"],
     ["2026-Fondamentaux du Big Data"],
 ]
+
+
+NODES_JUDGE_SYSTEM = """You check the nodes of a mind map written from a student's course documents.
+For each node you get the passage it cites, its parent (the notion it belongs to) and its label.
+Judge only from the passage:
+- "supported": true if the passage states the label, and the label does belong to its parent as the passage says.
+- "useful": true if the node is a notion, a part, a step, a property or an example worth remembering, false for a title, a page or wording without meaning.
+Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
+
+
+def mindmap_nodes(tree: dict) -> list[dict]:
+    found = []
+
+    def walk(nodes, parent):
+        for node in nodes:
+            found.append({"label": node["label"], "parent": parent, "source": node["source"]})
+            walk(node["children"], node["label"])
+    walk(tree["branches"], tree["title"])
+    return found
+
+
+def judge_nodes(nodes: list[dict]) -> list[dict]:
+    text = "\n\n".join(f"<node n=\"{n}\">\n<passage>\n{d['source']['excerpt']}\n</passage>\n"
+                       f"Parent: {d['parent']}\nLabel: {d['label']}\n</node>" for n, d in enumerate(nodes, start=1))
+    verdicts = {v.get("n"): v for v in eval_llm.chat_json(NODES_JUDGE_SYSTEM, text).get("verdicts", [])}
+    return [{key: bool(verdicts.get(n, {}).get(key)) for key in ("supported", "useful")}
+            | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(nodes) + 1)]
 
 
 def judge_exam(questions: list[dict]) -> list[dict]:
@@ -255,7 +288,7 @@ async def run_pairs(pairs: list[str]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Checks quiz questions or flashcards against the pages they cite.")
-    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare", "exam"), default="quiz")
+    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare", "exam", "mindmap"), default="quiz")
     parser.add_argument("--pair", action="append", help='compare: "A vs B" (default: COMPARE_PAIRS)')
     parser.add_argument("--docs", type=int, default=4, help="documents, one per course folder")
     parser.add_argument("--drive-id", action="append", help="these documents instead")
@@ -271,7 +304,8 @@ def main() -> None:
     else:
         documents = asyncio.run(run(docs, args.count, args.skill))
     summary = summarize(documents)
-    suffix = {"flashcards": "flashcards_check", "compare": "compare_check", "exam": "exam_check"}.get(args.skill, "study_check")
+    suffix = {"flashcards": "flashcards_check", "compare": "compare_check", "exam": "exam_check",
+              "mindmap": "mindmap_check"}.get(args.skill, "study_check")
     report = {"run_id": f"{datetime.now():%Y-%m-%d_%H%M}_{suffix}", "judge_model": eval_llm.EVAL_MODEL,
               "summary": summary, "judge_usage": eval_llm.usage, "documents": documents}
     RUNS_DIR.mkdir(exist_ok=True)

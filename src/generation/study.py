@@ -2,8 +2,9 @@
 src/generation/study.py
 
 Study tools written from the student's documents: a multiple-choice quiz,
-flashcards, a comparison table, probable exam questions, a revision sheet, a
-summary, or a skill the user wrote. Each question, line or sentence points to the
+flashcards, a comparison table, probable exam questions, a mind map, a
+revision sheet, a summary, a glossary, a correction of the user's answer, or a
+skill the user wrote. Each question, line or sentence points to the
 page it comes from, like an answer.
 
 Which passages are used:
@@ -51,7 +52,7 @@ from src.skills import Skill, get_skill
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "text")      # renderers; "text" = a user's skill
+KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
 TOPIC_PASSAGES = 10               # best passages about a topic
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
@@ -64,6 +65,9 @@ EXAM_DEFAULT, EXAM_MAX = 6, 12
 EXAM_PASSAGES = 6                 # past exam passages about a topic
 EXAM_CONTEXT_CHARS = 4_000        # of STUDY_CONTEXT_CHARS
 ANSWER_MAX_CHARS = 600
+# Mind map: nodes kept per level (branches, their children, grandchildren)
+MINDMAP_WIDTH = (8, 6, 5)
+LABEL_MAX_CHARS = 90
 FRONT_MAX_CHARS, BACK_MAX_CHARS = 200, 500       # longer: not a card to learn by heart
 STUDY_TEMPERATURE = 0.3
 # Output cap, reasoning included: a 5-question quiz is ~400 tokens, a sheet
@@ -104,6 +108,7 @@ class StudyResult:
     table: Optional[dict] = None   # compare only: {"notions", "rows": [{"aspect", "cells": [cell or None]}]}
     exam_questions: list = field(default_factory=list)   # exam only
     exam_files: list = field(default_factory=list)       # exam only: names of the past exams read
+    mindmap: Optional[dict] = None  # mind map only: {"title", "branches": [{"label", "source", "children"}]}
     passages_used: int = 0
     passages_total: int = 0
     usage: Optional[dict] = None
@@ -112,7 +117,7 @@ class StudyResult:
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
         return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "table": self.table,
-                "exam_questions": self.exam_questions, "exam_files": self.exam_files,
+                "exam_questions": self.exam_questions, "exam_files": self.exam_files, "mindmap": self.mindmap,
                 "skill": self.skill,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
@@ -332,6 +337,21 @@ _EXAM_NOTE = ("- Excerpts {ids} come from PAST EXAMS of this course; the other e
 _NO_EXAM_NOTE = ("- No past exam is among the excerpts: write the questions a teacher would most likely ask about "
                  "this course, as short questions.")
 
+_MINDMAP = _COMMON + """
+
+<task>
+Draw a mind map of the excerpts for a student: the main notions and how they fit together.
+- "title": the subject, a few words.
+- "branches": 3 to 7 main notions, in the order of the course. Each has "children": its parts, kinds, steps, properties or examples (2 to 5), and a child may have children of its own (one more level at most).
+- "label": a few words (8 at most), never a sentence: a notion, a key term, a short fact. A label must say something on its own: "Generates unique numbers", not "Advantages"; "CONNECT, RESOURCE", not "Privileges" when the privileges are listed.
+- "source": the id of the ONE excerpt that states the label. Every node has its own id.
+- Leave out what the excerpts do not say.
+- Write in {language}. Keep technical terms and code as the documents write them.
+</task>
+
+Reply with only this JSON object:
+{{"title": "...", "branches": [{{"label": "...", "source": "C1", "children": [{{"label": "...", "source": "C2", "children": []}}]}}]}}"""
+
 _SHEET = _COMMON + """
 
 <task>
@@ -400,7 +420,7 @@ def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int
         pasted = skill.input_mode == "text"
     else:
         template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY, "flashcards": _FLASHCARDS,
-                    "compare": _COMPARE}[skill.renderer]
+                    "compare": _COMPARE, "mindmap": _MINDMAP}[skill.renderer]
         notions = " | ".join(f'"{n}"' for n in split_notions(topic)) if skill.renderer == "compare" else ""
         system = template.format(count=count, language=language, format_rules=FORMAT_RULES, notions=notions)
         pasted = False
@@ -522,6 +542,42 @@ def exam_markdown(questions: list[dict]) -> str:
     return "\n".join(lines).strip()
 
 
+def check_mindmap(data: dict, id_to_chunk: dict) -> list[dict]:
+    """The tree, each node with an excerpt that was sent; a node without one is dropped with its children."""
+    def nodes(items, depth: int) -> list[dict]:
+        kept, seen = [], set()
+        for item in (items if isinstance(items, list) else [])[:MINDMAP_WIDTH[depth]]:
+            if not isinstance(item, dict):
+                continue
+            label = " ".join(str(item.get("label") or "").split())
+            source = _source_of(str(item.get("source") or "").strip(), id_to_chunk)
+            if not label or len(label) > LABEL_MAX_CHARS or source is None or label.lower() in seen:
+                continue
+            seen.add(label.lower())
+            children = nodes(item.get("children"), depth + 1) if depth + 1 < len(MINDMAP_WIDTH) else []
+            kept.append({"label": label, "source": source, "children": children})
+        return kept
+    return nodes(data.get("branches"), 0)
+
+
+def _tree_nodes(branches: list[dict]):
+    for node in branches:
+        yield node
+        yield from _tree_nodes(node["children"])
+
+
+def mindmap_markdown(title: str, branches: list[dict]) -> str:
+    lines = [f"**{title}**", ""]
+
+    def walk(nodes, depth):
+        for node in nodes:
+            label = f"**{node['label']}**" if depth == 0 else node["label"]
+            lines.append(f"{'  ' * depth}- {label} {_reference(node['source'])}")
+            walk(node["children"], depth + 1)
+    walk(branches, 0)
+    return "\n".join(lines)
+
+
 def _table_cell(text: str) -> str:
     return text.replace("|", "\\|")
 
@@ -621,7 +677,7 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     language = answer_language(detect_dominant_language(kept))
     messages, id_to_chunk = _messages(skill, kept, topic, count, language, exam_drive_ids)
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
-                                   json_mode=kind in ("quiz", "flashcards", "compare", "exam"),
+                                   json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
                                    max_tokens=LENGTH_MAX_TOKENS[skill.length] if kind == "text" else STUDY_MAX_TOKENS)
     result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
@@ -651,6 +707,19 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
         result.sources = _unique_sources(result.exam_questions + [{"source": q["from_exam"]}
                                                                   for q in result.exam_questions if q["from_exam"]])
         result.content = exam_markdown(result.exam_questions)
+    elif kind == "mindmap":
+        try:
+            data = parse_json_object(completion.content)
+        except ValueError as e:
+            logger.warning("study: unreadable mind map (%s)", e)
+            data = {}
+        branches = check_mindmap(data, id_to_chunk)
+        if not branches:
+            raise StudyError("No branch of the mind map could be checked against your documents. Try again.")
+        title = " ".join(str(data.get("title") or "").split())[:LABEL_MAX_CHARS] or (topic or "Mind map")
+        result.mindmap = {"title": title, "branches": branches}
+        result.sources = _unique_sources(list(_tree_nodes(branches)))
+        result.content = mindmap_markdown(title, branches)
     elif kind == "compare":
         try:
             data = parse_json_object(completion.content)

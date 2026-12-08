@@ -145,6 +145,7 @@ def test_prompts_sent_in_json_mode_say_json():
     assert "json" in study_check.CARDS_JUDGE_SYSTEM.lower() and "json" in study._FLASHCARDS.lower()
     assert "json" in study_check.CELLS_JUDGE_SYSTEM.lower() and "json" in study._COMPARE.lower()
     assert "json" in study_check.EXAM_JUDGE_SYSTEM.lower() and "json" in study._EXAM.lower()
+    assert "json" in study_check.NODES_JUDGE_SYSTEM.lower() and "json" in study._MINDMAP.lower()
     assert all(len(study.split_notions(pair)) == 2 for pair in study_check.COMPARE_PAIRS)
 
 

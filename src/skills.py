@@ -35,6 +35,24 @@ NAME_MAX, DESCRIPTION_MAX, INSTRUCTIONS_MIN, INSTRUCTIONS_MAX = 40, 120, 10, 200
 MAX_CUSTOM = 50
 
 
+GLOSSARY_INSTRUCTIONS = """A glossary of the terms a student must know in these excerpts.
+- A Markdown table with two columns: Term | Definition. One row per term, in alphabetical order.
+- Terms: the notions, technical words, commands and acronyms that the excerpts define or explain. Not ordinary words.
+- Definition: one sentence, as the course puts it, ending with the excerpt id in brackets.
+- Leave out a term that the excerpts name without explaining it."""
+
+CORRECT_INSTRUCTIONS = """The user's text is the user's answer to an exam question, or what the user remembers of the course. Correct it against the excerpts, for a student revising.
+### Correct
+The statements of the text that the excerpts confirm as written, one bullet each, with the excerpt id. A statement that mixes something true and something false goes under Wrong, not here.
+### Wrong
+Each statement that the excerpts contradict: quote it briefly, then give the right version as the excerpts state it, with the excerpt id.
+### Missing
+The important points of the excerpts on the same subject that the text leaves out, one bullet each, with the excerpt id.
+### Not checked
+The statements that the excerpts neither confirm nor contradict, in plain words, without an id. Never put under Wrong a statement only because the excerpts do not mention it.
+Leave out a heading that would be empty. End with one sentence: the overall verdict."""
+
+
 class SkillError(ValueError):
     """Invalid or forbidden change (message shown as is)."""
 
@@ -51,11 +69,13 @@ class Skill:
     input_mode: str = "topic"
     length: str = "medium"
     keywords: tuple = field(default_factory=tuple)   # other words that find it after "@" (French...)
+    default_active: bool = True       # built-in skills off by default wait in "Available"
 
     def to_dict(self, active: bool) -> dict:
         data = asdict(self)
         data["keywords"] = list(self.keywords)
         data["active"] = active
+        del data["default_active"]
         return data
 
 
@@ -70,9 +90,19 @@ BUILTINS = (
           input_mode="notions", keywords=("comparer", "comparaison", "versus", "vs", "difference")),
     Skill("exam", "Exam questions", "exam", "Questions likely at the exam, from your past exams and the course", "exam",
           True, keywords=("examen", "annales", "partiel", "probable")),
+    Skill("mindmap", "Mind map", "mindmap", "The notions and how they fit together, as a tree", "mindmap", True,
+          keywords=("carte", "mentale", "mind", "map", "schema")),
+    # Built-in skills written like a user's own (cited text), ready to add from the library
+    Skill("glossary", "Glossary", "glossary", "The terms to know, each with its definition", "text", True,
+          instructions=GLOSSARY_INSTRUCTIONS, length="long", keywords=("glossaire", "lexique", "termes"),
+          default_active=False),
+    Skill("correct", "Check my answer", "correct", "Paste your answer: what is right, wrong or missing", "text", True,
+          instructions=CORRECT_INSTRUCTIONS, input_mode="text", length="medium",
+          keywords=("corrige", "corriger", "correction", "verifie"), default_active=False),
 )
 _BUILTIN_BY_ID = {s.id: s for s in BUILTINS}
-_INACTIVE_PREFERENCE = "skills.inactive"
+_INACTIVE_PREFERENCE = "skills.inactive"     # built-in skills on by default, removed by the user
+_ENABLED_PREFERENCE = "skills.enabled"       # built-in skills off by default, added by the user
 
 
 def _connect():
@@ -92,7 +122,9 @@ def _row_to_skill(row) -> tuple[Skill, bool]:
 
 
 def _inactive_builtins(owner_id: str) -> set:
-    return set(settings_store.get_preference(_INACTIVE_PREFERENCE, owner_id) or [])
+    removed = set(settings_store.get_preference(_INACTIVE_PREFERENCE, owner_id) or [])
+    added = set(settings_store.get_preference(_ENABLED_PREFERENCE, owner_id) or [])
+    return {s.id for s in BUILTINS if (s.id in removed if s.default_active else s.id not in added)}
 
 
 def list_skills(owner_id: str = LOCAL_OWNER) -> list[dict]:
@@ -198,8 +230,12 @@ def delete_skill(skill_id: str, owner_id: str = LOCAL_OWNER) -> bool:
 def set_active(skill_id: str, active: bool, owner_id: str = LOCAL_OWNER) -> Optional[dict]:
     """In the "@" list (active) or only in the library (available). None if unknown."""
     if skill_id in _BUILTIN_BY_ID:
-        inactive = _inactive_builtins(owner_id) - {skill_id} | (set() if active else {skill_id})
-        settings_store.set_preference(_INACTIVE_PREFERENCE, sorted(inactive) or None, owner_id)
+        default_on = _BUILTIN_BY_ID[skill_id].default_active
+        name = _INACTIVE_PREFERENCE if default_on else _ENABLED_PREFERENCE
+        listed = set(settings_store.get_preference(name, owner_id) or []) - {skill_id}
+        if active != default_on:
+            listed.add(skill_id)
+        settings_store.set_preference(name, sorted(listed) or None, owner_id)
     else:
         with closing(_connect()) as conn, conn:
             if not conn.execute("UPDATE skills SET active = ? WHERE owner_id = ? AND id = ?",
