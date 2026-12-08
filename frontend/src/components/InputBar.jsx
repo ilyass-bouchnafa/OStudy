@@ -333,6 +333,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: transparent; color: var(--teal-strong); cursor: pointer; }
         .study-tag-x:hover { background: var(--teal-glow); }
         .os-composer .input-textarea { height: auto; min-height: 40px; max-height: 160px; overflow-y: auto; }
+        /* The bar shows the focus around itself: no second frame around the text */
+        .os-composer .input-textarea:focus, .os-composer .input-textarea:focus-visible { outline: none; box-shadow: none; }
         .input-textarea::placeholder { color: var(--text-3); }
         .input-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
         .send-btn:disabled { cursor: not-allowed; }
