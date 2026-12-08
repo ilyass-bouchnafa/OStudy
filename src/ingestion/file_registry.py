@@ -17,15 +17,20 @@ que Qdrant ne peut pas savoir :
     au sync suivant ;
   - les fichiers EXCLUS par l'utilisateur (supprimes depuis l'interface) :
     table a part, ignores par le sync jusqu'a leur restauration (sinon le
-    sync automatique les reindexerait depuis Drive dans les 30 minutes).
+    sync automatique les reindexerait depuis Drive dans les 30 minutes) ;
+  - les anciens examens : reconnus a leur nom ou dossier (exam, annale,
+    controle, DS, QCM...), ou marques par l'utilisateur (table exam_marks,
+    gardee quand le fichier est reindexe).
 
 Qdrant reste la source de verite des chunks ; le registre est un index de
 fichiers, resynchronise depuis Qdrant s'il est vide (voir
 sync_manager._reconcile_registry).
 """
 
+import re
 import sqlite3
 import time
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -79,6 +84,8 @@ def _connect():
                 excluded_at REAL NOT NULL
             )
         """)
+        # Marque de l'utilisateur : 1 = examen, 0 = pas un examen (le nom se trompe)
+        conn.execute("CREATE TABLE IF NOT EXISTS exam_marks (drive_id TEXT PRIMARY KEY, exam INTEGER NOT NULL)")
         yield conn
         conn.commit()
     finally:
@@ -196,16 +203,56 @@ def known_ids() -> set:
 
 
 def list_files() -> List[dict]:
-    """Fichiers connus, tries par chemin, pour /files ; les exclus a la fin (status "excluded")."""
+    """Fichiers connus, tries par chemin, pour /files ; les exclus a la fin (status "excluded").
+    exam : ancien examen (marque de l'utilisateur, sinon son nom) ; exam_marked : la marque (None = d'apres le nom)."""
     with _connect() as conn:
         rows = conn.execute(
             "SELECT drive_id, name, path, format, status, n_chunks, last_error FROM files ORDER BY path"
         ).fetchall()
         excluded = conn.execute("SELECT drive_id, name, path, format FROM excluded_files ORDER BY path").fetchall()
+        marks = _exam_marks(conn)
     keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error")
-    return ([dict(zip(keys, row, strict=True)) for row in rows]
-            + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
-               for d, n, p, f in excluded])
+    files = ([dict(zip(keys, row, strict=True)) for row in rows]
+             + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
+                for d, n, p, f in excluded])
+    for f in files:
+        f["exam_marked"] = marks.get(f["drive_id"])
+        f["exam"] = f["exam_marked"] if f["exam_marked"] is not None else looks_like_exam(f["path"])
+    return files
+
+
+# ─── Anciens examens ─────────────────────────────────────
+
+# Mots d'un nom de fichier ou de dossier qui disent "examen" (sans accents, en minuscules)
+EXAM_WORDS = {"exam", "exams", "examen", "examens", "annale", "annales", "controle", "controles", "ds", "qcm",
+              "rattrapage", "partiel", "partiels", "final-exam", "midterm"}
+
+
+def looks_like_exam(path: str) -> bool:
+    """"Annales/DS1 2024.pdf", "QCM_VF_Systeme.pdf" -> True ; "Cours Final.pdf" -> False."""
+    plain = unicodedata.normalize("NFKD", path or "").encode("ascii", "ignore").decode().lower()
+    words = set(re.split(r"[^a-z]+", re.sub(r"\.[a-z0-9]+$", "", plain)))
+    return bool(words & EXAM_WORDS) or bool(re.search(r"(?:^|[^a-z])ds\d", plain))
+
+
+def _exam_marks(conn) -> Dict[str, bool]:
+    return {d: bool(e) for d, e in conn.execute("SELECT drive_id, exam FROM exam_marks")}
+
+
+def set_exam(drive_id: str, exam: Optional[bool]) -> None:
+    """Marque un fichier comme examen (True), pas un examen (False), ou d'apres son nom (None)."""
+    with _connect() as conn:
+        if exam is None:
+            conn.execute("DELETE FROM exam_marks WHERE drive_id = ?", (drive_id,))
+        else:
+            conn.execute("INSERT INTO exam_marks VALUES (?, ?) ON CONFLICT(drive_id) DO UPDATE SET exam = excluded.exam",
+                         (drive_id, int(exam)))
+
+
+def exam_ids(among: Optional[set] = None) -> set:
+    """Les anciens examens indexes (parmi among si donne)."""
+    return {f["drive_id"] for f in list_files()
+            if f["exam"] and f["status"] == INDEXED and (among is None or f["drive_id"] in among)}
 
 
 def get_file(drive_id: str) -> Optional[dict]:

@@ -45,7 +45,7 @@ class Skill:
     name: str
     handle: str                       # "@handle" in the box
     description: str
-    renderer: str                     # quiz | sheet | summary | flashcards | compare | text (how it is built and shown)
+    renderer: str                     # quiz | sheet | summary | flashcards | compare | exam | text (how shown)
     builtin: bool
     instructions: Optional[str] = None   # the user's skills only
     input_mode: str = "topic"
@@ -68,6 +68,8 @@ BUILTINS = (
           True, keywords=("cartes", "cards", "flash")),
     Skill("compare", "Compare", "compare", "Two or three notions side by side, in a table", "compare", True,
           input_mode="notions", keywords=("comparer", "comparaison", "versus", "vs", "difference")),
+    Skill("exam", "Exam questions", "exam", "Questions likely at the exam, from your past exams and the course", "exam",
+          True, keywords=("examen", "annales", "partiel", "probable")),
 )
 _BUILTIN_BY_ID = {s.id: s for s in BUILTINS}
 _INACTIVE_PREFERENCE = "skills.inactive"

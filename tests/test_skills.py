@@ -44,7 +44,7 @@ def documents(monkeypatch):
 
 def test_built_in_skills_come_first_and_are_active(client):
     listed = client.get("/skills").json()
-    assert [s["id"] for s in listed] == ["quiz", "sheet", "summary", "flashcards", "compare"]
+    assert [s["id"] for s in listed] == [s.id for s in skills.BUILTINS]
     assert all(s["builtin"] and s["active"] and s["instructions"] is None for s in listed)
 
 
@@ -67,7 +67,7 @@ def test_the_users_skills_are_created_edited_deactivated_and_deleted(client):
     edited = client.put(f"/skills/{skill['id']}", json={**ORAL, "name": "Oral", "length": "long"}).json()
     assert edited["handle"] == "oral" and edited["length"] == "long"
     assert client.put(f"/skills/{skill['id']}/active", json={"active": False}).json()["active"] is False
-    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == ["quiz", "sheet", "summary", "flashcards", "compare"]
+    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == [s.id for s in skills.BUILTINS]
     assert client.delete(f"/skills/{skill['id']}").status_code == 404
 
 
@@ -275,3 +275,82 @@ def test_compare_needs_notions_and_passages_for_each(client, fake_llm, documents
                                                                for c in chunks])
     response = client.post("/study", json={"thread_id": "t1", "skill": "compare", "topic": "séquence vs Pig"})
     assert response.status_code == 422 and '"Pig"' in response.json()["detail"] and fake_llm.requests == []
+
+
+# ─── Exam questions ──────────────────────────────────────
+
+@pytest.mark.parametrize("path, exam", [
+    ("QCM_VF_Systeme_exploitation.pdf", True), ("SE/Annales/2023.pdf", True), ("ORACLE/DS1_2024.pdf", True),
+    ("Examen final BD.pdf", True), ("Contrôle continu.docx", True), ("Rattrapage_SE.pdf", True),
+    ("ORACLE/Cours Final.pdf", False), ("ORACLE/Version Final.pdf", False), ("Chap5_Shell.pdf", False),
+    ("Design system.pdf", False), ("Examples.pdf", False),
+])
+def test_past_exams_are_recognised_by_their_name(path, exam):
+    assert file_registry.looks_like_exam(path) is exam
+
+
+def test_the_users_mark_wins_over_the_name_and_survives_reindexing(client):
+    meta = {"id": "c1", "name": "Cours.pdf", "path": "SE/Cours.pdf", "format": "pdf", "modifiedTime": "t"}
+    file_registry.record(meta, n_chunks=3)
+    file_registry.record({**meta, "id": "q1", "name": "QCM.pdf", "path": "SE/QCM.pdf"}, n_chunks=3)
+    assert file_registry.exam_ids() == {"q1"}
+    body = client.put("/files/c1/exam", json={"exam": True}).json()
+    assert body["exam"] is True and body["exam_marked"] is True
+    client.put("/files/q1/exam", json={"exam": False})
+    file_registry.record(meta, n_chunks=4)                  # reindexed: the mark stays
+    assert file_registry.exam_ids() == {"c1"}
+    client.put("/files/q1/exam", json={"exam": None})        # back to its name
+    assert file_registry.exam_ids() == {"c1", "q1"}
+    assert {f["drive_id"]: f["exam"] for f in client.get("/files").json()} == {"c1": True, "q1": True}
+    assert client.put("/files/nope/exam", json={"exam": True}).status_code == 404
+
+
+@pytest.fixture
+def course_and_exam(monkeypatch):
+    for drive_id, name in (("se", "Chap2_SGF.pdf"), ("qcm", "QCM_VF_SE.pdf")):
+        file_registry.record({"id": drive_id, "name": name, "path": f"SE/{name}", "format": "pdf", "modifiedTime": "t"},
+                             n_chunks=1)
+    conversation_store.set_scope("t1", [{"type": "file", "id": "se", "name": "Chap2_SGF.pdf"},
+                                        {"type": "file", "id": "qcm", "name": "QCM_VF_SE.pdf"}])
+    cours = make_chunk("c", "L'inode contient toutes les informations de l'objet sauf son contenu et son nom. " * 2,
+                       source="Chap2_SGF.pdf", drive_id="se", page=14, file_format="pdf")
+    enonce = make_chunk("e", "33 Copier un fichier cree un lien physique vers le meme objet. Vrai Faux " * 2,
+                        source="QCM_VF_SE.pdf", drive_id="qcm", page=1, file_format="pdf")
+    corrige = make_chunk("k", "33 FAUX Copier cree un deuxieme objet (deux inodes). Un lien physique ne cree aucun objet. " * 2,
+                         source="QCM_VF_SE.pdf", drive_id="qcm", page=7, file_format="pdf")
+    asked = []
+
+    def fake_file_chunks(drive_ids):
+        asked.append(sorted(drive_ids))
+        return [cours] if drive_ids == ["se"] else [enonce, corrige]
+    monkeypatch.setattr(study.qdrant_store, "get_file_chunks", fake_file_chunks)
+    return asked
+
+
+def test_exam_questions_use_the_past_exam_for_style_and_its_answer_key_as_a_source(client, fake_llm, course_and_exam):
+    fake_llm.reply({"questions": [
+        {"question": "Vrai ou faux : copier un fichier crée un lien physique.", "answer": "Faux : la copie crée un deuxième objet.",
+         "source": "C2", "from_exam": "C1"},
+        {"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu et le nom.", "source": "C3", "from_exam": "C3"},
+        {"question": "Inventée ?", "answer": "Rien.", "source": "C7", "from_exam": ""},
+    ]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
+    assert course_and_exam == [["se"], ["qcm"]]          # course and past exams read separately
+    system = fake_llm.requests[0]["messages"][0]["content"]
+    assert "Excerpts C1, C2 come from PAST EXAMS" in system and "At least 3 of the 6 questions" in system
+    questions = body["study"]["exam_questions"]
+    assert len(questions) == 2
+    assert questions[0]["source"]["page"] == 7 and questions[0]["from_exam"]["page"] == 1   # answer key cited
+    assert questions[1]["from_exam"] is None             # C3 is the course, not a past exam
+    assert body["study"]["exam_files"] == ["QCM_VF_SE.pdf"]
+    assert "*Asked in a past exam* [QCM_VF_SE.pdf, Page 1]" in body["answer"]
+    assert "Answer: Tout sauf le contenu et le nom. [Chap2_SGF.pdf, Page 14]" in body["answer"]
+
+
+def test_without_a_past_exam_questions_come_from_the_course(client, fake_llm, course_and_exam):
+    client.put("/files/qcm/exam", json={"exam": False})
+    fake_llm.reply({"questions": [{"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu.",
+                                   "source": "C1", "from_exam": "C1"}]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
+    assert "No past exam is among the excerpts" in fake_llm.requests[0]["messages"][0]["content"]
+    assert body["study"]["exam_files"] == [] and body["study"]["exam_questions"][0]["from_exam"] is None

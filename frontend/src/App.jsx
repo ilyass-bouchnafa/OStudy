@@ -398,6 +398,15 @@ export default function App() {
     loadFiles();
   }, [loadFiles]);
 
+  const handleMarkExam = useCallback(async (file, exam) => {
+    try {
+      await api.markExam(file.drive_id, exam);
+    } catch (err) {
+      window.alert(err.message);
+    }
+    loadFiles();
+  }, [loadFiles]);
+
   const handleRestoreFile = useCallback(async (file) => {
     try {
       await api.restoreFile(file.drive_id);
@@ -491,6 +500,7 @@ export default function App() {
               onChatAbout={handleChatAbout}
               onExclude={handleExcludeFile}
               onRestore={handleRestoreFile}
+              onMarkExam={handleMarkExam}
             />
 
             <div className="sidebar-footer">
@@ -762,6 +772,11 @@ export default function App() {
         .list-row:hover .row-action, .row-action--visible { opacity: 1; }
         .row-action:hover { background: var(--surface-3); color: var(--accent-2); }
         .row-action--danger:hover { background: rgba(220,38,38,0.08); color: var(--red); }
+        .row-action--on { opacity: 1; color: var(--accent-2); }
+        .file-exam {
+          flex-shrink: 0; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+          color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-left: 4px;
+        }
         .list-row--excluded .file-name { text-decoration: line-through; }
         .file-item--excluded { color: var(--text-3); }
         .thread-icon, .file-icon { flex-shrink: 0; opacity: 0.6; }

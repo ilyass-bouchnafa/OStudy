@@ -14,6 +14,7 @@ each question or card, the passage it cites and says:
     python -m evaluation.study_check --skill flashcards --count 8
     python -m evaluation.study_check --skill compare            # COMPARE_PAIRS, in all documents
     python -m evaluation.study_check --skill compare --pair "HDFS vs MapReduce"
+    python -m evaluation.study_check --skill exam --count 6     # EXAM_SCOPES, with and without a past exam
     python -m evaluation.study_check --drive-id <id> --drive-id <id>
 
 Cost: one generation call per document (role "rag") and one judge call per
@@ -186,6 +187,64 @@ async def run(docs: list[dict], count: int, skill: str = "quiz") -> list[dict]:
     return results
 
 
+EXAM_JUDGE_SYSTEM = """You check exam questions written from a student's course documents, each with its expected answer.
+For each question you get the passage its answer cites (a course page, or a past exam with its answer key), the question and the answer.
+Judge only from the passage:
+- "supported": true if the passage states the answer, and the answer is a correct answer to the question.
+- "useful": true if the question tests a notion of the course, as an exam would, false if it asks about a title, a page, an author or wording without meaning.
+Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
+
+# Conversations to write exam questions for: file names (start), with and without a past exam
+EXAM_SCOPES = [
+    ["QCM_VF_Systeme_exploitation", "Chap2_SGF", "Chap3_Les processus_Partie I"],
+    ["QCM_VF_Systeme_exploitation", "Chap4_Gestion de la memoire"],
+    ["Cours Final"],
+    ["2026-Fondamentaux du Big Data"],
+]
+
+
+def judge_exam(questions: list[dict]) -> list[dict]:
+    text = "\n\n".join(f"<question n=\"{n}\">\n<passage>\n{q['source']['excerpt']}\n</passage>\n"
+                       f"Question: {q['question']}\nAnswer: {q['answer']}\n</question>"
+                       for n, q in enumerate(questions, start=1))
+    verdicts = {v.get("n"): v for v in eval_llm.chat_json(EXAM_JUDGE_SYSTEM, text).get("verdicts", [])}
+    return [{key: bool(verdicts.get(n, {}).get(key)) for key in ("supported", "useful")}
+            | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(questions) + 1)]
+
+
+async def check_exam_scope(names: list[str], count: int) -> dict:
+    files = [f for f in file_registry.list_files() if f["status"] == "indexed"]
+    chosen = [next(f for f in files if f["name"].startswith(n)) for n in names]
+    scope = resolve_scope(validate_scope([{"type": "file", "id": f["drive_id"]} for f in chosen]))
+    label = " + ".join(f["name"] for f in chosen)
+    exams = [f["name"] for f in chosen if f["exam"]]
+    start = time.perf_counter()
+    try:
+        result = await study.make_study("exam", scope=scope, count=count)
+        seconds = round(time.perf_counter() - start, 1)
+        verdicts = await asyncio.to_thread(judge_exam, result.exam_questions)
+    except Exception as e:
+        print(f"   error: {type(e).__name__}: {e}", flush=True)
+        return {"file": label, "error": f"{type(e).__name__}: {e}", "asked": count, "questions": []}
+    return {"file": label, "exams_in_scope": exams, "exam_files_used": result.exam_files, "seconds": seconds,
+            "passages_used": result.passages_used, "passages_total": result.passages_total,
+            "asked": count, "kept": len(result.exam_questions), "usage": result.usage,
+            "from_exam": sum(1 for q in result.exam_questions if q["from_exam"]),
+            "answer_from_exam": sum(1 for q in result.exam_questions if q["source"]["file"] in exams),
+            "questions": [{"question": q["question"], "answer": q["answer"], "file_cited": q["source"]["file"],
+                           "page": q["source"]["page"],
+                           "from_exam_page": q["from_exam"]["page"] if q["from_exam"] else None} | v
+                          for q, v in zip(result.exam_questions, verdicts, strict=True)]}
+
+
+async def run_exam(count: int) -> list[dict]:
+    results = []
+    for i, names in enumerate(EXAM_SCOPES, start=1):
+        print(f"[{i}/{len(EXAM_SCOPES)}] {' + '.join(names)}", flush=True)
+        results.append(await check_exam_scope(names, count))
+    return results
+
+
 async def run_pairs(pairs: list[str]) -> list[dict]:
     results = []
     for i, pair in enumerate(pairs, start=1):
@@ -196,7 +255,7 @@ async def run_pairs(pairs: list[str]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Checks quiz questions or flashcards against the pages they cite.")
-    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare"), default="quiz")
+    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare", "exam"), default="quiz")
     parser.add_argument("--pair", action="append", help='compare: "A vs B" (default: COMPARE_PAIRS)')
     parser.add_argument("--docs", type=int, default=4, help="documents, one per course folder")
     parser.add_argument("--drive-id", action="append", help="these documents instead")
@@ -207,10 +266,12 @@ def main() -> None:
     docs = [known[d] for d in args.drive_id] if args.drive_id else pick_documents(args.docs)
     if args.skill == "compare":
         documents = asyncio.run(run_pairs(args.pair or COMPARE_PAIRS))
+    elif args.skill == "exam":
+        documents = asyncio.run(run_exam(args.count))
     else:
         documents = asyncio.run(run(docs, args.count, args.skill))
     summary = summarize(documents)
-    suffix = {"flashcards": "flashcards_check", "compare": "compare_check"}.get(args.skill, "study_check")
+    suffix = {"flashcards": "flashcards_check", "compare": "compare_check", "exam": "exam_check"}.get(args.skill, "study_check")
     report = {"run_id": f"{datetime.now():%Y-%m-%d_%H%M}_{suffix}", "judge_model": eval_llm.EVAL_MODEL,
               "summary": summary, "judge_usage": eval_llm.usage, "documents": documents}
     RUNS_DIR.mkdir(exist_ok=True)

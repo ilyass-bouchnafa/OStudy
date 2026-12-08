@@ -95,3 +95,16 @@ test("the filter lists matching documents without folders", () => {
   act(() => { setValue.call(input, "sql"); input.dispatchEvent(new Event("input", { bubbles: true })); });
   expect(names()).toEqual(["SQL.pdf"]);
 });
+
+test("a document is marked as a past exam, or not, from its row", () => {
+  const onMarkExam = jest.fn();
+  const withExam = files.map(f => (f.drive_id === "td" ? { ...f, exam: true } : f));
+  render({ files: withExam, onMarkExam });
+  const td = [...container.querySelectorAll(".list-row")].find(r => r.textContent.includes("TD3.pdf"));
+  expect(td.querySelector(".file-exam").textContent).toBe("Exam");
+  click(td.querySelector("[title='Not a past exam']"));
+  expect(onMarkExam).toHaveBeenLastCalledWith(expect.objectContaining({ drive_id: "td" }), false);
+  click(byTitle("Mark as a past exam")[0]);
+  expect(onMarkExam).toHaveBeenLastCalledWith(expect.objectContaining({ drive_id: "ia1" }), true);
+  expect(byTitle("Mark as a past exam")).toHaveLength(1);       // indexed documents only
+});

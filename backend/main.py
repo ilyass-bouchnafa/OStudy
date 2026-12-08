@@ -52,6 +52,7 @@ from backend.schemas import (
     StudyRequest,
     StudyResponse,
     ErrorResponse,
+    ExamMark,
     FileAction,
     FileEntry,
     Health,
@@ -530,6 +531,15 @@ def file_content(drive_id: str):
         "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@app.put("/files/{drive_id}/exam", response_model=FileEntry, responses={404: {"model": ErrorResponse}})
+def mark_exam(drive_id: str, req: ExamMark):
+    """Marque un fichier comme ancien examen (ou non) ; None : d'apres son nom ou son dossier."""
+    if file_registry.get_file(drive_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown file")
+    file_registry.set_exam(drive_id, req.exam)
+    return next(f for f in file_registry.list_files() if f["drive_id"] == drive_id)
 
 
 @app.post("/files/{drive_id}/restore", response_model=FileAction, responses={404: {"model": ErrorResponse}})

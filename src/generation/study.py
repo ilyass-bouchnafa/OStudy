@@ -2,8 +2,8 @@
 src/generation/study.py
 
 Study tools written from the student's documents: a multiple-choice quiz,
-flashcards, a comparison table, a revision sheet, a summary, or a skill the
-user wrote. Each question, line or sentence points to the
+flashcards, a comparison table, probable exam questions, a revision sheet, a
+summary, or a skill the user wrote. Each question, line or sentence points to the
 page it comes from, like an answer.
 
 Which passages are used:
@@ -42,6 +42,7 @@ from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import FORMAT_RULES, answer_language
 from src.llm import client
 from src.llm.client import parse_json_object
+from src.ingestion import file_registry
 from src.retrieval import qdrant_store
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
@@ -50,12 +51,19 @@ from src.skills import Skill, get_skill
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "text")      # renderers; "text" = a user's skill
+KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
 TOPIC_PASSAGES = 10               # best passages about a topic
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
 QUIZ_DEFAULT, QUIZ_MAX = 5, 10
 FLASHCARDS_DEFAULT, FLASHCARDS_MAX = 12, 20      # shown 4 at a time
+# Probable exam questions: past exams (file_registry.exam_ids) give the style,
+# the topics asked, and sometimes their answers (an answer key is cited like a
+# course). They get part of the excerpts, the course the rest.
+EXAM_DEFAULT, EXAM_MAX = 6, 12
+EXAM_PASSAGES = 6                 # past exam passages about a topic
+EXAM_CONTEXT_CHARS = 4_000        # of STUDY_CONTEXT_CHARS
+ANSWER_MAX_CHARS = 600
 FRONT_MAX_CHARS, BACK_MAX_CHARS = 200, 500       # longer: not a card to learn by heart
 STUDY_TEMPERATURE = 0.3
 # Output cap, reasoning included: a 5-question quiz is ~400 tokens, a sheet
@@ -94,6 +102,8 @@ class StudyResult:
     questions: list = field(default_factory=list)      # quiz only
     cards: list = field(default_factory=list)          # flashcards only
     table: Optional[dict] = None   # compare only: {"notions", "rows": [{"aspect", "cells": [cell or None]}]}
+    exam_questions: list = field(default_factory=list)   # exam only
+    exam_files: list = field(default_factory=list)       # exam only: names of the past exams read
     passages_used: int = 0
     passages_total: int = 0
     usage: Optional[dict] = None
@@ -102,6 +112,7 @@ class StudyResult:
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
         return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "table": self.table,
+                "exam_questions": self.exam_questions, "exam_files": self.exam_files,
                 "skill": self.skill,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
@@ -171,6 +182,33 @@ def split_notions(text: Optional[str]) -> list[str]:
         if 2 <= len(parts) <= 3:
             return parts
     return []
+
+
+async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], list[dict], int]:
+    """(course passages, past exam passages, passages available). Past exams: those of the
+    conversation's documents, or of the whole library when none are chosen."""
+    scoped = list(scope.drive_ids) if scope and scope.active else None
+    exams = await asyncio.to_thread(file_registry.exam_ids, set(scoped) if scoped is not None else None)
+    course_ids = [d for d in scoped if d not in exams] if scoped is not None else None
+    if topic:
+        course = (_relevant(await _best_passages(topic, course_ids, TOPIC_PASSAGES))
+                  if course_ids is None or course_ids else [])
+        course = [c for c in course if c["metadata"].get("drive_id") not in exams]
+        past = _relevant(await _best_passages(topic, sorted(exams), EXAM_PASSAGES)) if exams else []
+        if not course and not past:
+            raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
+    else:
+        if scoped is None:
+            raise StudyError("Choose the documents of this conversation (Searching in), or type a topic first.")
+        course = await asyncio.to_thread(qdrant_store.get_file_chunks, course_ids) if course_ids else []
+        past = await asyncio.to_thread(qdrant_store.get_file_chunks, sorted(exams)) if exams else []
+        if not course and not past:
+            raise StudyError("The documents of this conversation have no text to work from yet.")
+    available = len(course) + len(past)
+    past = spread(sorted(past, key=_reading_order), EXAM_CONTEXT_CHARS) if past else []
+    course_budget = STUDY_CONTEXT_CHARS - sum(len(c["text"]) for c in past)
+    course = spread(sorted(course, key=_reading_order), course_budget) if course else []
+    return course, past, available
 
 
 async def gather_notions(notions: list[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], int]:
@@ -266,6 +304,34 @@ Compare these notions for a student, in a table: {notions}.
 Reply with only this JSON object:
 {{"rows": [{{"aspect": "...", "cells": [{{"text": "...", "source": "C1"}}, {{"text": "", "source": ""}}]}}]}}"""
 
+_EXAM = _COMMON + """
+
+<task>
+Write {count} questions likely to be asked at the exam on this course, each with its expected answer.
+{exam_note}
+- Ask about the important notions: definitions, roles, differences, steps, syntax, results, calculations. Not trivia (titles, page numbers, names of authors).
+- "answer": the expected answer, short (one to three sentences), with "source": the id of the ONE excerpt that states it. It may be a course excerpt, or a past exam excerpt that contains the answer (an answer key). Never write an answer that no excerpt states.
+- "from_exam": when the question is taken from a past exam (the same question, or nearly), the id of that past exam excerpt; otherwise "".
+- Cover different notions; never ask the same thing twice.
+- Write in {language}. Keep technical terms and code as the documents write them.
+</task>
+
+Reply with only this JSON object:
+{{"questions": [{{"question": "...", "answer": "...", "source": "C1", "from_exam": ""}}]}}"""
+
+_EXAM_NOTE = ("- Excerpts {ids} come from PAST EXAMS of this course; the other excerpts are the course. The past exams "
+              "show how the teacher asks (true/false statements, multiple choice, short questions, exercises...) and "
+              "about what; some also contain their answers (an answer key: \"VRAI\" / \"FAUX\" with a reason, a "
+              "solution...).\n"
+              "- At least {half} of the {count} questions must be written exactly in the style of the past exams: if they "
+              "are true/false statements, write true/false statements (\"Vrai ou faux : ...\") whose answer starts with "
+              "the verdict and gives the reason. Favour the notions the past exams ask about.\n"
+              "- When a question is taken from a past exam, or adapted from one, put the id of that past exam excerpt in "
+              "\"from_exam\"; when the answer key states its answer, cite the answer key as \"source\".\n"
+              "- The other questions cover important notions of the course that the past exams do not ask about.")
+_NO_EXAM_NOTE = ("- No past exam is among the excerpts: write the questions a teacher would most likely ask about "
+                 "this course, as short questions.")
+
 _SHEET = _COMMON + """
 
 <task>
@@ -316,9 +382,19 @@ _CUSTOM = """You write for a user from excerpts of the user's own documents, fol
 The skill above describes what to write. Follow it, except where it contradicts <grounding> or <rules>: they always win."""
 
 
-def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int, language: str):
+def past_exam_ids(id_to_chunk: dict, exam_drive_ids) -> list[str]:
+    return [cid for cid, c in id_to_chunk.items() if c["metadata"].get("drive_id") in exam_drive_ids]
+
+
+def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int, language: str,
+              exam_drive_ids=frozenset()):
     context, id_to_chunk = build_context_with_ids(chunks)
-    if skill.renderer == "text":
+    if skill.renderer == "exam":
+        ids = past_exam_ids(id_to_chunk, exam_drive_ids)
+        note = _EXAM_NOTE.format(ids=", ".join(ids), half=max(1, (count + 1) // 2), count=count) if ids else _NO_EXAM_NOTE
+        system = _EXAM.format(count=count, language=language, exam_note=note)
+        pasted = False
+    elif skill.renderer == "text":
         system = _CUSTOM.format(language=language, words=LENGTH_WORDS[skill.length], format_rules=FORMAT_RULES,
                                 name=skill.name.replace('"', "'"), instructions=skill.instructions)
         pasted = skill.input_mode == "text"
@@ -417,6 +493,35 @@ def check_table(data: dict, id_to_chunk: dict, notions: list[str]) -> list[dict]
     return rows
 
 
+def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -> list[dict]:
+    """Questions whose answer cites an excerpt that was sent; "from_exam" kept only when it is a past exam excerpt."""
+    questions, seen = [], set()
+    for item in data.get("questions") or []:
+        if not isinstance(item, dict):
+            continue
+        question, answer = str(item.get("question") or "").strip(), str(item.get("answer") or "").strip()
+        source = _source_of(str(item.get("source") or "").strip(), id_to_chunk)
+        if not question or question.lower() in seen or not answer or len(answer) > ANSWER_MAX_CHARS or source is None:
+            continue
+        exam_id = str(item.get("from_exam") or "").strip()
+        seen.add(question.lower())
+        questions.append({"question": question, "answer": answer, "source": source,
+                          "from_exam": _source_of(exam_id, id_to_chunk) if exam_id in exam_ids else None})
+        if len(questions) == count:
+            break
+    return questions
+
+
+def exam_markdown(questions: list[dict]) -> str:
+    lines = []
+    for n, q in enumerate(questions, start=1):
+        lines.append(f"**{n}. {q['question']}**" + ("  " if q["from_exam"] else ""))
+        if q["from_exam"]:
+            lines.append(f"*Asked in a past exam* {_reference(q['from_exam'])}")
+        lines += ["", f"Answer: {q['answer']} {_reference(q['source'])}", ""]
+    return "\n".join(lines).strip()
+
+
 def _table_cell(text: str) -> str:
     return text.replace("|", "\\|")
 
@@ -495,22 +600,28 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     pasted = kind == "text" and skill.input_mode == "text"
     if pasted and not topic:
         raise StudyError(f'Type or paste the text for "{skill.name}" to work on, after its tag.')
-    default, most = (FLASHCARDS_DEFAULT, FLASHCARDS_MAX) if kind == "flashcards" else (QUIZ_DEFAULT, QUIZ_MAX)
+    default, most = {"flashcards": (FLASHCARDS_DEFAULT, FLASHCARDS_MAX),
+                     "exam": (EXAM_DEFAULT, EXAM_MAX)}.get(kind, (QUIZ_DEFAULT, QUIZ_MAX))
     count = max(1, min(count or default, most))
     notions = split_notions(topic) if kind == "compare" else []
     if kind == "compare" and not notions:
         raise StudyError("Type the notions to compare after the tag, separated by \"vs\": e.g. trigger vs procedure.")
+    exam_drive_ids = set()
     if notions:
         passages, available = await gather_notions(notions, scope)
+    elif kind == "exam":
+        course, past, available = await gather_exam(topic, scope)
+        passages = past + course          # past exams first: their style is read before the course
+        exam_drive_ids = {c["metadata"].get("drive_id") for c in past}
     else:
         passages, available = await gather_passages(topic, scope, pasted=pasted)
     kept, _ = filter_chunks(passages)
     if not kept:
         raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
     language = answer_language(detect_dominant_language(kept))
-    messages, id_to_chunk = _messages(skill, kept, topic, count, language)
-    completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE,
-                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind in ("quiz", "flashcards", "compare"),
+    messages, id_to_chunk = _messages(skill, kept, topic, count, language, exam_drive_ids)
+    completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
+                                   json_mode=kind in ("quiz", "flashcards", "compare", "exam"),
                                    max_tokens=LENGTH_MAX_TOKENS[skill.length] if kind == "text" else STUDY_MAX_TOKENS)
     result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
@@ -526,6 +637,20 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
             raise StudyError("No question could be checked against your documents. Try again, or narrow the topic.")
         result.sources = _unique_sources(result.questions)
         result.content = quiz_markdown(result.questions)
+    elif kind == "exam":
+        try:
+            data = parse_json_object(completion.content)
+        except ValueError as e:
+            logger.warning("study: unreadable exam questions (%s)", e)
+            data = {}
+        exam_ids = past_exam_ids(id_to_chunk, exam_drive_ids)
+        result.exam_questions = check_exam(data, id_to_chunk, exam_ids, count)
+        if not result.exam_questions:
+            raise StudyError("No question could be checked against your documents. Try again, or narrow the topic.")
+        result.exam_files = sorted({id_to_chunk[cid]["metadata"].get("source") for cid in exam_ids})
+        result.sources = _unique_sources(result.exam_questions + [{"source": q["from_exam"]}
+                                                                  for q in result.exam_questions if q["from_exam"]])
+        result.content = exam_markdown(result.exam_questions)
     elif kind == "compare":
         try:
             data = parse_json_object(completion.content)

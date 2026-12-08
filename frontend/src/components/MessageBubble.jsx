@@ -8,6 +8,7 @@ import {
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
 import Flashcards from "./Flashcards";
+import ExamQuestions from "./ExamQuestions";
 
 // One chip per cited page (two excerpts of the same page give one chip,
 // whose passages are all highlighted in the viewer)
@@ -89,7 +90,7 @@ function NearPassages({ items }) {
   );
 }
 
-const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards", compare: "Compare" };
+const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards", compare: "Compare", exam: "Exam questions" };
 const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
 // The chip of a card or a question: same number as in the list of sources
 const chipFor = (pages, src) => {
@@ -309,6 +310,9 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             </div>
           ) : message.study?.kind === "quiz" && message.study.questions?.length ? (
             <Quiz questions={message.study.questions} pages={pages} />
+          ) : message.study?.kind === "exam" && message.study.exam_questions?.length ? (
+            <ExamQuestions questions={message.study.exam_questions} examFiles={message.study.exam_files}
+                           renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
                         name={fileName(message.study.topic)} />

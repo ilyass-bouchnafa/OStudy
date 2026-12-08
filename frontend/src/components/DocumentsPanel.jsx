@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown, ChevronRight, FileText, Folder, FolderSync, Loader2, MessageSquarePlus, Plus, RotateCcw, Search, Trash2, Upload,
+  ChevronDown, ChevronRight, FileText, Folder, FolderSync, GraduationCap, Loader2, MessageSquarePlus, Plus, RotateCcw, Search,
+  Trash2, Upload,
 } from "lucide-react";
 import { buildTree, countFiles } from "../scopeTree";
 import { ACCEPTED_EXTENSIONS } from "../imports";
@@ -12,7 +13,7 @@ const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" ·
 // "+" adds documents (import, Google Drive sync); each file or folder can
 // start a conversation limited to it.
 export default function DocumentsPanel({
-  files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore,
+  files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore, onMarkExam,
 }) {
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -63,8 +64,16 @@ export default function DocumentsPanel({
       >
         <FileText size={12} className="file-icon" />
         <span className="file-name">{f.name}</span>
+        {f.exam && f.status === "indexed" && <span className="file-exam" title="Past exam: used by Exam questions">Exam</span>}
         {f.status !== "indexed" && f.status !== "excluded" && <span className="file-status" />}
       </button>
+      {f.status === "indexed" && onMarkExam && (
+        <button className={`row-action${f.exam ? " row-action--on" : ""}`} onClick={() => onMarkExam(f, !f.exam)}
+                aria-pressed={Boolean(f.exam)}
+                title={f.exam ? "Not a past exam" : "Mark as a past exam: Exam questions use its questions and answers"}>
+          <GraduationCap size={12} />
+        </button>
+      )}
       {f.status === "indexed" && (
         <button className="row-action" onClick={() => onChatAbout({ type: "file", id: f.drive_id, name: f.name })}
                 title="Chat about this document: new conversation limited to it">

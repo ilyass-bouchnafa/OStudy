@@ -1,0 +1,67 @@
+import React, { useState } from "react";
+import { Eye, EyeOff, GraduationCap } from "lucide-react";
+
+// Probable exam questions: try to answer, then show the expected answer and
+// the page that states it. A question taken from a past exam says which one.
+export default function ExamQuestions({ questions, examFiles = [], renderSource }) {
+  const [shown, setShown] = useState({});
+  const allShown = questions.every((_, i) => shown[i]);
+  const showAll = () => setShown(allShown ? {} : Object.fromEntries(questions.map((_, i) => [i, true])));
+  return (
+    <div className="ex">
+      <p className="ex-basis">
+        <GraduationCap size={13} />
+        {examFiles.length
+          ? <>Written from the course and the past exams: {examFiles.map(f => f.replace(/\.[a-z0-9]+$/i, "")).join(", ")}.</>
+          : <>No past exam among these documents: written from the course only. Mark your past exams in DOCUMENTS.</>}
+      </p>
+      {questions.map((q, i) => (
+        <div key={i} className="ex-q">
+          <p className="ex-question"><span className="ex-n">{i + 1}</span>{q.question}</p>
+          {q.from_exam && (
+            <div className="ex-past">
+              <span className="ex-past-label">Asked in a past exam</span>
+              {renderSource(q.from_exam)}
+            </div>
+          )}
+          {shown[i] ? (
+            <div className="ex-answer">
+              <span>{q.answer}</span>
+              {renderSource(q.source)}
+            </div>
+          ) : (
+            <button className="edit-btn ex-show" onClick={() => setShown(s => ({ ...s, [i]: true }))}>
+              <Eye size={11} /> Show the answer
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="ex-actions">
+        <button className="edit-btn" onClick={showAll}>
+          {allShown ? <><EyeOff size={11} /> Hide the answers</> : <><Eye size={11} /> Show all the answers</>}
+        </button>
+      </div>
+      <style>{`
+        .ex { display: flex; flex-direction: column; gap: 14px; }
+        .ex-basis { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+        .ex-q { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+        .ex-question { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }
+        .ex-n {
+          flex-shrink: 0; min-width: 20px; height: 20px; border-radius: 10px; background: var(--accent); color: white;
+          font-size: 11px; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .ex-past { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 28px; }
+        .ex-past-label {
+          font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--amber);
+          background: rgba(217,119,6,0.08); border: 1px solid rgba(217,119,6,0.25); border-radius: 5px; padding: 1px 6px;
+        }
+        .ex-answer {
+          display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-left: 28px;
+          font-size: 13.5px; color: var(--text-2); background: rgba(22,163,74,0.06); padding: 8px 12px; border-radius: 9px;
+        }
+        .ex-show, .ex-actions .edit-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; }
+        .ex-show { margin-left: 28px; }
+      `}</style>
+    </div>
+  );
+}

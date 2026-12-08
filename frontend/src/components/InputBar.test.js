@@ -111,7 +111,7 @@ describe("typing @", () => {
   test("lists the study tools, filtered as you type, in French or English", () => {
     render({ onStudy: jest.fn() });
     type("@");
-    expect(options()).toHaveLength(5);
+    expect(options()).toHaveLength(6);
     type("@cartes");
     expect(options()).toEqual([expect.stringContaining("Flashcards")]);
     type("@r");                                        // révision, résumé

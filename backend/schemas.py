@@ -15,8 +15,8 @@ from src.config import MAX_MESSAGE_CHARS
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
 MessageMode = Literal["rag", "direct", "study"]
-StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare"]          # built-in skills that can be named by kind
-Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "text"]   # how a skill's result is built and shown
+StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam"]          # built-in skills that can be named by kind
+Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -169,6 +169,13 @@ class CompareTable(BaseModel):
     rows: list[TableRow]
 
 
+class ExamQuestion(BaseModel):
+    question: str
+    answer: str = Field(description="Expected answer, stated by the cited page (course or answer key)")
+    source: Source
+    from_exam: Optional[Source] = Field(default=None, description="The past exam it was taken from, if any")
+
+
 class SkillRef(BaseModel):
     id: str
     name: str
@@ -181,6 +188,8 @@ class Study(BaseModel):
     questions: list[QuizQuestion] = Field(default=[], description="Quiz only")
     cards: list[Flashcard] = Field(default=[], description="Flashcards only")
     table: Optional[CompareTable] = Field(default=None, description="Compare only")
+    exam_questions: list[ExamQuestion] = Field(default=[], description="Exam questions only")
+    exam_files: list[str] = Field(default=[], description="Exam questions only: the past exams read")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
 
@@ -193,7 +202,8 @@ class StudyRequest(BaseModel):
                                  description="What was typed after the tag: a topic, or a text to work on. "
                                              "None: the conversation's documents")
     count: Optional[int] = Field(default=None, ge=1, le=20,
-                                 description="Quiz questions (5 by default, 10 at most) or flashcards (12, 20 at most)")
+                                 description="Quiz questions (5 by default, 10 at most), flashcards (12, 20 at most) "
+                                             "or exam questions (6, 12 at most)")
 
     @model_validator(mode="after")
     def _one_skill(self):
@@ -285,6 +295,12 @@ class FileEntry(BaseModel):
     status: FileStatus
     n_chunks: int
     last_error: Optional[str] = None
+    exam: bool = Field(default=False, description="A past exam (marked by the user, else from its name or folder)")
+    exam_marked: Optional[bool] = Field(default=None, description="The user's mark; None: from the name")
+
+
+class ExamMark(BaseModel):
+    exam: Optional[bool] = Field(description="True: a past exam; False: not one; None: from its name")
 
 
 class FileAction(BaseModel):
