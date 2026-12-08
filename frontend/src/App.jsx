@@ -54,7 +54,8 @@ export default function App() {
   const [pastThreads, setPastThreads] = useState([]);
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [dragging, setDragging] = useState(false);          // files dragged over the window
-  const [scopeView, setScopeView] = useState(null);         // documents this conversation searches
+  const [scopeView, setScopeView] = useState(null);
+  const [studyProgress, setStudyProgress] = useState(null);   // a full reading: which piece is being read         // documents this conversation searches
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [skills, setSkills] = useState(DEFAULT_SKILLS);      // the library (GET /skills)
@@ -216,11 +217,24 @@ export default function App() {
     const userId = crypto.randomUUID();
     setMessages(prev => [...prev, {
       id: userId, role: "user", mode: "study", timestamp: now(),
-      content: `${skill.name} · ${topic || "documents of this conversation"}${options.part ? ` · part ${options.part}` : ""}`,
+      content: `${skill.name} · ${topic || "documents of this conversation"}${options.part ? ` · part ${options.part}` : ""}`
+               + (options.depth === "full" ? " · full" : ""),
     }]);
     loadingRef.current = true;
     setLoading("study");
     try {
+      if (options.depth === "full") {
+        // Every piece of the course is read once (its notes are kept), one request each: the
+        // reading shows its progress and goes on from where it stopped if it is started again
+        const plan = await api.studyPlan({ thread_id: threadId, topic });
+        const toRead = plan.pieces.filter(p => !p.cached);
+        for (const [i, piece] of toRead.entries()) {
+          setStudyProgress(`Reading part ${i + 1} of ${toRead.length} (${piece.file}${piece.pages ? `, ${piece.pages}` : ""})…`
+                           + " The first full reading takes a few minutes; the next ones are immediate.");
+          await api.studyRead({ thread_id: threadId, topic, key: piece.key });
+        }
+        setStudyProgress(`Writing from the notes on all ${plan.pages_total} pages…`);
+      }
       const result = await api.study({ thread_id: threadId, skill: skill.id, topic, ...options });
       const [questionId, answerId] = result.message_ids || [];
       setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, content: result.title, dbId: questionId } : m)), {
@@ -242,6 +256,7 @@ export default function App() {
     } finally {
       loadingRef.current = false;
       setLoading(false);
+      setStudyProgress(null);
     }
   }, [threadId]);
 
@@ -579,6 +594,7 @@ export default function App() {
             <ChatWindow
               messages={messages}
               loading={loading}
+              progress={studyProgress}
               files={scopedFiles || files}
               scoped={Boolean(scopedFiles)}
               onSuggestion={handleSend}

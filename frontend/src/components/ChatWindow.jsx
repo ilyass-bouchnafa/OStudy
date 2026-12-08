@@ -61,7 +61,7 @@ export function suggestionsFrom(files, scoped = false) {
   });
 }
 
-export default function ChatWindow({ messages, loading, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
+export default function ChatWindow({ messages, loading, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
   const bottomRef = useRef(null);
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
@@ -242,7 +242,8 @@ export default function ChatWindow({ messages, loading, files, scoped = false, o
           <div className="typing-bubble">
             <span className="dot" /><span className="dot" /><span className="dot" />
             <span className="typing-label">
-              {loading === "rag" ? "Searching your documents…" : loading === "study" ? "Reading your documents and writing…" : "Thinking…"}
+              {loading === "rag" ? "Searching your documents…"
+                : loading === "study" ? (progress || "Reading your documents and writing…") : "Thinking…"}
             </span>
           </div>
         </div>

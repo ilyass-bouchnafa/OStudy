@@ -78,6 +78,9 @@ export const api = {
 
   // Runs a skill: { thread_id, skill, topic } (no topic: the conversation's documents)
   study: (payload) => sendJson("POST", "/study", payload),
+  // A full reading: the pieces of the course, then their notes one by one (kept by the server)
+  studyPlan: (payload) => sendJson("POST", "/study/plan", payload),
+  studyRead: (payload) => sendJson("POST", "/study/read", payload),
 
   // A result as a Word document: { title, content (Markdown), sources }
   exportDocx: (payload) => fetch(`${BASE}/export/docx`, {

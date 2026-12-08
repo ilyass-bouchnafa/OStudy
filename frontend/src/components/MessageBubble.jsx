@@ -210,7 +210,59 @@ const BASE_COMPONENTS = {
 
 // What part of the course a result was written from, and the button for the
 // next part: part after part, every page of the course gets read
+// A summary, revision sheet or mind map: quick (passages across the course) or
+// full (every page); a quick one offers the full one
+function WholeCoverage({ study, disabled, onStudy }) {
+  const { pages_read: read, pages_total: total, depth } = study.coverage;
+  const what = (study.skill?.name || "summary").toLowerCase();
+  if (depth === "full") {
+    return <p className="study-coverage">Full {what}: every page read ({total}).</p>;
+  }
+  if (read >= total) return null;
+  return (
+    <div className="study-coverage study-coverage--parts">
+      <span className="study-coverage-text">
+        Quick {what} from {read} of {total} pages, taken across the whole course.
+      </span>
+      {onStudy && study.skill && (
+        <button className="study-next" onClick={() => onStudy(study.skill, study.topic, { depth: "full" })}
+                disabled={disabled} title="Reads every page once (a few minutes the first time), then writes">
+          Full {what} <ChevronRight size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Quiz, flashcards, exam questions: each set is taken across the whole course,
+// the next one from other pages, until every page has been used
+const PRACTICE = { quiz: ["questions", "More questions"], exam: ["questions", "More questions"],
+                   flashcards: ["cards", "More cards"] };
+
+function PracticeCoverage({ study, disabled, onStudy }) {
+  const { part, parts, pages_read: read, pages_total: total } = study.coverage;
+  if (parts <= 1) return null;
+  const [these, more] = PRACTICE[study.kind];
+  const next = () => onStudy(study.skill, study.topic, { part: part + 1, ...(study.count ? { count: study.count } : {}) });
+  return (
+    <div className="study-coverage study-coverage--parts">
+      <span className="study-progress" aria-hidden="true"><span style={{ width: `${(100 * part) / parts}%` }} /></span>
+      <span className="study-coverage-text">
+        These {these} use {read} of {total} pages, taken across the whole course.
+        {part === parts && " Every page has now been used."}
+      </span>
+      {part < parts && onStudy && study.skill && (
+        <button className="study-next" onClick={next} disabled={disabled} title="From pages not used yet">
+          {more} <ChevronRight size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function StudyCoverage({ study, disabled, onStudy }) {
+  if (study.coverage.depth) return <WholeCoverage study={study} disabled={disabled} onStudy={onStudy} />;
+  if (PRACTICE[study.kind]) return <PracticeCoverage study={study} disabled={disabled} onStudy={onStudy} />;
   const { part, parts, pages_read: read, pages_total: total, spread } = study.coverage;
   if (parts <= 1) {
     return read < total ? <p className="study-coverage">Written from {read} of {total} pages.</p> : null;

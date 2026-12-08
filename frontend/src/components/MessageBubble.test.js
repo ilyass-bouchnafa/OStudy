@@ -161,3 +161,30 @@ test("the last part says every page has been read, and an exam part says it is s
   expect(line.textContent).toContain("Last part: every page has been read.");
   expect(line.querySelector(".study-next")).toBeNull();
 });
+
+test("a quick summary offers the full one; a full one says every page was read", () => {
+  const onStudy = jest.fn();
+  act(() => root.render(<MessageBubble onStudy={onStudy} message={studied(
+    { part: 1, parts: 1, pages_read: 24, pages_total: 114, spread: true, depth: "quick" })} />));
+  const line = container.querySelector(".study-coverage");
+  expect(line.textContent).toContain("Quick summary from 24 of 114 pages, taken across the whole course.");
+  expect(line.textContent).not.toContain("Part");
+  act(() => line.querySelector(".study-next").click());
+  expect(onStudy).toHaveBeenCalledWith({ id: "summary", name: "Summary" }, null, { depth: "full" });
+  act(() => root.render(<MessageBubble onStudy={onStudy} message={studied(
+    { part: 1, parts: 1, pages_read: 114, pages_total: 114, spread: false, depth: "full" })} />));
+  expect(container.querySelector(".study-coverage").textContent).toBe("Full summary: every page read (114).");
+  expect(container.querySelector(".study-next")).toBeNull();
+});
+
+test("practice sets say how many pages they use and offer more from other pages", () => {
+  const onStudy = jest.fn();
+  act(() => root.render(<MessageBubble onStudy={onStudy} message={studied(
+    { part: 1, parts: 13, pages_read: 9, pages_total: 114, spread: true }, { kind: "flashcards", count: 12 })} />));
+  const line = container.querySelector(".study-coverage");
+  expect(line.textContent).toContain("These cards use 9 of 114 pages, taken across the whole course.");
+  expect(line.textContent).not.toContain("Part");
+  act(() => line.querySelector(".study-next").click());
+  expect(onStudy).toHaveBeenCalledWith({ id: "summary", name: "Summary" }, null, { part: 2, count: 12 });
+  expect(line.querySelector(".study-next").textContent).toBe("More cards ");
+});
