@@ -44,7 +44,7 @@ def documents(monkeypatch):
 
 def test_built_in_skills_come_first_and_are_active(client):
     listed = client.get("/skills").json()
-    assert [s["id"] for s in listed] == ["quiz", "sheet", "summary"]
+    assert [s["id"] for s in listed] == ["quiz", "sheet", "summary", "flashcards"]
     assert all(s["builtin"] and s["active"] and s["instructions"] is None for s in listed)
 
 
@@ -67,7 +67,7 @@ def test_the_users_skills_are_created_edited_deactivated_and_deleted(client):
     edited = client.put(f"/skills/{skill['id']}", json={**ORAL, "name": "Oral", "length": "long"}).json()
     assert edited["handle"] == "oral" and edited["length"] == "long"
     assert client.put(f"/skills/{skill['id']}/active", json={"active": False}).json()["active"] is False
-    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == ["quiz", "sheet", "summary"]
+    assert [s["id"] for s in client.delete(f"/skills/{skill['id']}").json()] == ["quiz", "sheet", "summary", "flashcards"]
     assert client.delete(f"/skills/{skill['id']}").status_code == 404
 
 
@@ -127,7 +127,7 @@ def test_trying_a_draft_saves_nothing(client, fake_llm, documents):
     fake_llm.reply("Une séquence génère des numéros uniques [C1].")
     body = client.post("/skills/try", json={**ORAL, "thread_id": "t1"}).json()
     assert body["message_ids"] == [] and "[Cours Final.pdf, Page 5]" in body["answer"]
-    assert conversation_store.get_messages("t1") == [] and len(client.get("/skills").json()) == 3
+    assert conversation_store.get_messages("t1") == [] and len(client.get("/skills").json()) == len(skills.BUILTINS)
 
 
 def test_built_in_skills_are_still_named_by_kind(client, fake_llm, documents):
@@ -177,3 +177,40 @@ def test_only_the_longest_sentences_of_a_long_text_are_searched():
     queries = study.text_queries(text)
     assert len(queries) == study.TEXT_QUERIES and queries[0].startswith("Phrase numero 6")
     assert study.text_queries("court") == ["court"]
+
+
+# ─── Flashcards ──────────────────────────────────────────
+
+def test_flashcards_cite_an_excerpt_and_bad_cards_are_dropped(client, fake_llm, documents):
+    fake_llm.reply({"cards": [
+        {"front": "À quoi sert une séquence ?", "back": "À générer des numéros uniques.", "source": "C1"},
+        {"front": "À quoi sert une séquence ?", "back": "Doublon.", "source": "C1"},            # same front
+        {"front": "Qu'est-ce qu'un trigger ?", "back": "Inventé.", "source": "C9"},              # unknown id
+        {"front": "Clé primaire ?", "back": "", "source": "C1"},                                  # no back
+        {"front": "Long ?", "back": "x" * (study.BACK_MAX_CHARS + 1), "source": "C1"},           # not a card
+    ]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "flashcards"}).json()
+    cards = body["study"]["cards"]
+    assert [c["front"] for c in cards] == ["À quoi sert une séquence ?"]
+    assert cards[0]["source"]["page"] == 5 and body["study"]["kind"] == "flashcards"
+    assert body["answer"] == "**1. À quoi sert une séquence ?**  \nÀ générer des numéros uniques. [Cours Final.pdf, Page 5]"
+    request = fake_llm.requests[0]
+    assert request["response_format"]["type"] == "json_object" and "12 flashcards" in request["messages"][0]["content"]
+    # Reopened conversation: the cards come back with the message
+    assert conversation_store.get_messages("t1")[1]["study"]["cards"][0]["back"] == "À générer des numéros uniques."
+
+
+def test_flashcards_count_has_its_own_limit(client, fake_llm, documents):
+    fake_llm.reply({"cards": []})
+    assert client.post("/study", json={"thread_id": "t1", "skill": "flashcards", "count": 20}).status_code == 422
+    assert "20 flashcards" in fake_llm.requests[0]["messages"][0]["content"]
+    assert client.post("/study", json={"thread_id": "t1", "skill": "flashcards", "count": 21}).status_code == 422
+    fake_llm.reply({"questions": []})
+    client.post("/study", json={"thread_id": "t1", "skill": "quiz", "count": 20})
+    assert "10 multiple-choice" in fake_llm.requests[-1]["messages"][0]["content"]
+
+
+def test_flashcards_are_called_by_their_words():
+    assert {"cartes", "flash"} <= set(skills.get_skill("flashcards").keywords)
+    with pytest.raises(skills.SkillError):
+        skills.create_skill("Cartes", "", "Des cartes à apprendre par cœur.")

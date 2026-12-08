@@ -142,6 +142,7 @@ def test_prompts_sent_in_json_mode_say_json():
     """Groq refuses response_format json_object (400) when no message contains the word."""
     from evaluation import study_check
     assert "json" in study_check.JUDGE_SYSTEM.lower() and "json" in study._QUIZ.lower()
+    assert "json" in study_check.CARDS_JUDGE_SYSTEM.lower() and "json" in study._FLASHCARDS.lower()
 
 
 @pytest.mark.parametrize("choice", ["Toutes les réponses précédentes", "Aucune des propositions ci-dessus",

@@ -250,7 +250,7 @@ async def chat(req: ChatRequest):
     }
 
 
-async def _run_skill(skill, thread_id: str, topic, count: int, save: bool) -> dict:
+async def _run_skill(skill, thread_id: str, topic, count, save: bool) -> dict:
     scope = resolve_scope(get_scope(thread_id))
     try:
         result = await make_study(skill, topic, scope, count)
@@ -291,7 +291,7 @@ async def try_skill(req: SkillTry):
         draft = skill_library.draft_skill(req.name, req.description, req.instructions, req.input_mode, req.length)
     except skill_library.SkillError as e:
         raise HTTPException(422, detail=str(e)) from e
-    return await _run_skill(draft, req.thread_id, req.topic, 5, save=False)
+    return await _run_skill(draft, req.thread_id, req.topic, None, save=False)
 
 
 def _fallback_notice(usage: dict):

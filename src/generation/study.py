@@ -1,8 +1,8 @@
 """
 src/generation/study.py
 
-Study tools written from the student's documents: a multiple-choice quiz, a
-revision sheet, or a summary. Each question, line or sentence points to the
+Study tools written from the student's documents: a multiple-choice quiz,
+flashcards, a revision sheet, a summary, or a skill the user wrote. Each question, line or sentence points to the
 page it comes from, like an answer.
 
 Which passages are used:
@@ -49,11 +49,13 @@ from src.skills import Skill, get_skill
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("quiz", "sheet", "summary", "text")      # renderers; "text" = a user's skill
+KINDS = ("quiz", "sheet", "summary", "flashcards", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
 TOPIC_PASSAGES = 10               # best passages about a topic
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
 QUIZ_DEFAULT, QUIZ_MAX = 5, 10
+FLASHCARDS_DEFAULT, FLASHCARDS_MAX = 12, 20      # shown 4 at a time
+FRONT_MAX_CHARS, BACK_MAX_CHARS = 200, 500       # longer: not a card to learn by heart
 STUDY_TEMPERATURE = 0.3
 # Output cap, reasoning included: a 5-question quiz is ~400 tokens, a sheet
 # ~1,500. Without it OpenRouter reserves ~17,000 tokens of credit per call.
@@ -80,6 +82,7 @@ class StudyResult:
     content: str                   # Markdown, citations resolved ("[Cours.pdf, Page 5]")
     sources: list
     questions: list = field(default_factory=list)      # quiz only
+    cards: list = field(default_factory=list)          # flashcards only
     passages_used: int = 0
     passages_total: int = 0
     usage: Optional[dict] = None
@@ -87,7 +90,7 @@ class StudyResult:
 
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
-        return {"kind": self.kind, "topic": topic, "questions": self.questions, "skill": self.skill,
+        return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "skill": self.skill,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
 
@@ -196,6 +199,19 @@ Write {count} multiple-choice questions that test understanding of the important
 Reply with only this JSON object:
 {{"questions": [{{"question": "...", "choices": ["...", "...", "...", "..."], "answer": 0, "wrong_because": ["...", "...", "..."], "explanation": "...", "source": "C1"}}]}}"""
 
+_FLASHCARDS = _COMMON + """
+
+<task>
+Write {count} flashcards to learn the important notions of the excerpts by heart: definitions, roles, differences, steps, syntax, results. Not trivia (titles, page numbers, names of authors).
+- "front": a short question, or a term to define. It must make sense on its own, without the other cards.
+- "back": its answer, short (one to three lines), stated in ONE excerpt: put its id in "source". A student reading that excerpt finds the answer there.
+- One notion per card; never ask the same thing twice. Cover different excerpts, in the order of the course.
+- Write in {language}. Keep technical terms and code as the documents write them.
+</task>
+
+Reply with only this JSON object:
+{{"cards": [{{"front": "...", "back": "...", "source": "C1"}}]}}"""
+
 _SHEET = _COMMON + """
 
 <task>
@@ -253,7 +269,7 @@ def _messages(skill: Skill, chunks: list[dict], topic: Optional[str], count: int
                                 name=skill.name.replace('"', "'"), instructions=skill.instructions)
         pasted = skill.input_mode == "text"
     else:
-        template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY}[skill.renderer]
+        template = {"quiz": _QUIZ, "sheet": _SHEET, "summary": _SUMMARY, "flashcards": _FLASHCARDS}[skill.renderer]
         system = template.format(count=count, language=language, format_rules=FORMAT_RULES)
         pasted = False
     focus = "" if not topic else (f"<user_text>\n{topic}\n</user_text>\n\n" if pasted else f"Focus on: {topic}\n\n")
@@ -301,6 +317,24 @@ def check_quiz(data: dict, id_to_chunk: dict, count: int, seed: int = 0) -> list
     return questions
 
 
+def check_cards(data: dict, id_to_chunk: dict, count: int) -> list[dict]:
+    """Cards that cite an excerpt that was sent, with a front and a back of card size, no front twice."""
+    cards, seen = [], set()
+    for item in data.get("cards") or []:
+        if not isinstance(item, dict):
+            continue
+        front, back = str(item.get("front") or "").strip(), str(item.get("back") or "").strip()
+        source = _source_of(str(item.get("source") or "").strip(), id_to_chunk)
+        if (source is None or not front or not back or front.lower() in seen or front.lower() == back.lower()
+                or len(front) > FRONT_MAX_CHARS or len(back) > BACK_MAX_CHARS):
+            continue
+        seen.add(front.lower())
+        cards.append({"front": front, "back": back, "source": source})
+        if len(cards) == count:
+            break
+    return cards
+
+
 def _reference(source: dict) -> str:
     unit = "Slide" if source.get("format") in ("pptx", "gslides") else "Page"
     return f"[{source['file']}, {unit} {source['page']}]"
@@ -318,6 +352,12 @@ def quiz_markdown(questions: list[dict]) -> str:
         explanation = f" {q['explanation']}" if q["explanation"] else ""
         lines.append(f"{n}. {chr(65 + q['answer'])}.{explanation} {_reference(q['source'])}")
     return "\n".join(lines)
+
+
+def cards_markdown(cards: list[dict]) -> str:
+    """The cards as text: copied, and read back in the conversation."""
+    return "\n\n".join(f"**{n}. {c['front']}**  \n{c['back']} {_reference(c['source'])}"
+                       for n, c in enumerate(cards, start=1))
 
 
 def _unique_sources(questions: list[dict]) -> list[dict]:
@@ -345,8 +385,8 @@ def title_of(skill: Skill, topic: Optional[str], scope: Optional[ResolvedScope])
 
 
 async def make_study(skill, topic: Optional[str] = None, scope: Optional[ResolvedScope] = None,
-                     count: int = QUIZ_DEFAULT, seed: Optional[int] = None) -> StudyResult:
-    """skill: a Skill, or the id of a built-in one ("quiz", "sheet", "summary")."""
+                     count: Optional[int] = None, seed: Optional[int] = None) -> StudyResult:
+    """skill: a Skill, or the id of a built-in one ("quiz", "flashcards"...). count: quiz questions or cards."""
     if isinstance(skill, str):
         found = get_skill(skill)
         if found is None or not found.builtin:
@@ -357,7 +397,8 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     pasted = kind == "text" and skill.input_mode == "text"
     if pasted and not topic:
         raise StudyError(f'Type or paste the text for "{skill.name}" to work on, after its tag.')
-    count = max(1, min(count, QUIZ_MAX))
+    default, most = (FLASHCARDS_DEFAULT, FLASHCARDS_MAX) if kind == "flashcards" else (QUIZ_DEFAULT, QUIZ_MAX)
+    count = max(1, min(count or default, most))
     passages, available = await gather_passages(topic, scope, pasted=pasted)
     kept, _ = filter_chunks(passages)
     if not kept:
@@ -365,7 +406,7 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     language = answer_language(detect_dominant_language(kept))
     messages, id_to_chunk = _messages(skill, kept, topic, count, language)
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE,
-                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind == "quiz",
+                                   reasoning_effort=LLM_REASONING_EFFORT, json_mode=kind in ("quiz", "flashcards"),
                                    max_tokens=LENGTH_MAX_TOKENS[skill.length] if kind == "text" else STUDY_MAX_TOKENS)
     result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
@@ -381,6 +422,17 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
             raise StudyError("No question could be checked against your documents. Try again, or narrow the topic.")
         result.sources = _unique_sources(result.questions)
         result.content = quiz_markdown(result.questions)
+    elif kind == "flashcards":
+        try:
+            data = parse_json_object(completion.content)
+        except ValueError as e:
+            logger.warning("study: unreadable flashcards (%s)", e)
+            data = {}
+        result.cards = check_cards(data, id_to_chunk, count)
+        if not result.cards:
+            raise StudyError("No card could be checked against your documents. Try again, or narrow the topic.")
+        result.sources = _unique_sources(result.cards)
+        result.content = cards_markdown(result.cards)
     else:
         content, result.sources = resolve_citations(completion.content, id_to_chunk)
         result.content = strip_untrusted_urls(content, [c["text"] for c in kept])

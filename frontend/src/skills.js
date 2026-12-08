@@ -1,4 +1,4 @@
-import { AlignLeft, BookOpen, ListChecks, Wand2 } from "lucide-react";
+import { AlignLeft, BookOpen, Layers, ListChecks, Wand2 } from "lucide-react";
 
 // Built-in skills as the server lists them (GET /skills), used until it answers
 export const DEFAULT_SKILLS = [
@@ -8,9 +8,11 @@ export const DEFAULT_SKILLS = [
     builtin: true, active: true, input_mode: "topic", length: "medium", keywords: ["revision", "fiche"] },
   { id: "summary", name: "Summary", handle: "summary", description: "The main ideas", renderer: "summary",
     builtin: true, active: true, input_mode: "topic", length: "medium", keywords: ["resume", "synthese"] },
+  { id: "flashcards", name: "Flashcards", handle: "flashcards", description: "A question on the front, its answer on the back",
+    renderer: "flashcards", builtin: true, active: true, input_mode: "topic", length: "medium", keywords: ["cartes", "cards", "flash"] },
 ];
 
-const ICONS = { quiz: ListChecks, sheet: BookOpen, summary: AlignLeft };
+const ICONS = { quiz: ListChecks, sheet: BookOpen, summary: AlignLeft, flashcards: Layers };
 export const iconOf = (skill) => ICONS[skill?.id] || Wand2;
 
 // Accents and case ignored: "résumé" finds "resume"

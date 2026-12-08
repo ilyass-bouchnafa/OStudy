@@ -44,7 +44,7 @@ class Skill:
     name: str
     handle: str                       # "@handle" in the box
     description: str
-    renderer: str                     # quiz | sheet | summary | text (how the result is built and shown)
+    renderer: str                     # quiz | sheet | summary | flashcards | text (how it is built and shown)
     builtin: bool
     instructions: Optional[str] = None   # the user's skills only
     input_mode: str = "topic"
@@ -63,6 +63,8 @@ BUILTINS = (
     Skill("sheet", "Revision sheet", "sheet", "What to know, point by point", "sheet", True,
           keywords=("revision", "fiche")),
     Skill("summary", "Summary", "summary", "The main ideas", "summary", True, keywords=("resume", "synthese")),
+    Skill("flashcards", "Flashcards", "flashcards", "A question on the front, its answer on the back", "flashcards",
+          True, keywords=("cartes", "cards", "flash")),
 )
 _BUILTIN_BY_ID = {s.id: s for s in BUILTINS}
 _INACTIVE_PREFERENCE = "skills.inactive"

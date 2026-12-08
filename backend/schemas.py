@@ -15,8 +15,8 @@ from src.config import MAX_MESSAGE_CHARS
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
 MessageMode = Literal["rag", "direct", "study"]
-StudyKind = Literal["quiz", "sheet", "summary"]          # built-in skills that can be named by kind
-Renderer = Literal["quiz", "sheet", "summary", "text"]   # how a skill's result is built and shown
+StudyKind = Literal["quiz", "sheet", "summary", "flashcards"]          # built-in skills that can be named by kind
+Renderer = Literal["quiz", "sheet", "summary", "flashcards", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -148,6 +148,12 @@ class QuizQuestion(BaseModel):
     source: Source
 
 
+class Flashcard(BaseModel):
+    front: str = Field(description="Question or term")
+    back: str = Field(description="Answer, stated by the cited page")
+    source: Source
+
+
 class SkillRef(BaseModel):
     id: str
     name: str
@@ -158,6 +164,7 @@ class Study(BaseModel):
     topic: Optional[str] = None
     skill: Optional[SkillRef] = Field(default=None, description="The skill that wrote it")
     questions: list[QuizQuestion] = Field(default=[], description="Quiz only")
+    cards: list[Flashcard] = Field(default=[], description="Flashcards only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
 
@@ -169,7 +176,8 @@ class StudyRequest(BaseModel):
     topic: Optional[str] = Field(default=None, max_length=4000,
                                  description="What was typed after the tag: a topic, or a text to work on. "
                                              "None: the conversation's documents")
-    count: int = Field(default=5, ge=1, le=10, description="Quiz questions")
+    count: Optional[int] = Field(default=None, ge=1, le=20,
+                                 description="Quiz questions (5 by default, 10 at most) or flashcards (12, 20 at most)")
 
     @model_validator(mode="after")
     def _one_skill(self):

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
+import Flashcards from "./Flashcards";
 
 // One chip per cited page (two excerpts of the same page give one chip,
 // whose passages are all highlighted in the viewer)
@@ -88,7 +89,15 @@ function NearPassages({ items }) {
   );
 }
 
-const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary" };
+const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards" };
+const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
+// The chip of a card or a question: same number as in the list of sources
+const chipFor = (pages, src) => {
+  const n = pageIndex(pages, src);
+  return <SourceChip src={{ ...(n >= 0 ? pages[n] : src) }} n={n >= 0 ? n + 1 : "·"} />;
+};
+const fileName = (topic) => ["flashcards", ...(topic || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6)].join("-");
 
 // A quiz: pick a choice to see if it is right, why, and the page it comes from
 function Quiz({ questions, pages }) {
@@ -300,6 +309,9 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             </div>
           ) : message.study?.kind === "quiz" && message.study.questions?.length ? (
             <Quiz questions={message.study.questions} pages={pages} />
+          ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
+            <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
+                        name={fileName(message.study.topic)} />
           ) : (
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
               {content}
