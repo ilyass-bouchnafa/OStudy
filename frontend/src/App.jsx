@@ -823,7 +823,7 @@ export default function App() {
         }
         .exs-row { display: flex; align-items: center; gap: 8px; }
         .exs-row--suggest { padding-left: 64px; }
-        .exs-label { width: 56px; flex-shrink: 0; color: var(--text-2); font-weight: 500; }
+        .exs-label { min-width: 56px; flex-shrink: 0; white-space: nowrap; color: var(--text-2); font-weight: 500; }
         .exs-switch {
           position: relative; width: 30px; height: 17px; border-radius: 9px; border: none; padding: 0;
           background: var(--hairline-strong); cursor: pointer; transition: background 0.15s;
