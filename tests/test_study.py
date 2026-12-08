@@ -93,19 +93,22 @@ def test_a_topic_is_searched_like_a_question_and_refused_when_far(fake_llm, monk
     seen = {}
 
     async def fake_retrieve(question, k, **options):
-        seen.update(options, question=question)
+        seen.update(options, question=question, k=k)
         return RetrievalResult(_chunks(), QueryPlan(question))
 
     scores = iter([[4.0, 2.0], [-9.0, -9.5]])
 
-    def fake_rerank(question, chunks, top_k):
+    def fake_rerank(question, chunks, top_k, relative=True):
+        seen["relative"] = relative
         return [{**c, "rerank_score": s} for c, s in zip(chunks, next(scores), strict=True)]
 
     monkeypatch.setattr(study, "advanced_retrieve_async", fake_retrieve)
     monkeypatch.setattr(study, "rerank", fake_rerank)
     fake_llm.reply("Une sequence genere des numeros uniques [C1].")
     result = asyncio.run(study.make_study("summary", topic="les sequences"))
-    assert seen["question"] == "les sequences" and seen["drive_ids"] is None and seen["history"] is None
+    # the whole topic, its lead words left out of the search: every page about it, not only the best one
+    assert seen["question"] == "sequences" and seen["drive_ids"] is None and seen["history"] is None
+    assert seen["k"] == study.TOPIC_CANDIDATES and seen["relative"] is False
     assert result.title == "Summary · les sequences" and result.sources[0]["page"] == 5
     assert "Focus on: les sequences" in fake_llm.prompts[0]
     with pytest.raises(study.StudyError, match="No passage"):
@@ -163,3 +166,33 @@ def test_ordinary_choices_with_similar_words_are_kept():
     item = {"question": "Que fait COUNT(*) ?", "choices": ["Compte toutes les lignes", "Somme une colonne",
                                                           "Trie les lignes"], "answer": 0, "source": "C1"}
     assert len(study.check_quiz({"questions": [item]}, id_to_chunk, 5)) == 1
+
+
+def _course(pages: int, size: int = 400) -> list[dict]:
+    return [make_chunk(f"u{i}", f"page {i} " + "x" * size, page=i) for i in range(1, pages + 1)]
+
+
+def test_a_long_course_is_read_part_by_part_until_every_page_is_read():
+    chunks = _course(100)
+    parts = study.parts_of(chunks, budget=4_000)
+    assert len(parts) == 12 and all(sum(len(c["text"]) for c in p) <= 4_000 for p in parts)
+    pages = [c["metadata"]["page"] for p in parts for c in p]
+    assert pages == list(range(1, 101))                    # in order, each page once
+    first, coverage = study.pick_part(chunks, 2, budget=4_000)
+    assert [c["metadata"]["page"] for c in first][:2] == [10, 11]
+    assert coverage == {"part": 2, "parts": 12, "pages_read": 9, "pages_total": 100, "spread": False}
+    assert study.pick_part(chunks, 99, budget=4_000)[1]["part"] == 12      # past the end: the last part
+
+
+def test_an_exam_part_is_spread_across_the_course():
+    parts = study.parts_of(_course(100), budget=4_000, spread_out=True)
+    pages = [[c["metadata"]["page"] for c in p] for p in parts]
+    assert pages[0][0] == 1 and pages[0][-1] >= 85 and pages[1][0] == 2     # each part from start to end
+    assert sorted(x for p in pages for x in p) == list(range(1, 101))
+    assert study.pick_part(_course(3), 1, spread_out=True)[1]["spread"] is False   # one part: nothing to spread
+
+
+def test_the_lead_words_of_a_topic_are_left_out_of_the_search():
+    assert study.topic_query("sur le système d'exploitation") == "système d'exploitation"
+    assert study.topic_query("à propos de l'inode") == "inode"
+    assert study.topic_query("Legacy systems") == "Legacy systems" and study.topic_query("ondelettes") == "ondelettes"

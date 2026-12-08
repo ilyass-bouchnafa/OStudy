@@ -2,7 +2,7 @@ import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles,
+  AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles,
   RotateCcw, ThumbsDown, ThumbsUp, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
@@ -208,7 +208,29 @@ const BASE_COMPONENTS = {
   h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
 };
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, hasFollowUps, disabled }) {
+// What part of the course a result was written from, and the button for the
+// next part: part after part, every page of the course gets read
+export function StudyCoverage({ study, disabled, onStudy }) {
+  const { part, parts, pages_read: read, pages_total: total, spread } = study.coverage;
+  if (parts <= 1) {
+    return read < total ? <p className="study-coverage">Written from {read} of {total} pages.</p> : null;
+  }
+  const next = () => onStudy(study.skill, study.topic, { part: part + 1, ...(study.count ? { count: study.count } : {}) });
+  return (
+    <p className="study-coverage">
+      Part {part} of {parts} · {read} of {total} pages{spread ? ", taken across the whole course" : ""}.
+      {part < parts
+        ? onStudy && study.skill && (
+          <button className="edit-btn study-next" onClick={next} disabled={disabled}>
+            Next part <ChevronRight size={11} />
+          </button>
+        )
+        : " Last part: every page has been read."}
+    </p>
+  );
+}
+
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, hasFollowUps, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -331,7 +353,9 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
               {content}
             </ReactMarkdown>
           )}
-          {!isUser && message.study && message.study.passages_used < message.study.passages_total && (
+          {!isUser && message.study?.coverage ? (
+            <StudyCoverage study={message.study} disabled={disabled} onStudy={onStudy} />
+          ) : !isUser && message.study && message.study.passages_used < message.study.passages_total && (
             <p className="study-coverage">
               Written from {message.study.passages_used} of {message.study.passages_total} passages, taken evenly across
               the documents. Type a topic before choosing a study tool to go deeper on one part.
@@ -589,7 +613,8 @@ ${scope.notice}` : "")}>
         .msg-badge--scope { color: var(--accent); background: var(--accent-glow); border: 1px solid var(--border-hi); }
         .msg-badge--scope-warn { color: var(--amber); background: rgba(217,119,6,0.08); border-color: rgba(217,119,6,0.25); }
         .msg-badge--study { color: var(--accent-2); background: var(--surface-3); border: 1px solid var(--border-hi); text-transform: uppercase; }
-        .study-coverage { margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+        .study-coverage { margin-top: 10px; font-size: 11.5px; color: var(--text-3); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+        .study-next { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; }
         .quiz { display: flex; flex-direction: column; gap: 16px; }
         .quiz-q { display: flex; flex-direction: column; gap: 8px; }
         .quiz-question { font-weight: 600; color: var(--text); display: flex; gap: 8px; align-items: baseline; }

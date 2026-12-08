@@ -253,10 +253,10 @@ async def chat(req: ChatRequest):
     }
 
 
-async def _run_skill(skill, thread_id: str, topic, count, save: bool) -> dict:
+async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None) -> dict:
     scope = resolve_scope(get_scope(thread_id))
     try:
-        result = await make_study(skill, topic, scope, count)
+        result = await make_study(skill, topic, scope, count, part=part)
     except StudyError as e:
         raise HTTPException(422, detail=str(e)) from e
     except Exception as e:
@@ -296,7 +296,7 @@ async def study(req: StudyRequest):
     skill = skill_library.get_skill(req.skill or req.kind)
     if skill is None:
         raise HTTPException(404, detail="Unknown skill.")
-    return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True)
+    return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True, part=req.part)
 
 
 @app.post("/skills/try", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})

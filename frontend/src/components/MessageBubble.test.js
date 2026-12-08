@@ -136,3 +136,28 @@ describe("a quiz", () => {
     expect(container.querySelector(".study-coverage").textContent).toContain("15 of 120 passages");
   });
 });
+
+const studied = (coverage, extra = {}) => ({
+  id: "s1", role: "assistant", mode: "study", content: "**1. Que décrit l'inode ?**", sources: [],
+  study: { kind: "summary", topic: null, skill: { id: "summary", name: "Summary" }, coverage, passages_used: 9,
+           passages_total: 60, ...extra },
+});
+
+test("a long course says which part was read and asks for the next one", () => {
+  const onStudy = jest.fn();
+  act(() => root.render(<MessageBubble onStudy={onStudy} message={studied(
+    { part: 2, parts: 4, pages_read: 15, pages_total: 60, spread: false }, { count: 8 })} />));
+  const line = container.querySelector(".study-coverage");
+  expect(line.textContent).toContain("Part 2 of 4 · 15 of 60 pages.");
+  act(() => line.querySelector(".study-next").click());
+  expect(onStudy).toHaveBeenCalledWith({ id: "summary", name: "Summary" }, null, { part: 3, count: 8 });
+});
+
+test("the last part says every page has been read, and an exam part says it is spread", () => {
+  act(() => root.render(<MessageBubble onStudy={() => {}} message={studied(
+    { part: 3, parts: 3, pages_read: 20, pages_total: 60, spread: true })} />));
+  const line = container.querySelector(".study-coverage");
+  expect(line.textContent).toContain("taken across the whole course");
+  expect(line.textContent).toContain("Last part: every page has been read.");
+  expect(line.querySelector(".study-next")).toBeNull();
+});

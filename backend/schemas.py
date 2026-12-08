@@ -194,6 +194,14 @@ class SkillRef(BaseModel):
     name: str
 
 
+class Coverage(BaseModel):
+    part: int = Field(ge=1, description="The part read, from 1")
+    parts: int = Field(ge=1, description="Parts needed to read every page of the course or topic")
+    pages_read: int
+    pages_total: int
+    spread: bool = Field(default=False, description="Each part spread across the course (an exam), else in order")
+
+
 class Study(BaseModel):
     kind: Renderer
     topic: Optional[str] = None
@@ -206,6 +214,8 @@ class Study(BaseModel):
     mindmap: Optional[MindMap] = Field(default=None, description="Mind map only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
+    coverage: Optional[Coverage] = Field(default=None, description="Which part of the course was read")
+    count: Optional[int] = Field(default=None, description="Items asked (quiz, flashcards, exam), for the next part")
 
 
 class StudyRequest(BaseModel):
@@ -218,6 +228,8 @@ class StudyRequest(BaseModel):
     count: Optional[int] = Field(default=None, ge=1, le=20,
                                  description="Quiz questions (5 by default, 10 at most), flashcards (12, 20 at most) "
                                              "or exam questions (6, 12 at most)")
+    part: Optional[int] = Field(default=None, ge=1, le=500,
+                                description="Which part of a course longer than one reading (1 by default)")
 
     @model_validator(mode="after")
     def _one_skill(self):

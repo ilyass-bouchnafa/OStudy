@@ -57,7 +57,11 @@ logger = logging.getLogger(__name__)
 
 KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
-TOPIC_PASSAGES = 10               # best passages about a topic
+TOPIC_PASSAGES = 10               # best passages about a topic (compare, pasted text)
+# A typed topic: every passage about it, not only those close to the best one
+# ("système d'exploitation": a definition page scored far above the others,
+# and 1 page was read); more than the budget is read part by part
+TOPIC_CANDIDATES = 60
 MIN_PASSAGE_CHARS = 120           # shorter: a slide title, nothing to ask about
 QUIZ_DEFAULT, QUIZ_MAX = 5, 10
 FLASHCARDS_DEFAULT, FLASHCARDS_MAX = 12, 20      # shown 4 at a time
@@ -131,12 +135,14 @@ class StudyResult:
     passages_total: int = 0
     usage: Optional[dict] = None
     skill: Optional[dict] = None   # {"id", "name"}: which skill wrote it
+    coverage: Optional[dict] = None   # {"part", "parts", "pages_read", "pages_total", "spread"}
+    count: Optional[int] = None       # items asked, for the next part
 
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
         return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "table": self.table,
                 "exam_questions": self.exam_questions, "exam_files": self.exam_files, "mindmap": self.mindmap,
-                "skill": self.skill,
+                "skill": self.skill, "coverage": self.coverage, "count": self.count,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
 
@@ -175,10 +181,71 @@ def text_queries(text: str) -> list[str]:
     return [sentences[i][:TEXT_QUERY_CHARS] for i in longest]
 
 
-async def _best_passages(query: str, drive_ids, top_k: int) -> list[dict]:
-    retrieval = await advanced_retrieve_async(query, k=TOP_K_RETRIEVAL, use_multi_query=False, use_hyde=False,
-                                              history=None, use_decomposition=False, drive_ids=drive_ids)
-    return await asyncio.to_thread(rerank, query, retrieval.chunks, top_k) if retrieval.chunks else []
+async def _best_passages(query: str, drive_ids, top_k: int, whole_topic: bool = False) -> list[dict]:
+    """The passages about query, best first. whole_topic: every passage about it (the absolute
+    threshold is applied by _relevant), not only those close to the best one."""
+    retrieval = await advanced_retrieve_async(query, k=TOPIC_CANDIDATES if whole_topic else TOP_K_RETRIEVAL,
+                                              use_multi_query=False, use_hyde=False, history=None,
+                                              use_decomposition=False, drive_ids=drive_ids)
+    if not retrieval.chunks:
+        return []
+    if whole_topic:
+        return await asyncio.to_thread(rerank, query, retrieval.chunks, top_k, relative=False)
+    return await asyncio.to_thread(rerank, query, retrieval.chunks, top_k)
+
+
+_TOPIC_LEAD = re.compile(r"^(?:(?:sur|à propos de|au sujet de|concernant|about|on|le|la|les|du|des|de|the)\s+|l['’]\s*)+",
+                         re.IGNORECASE)
+
+
+def topic_query(topic: str) -> str:
+    """The topic without its lead words: "sur le système d'exploitation" found 7 pages,
+    "système d'exploitation" 24."""
+    return _TOPIC_LEAD.sub("", topic.strip()).strip() or topic.strip()
+
+
+def _pages(chunks: list[dict]) -> set:
+    return {(c["metadata"].get("source"), c["metadata"].get("page")) for c in chunks}
+
+
+def parts_of(chunks: list[dict], budget: int = STUDY_CONTEXT_CHARS, spread_out: bool = False) -> list[list[dict]]:
+    """The passages (in reading order) cut into parts that fit the budget. In order (part 1 = the
+    start of the course), or spread_out: each part takes passages across the whole course (an exam),
+    the next part the ones in between. All the parts together read every passage."""
+    long_enough = [c for c in chunks if len(c["text"]) >= MIN_PASSAGE_CHARS]
+    chunks = long_enough if len(long_enough) >= 3 else chunks
+    if not chunks:
+        return [[]]
+    total = sum(len(c["text"]) for c in chunks)
+    if total <= budget:
+        return [chunks]
+    if spread_out:
+        # One more part until each fits: a passage cut off for lack of room would never be read
+        count = -(-total // budget)
+        while count < len(chunks):
+            parts = [chunks[k::count] for k in range(count)]
+            if all(len(p) == 1 or sum(len(c["text"]) for c in p) <= budget for p in parts):
+                return parts
+            count += 1
+        return [[c] for c in chunks]
+    parts, current, used = [], [], 0
+    for chunk in chunks:
+        if current and used + len(chunk["text"]) > budget:
+            parts.append(current)
+            current, used = [], 0
+        current.append(chunk)
+        used += len(chunk["text"])
+    return parts + [current]
+
+
+def pick_part(chunks: list[dict], part: Optional[int], budget: int = STUDY_CONTEXT_CHARS,
+              spread_out: bool = False) -> tuple[list[dict], dict]:
+    """(the passages of that part, what they cover). A part past the last one is the last one."""
+    parts = parts_of(chunks, budget, spread_out)
+    number = max(1, min(part or 1, len(parts)))
+    chosen = parts[number - 1]
+    return chosen, {"part": number, "parts": len(parts), "pages_read": len(_pages(chosen)),
+                    "pages_total": len(_pages(chunks)), "spread": spread_out and len(parts) > 1}
 
 
 def _relevant(chunks: list[dict]) -> list[dict]:
@@ -207,17 +274,19 @@ def split_notions(text: Optional[str]) -> list[str]:
     return []
 
 
-async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], list[dict], int]:
-    """(course passages, past exam passages, passages available). Past exams: those of the
-    conversation's documents, or of the whole library when none are chosen."""
+async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope],
+                      part: Optional[int] = None) -> tuple[list[dict], list[dict], int, dict]:
+    """(course passages, past exam passages, passages available, what the course part covers).
+    Past exams: those of the conversation's documents, or of the whole library when none are chosen.
+    The course is read part by part, each part spread across it (an exam covers the whole course)."""
     scoped = list(scope.drive_ids) if scope and scope.active else None
     exams = await asyncio.to_thread(file_registry.exam_ids, set(scoped) if scoped is not None else None)
     course_ids = [d for d in scoped if d not in exams] if scoped is not None else None
     if topic:
-        course = (_relevant(await _best_passages(topic, course_ids, TOPIC_PASSAGES))
+        course = (_relevant(await _best_passages(topic_query(topic), course_ids, TOPIC_CANDIDATES, whole_topic=True))
                   if course_ids is None or course_ids else [])
         course = [c for c in course if c["metadata"].get("drive_id") not in exams]
-        past = _relevant(await _best_passages(topic, sorted(exams), EXAM_PASSAGES)) if exams else []
+        past = _relevant(await _best_passages(topic_query(topic), sorted(exams), EXAM_PASSAGES)) if exams else []
         if not course and not past:
             raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
     else:
@@ -230,8 +299,8 @@ async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope]) -> t
     available = len(course) + len(past)
     past = spread(sorted(past, key=_reading_order), EXAM_CONTEXT_CHARS) if past else []
     course_budget = STUDY_CONTEXT_CHARS - sum(len(c["text"]) for c in past)
-    course = spread(sorted(course, key=_reading_order), course_budget) if course else []
-    return course, past, available
+    course, coverage = pick_part(sorted(course, key=_reading_order), part, course_budget, spread_out=True)
+    return course, past, available, coverage
 
 
 async def gather_notions(notions: list[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], int]:
@@ -260,9 +329,10 @@ def _uid(chunk: dict):
     return chunk["metadata"].get("chunk_uid") or chunk["text"]
 
 
-async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
-                          pasted: bool = False) -> tuple[list[dict], int]:
-    """(passages to send, passages available). pasted: topic is a text to work on, searched sentence by sentence."""
+async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope], pasted: bool = False,
+                          part: Optional[int] = None) -> tuple[list[dict], int, dict]:
+    """(passages to send, passages available, what they cover). pasted: topic is a text to work on,
+    searched sentence by sentence. More than the budget is read part by part, in reading order."""
     drive_ids = scope.drive_ids if scope and scope.active else None
     if topic:
         if pasted:
@@ -273,18 +343,18 @@ async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
                 raise StudyError("No passage of your documents relates to your text.")
             ranked = merged
         else:
-            ranked = await _best_passages(topic, drive_ids, TOPIC_PASSAGES)
-            best = max((c.get("rerank_score") for c in ranked), default=None)
-            if not ranked or (REFUSAL_THRESHOLD is not None and best is not None and best < REFUSAL_THRESHOLD):
+            ranked = _relevant(await _best_passages(topic_query(topic), drive_ids, TOPIC_CANDIDATES, whole_topic=True))
+            if not ranked:
                 raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
-        ranked = sorted(ranked, key=_reading_order)
-        return spread(ranked), len(ranked)
+        passages, coverage = pick_part(sorted(ranked, key=_reading_order), part)
+        return passages, len(ranked), coverage
     if drive_ids is None:
         raise StudyError("Choose the documents of this conversation (Searching in), or type a topic first.")
     chunks = await asyncio.to_thread(qdrant_store.get_file_chunks, drive_ids)
     if not chunks:
         raise StudyError("The documents of this conversation have no text to work from yet.")
-    return spread(chunks), len(chunks)
+    passages, coverage = pick_part(sorted(chunks, key=_reading_order), part)
+    return passages, len(chunks), coverage
 
 
 # ─── Prompts ─────────────────────────────────────────────
@@ -809,8 +879,10 @@ def title_of(skill: Skill, topic: Optional[str], scope: Optional[ResolvedScope])
 
 
 async def make_study(skill, topic: Optional[str] = None, scope: Optional[ResolvedScope] = None,
-                     count: Optional[int] = None, seed: Optional[int] = None) -> StudyResult:
-    """skill: a Skill, or the id of a built-in one ("quiz", "flashcards"...). count: quiz questions or cards."""
+                     count: Optional[int] = None, seed: Optional[int] = None,
+                     part: Optional[int] = None) -> StudyResult:
+    """skill: a Skill, or the id of a built-in one ("quiz", "flashcards"...). count: quiz questions or cards.
+    part: which part of a course longer than one reading (1 by default)."""
     if isinstance(skill, str):
         found = get_skill(skill)
         if found is None or not found.builtin:
@@ -827,15 +899,15 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     notions = split_notions(topic) if kind == "compare" else []
     if kind == "compare" and not notions:
         raise StudyError("Type the notions to compare after the tag, separated by \"vs\": e.g. trigger vs procedure.")
-    exam_drive_ids = set()
+    exam_drive_ids, coverage = set(), None
     if notions:
         passages, available = await gather_notions(notions, scope)
     elif kind == "exam":
-        course, past, available = await gather_exam(topic, scope)
+        course, past, available, coverage = await gather_exam(topic, scope, part)
         passages = past + course          # past exams first: their style is read before the course
         exam_drive_ids = {c["metadata"].get("drive_id") for c in past}
     else:
-        passages, available = await gather_passages(topic, scope, pasted=pasted)
+        passages, available, coverage = await gather_passages(topic, scope, pasted=pasted, part=part)
     kept, _ = filter_chunks(passages)
     if not kept:
         raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
@@ -844,9 +916,13 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     completion = await client.chat("rag", messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
                                    json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
                                    max_tokens=_max_tokens(skill, count))
-    result = StudyResult(kind=kind, title=title_of(skill, topic, scope), content="", sources=[],
+    title = title_of(skill, topic, scope)
+    if coverage and coverage["parts"] > 1:
+        title += f" · part {coverage['part']} of {coverage['parts']}"
+    result = StudyResult(kind=kind, title=title, content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
-                         skill={"id": skill.id, "name": skill.name})
+                         skill={"id": skill.id, "name": skill.name}, coverage=coverage,
+                         count=count if kind in ("quiz", "flashcards", "exam") else None)
     if kind == "quiz":
         try:
             data = parse_json_object(completion.content)

@@ -67,11 +67,13 @@ def get_reranker() -> CrossEncoder:
     return _reranker
 
 
-def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED) -> list[dict]:
+def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED, relative: bool = True) -> list[dict]:
     """
     Reordonne les chunks par pertinence (question, chunk) avec un
     CrossEncoder, puis filtre par seuil RELATIF au meilleur score de
     cette requete (voir docstring du module pour le raisonnement).
+    relative=False : pas de filtre relatif (tout un sujet pour les fiches,
+    quiz... ; le seuil absolu est applique par l'appelant).
     """
     if not chunks:
         return []
@@ -86,7 +88,7 @@ def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED) -> li
     sorted_chunks = sorted(chunks, key=lambda x: x["rerank_score"], reverse=True)
     best_score = sorted_chunks[0]["rerank_score"]
 
-    if best_score < FLOOR_SCORE:
+    if not relative or best_score < FLOOR_SCORE:
         # Toute la liste est hors sujet : pas de filtre relatif, on renvoie
         # les top_k et le prompt fait refuser le LLM (refus par le code :
         # TODO 3.6).

@@ -210,17 +210,18 @@ export default function App() {
   }, []);
   useEffect(() => { loadSkills(); }, [loadSkills]);
 
-  const handleStudy = useCallback(async (skill, topic) => {
+  // options: { count, part } (the next part of a long course: same skill, topic and count)
+  const handleStudy = useCallback(async (skill, topic, options = {}) => {
     if (loadingRef.current) return;
     const userId = crypto.randomUUID();
     setMessages(prev => [...prev, {
       id: userId, role: "user", mode: "study", timestamp: now(),
-      content: `${skill.name} · ${topic || "documents of this conversation"}`,
+      content: `${skill.name} · ${topic || "documents of this conversation"}${options.part ? ` · part ${options.part}` : ""}`,
     }]);
     loadingRef.current = true;
     setLoading("study");
     try {
-      const result = await api.study({ thread_id: threadId, skill: skill.id, topic });
+      const result = await api.study({ thread_id: threadId, skill: skill.id, topic, ...options });
       const [questionId, answerId] = result.message_ids || [];
       setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, content: result.title, dbId: questionId } : m)), {
         id: crypto.randomUUID(),
@@ -561,6 +562,7 @@ export default function App() {
               onSearchAll={handleSearchAll}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
+              onStudy={handleStudy}
             />
           </div>
         </div>

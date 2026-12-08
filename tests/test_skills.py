@@ -480,3 +480,19 @@ def test_stars_in_a_notion_do_not_turn_into_bold_or_italics():
 def test_the_evidence_of_an_answer_must_be_in_the_cited_excerpt(evidence, found):
     excerpt = "Faux : un pr ocessus demande à l'OS, qui contr ôle les droits puis fait l'opération."
     assert study.evidence_found(evidence, excerpt) is found
+
+
+def test_the_next_part_reads_the_pages_after(client, fake_llm, monkeypatch):
+    file_registry.record({"id": "se", "name": "Chap2_SGF.pdf", "path": "SE/Chap2_SGF.pdf", "format": "pdf",
+                          "modifiedTime": "t"}, n_chunks=60)
+    conversation_store.set_scope("t1", [{"type": "file", "id": "se", "name": "Chap2_SGF.pdf"}])
+    pages = [make_chunk(f"p{i}", f"Page {i} : l'inode décrit le fichier. " + "x" * 600, source="Chap2_SGF.pdf",
+                        drive_id="se", page=i, file_format="pdf") for i in range(1, 61)]
+    monkeypatch.setattr(study.qdrant_store, "get_file_chunks", lambda ids: pages)
+    fake_llm.reply({"cards": [{"front": "Que décrit l'inode ?", "back": "Le fichier.", "source": "C1"}]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "flashcards", "count": 8, "part": 2}).json()
+    coverage = body["study"]["coverage"]
+    assert coverage["part"] == 2 and coverage["parts"] == 4 and coverage["pages_total"] == 60
+    assert coverage["spread"] is False and body["study"]["count"] == 8
+    assert body["title"] == "Flashcards · Chap2_SGF.pdf · part 2 of 4"
+    assert body["sources"][0]["page"] == 16                  # part 1 = pages 1 to 15
