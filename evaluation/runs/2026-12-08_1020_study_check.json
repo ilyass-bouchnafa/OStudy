@@ -1,0 +1,108 @@
+{
+  "run_id": "2026-12-08_1020_study_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 2,
+    "errors": 1,
+    "questions": 4,
+    "asked": 10,
+    "supported": 1.0,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 1.0,
+    "all_three": 1.0
+  },
+  "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 963,
+    "completion_tokens": 420
+  },
+  "documents": [
+    {
+      "file": "SE_OUATIK/Chap5_Shell_Pr_Ouatik.pdf",
+      "drive_id": "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+      "seconds": 32.4,
+      "passages_used": 33,
+      "passages_total": 101,
+      "asked": 5,
+      "kept": 4,
+      "usage": {
+        "input_tokens": 4766,
+        "output_tokens": 647,
+        "total_tokens": 5413,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est le rôle du shell ?",
+          "choices": [
+            "Il permet de supprimer des utilisateurs",
+            "Il permet de créer des fichiers",
+            "Il permet de dialoguer avec le système",
+            "Il permet de compresser des fichiers"
+          ],
+          "answer": 2,
+          "page": 14,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states the shell lets the user dialog with the system."
+        },
+        {
+          "question": "Quelle est la commande pour créer un nouveau répertoire ?",
+          "choices": [
+            "mkdir",
+            "rm",
+            "ls",
+            "cd"
+          ],
+          "answer": 0,
+          "page": 32,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines mkdir as the command to create a new directory."
+        },
+        {
+          "question": "Quelle est la commande pour afficher le début d'un fichier ?",
+          "choices": [
+            "head",
+            "cat",
+            "tail",
+            "less"
+          ],
+          "answer": 0,
+          "page": 37,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains head displays the beginning of a file."
+        },
+        {
+          "question": "Quel est le but de la commande chmod ?",
+          "choices": [
+            "Changer les droits d'accès d'un fichier",
+            "Changer le nom d'un fichier",
+            "Changer le répertoire courant",
+            "Changer le contenu d'un fichier"
+          ],
+          "answer": 0,
+          "page": 69,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes chmod as changing file access rights."
+        }
+      ]
+    },
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "error": "APIStatusError: Error code: 402 - {'error': {'message': 'This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.', 'code': 402, 'metadata': {'reason': 'in_flight_budget_exhausted', 'limit_source': 'openrouter_in_flight_budget', 'remedy_hint': 'Retry after your in-flight requests settle (see the Retry-After header). Adding credits at https://openrouter.ai/settings/credits raises your in-flight budget, up to a capped ceiling.', 'headers': {'Retry-After': '120'}, 'provider_name': None, 'previous_errors': [{'code': 402, 'message': 'This request requires more credits, or fewer max_tokens. You requested up to 17859 tokens, but can only afford 4961. To increase, visit https://openrouter.ai/settings/credits and upgrade to a paid account'}]}}, 'user_id': 'user_REDACTED'}",
+      "asked": 5,
+      "questions": []
+    }
+  ]
+}

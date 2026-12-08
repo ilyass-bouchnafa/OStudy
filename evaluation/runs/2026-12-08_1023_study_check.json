@@ -1,0 +1,116 @@
+{
+  "run_id": "2026-12-08_1023_study_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 1,
+    "errors": 0,
+    "questions": 5,
+    "asked": 5,
+    "supported": 1.0,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 1.0,
+    "all_three": 1.0
+  },
+  "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 1413,
+    "completion_tokens": 787
+  },
+  "documents": [
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "seconds": 30.6,
+      "passages_used": 29,
+      "passages_total": 100,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 4489,
+        "output_tokens": 1046,
+        "total_tokens": 5535,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Qu'est-ce que le traitement d'images ?",
+          "choices": [
+            "La restitution d'une image à partir de données numériques",
+            "La compréhension d'une scène ou d'un phénomène à partir d'informations d'image",
+            "L'ensemble des opérations sur les images numériques qui transforment une image en une autre image ou en une autre représentation formelle",
+            "La compression d'une image pour réduire son volume"
+          ],
+          "answer": 2,
+          "page": 2,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines traitement d'images as operations that transform an image, matching C"
+        },
+        {
+          "question": "Quel est l'objectif principal du filtrage dans le traitement d'images ?",
+          "choices": [
+            "De modifier la valeur des pixels d'une image pour améliorer son aspect",
+            "De compresser une image pour réduire son volume",
+            "De détecter les contours d'une image",
+            "De restaurer une image endommagée"
+          ],
+          "answer": 0,
+          "page": 59,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states filtering modifies pixel values to improve appearance, matching A"
+        },
+        {
+          "question": "Qu'est-ce qu'une image vectorielle ?",
+          "choices": [
+            "Une image représentée par des matrices de pixels",
+            "Une image compressée pour réduire son volume",
+            "Une image représentée par des formes géométriques simples",
+            "Une image restaurée à partir de données numériques"
+          ],
+          "answer": 2,
+          "page": 24,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes a vector image as composed of simple geometric shapes, matching C"
+        },
+        {
+          "question": "Qu'est-ce que l'histogramme d'une image ?",
+          "choices": [
+            "La représentation graphique de la répartition des pixels en fonction de leur couleur",
+            "La représentation graphique de la répartition des pixels en fonction de leur niveau de gris",
+            "La restitution d'une image à partir de données numériques",
+            "La compression d'une image pour réduire son volume"
+          ],
+          "answer": 1,
+          "page": 52,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines histogram as pixel distribution by gray level, matching B"
+        },
+        {
+          "question": "Qu'est-ce que le filtrage linéaire ?",
+          "choices": [
+            "Un type de filtrage qui utilise une transformation de Fourier",
+            "Un type de filtrage qui utilise une fonction de transfert non linéaire",
+            "Un type de filtrage qui utilise une fonction de transfert linéaire",
+            "Un type de filtrage qui utilise une convolution"
+          ],
+          "answer": 3,
+          "page": 66,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains linear filtering using convolution, matching D"
+        }
+      ]
+    }
+  ]
+}
