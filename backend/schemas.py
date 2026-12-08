@@ -200,6 +200,8 @@ class Coverage(BaseModel):
     pages_read: int
     pages_total: int
     spread: bool = Field(default=False, description="Each part spread across the course (an exam), else in order")
+    depth: Optional[Literal["quick", "full"]] = Field(
+        default=None, description="Summary, revision sheet, mind map: quick (passages across the course) or full")
 
 
 class ExamSuggestion(BaseModel):
@@ -225,6 +227,27 @@ class Study(BaseModel):
     count: Optional[int] = Field(default=None, description="Items asked (quiz, flashcards, exam), for the next part")
 
 
+class ReadingPlanRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    topic: Optional[str] = Field(default=None, max_length=4000, description="As for /study; None: the documents")
+
+
+class ReadPiece(BaseModel):
+    key: str = Field(description="Fingerprint of the piece's text")
+    file: str
+    pages: str = Field(description='"p. 3–17"')
+    cached: bool = Field(description="Its notes are already taken")
+
+
+class ReadingPlan(BaseModel):
+    pieces: list[ReadPiece]
+    pages_total: int
+
+
+class ReadPieceRequest(ReadingPlanRequest):
+    key: str = Field(min_length=1, max_length=64)
+
+
 class StudyRequest(BaseModel):
     thread_id: str = Field(min_length=1, max_length=100)
     skill: Optional[str] = Field(default=None, max_length=40, description="Id of the skill to run")
@@ -237,6 +260,9 @@ class StudyRequest(BaseModel):
                                              "or exam questions (6, 12 at most)")
     part: Optional[int] = Field(default=None, ge=1, le=500,
                                 description="Which part of a course longer than one reading (1 by default)")
+    depth: Optional[Literal["quick", "full"]] = Field(
+        default=None, description="Summary, revision sheet, mind map: quick (the default) or full (every page, "
+                                  "from the notes of /study/read)")
 
     @model_validator(mode="after")
     def _one_skill(self):

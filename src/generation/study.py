@@ -32,6 +32,7 @@ choice is wrong ("wrong_because", read by no one: it makes the model check).
 
 import asyncio
 import difflib
+import hashlib
 import json
 import logging
 import random
@@ -40,12 +41,15 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
+import openai
+
 from src.config import LLM_REASONING_EFFORT, REFUSAL_THRESHOLD, TOP_K_RETRIEVAL
+from src.generation import digest_store
 from src.generation.citation_guard import build_context_with_ids, detect_dominant_language, resolve_citations
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import FORMAT_RULES, answer_language
 from src.llm import client
-from src.llm.client import parse_json_object
+from src.llm.client import is_daily_quota, parse_json_object
 from src.ingestion import file_registry
 from src.retrieval import qdrant_store
 from src.retrieval.query_processor import advanced_retrieve_async
@@ -57,6 +61,22 @@ logger = logging.getLogger(__name__)
 
 KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
+# Skills that give a view of the whole course: no parts, but quick (passages taken
+# across the course, one call) or full (notes taken piece by piece, then one call)
+WHOLE_VIEW = ("summary", "sheet", "mindmap")
+# Skills to practise with: each set of questions is taken across the whole course,
+# the next set ("More questions") from the pages in between
+PRACTICE = ("quiz", "flashcards", "exam")
+DIGEST_CHARS = 16_000             # course read per note-taking call (~5,000 tokens: Groq's free tier
+                                  # allows 8,000 a minute)
+NOTES_PER_PIECE = 12
+NOTE_MAX_CHARS = 400
+NOTES_CHARS = 14_000              # notes sent to the last call; beyond, some are left out, evenly
+DIGEST_MAX_TOKENS = 2_000
+DIGEST_VERSION = "1"              # in the notes' key: a new way of taking notes takes them again
+RATE_LIMIT_TRIES = 4              # a provider's per-minute limit: wait and try again
+RATE_LIMIT_PAUSE = 20.0           # seconds, when the provider does not say how long
+RATE_LIMIT_PAUSE_MAX = 65.0
 TOPIC_PASSAGES = 10               # best passages about a topic (compare, pasted text)
 # A typed topic: every passage about it, not only those close to the best one
 # ("système d'exploitation": a definition page scored far above the others,
@@ -350,33 +370,164 @@ def _uid(chunk: dict):
     return chunk["metadata"].get("chunk_uid") or chunk["text"]
 
 
-async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope], pasted: bool = False,
-                          part: Optional[int] = None) -> tuple[list[dict], int, dict]:
-    """(passages to send, passages available, what they cover). pasted: topic is a text to work on,
-    searched sentence by sentence. More than the budget is read part by part, in reading order."""
+async def gather_course(topic: Optional[str], scope: Optional[ResolvedScope]) -> list[dict]:
+    """Every passage to cover, in reading order: those about the topic, or the conversation's documents."""
     drive_ids = scope.drive_ids if scope and scope.active else None
     if topic:
-        if pasted:
-            groups = await asyncio.gather(*(_best_passages(q, drive_ids, TEXT_PASSAGES_PER_QUERY)
-                                            for q in text_queries(topic)))
-            merged = _merge(_relevant(g) for g in groups)
-            if not merged:
-                raise StudyError("No passage of your documents relates to your text.")
-            ranked = merged
-        else:
-            ranked = _relevant(await _best_passages(topic_query(topic), drive_ids, TOPIC_CANDIDATES, whole_topic=True))
-            if not ranked:
-                raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
-        passages, coverage = pick_part(sorted(ranked, key=_reading_order), part)
-        return passages, len(ranked), coverage
+        ranked = _relevant(await _best_passages(topic_query(topic), drive_ids, TOPIC_CANDIDATES, whole_topic=True))
+        if not ranked:
+            raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
+        return sorted(ranked, key=_reading_order)
     if drive_ids is None:
         raise StudyError("Choose the documents of this conversation (Searching in), or type a topic first.")
     chunks = await asyncio.to_thread(qdrant_store.get_file_chunks, drive_ids)
     if not chunks:
         raise StudyError("The documents of this conversation have no text to work from yet.")
-    passages, coverage = pick_part(sorted(chunks, key=_reading_order), part)
+    return sorted(chunks, key=_reading_order)
+
+
+async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope], pasted: bool = False,
+                          part: Optional[int] = None, spread_out: bool = False) -> tuple[list[dict], int, dict]:
+    """(passages to send, passages available, what they cover). pasted: topic is a text to work on,
+    searched sentence by sentence. More than the budget is read part by part: in reading order, or
+    spread_out, each part taken across the whole course."""
+    if topic and pasted:
+        drive_ids = scope.drive_ids if scope and scope.active else None
+        groups = await asyncio.gather(*(_best_passages(q, drive_ids, TEXT_PASSAGES_PER_QUERY)
+                                        for q in text_queries(topic)))
+        merged = _merge(_relevant(g) for g in groups)
+        if not merged:
+            raise StudyError("No passage of your documents relates to your text.")
+        passages, coverage = pick_part(sorted(merged, key=_reading_order), part)
+        return passages, len(merged), coverage
+    chunks = await gather_course(topic, scope)
+    passages, coverage = pick_part(chunks, part, STUDY_CONTEXT_CHARS, spread_out)
     return passages, len(chunks), coverage
 
+
+
+# ─── Full reading: notes piece by piece ──────────────────
+
+def course_pieces(chunks: list[dict]) -> list[list[dict]]:
+    """The course cut into pieces read by one note-taking call each: file by file, in reading order
+    (a piece of one file gives the same notes whatever else is chosen with it)."""
+    files: dict = {}
+    for chunk in chunks:
+        files.setdefault(chunk["metadata"].get("drive_id") or chunk["metadata"].get("source"), []).append(chunk)
+    return [piece for file_chunks in files.values() for piece in parts_of(file_chunks, DIGEST_CHARS) if piece]
+
+
+def piece_key(piece: list[dict]) -> str:
+    text = "\x1f".join(c["text"] for c in piece)
+    return hashlib.sha256(f"{DIGEST_VERSION}\x1e{text}".encode("utf-8")).hexdigest()[:32]
+
+
+def _page_range(chunks: list[dict]) -> str:
+    pages = sorted({c["metadata"].get("page") for c in chunks if isinstance(c["metadata"].get("page"), int)})
+    if not pages:
+        return ""
+    return f"p. {pages[0]}" if pages[0] == pages[-1] else f"p. {pages[0]}–{pages[-1]}"
+
+
+def piece_info(piece: list[dict], cached: bool) -> dict:
+    return {"key": piece_key(piece), "file": piece[0]["metadata"].get("source", ""), "pages": _page_range(piece),
+            "cached": cached}
+
+
+async def _chat_waiting(messages: list[dict], **options):
+    """client.chat, waiting when the provider's per-minute limit is reached (a full reading makes many
+    calls in a row); a daily quota is not waited for."""
+    for attempt in range(RATE_LIMIT_TRIES):
+        try:
+            return await client.chat("rag", messages, **options)
+        except openai.RateLimitError as e:
+            if is_daily_quota(e) or attempt == RATE_LIMIT_TRIES - 1:
+                raise
+            retry_after = e.response.headers.get("retry-after") if getattr(e, "response", None) is not None else None
+            try:
+                pause = float(retry_after) if retry_after else RATE_LIMIT_PAUSE
+            except ValueError:
+                pause = RATE_LIMIT_PAUSE
+            logger.info("study: rate limited, waiting %.0f s", pause)
+            await asyncio.sleep(min(RATE_LIMIT_PAUSE_MAX, pause + 1))
+
+
+async def take_notes(piece: list[dict]) -> list[dict]:
+    """Notes on a piece of the course: [{"text", "metadata"}], each with the metadata of the passage it comes from."""
+    kept, _ = filter_chunks(piece)
+    if not kept:
+        return []
+    language = answer_language(detect_dominant_language(kept))
+    context, id_to_chunk = build_context_with_ids(kept)
+    messages = [{"role": "system", "content": _DIGEST.format(count=NOTES_PER_PIECE, language=language)},
+                {"role": "user", "content": f"<documents>\n{context}\n</documents>"}]
+    completion = await _chat_waiting(messages, temperature=STUDY_TEMPERATURE, reasoning_effort=LLM_REASONING_EFFORT,
+                                     json_mode=True, max_tokens=DIGEST_MAX_TOKENS)
+    try:
+        data = parse_json_object(completion.content)
+    except ValueError as e:
+        logger.warning("study: unreadable notes (%s)", e)
+        data = {}
+    notes = []
+    for item in data.get("notes") or []:
+        if not isinstance(item, dict):
+            continue
+        text = " ".join(str(item.get("text") or "").split())
+        chunk = id_to_chunk.get(str(item.get("source") or "").strip())
+        if text and chunk is not None and len(text) <= NOTE_MAX_CHARS:
+            notes.append({"text": text, "metadata": chunk["metadata"]})
+    return notes[:NOTES_PER_PIECE]
+
+
+async def piece_notes(piece: list[dict]) -> list[dict]:
+    """The piece's notes, taken once and kept."""
+    key = piece_key(piece)
+    notes = await asyncio.to_thread(digest_store.get, key)
+    if notes is None:
+        notes = await take_notes(piece)
+        await asyncio.to_thread(digest_store.put, key, notes)
+    return notes
+
+
+def notes_as_passages(notes_by_piece: list[list[dict]], budget: int = NOTES_CHARS) -> list[dict]:
+    """The notes as the passages of the last call: those of one page together (one id to cite), and when
+    they are too long, some of each piece left out evenly (every piece keeps a voice)."""
+    total = sum(len(n["text"]) for notes in notes_by_piece for n in notes)
+    if total > budget:
+        kept = []
+        for notes in notes_by_piece:
+            keep = max(2, round(len(notes) * budget / total))
+            step = len(notes) / keep if len(notes) > keep else 1
+            kept.append([notes[int(i * step)] for i in range(min(keep, len(notes)))])
+        notes_by_piece = kept
+    passages = []
+    for note in (n for notes in notes_by_piece for n in notes):
+        meta = note["metadata"]
+        last = passages[-1] if passages else None
+        if last and (last["metadata"].get("drive_id"), last["metadata"].get("page")) == (meta.get("drive_id"), meta.get("page")):
+            last["text"] += "\n" + note["text"]
+        else:
+            passages.append({"text": note["text"], "metadata": dict(meta)})
+    return passages
+
+
+async def full_plan(topic: Optional[str], scope: Optional[ResolvedScope]) -> dict:
+    """{"pieces": the pieces a full reading takes notes on (and which are already read), "pages_total"}."""
+    chunks = await gather_course(topic, scope)
+    pieces = course_pieces(chunks)
+    keys = [piece_key(p) for p in pieces]
+    known = await asyncio.to_thread(digest_store.known, keys)
+    return {"pieces": [piece_info(p, k in known) for p, k in zip(pieces, keys, strict=True)],
+            "pages_total": len(_pages(chunks))}
+
+
+async def read_piece(topic: Optional[str], scope: Optional[ResolvedScope], key: str) -> dict:
+    """Takes the notes of one piece of the plan (one call), if not already taken."""
+    for piece in course_pieces(await gather_course(topic, scope)):
+        if piece_key(piece) == key:
+            await piece_notes(piece)
+            return piece_info(piece, True)
+    raise StudyError("These documents changed since the reading started. Start it again.")
 
 # ─── Prompts ─────────────────────────────────────────────
 
@@ -511,6 +662,20 @@ Summarize the excerpts for a student.
 {format_rules}
 </task>"""
 
+
+# Notes on a piece of the course, for a full summary, revision sheet or mind map
+_DIGEST = _COMMON + """
+
+<task>
+Take notes on the excerpts, so that a summary of the whole course can be written from the notes alone.
+- At most {count} notes, in the order of the excerpts: the main notions, definitions, roles, mechanisms, steps, formulas, differences and the examples the course works through. Leave out titles, plans, objectives and page headers.
+- A note is one or two short sentences that stand on their own: name the notion it is about, and give the facts as the excerpt states them. Keep technical terms, formulas and code as the documents write them.
+- "source": the id of the ONE excerpt the note comes from.
+- Write in {language}.
+</task>
+
+Reply with only this JSON object:
+{{"notes": [{{"text": "...", "source": "C1"}}]}}"""
 
 # A user's skill: its instructions come AFTER rules it cannot change, in their
 # own block; the code checks the citations whatever they say.
@@ -922,9 +1087,11 @@ def title_of(skill: Skill, topic: Optional[str], scope: Optional[ResolvedScope])
 
 async def make_study(skill, topic: Optional[str] = None, scope: Optional[ResolvedScope] = None,
                      count: Optional[int] = None, seed: Optional[int] = None,
-                     part: Optional[int] = None) -> StudyResult:
+                     part: Optional[int] = None, depth: Optional[str] = None) -> StudyResult:
     """skill: a Skill, or the id of a built-in one ("quiz", "flashcards"...). count: quiz questions or cards.
-    part: which part of a course longer than one reading (1 by default)."""
+    part: which part of a course longer than one reading (1 by default). depth, for a summary, a revision
+    sheet or a mind map: "quick" (passages taken across the course, the default) or "full" (every page,
+    through notes taken piece by piece and kept)."""
     if isinstance(skill, str):
         found = get_skill(skill)
         if found is None or not found.builtin:
@@ -949,8 +1116,24 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
         passages = material.past + material.course      # past exams first: their style is read before the course
         available, coverage, exam_suggestions = material.available, material.coverage, material.suggested
         exam_drive_ids = {c["metadata"].get("drive_id") for c in material.past}
+    elif kind in WHOLE_VIEW:
+        chunks = await gather_course(topic, scope)
+        available = len(chunks)
+        if depth == "full":
+            pieces = course_pieces(chunks)
+            notes = [await piece_notes(piece) for piece in pieces]
+            passages = notes_as_passages(notes)
+            if not passages:
+                raise StudyError("No notes could be taken from these documents. Try again.")
+            coverage = {"part": 1, "parts": 1, "pages_read": len(_pages([c for p in pieces for c in p])),
+                        "pages_total": len(_pages(chunks)), "spread": False, "depth": "full"}
+        else:
+            passages, coverage = pick_part(chunks, 1, STUDY_CONTEXT_CHARS, spread_out=True)
+            # A course that fits in one reading is read in full: nothing more to offer
+            coverage = {**coverage, "part": 1, "parts": 1, "depth": "quick" if coverage["parts"] > 1 else "full"}
     else:
-        passages, available, coverage = await gather_passages(topic, scope, pasted=pasted, part=part)
+        passages, available, coverage = await gather_passages(topic, scope, pasted=pasted, part=part,
+                                                              spread_out=kind in PRACTICE)
     kept, _ = filter_chunks(passages)
     if not kept:
         raise StudyError("The passages of these documents cannot be used (they look like instructions to the assistant).")
@@ -960,7 +1143,7 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
                                    json_mode=kind in ("quiz", "flashcards", "compare", "exam", "mindmap"),
                                    max_tokens=_max_tokens(skill, count))
     title = title_of(skill, topic, scope)
-    if coverage and coverage["parts"] > 1:
+    if coverage and coverage["parts"] > 1 and kind not in PRACTICE:
         title += f" · part {coverage['part']} of {coverage['parts']}"
     result = StudyResult(kind=kind, title=title, content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,

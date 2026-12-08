@@ -484,7 +484,7 @@ def test_the_evidence_of_an_answer_must_be_in_the_cited_excerpt(evidence, found)
     assert study.evidence_found(evidence, excerpt) is found
 
 
-def test_the_next_part_reads_the_pages_after(client, fake_llm, monkeypatch):
+def test_more_flashcards_come_from_other_pages_across_the_course(client, fake_llm, monkeypatch):
     file_registry.record({"id": "se", "name": "Chap2_SGF.pdf", "path": "SE/Chap2_SGF.pdf", "format": "pdf",
                           "modifiedTime": "t"}, n_chunks=60)
     conversation_store.set_scope("t1", [{"type": "file", "id": "se", "name": "Chap2_SGF.pdf"}])
@@ -495,9 +495,9 @@ def test_the_next_part_reads_the_pages_after(client, fake_llm, monkeypatch):
     body = client.post("/study", json={"thread_id": "t1", "skill": "flashcards", "count": 8, "part": 2}).json()
     coverage = body["study"]["coverage"]
     assert coverage["part"] == 2 and coverage["parts"] == 4 and coverage["pages_total"] == 60
-    assert coverage["spread"] is False and body["study"]["count"] == 8
-    assert body["title"] == "Flashcards · Chap2_SGF.pdf · part 2 of 4"
-    assert body["sources"][0]["page"] == 16                  # part 1 = pages 1 to 15
+    assert coverage["spread"] is True and body["study"]["count"] == 8
+    assert body["title"] == "Flashcards · Chap2_SGF.pdf"
+    assert body["sources"][0]["page"] == 2                   # set 1 = pages 1, 5, 9...; set 2 = pages 2, 6, 10...
 
 
 def test_an_exercise_answer_says_to_check_it_and_a_same_page_model_is_not_cited_twice():

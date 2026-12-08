@@ -50,6 +50,10 @@ from backend.schemas import (
     ScopeRequest,
     ScopeView,
     SkillTry,
+    ReadingPlan,
+    ReadingPlanRequest,
+    ReadPiece,
+    ReadPieceRequest,
     StudyRequest,
     StudyResponse,
     ErrorResponse,
@@ -73,7 +77,7 @@ from src.generation.conversation_store import (append_message, delete_messages, 
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.export_docx import markdown_to_docx
-from src.generation.study import StudyError, make_study
+from src.generation.study import StudyError, full_plan, make_study, read_piece
 from src import skills as skill_library
 from src.ingestion import file_registry, import_queue
 from src.ingestion.gdrive_loader import DriveAuthRequired
@@ -257,10 +261,10 @@ async def chat(req: ChatRequest):
     }
 
 
-async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None) -> dict:
+async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None, depth=None) -> dict:
     scope = resolve_scope(get_scope(thread_id))
     try:
-        result = await make_study(skill, topic, scope, count, part=part)
+        result = await make_study(skill, topic, scope, count, part=part, depth=depth)
     except StudyError as e:
         raise HTTPException(422, detail=str(e)) from e
     except Exception as e:
@@ -300,7 +304,29 @@ async def study(req: StudyRequest):
     skill = skill_library.get_skill(req.skill or req.kind)
     if skill is None:
         raise HTTPException(404, detail="Unknown skill.")
-    return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True, part=req.part)
+    return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True, part=req.part, depth=req.depth)
+
+
+@app.post("/study/plan", response_model=ReadingPlan, responses={422: {"model": ErrorResponse}})
+async def study_reading_plan(req: ReadingPlanRequest):
+    """Les morceaux qu'une lecture complete (resume, fiche, carte) prend en notes, et ceux deja lus."""
+    scope = resolve_scope(get_scope(req.thread_id))
+    try:
+        return await full_plan((req.topic or "").strip() or None, scope)
+    except StudyError as e:
+        raise HTTPException(422, detail=str(e)) from e
+
+
+@app.post("/study/read", response_model=ReadPiece, responses={422: {"model": ErrorResponse}})
+async def study_read_piece(req: ReadPieceRequest):
+    """Prend les notes d'un morceau du plan (un appel au modele), gardees pour les lectures suivantes."""
+    scope = resolve_scope(get_scope(req.thread_id))
+    try:
+        return await read_piece((req.topic or "").strip() or None, scope, req.key)
+    except StudyError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    except Exception as e:
+        raise _http_error("Reading the documents", e) from e
 
 
 @app.post("/skills/try", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})

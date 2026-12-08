@@ -35,6 +35,13 @@ def isolated_file_registry(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_digests(tmp_path, monkeypatch):
+    """Aucun test n'ecrit dans les vraies notes de cours data/digests.db."""
+    from src.generation import digest_store
+    monkeypatch.setattr(digest_store, "DB_PATH", tmp_path / "digests.db")
+
+
+@pytest.fixture(autouse=True)
 def isolated_imports(tmp_path, monkeypatch):
     """File d'import vide et cache Drive temporaire : aucun test n'ecrit dans data/drive_cache."""
     from src.ingestion import import_queue, sync_manager
