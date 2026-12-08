@@ -555,3 +555,14 @@ def test_the_course_of_an_exam_is_chosen_or_suggested_through_the_api(client, co
     monkeypatch.setattr(main, "suggest_course", lambda d: {"type": "folder", "id": "SE", "name": "SE", "score": 0.15})
     assert client.get("/files/qcm/exam-course/suggestion").json() == {
         "suggestion": {"type": "folder", "id": "SE", "name": "SE"}}
+
+
+def test_a_recall_question_labelled_exercise_is_a_question():
+    for q in ("Citez les quatre appels système de base de la gestion de fichiers.",
+              "Quels attributs sont stockés dans un i-noeud (inode) ? Listez au moins quatre champs.",
+              "Décrivez les quatre transitions d'état d'un processus.", "Explain what a trigger is."):
+        assert study.asks_to_recall(q), q
+    for q in ("Avec une FAT et des blocs de 512 octets, combien de blocs pour l'octet 2500 ?",
+              "Chiffrez « ABC » avec César, clé 3.", "Écrivez une procédure PL/SQL qui augmente les salaires.",
+              "Quel est le temps d'attente moyen de P1 (3 ms), P2 (5 ms) avec Round Robin, quantum 2 ?"):
+        assert not study.asks_to_recall(q), q

@@ -752,6 +752,19 @@ def copies_past_exam(question: str, past_texts: list[str]) -> bool:
     return False
 
 
+# Asking to recall the course (cite, list, define, explain, describe, compare...), not to apply a method:
+# the model still labels some of these "exercise" (measured: 3 of 6 in one conversation)
+_RECALL = re.compile(
+    r"^\s*(cite[zr]?|liste[zr]?|[ée]num[ée]re[zr]?|d[ée]fini(ssez|r)|donne[zr]\s+(la|une)\s+d[ée]finition|"
+    r"explique[zr]?|d[ée]cri(vez|re)|compare[zr]?|qu['’]est[\s-]ce|quel(le)?s?\b|pourquoi|"
+    r"name|list|define|explain|describe|compare|what|which|why)\b", re.IGNORECASE)
+
+
+def asks_to_recall(question: str) -> bool:
+    """A recall question: starts like one and gives no data to work on (no number)."""
+    return bool(_RECALL.match(question)) and not re.search(r"\d", question)
+
+
 def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -> list[dict]:
     """Questions whose answer cites an excerpt that was sent and that contains the quoted evidence,
     and that are not a past exam's own question; "from_exam" kept only when it is a past exam excerpt."""
@@ -773,6 +786,8 @@ def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -
             logger.info("study: exam question dropped, a past exam's own: %s", question[:80])
             continue
         kind = "exercise" if str(item.get("kind") or "").strip().lower() == "exercise" else "question"
+        if kind == "exercise" and asks_to_recall(question):
+            kind = "question"
         if kind == "exercise" and reuses_worked_example(question, all_texts):
             logger.info("study: exam exercise dropped, a worked example of the documents: %s", question[:80])
             continue
