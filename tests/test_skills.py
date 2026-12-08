@@ -141,3 +141,39 @@ def test_built_in_skills_are_still_named_by_kind(client, fake_llm, documents):
 def test_skill_handles_are_plain():
     assert skills.handle_of("Résumé oral (2 min)") == "resume-oral-2-min"
     assert skills.handle_of("  Questions d'examen  ") == "questions-d-examen"
+
+
+def test_a_pasted_text_is_searched_sentence_by_sentence(client, fake_llm, monkeypatch):
+    # "A* est un filtre d'image..." : searched by its beginning only, the graph search course never came up
+    filtre = make_chunk("f1", "Le filtre moyenneur remplace chaque pixel par la moyenne de ses voisins. " * 2,
+                        source="Traitement image.pdf", drive_id="ti", page=12, file_format="pdf")
+    astar = make_chunk("a1", "A* est un algorithme de recherche dans un graphe guide par une heuristique h(n). " * 2,
+                       source="IA_Exploration_informee.pdf", drive_id="ia", page=8, file_format="pdf")
+    searched = []
+
+    async def fake_retrieve(question, k, **options):
+        searched.append(question)
+        return RetrievalResult([astar if "graphe" in question else filtre], QueryPlan(question))
+    monkeypatch.setattr(study, "advanced_retrieve_async", fake_retrieve)
+    monkeypatch.setattr(study, "rerank", lambda q, chunks, k: [{**c, "rerank_score": 5.0} for c in chunks])
+
+    text = ("A* est un filtre d'image qui fait la moyenne des pixels autour pour trouver la nouvelle valeur. "
+            "Il permet de diminuer le contraste et de rendre l'image plus floue. "
+            "Ce qui permet au parcours de graphe d'utiliser l'heuristique.")
+    assert study.text_queries(text) == [
+        "A* est un filtre d'image qui fait la moyenne des pixels autour pour trouver la nouvelle valeur.",
+        "Il permet de diminuer le contraste et de rendre l'image plus floue.",
+        "Ce qui permet au parcours de graphe d'utiliser l'heuristique."]
+    skill = client.post("/skills", json={**ORAL, "name": "Corrige", "input_mode": "text",
+                                         "instructions": "Compare le texte de l'utilisateur au cours."}).json()
+    fake_llm.reply("A* est un algorithme de recherche dans un graphe [C1] ; le filtre moyenneur floute [C2].")
+    body = client.post("/study", json={"thread_id": "t1", "skill": skill["id"], "topic": text}).json()
+    assert len(searched) == 3
+    assert {s["file"] for s in body["sources"]} == {"IA_Exploration_informee.pdf", "Traitement image.pdf"}
+
+
+def test_only_the_longest_sentences_of_a_long_text_are_searched():
+    text = " ".join(f"Phrase numero {i} " + "x" * i + "." for i in range(10))
+    queries = study.text_queries(text)
+    assert len(queries) == study.TEXT_QUERIES and queries[0].startswith("Phrase numero 6")
+    assert study.text_queries("court") == ["court"]

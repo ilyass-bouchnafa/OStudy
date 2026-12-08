@@ -61,7 +61,12 @@ STUDY_MAX_TOKENS = 3_000
 # A user's skill: length asked -> words written, and the output cap
 LENGTH_WORDS = {"short": 150, "medium": 350, "long": 700}
 LENGTH_MAX_TOKENS = {"short": 1_500, "medium": 2_500, "long": 4_000}
-TEXT_INPUT_QUERY_CHARS = 500      # a pasted text is searched by its beginning
+# A pasted text is searched sentence by sentence: searched by its beginning
+# only, "A* est un filtre d'image... utilise l'heuristique" found the filter
+# pages and never the graph search course its last sentence was about.
+TEXT_QUERIES = 4                  # sentences searched (the longest, in their order)
+TEXT_PASSAGES_PER_QUERY = 4
+TEXT_QUERY_CHARS = 300
 
 
 class StudyError(ValueError):
@@ -112,19 +117,49 @@ def _reading_order(chunk: dict):
     return meta.get("drive_path") or meta.get("source", ""), meta.get("page") or 0, meta.get("chunk_index") or 0
 
 
+def text_queries(text: str) -> list[str]:
+    """The sentences of a pasted text to search: the longest TEXT_QUERIES, kept in their order."""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?;])\s+|\n+", text) if len(s.strip()) >= 15]
+    if not sentences:
+        return [text.strip()[:TEXT_QUERY_CHARS]]
+    longest = sorted(sorted(range(len(sentences)), key=lambda i: -len(sentences[i]))[:TEXT_QUERIES])
+    return [sentences[i][:TEXT_QUERY_CHARS] for i in longest]
+
+
+async def _best_passages(query: str, drive_ids, top_k: int) -> list[dict]:
+    retrieval = await advanced_retrieve_async(query, k=TOP_K_RETRIEVAL, use_multi_query=False, use_hyde=False,
+                                              history=None, use_decomposition=False, drive_ids=drive_ids)
+    return await asyncio.to_thread(rerank, query, retrieval.chunks, top_k) if retrieval.chunks else []
+
+
+def _relevant(chunks: list[dict]) -> list[dict]:
+    if REFUSAL_THRESHOLD is None:
+        return chunks
+    return [c for c in chunks if c.get("rerank_score") is None or c["rerank_score"] >= REFUSAL_THRESHOLD]
+
+
 async def gather_passages(topic: Optional[str], scope: Optional[ResolvedScope],
                           pasted: bool = False) -> tuple[list[dict], int]:
-    """(passages to send, passages available). pasted: topic is a text to work on, searched by its start."""
+    """(passages to send, passages available). pasted: topic is a text to work on, searched sentence by sentence."""
     drive_ids = scope.drive_ids if scope and scope.active else None
     if topic:
-        query = topic[:TEXT_INPUT_QUERY_CHARS] if pasted else topic
-        retrieval = await advanced_retrieve_async(query, k=TOP_K_RETRIEVAL, use_multi_query=False, use_hyde=False,
-                                                  history=None, use_decomposition=False, drive_ids=drive_ids)
-        ranked = await asyncio.to_thread(rerank, query, retrieval.chunks, TOPIC_PASSAGES) if retrieval.chunks else []
-        best = max((c.get("rerank_score") for c in ranked), default=None)
-        if not ranked or (REFUSAL_THRESHOLD is not None and best is not None and best < REFUSAL_THRESHOLD):
-            raise StudyError("No passage of your documents relates to your text." if pasted else
-                             f'No passage of your documents is about "{topic}". Try the words of your documents.')
+        if pasted:
+            groups = await asyncio.gather(*(_best_passages(q, drive_ids, TEXT_PASSAGES_PER_QUERY)
+                                            for q in text_queries(topic)))
+            merged, seen = [], set()
+            for chunk in (c for group in groups for c in _relevant(group)):
+                uid = chunk["metadata"].get("chunk_uid") or id(chunk)
+                if uid not in seen:
+                    seen.add(uid)
+                    merged.append(chunk)
+            if not merged:
+                raise StudyError("No passage of your documents relates to your text.")
+            ranked = merged
+        else:
+            ranked = await _best_passages(topic, drive_ids, TOPIC_PASSAGES)
+            best = max((c.get("rerank_score") for c in ranked), default=None)
+            if not ranked or (REFUSAL_THRESHOLD is not None and best is not None and best < REFUSAL_THRESHOLD):
+                raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
         ranked = sorted(ranked, key=_reading_order)
         return spread(ranked), len(ranked)
     if drive_ids is None:
