@@ -122,6 +122,20 @@ class ThreadSummary(BaseModel):
     started_at: float
 
 
+Rating = Literal["up", "down"]
+
+
+class Feedback(BaseModel):
+    rating: Optional[Rating] = Field(description="None: the rating was removed")
+    comment: Optional[str] = None
+
+
+class FeedbackRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    rating: Optional[Rating] = Field(description="None removes the rating")
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
 class HistoryMessage(BaseModel):
     id: int
     role: Literal["user", "assistant"]
@@ -132,6 +146,7 @@ class HistoryMessage(BaseModel):
     unsourced: bool = False
     scope: Optional[AnswerScope] = None
     suggestions: list[Suggestion] = []
+    feedback: Optional[Feedback] = None
 
 
 class DeleteMessagesRequest(BaseModel):

@@ -108,6 +108,27 @@ def init_db():
                 updated_at REAL NOT NULL
             )
         """)
+        # Avis sur une reponse (pouce haut / bas, commentaire). La question, la
+        # reponse et ses sources sont copiees : un avis negatif reste une
+        # question candidate au jeu de test meme si la question est ensuite
+        # modifiee (ce qui supprime la reponse) ou la conversation effacee.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS feedback (
+                message_id INTEGER PRIMARY KEY,
+                thread_id TEXT NOT NULL,
+                rating INTEGER NOT NULL CHECK(rating IN (-1, 1)),
+                comment TEXT,
+                question TEXT,
+                answer TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                refused INTEGER NOT NULL DEFAULT 0,
+                sources_json TEXT,
+                scope_json TEXT,
+                history_json TEXT,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )
+        """)
         conn.commit()
 
 
@@ -129,18 +150,82 @@ def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag"
 
 
 def get_messages(thread_id: str) -> List[Dict]:
-    """Tout le fil d'une conversation, les deux modes, avec ids, sources et indicateurs (affichage)."""
+    """Tout le fil d'une conversation, les deux modes, avec ids, sources, indicateurs et avis (affichage)."""
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT id, role, content, mode, sources_json, refused, unsourced, scope_json, suggestions_json "
-            "FROM messages "
-            "WHERE thread_id = ? ORDER BY id",
+            "SELECT m.id, m.role, m.content, m.mode, m.sources_json, m.refused, m.unsourced, m.scope_json, "
+            "m.suggestions_json, f.rating, f.comment "
+            "FROM messages m LEFT JOIN feedback f ON f.message_id = m.id AND f.thread_id = m.thread_id "
+            "WHERE m.thread_id = ? ORDER BY m.id",
             (thread_id,),
         ).fetchall()
     return [
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
-         "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else []}
+         "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
+         "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None}
+        for r in rows
+    ]
+
+
+_RATINGS = {"up": 1, "down": -1}
+_RATING_NAMES = {v: k for k, v in _RATINGS.items()}
+# Tours precedents copies avec un avis : de quoi rejouer une question de suivi
+FEEDBACK_HISTORY_TURNS = 3
+
+
+def set_feedback(thread_id: str, message_id: int, rating: Optional[str],
+                 comment: Optional[str] = None) -> Optional[Dict]:
+    """
+    Avis sur une reponse ("up" / "down", None = retire l'avis). La question,
+    les tours precedents, la reponse, ses sources et son perimetre sont
+    copies avec l'avis. None si message_id n'est pas une reponse de ce fil.
+    """
+    comment = (comment or "").strip() or None
+    with _connect() as conn:
+        answer = conn.execute(
+            "SELECT content, mode, refused, sources_json, scope_json FROM messages "
+            "WHERE id = ? AND thread_id = ? AND role = 'ai'", (message_id, thread_id)).fetchone()
+        if answer is None:
+            return None
+        if rating is None:
+            conn.execute("DELETE FROM feedback WHERE message_id = ?", (message_id,))
+            conn.commit()
+            return {"rating": None, "comment": None}
+        earlier = conn.execute(
+            "SELECT role, content FROM messages WHERE thread_id = ? AND id < ? AND mode = ? ORDER BY id DESC LIMIT ?",
+            (thread_id, message_id, answer[1], FEEDBACK_HISTORY_TURNS * 2 + 1)).fetchall()[::-1]
+        question = earlier.pop()[1] if earlier and earlier[-1][0] == "human" else None
+        history = [{"role": "user" if role == "human" else "assistant", "content": content}
+                   for role, content in earlier]
+        while history and history[0]["role"] != "user":   # commence par une question
+            history.pop(0)
+        now = time.time()
+        conn.execute(
+            "INSERT INTO feedback (message_id, thread_id, rating, comment, question, answer, mode, refused, "
+            "sources_json, scope_json, history_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(message_id) DO UPDATE SET rating = excluded.rating, comment = excluded.comment, "
+            "updated_at = excluded.updated_at",
+            (message_id, thread_id, _RATINGS[rating], comment, question, answer[0], answer[1], answer[2],
+             answer[3], answer[4], json.dumps(history, ensure_ascii=False) if history else None, now, now))
+        conn.commit()
+    return {"rating": rating, "comment": comment}
+
+
+def list_feedback(rating: Optional[str] = None) -> List[Dict]:
+    """Avis enregistres (les plus anciens d'abord), filtres par "up" / "down" si demande."""
+    where, params = ("WHERE rating = ?", (_RATINGS[rating],)) if rating else ("", ())
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT message_id, thread_id, rating, comment, question, answer, mode, refused, sources_json, "
+            f"scope_json, history_json, created_at FROM feedback {where} ORDER BY created_at, message_id",
+            params).fetchall()
+    return [
+        {"message_id": r[0], "thread_id": r[1], "rating": _RATING_NAMES[r[2]], "comment": r[3], "question": r[4],
+         "answer": r[5], "mode": r[6], "refused": bool(r[7]), "sources": json.loads(r[8]) if r[8] else [],
+         "scope": json.loads(r[9]) if r[9] else None, "history": json.loads(r[10]) if r[10] else [],
+         "created_at": r[11]}
         for r in rows
     ]
 

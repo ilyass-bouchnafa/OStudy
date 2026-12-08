@@ -2,7 +2,8 @@ import React, { useContext, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles, User,
+  AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX, Sparkles,
+  ThumbsDown, ThumbsUp, User,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -87,6 +88,46 @@ function NearPassages({ items }) {
   );
 }
 
+// Thumbs up / down under an answer; thumbs down opens an optional comment.
+// Clicking the chosen thumb again removes the rating.
+function Rating({ message, onRate }) {
+  const rating = message.feedback?.rating || null;
+  const [commenting, setCommenting] = useState(false);
+  const [comment, setComment] = useState(message.feedback?.comment || "");
+  const rate = (value) => {
+    const next = rating === value ? null : value;
+    onRate(message, next, next === "down" ? comment : null);
+    setCommenting(next === "down");
+  };
+  const send = () => { onRate(message, "down", comment.trim()); setCommenting(false); };
+  return (
+    <>
+      <span className={`rating${rating ? " rating--set" : ""}`}>
+        <button className={`copy-btn rate-btn${rating === "up" ? " rate-btn--on" : ""}`} onClick={() => rate("up")}
+                title={rating === "up" ? "Remove your rating" : "Good answer"} aria-pressed={rating === "up"}>
+          <ThumbsUp size={12} />
+        </button>
+        <button className={`copy-btn rate-btn${rating === "down" ? " rate-btn--on rate-btn--down" : ""}`}
+                onClick={() => rate("down")} title={rating === "down" ? "Remove your rating" : "Bad answer"}
+                aria-pressed={rating === "down"}>
+          <ThumbsDown size={12} />
+        </button>
+      </span>
+      {commenting && (
+        <div className="rate-form">
+          <textarea className="rate-text" value={comment} onChange={(e) => setComment(e.target.value)} rows={2}
+                    maxLength={2000} autoFocus placeholder="What was wrong? (optional, e.g. the answer is on page 12)" />
+          <p className="rate-note">Your question and this answer are kept to become a test question, reviewed before use.</p>
+          <div className="edit-actions">
+            <button className="edit-btn" onClick={() => setCommenting(false)}>Skip</button>
+            <button className="edit-btn edit-btn--primary" onClick={send} disabled={!comment.trim()}>Send</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 const BASE_COMPONENTS = {
   // react-markdown 9 no longer passes `inline` : a block is a <pre>, everything else is inline code
   pre({ children }) { return <pre className="code-block">{children}</pre>; },
@@ -103,7 +144,7 @@ const BASE_COMPONENTS = {
   h3({ children }) { return <h3 className="md-h md-h3">{children}</h3>; },
 };
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, hasFollowUps, disabled }) {
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -253,6 +294,7 @@ ${scope.notice}` : "")}>
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
           )}
+          {!isUser && !message.error && message.dbId != null && onRate && <Rating message={message} onRate={onRate} />}
           {isUser && onEditQuestion && !editing && (
             <button className="copy-btn" onClick={startEdit} disabled={disabled} title="Edit question">
               <Pencil size={12} />
@@ -479,6 +521,19 @@ ${scope.notice}` : "")}>
         .msg-row:hover .copy-btn { opacity: 1; pointer-events: auto; }
         .copy-btn:hover { border-color: var(--accent); color: var(--accent-2); }
         .copy-btn:disabled { cursor: not-allowed; opacity: 0.4 !important; }
+        .rating { display: inline-flex; gap: 4px; }
+        .rating--set .rate-btn--on { opacity: 1; pointer-events: auto; }
+        .rate-btn--on { color: var(--accent-2); border-color: var(--accent); }
+        .rate-btn--down { color: var(--amber); border-color: rgba(217,119,6,0.5); }
+        .rate-form {
+          flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; max-width: 520px;
+          padding: 8px; border: 1px solid var(--border-hi); border-radius: 10px; background: var(--surface);
+        }
+        .rate-text {
+          width: 100%; resize: vertical; border: none; outline: none; background: none;
+          font-family: var(--font-body); font-size: 13px; color: var(--text);
+        }
+        .rate-note { font-size: 11px; color: var(--text-3); }
 
         .msg-bubble--editing {
           width: 100%;

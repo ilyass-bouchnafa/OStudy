@@ -42,6 +42,8 @@ from backend.schemas import (
     DeleteMessagesRequest,
     DeleteMessagesResponse,
     DocumentView,
+    Feedback,
+    FeedbackRequest,
     ImportJob,
     ScopeRequest,
     ScopeView,
@@ -57,7 +59,8 @@ from backend.schemas import (
 )
 from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
 from src.document_view import build_view
-from src.generation.conversation_store import delete_messages, get_messages, get_scope, list_threads, set_scope
+from src.generation.conversation_store import (delete_messages, get_messages, get_scope, list_threads, set_feedback,
+                                                  set_scope)
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.ingestion import file_registry, import_queue
@@ -377,6 +380,19 @@ def delete_conversation_messages(req: DeleteMessagesRequest):
     question et sa reponse) : ils ne sont plus renvoyes au LLM comme historique.
     """
     return {"deleted": delete_messages(req.thread_id, req.ids)}
+
+
+@app.put("/messages/{message_id}/feedback", response_model=Feedback, responses={404: {"model": ErrorResponse}})
+def rate_answer(message_id: int, req: FeedbackRequest):
+    """
+    Avis sur une reponse (up / down, commentaire facultatif ; rating null le
+    retire). Les avis negatifs deviennent des questions candidates au jeu de
+    test (python -m evaluation.candidates), relues avant d'y entrer.
+    """
+    saved = set_feedback(req.thread_id, message_id, req.rating, req.comment)
+    if saved is None:
+        raise HTTPException(404, detail="Unknown answer.")
+    return saved
 
 
 @app.delete("/files/{drive_id}", response_model=FileAction,

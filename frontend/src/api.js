@@ -70,6 +70,10 @@ export const api = {
       body: JSON.stringify({ thread_id: threadId, ids }),
     }).then(handle),
 
+  // Rating of an answer: "up", "down" or null (removed), with an optional comment
+  rateAnswer: (threadId, messageId, rating, comment) =>
+    sendJson("PUT", `/messages/${messageId}/feedback`, { thread_id: threadId, rating, comment: comment || null }),
+
   // Removes a file from the index and from later syncs (it stays in Drive)
   excludeFile: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
   restoreFile: (driveId) =>

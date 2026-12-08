@@ -261,6 +261,21 @@ export default function App() {
     handleSend(answer.question, "rag", { searchAll: true });
   }, [messages, threadId, handleSend]);
 
+  // ── Rating of an answer ───────────────────────────────────────────────────
+  // Shown at once; put back if the server did not save it
+  const handleRate = useCallback(async (message, rating, comment) => {
+    const set = (feedback) => setMessages(prev => prev.map(m => (m.id === message.id ? { ...m, feedback } : m)));
+    const before = message.feedback || null;
+    set(rating ? { rating, comment: comment || null } : null);
+    try {
+      const saved = await api.rateAnswer(threadId, message.dbId, rating, comment);
+      set(saved.rating ? saved : null);
+    } catch (err) {
+      set(before);
+      window.alert(`Your rating could not be saved: ${err.message}`);
+    }
+  }, [threadId]);
+
   // ── Scope of the conversation ─────────────────────────────────────────────
   // Read again when the documents change: a file being indexed becomes searchable
   useEffect(() => {
@@ -486,6 +501,7 @@ export default function App() {
               onAskDirect={handleAskDirect}
               onSearchAll={handleSearchAll}
               onEditQuestion={handleEditQuestion}
+              onRate={handleRate}
             />
           </div>
         </div>

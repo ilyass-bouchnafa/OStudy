@@ -67,3 +67,38 @@ test("a source read by OCR says so, and opens in the viewer", () => {
   act(() => chips[0].dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(openViewer).toHaveBeenCalledWith(expect.objectContaining({ ocr: true, page: 5 }));
 });
+
+describe("rating an answer", () => {
+  const answer = { id: "a2", dbId: 42, role: "assistant", mode: "rag", content: "Une séquence génère des numéros.", sources: [] };
+  const render = (message, onRate) => act(() => root.render(<MessageBubble message={message} onRate={onRate} />));
+  const thumb = (title) => container.querySelector(`button[title="${title}"]`);
+
+  it("sends a thumbs up, and a second click removes it", () => {
+    const onRate = jest.fn();
+    render(answer, onRate);
+    act(() => thumb("Good answer").click());
+    expect(onRate).toHaveBeenCalledWith(answer, "up", null);
+    render({ ...answer, feedback: { rating: "up", comment: null } }, onRate);
+    act(() => thumb("Remove your rating").click());
+    expect(onRate).toHaveBeenLastCalledWith(expect.objectContaining({ id: "a2" }), null, null);
+  });
+
+  it("asks for an optional comment after a thumbs down", () => {
+    const onRate = jest.fn();
+    render(answer, onRate);
+    act(() => thumb("Bad answer").click());
+    expect(onRate).toHaveBeenCalledWith(answer, "down", "");
+    const box = container.querySelector(".rate-text");
+    expect(box).not.toBeNull();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    act(() => { setValue.call(box, "la réponse est page 5"); box.dispatchEvent(new Event("input", { bubbles: true })); });
+    act(() => [...container.querySelectorAll("button")].find(b => b.textContent === "Send").click());
+    expect(onRate).toHaveBeenLastCalledWith(answer, "down", "la réponse est page 5");
+    expect(container.querySelector(".rate-text")).toBeNull();
+  });
+
+  it("is not offered on a message the server has not saved", () => {
+    render({ ...answer, dbId: undefined }, jest.fn());
+    expect(thumb("Good answer")).toBeNull();
+  });
+});
