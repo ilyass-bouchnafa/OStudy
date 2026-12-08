@@ -67,6 +67,10 @@ EXAM_DEFAULT, EXAM_MAX = 6, 12
 EXAM_PASSAGES = 6                 # past exam passages about a topic
 EXAM_CONTEXT_CHARS = 4_000        # of STUDY_CONTEXT_CHARS
 ANSWER_MAX_CHARS = 600
+# The answer's evidence: words copied from the cited excerpt, checked by the
+# code (a judge found 4 answers in 18 taken from general knowledge, the cited
+# page only naming the notion)
+EVIDENCE_MIN_LETTERS = 20
 # Mind map: nodes kept per level (branches, their children, grandchildren)
 MINDMAP_WIDTH = (8, 6, 5)
 LABEL_MAX_CHARS = 90
@@ -335,13 +339,15 @@ Write {count} questions likely to be asked at the exam on this course, each with
 {exam_note}
 - Ask about the important notions: definitions, roles, differences, steps, syntax, results, calculations. Not trivia (titles, page numbers, names of authors).
 - "answer": the expected answer, short (one to three sentences), with "source": the id of the ONE excerpt that states it. It may be a course excerpt, or a past exam excerpt that contains the answer (an answer key). Never write an answer that no excerpt states.
+- For a true/false statement, "answer" is the verdict AND its reason, as the answer key or the course gives it ("Faux : un processus demande à l'OS, qui contrôle les droits"), never the verdict alone.
+- "evidence": the words of that excerpt that state the answer, copied exactly (5 to 25 words). If you cannot copy such words from the excerpt, the excerpt does not state the answer: ask another question. A true/false statement you write yourself needs evidence too; an excerpt that only names a notion does not define it.
 - "from_exam": when the question is taken from a past exam (the same question, or nearly), the id of that past exam excerpt; otherwise "".
 - Cover different notions; never ask the same thing twice.
 - Write in {language}. Keep technical terms and code as the documents write them.
 </task>
 
 Reply with only this JSON object:
-{{"questions": [{{"question": "...", "answer": "...", "source": "C1", "from_exam": ""}}]}}"""
+{{"questions": [{{"question": "...", "answer": "...", "source": "C1", "evidence": "...", "from_exam": ""}}]}}"""
 
 _EXAM_NOTE = ("- Excerpts {ids} come from PAST EXAMS of this course; the other excerpts are the course. The past exams "
               "show how the teacher asks (true/false statements, multiple choice, short questions, exercises...) and "
@@ -556,15 +562,35 @@ def check_table(data: dict, id_to_chunk: dict, notions: list[str]) -> list[dict]
     return rows
 
 
+def _letters(text: str) -> str:
+    """Letters and digits only, lower case, no accents: OCR text ("pr ocessus") and a copied quote compare equal."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return "".join(c for c in plain if c.isalnum())
+
+
+def evidence_found(evidence: str, chunk_text: str) -> bool:
+    """The quoted words are in the excerpt (each part, when the quote skips words with "...")."""
+    parts = [_letters(p) for p in re.split(r"\.\.\.|…", evidence or "")]
+    parts = [p for p in parts if p]
+    text = _letters(chunk_text)
+    return (sum(len(p) for p in parts) >= EVIDENCE_MIN_LETTERS
+            and all(len(p) >= 8 and p in text for p in parts))
+
+
 def check_exam(data: dict, id_to_chunk: dict, exam_ids: list[str], count: int) -> list[dict]:
-    """Questions whose answer cites an excerpt that was sent; "from_exam" kept only when it is a past exam excerpt."""
+    """Questions whose answer cites an excerpt that was sent and that contains the quoted evidence;
+    "from_exam" kept only when it is a past exam excerpt."""
     questions, seen = [], set()
     for item in data.get("questions") or []:
         if not isinstance(item, dict):
             continue
         question, answer = str(item.get("question") or "").strip(), str(item.get("answer") or "").strip()
-        source = _source_of(str(item.get("source") or "").strip(), id_to_chunk)
+        cid = str(item.get("source") or "").strip()
+        source = _source_of(cid, id_to_chunk)
         if not question or question.lower() in seen or not answer or len(answer) > ANSWER_MAX_CHARS or source is None:
+            continue
+        if not evidence_found(str(item.get("evidence") or ""), id_to_chunk.get(cid, {}).get("text", "")):
+            logger.info("study: exam question dropped, evidence not in %s: %s", cid, question[:80])
             continue
         exam_id = str(item.get("from_exam") or "").strip()
         seen.add(question.lower())

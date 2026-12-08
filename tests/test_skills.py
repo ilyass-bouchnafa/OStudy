@@ -341,9 +341,14 @@ def course_and_exam(monkeypatch):
 def test_exam_questions_use_the_past_exam_for_style_and_its_answer_key_as_a_source(client, fake_llm, course_and_exam):
     fake_llm.reply({"questions": [
         {"question": "Vrai ou faux : copier un fichier crée un lien physique.", "answer": "Faux : la copie crée un deuxième objet.",
-         "source": "C2", "from_exam": "C1"},
-        {"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu et le nom.", "source": "C3", "from_exam": "C3"},
-        {"question": "Inventée ?", "answer": "Rien.", "source": "C7", "from_exam": ""},
+         "source": "C2", "evidence": "FAUX Copier crée un deuxième objet (deux inodes)", "from_exam": "C1"},
+        {"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu et le nom.", "source": "C3",
+         "evidence": "L'inode contient toutes les informations ... sauf son contenu et son nom", "from_exam": "C3"},
+        {"question": "Inventée ?", "answer": "Rien.", "source": "C7", "evidence": "rien du tout ici", "from_exam": ""},
+        # general knowledge: the answer key does not say where the file system is stored
+        {"question": "Vrai ou faux : le système de fichiers est en RAM.", "answer": "Faux, il est sur le disque dur.",
+         "source": "C2", "evidence": "le système de fichiers est stocké sur le disque", "from_exam": "C1"},
+        {"question": "Qu'est-ce qu'un inode ?", "answer": "Une structure.", "source": "C3", "evidence": "inode", "from_exam": ""},
     ]})
     body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
     assert course_and_exam == [["se"], ["qcm"]]          # course and past exams read separately
@@ -360,8 +365,9 @@ def test_exam_questions_use_the_past_exam_for_style_and_its_answer_key_as_a_sour
 
 def test_without_a_past_exam_questions_come_from_the_course(client, fake_llm, course_and_exam):
     client.put("/files/qcm/exam", json={"exam": False})
-    fake_llm.reply({"questions": [{"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu.",
-                                   "source": "C1", "from_exam": "C1"}]})
+    fake_llm.reply({"questions": [{"question": "Copier crée-t-il un lien physique ?", "answer": "Question du QCM.",
+                                   "source": "C1", "evidence": "Copier un fichier cree un lien physique",
+                                   "from_exam": "C1"}]})
     body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
     assert "No past exam is among the excerpts" in fake_llm.requests[0]["messages"][0]["content"]
     assert body["study"]["exam_files"] == [] and body["study"]["exam_questions"][0]["from_exam"] is None
@@ -415,3 +421,15 @@ def test_stars_in_a_notion_do_not_turn_into_bold_or_italics():
     lines = study.table_markdown(["A*", "glouton"], rows).splitlines()
     assert lines[0] == "| | **A\*** | **glouton** |"
     assert lines[2] == "| **f(n)** | g + h, comme A\* [IA.pdf, Page 27] | — |"
+
+
+@pytest.mark.parametrize("evidence, found", [
+    ("un processus demande à l'OS", True),                 # OCR split words and accents
+    ("Un processus ... contrôle les droits", True),         # words skipped with "..."
+    ("un processus lit le disque directement", False),      # not in the excerpt
+    ("processus", False),                                    # too short to state an answer
+    ("", False),
+])
+def test_the_evidence_of_an_answer_must_be_in_the_cited_excerpt(evidence, found):
+    excerpt = "Faux : un pr ocessus demande à l'OS, qui contr ôle les droits puis fait l'opération."
+    assert study.evidence_found(evidence, excerpt) is found
