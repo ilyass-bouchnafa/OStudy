@@ -141,3 +141,19 @@ def test_prompts_sent_in_json_mode_say_json():
     """Groq refuses response_format json_object (400) when no message contains the word."""
     from evaluation import study_check
     assert "json" in study_check.JUDGE_SYSTEM.lower() and "json" in study._QUIZ.lower()
+
+
+@pytest.mark.parametrize("choice", ["Toutes les réponses précédentes", "Aucune des propositions ci-dessus",
+                                    "All of the above", "None of these answers", "Both A and C", "Les deux"])
+def test_a_choice_about_the_other_choices_drops_the_question(choice):
+    id_to_chunk = {"C1": _chunks()[0]}
+    item = {"question": "Rôle de tar ?", "choices": ["Archiver", "Compresser", "Extraire", choice], "answer": 3,
+            "source": "C1"}
+    assert study.check_quiz({"questions": [item]}, id_to_chunk, 5) == []
+
+
+def test_ordinary_choices_with_similar_words_are_kept():
+    id_to_chunk = {"C1": _chunks()[0]}
+    item = {"question": "Que fait COUNT(*) ?", "choices": ["Compte toutes les lignes", "Somme une colonne",
+                                                          "Trie les lignes"], "answer": 0, "source": "C1"}
+    assert len(study.check_quiz({"questions": [item]}, id_to_chunk, 5)) == 1

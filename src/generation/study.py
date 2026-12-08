@@ -16,14 +16,22 @@ One LLM call per request (Groq free tier: 8,000 tokens per minute), so the
 context is capped at STUDY_CONTEXT_CHARS.
 
 Quiz checks done by the code, not asked of the model: every question cites
-an excerpt that was sent, has 3 to 5 distinct choices and one valid answer;
-the choices are shuffled (models put the right answer first far too often).
-A question that fails a check is dropped.
+an excerpt that was sent, has 3 to 5 distinct choices, none of them about the
+others ("all of the above"), and one valid answer; the choices are shuffled
+(models put the right answer first far too often). A question that fails a
+check is dropped.
+
+Measured by a judge (evaluation/study_check.py, 4 courses, 20 questions,
+2026-12-08, llama-3.3-70b): the cited page gives the answer for 95 %, but only
+65 % had a single correct choice: wrong choices taken from the same passage
+(also true), and "all of the above". The prompt now asks why each wrong
+choice is wrong ("wrong_because", read by no one: it makes the model check).
 """
 
 import asyncio
 import logging
 import random
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -131,14 +139,16 @@ _QUIZ = _COMMON + """
 <task>
 Write {count} multiple-choice questions that test understanding of the important notions of the excerpts: definitions, roles, differences, steps, syntax, results. Not trivia (titles, page numbers, names of authors).
 - Each question is answered by ONE excerpt: put its id in "source". The correct choice must be stated in that excerpt, so that a student reading it picks the answer with certainty.
-- 4 choices, exactly one correct. Wrong choices are plausible but contradicted by the excerpts or clearly not what they say.
+- 4 choices, exactly one correct. Each wrong choice must be FALSE according to the excerpts. Never use as a wrong choice something the excerpts also state (another role, another property, another step of the same notion), a part of the correct answer, or the correct answer reworded.
+- No "all of the above", "none of the above" or "both A and B" choices: the choices are shown in random order.
+- "wrong_because": for each wrong choice, in order, a few words saying why the excerpts rule it out. If you cannot say it, the choice may be correct: replace it.
 - "explanation": one or two sentences saying why the answer is correct, from the excerpt.
 - Cover different excerpts and notions; do not ask the same thing twice.
 - Write in {language}. Keep technical terms and code as the documents write them.
 </task>
 
 Reply with only this JSON object:
-{{"questions": [{{"question": "...", "choices": ["...", "...", "...", "..."], "answer": 0, "explanation": "...", "source": "C1"}}]}}"""
+{{"questions": [{{"question": "...", "choices": ["...", "...", "...", "..."], "answer": 0, "wrong_because": ["...", "...", "..."], "explanation": "...", "source": "C1"}}]}}"""
 
 _SHEET = _COMMON + """
 
@@ -176,6 +186,13 @@ def _messages(kind: str, chunks: list[dict], topic: Optional[str], count: int, l
 
 # ─── Quiz checks ─────────────────────────────────────────
 
+# A choice about the other choices ("all of the above") makes no sense once
+# the choices are shuffled, and it usually means several choices are true
+_META_CHOICE = re.compile(
+    r"\b(all|none|both)\b.*\b(above|previous|answers?|choices?|options?)\b"
+    r"|\b(toutes?|aucune?|tous)\b.*\b(r[ée]ponses?|propositions?|choix|pr[ée]c[ée]dente?s?|ci-dessus)"
+    r"|^(both|les deux)\b", re.IGNORECASE)
+
 def _source_of(cid: str, id_to_chunk: dict) -> Optional[dict]:
     _, sources = resolve_citations(f"[{cid}]", id_to_chunk)
     return sources[0] if sources else None
@@ -193,7 +210,7 @@ def check_quiz(data: dict, id_to_chunk: dict, count: int, seed: int = 0) -> list
         answer = item.get("answer")
         source = _source_of(str(item.get("source") or "").strip(), id_to_chunk)
         if (not question or question.lower() in seen or source is None or not 3 <= len(choices) <= 5
-                or len({c.lower() for c in choices}) != len(choices)
+                or len({c.lower() for c in choices}) != len(choices) or any(_META_CHOICE.search(c) for c in choices)
                 or not isinstance(answer, int) or isinstance(answer, bool) or not 0 <= answer < len(choices)):
             continue
         seen.add(question.lower())

@@ -1,0 +1,398 @@
+{
+  "run_id": "2026-12-08_1004_study_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 0,
+    "questions": 20,
+    "asked": 20,
+    "supported": 0.95,
+    "unique": 0.65,
+    "useful": 1.0,
+    "checkable": 0.65,
+    "all_three": 0.65
+  },
+  "judge_usage": {
+    "requests": 4,
+    "prompt_tokens": 6027,
+    "completion_tokens": 3340
+  },
+  "documents": [
+    {
+      "file": "ORACLE_ELHAMI/Version Final.pdf",
+      "drive_id": "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+      "seconds": 21.2,
+      "passages_used": 13,
+      "passages_total": 247,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 3274,
+        "output_tokens": 671,
+        "total_tokens": 3945,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est l'objectif de l'option SQL_NO_CACHE dans une requête SQL ?",
+          "choices": [
+            "Optimiser la vitesse d'exécution d'une requête",
+            "Mettre en cache les résultats d'une requête",
+            "Éviter de mettre en cache les résultats d'une requête",
+            "Réduire la taille des données stockées"
+          ],
+          "answer": 2,
+          "page": 8,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage says SQL_NO_CACHE avoids caching results"
+        },
+        {
+          "question": "Quel est le rôle de l'opérateur BETWEEN dans une requête SQL ?",
+          "choices": [
+            "Sélectionner des données en fonction d'une condition",
+            "Sélectionner des données en fonction d'un intervalle de valeurs",
+            "Sélectionner des données en fonction d'un nom de colonne",
+            "Sélectionner des données en fonction d'une date spécifique"
+          ],
+          "answer": 1,
+          "page": 19,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines BETWEEN as selecting an interval of values"
+        },
+        {
+          "question": "Qu'est-ce qu'une clé primaire dans une base de données ?",
+          "choices": [
+            "Un index qui permet de rechercher des données de manière efficace",
+            "Un mécanisme de sécurité pour protéger les données",
+            "Un identifiant unique pour chaque enregistrement dans une table",
+            "Un système de gestion de versions pour les données"
+          ],
+          "answer": 2,
+          "page": 60,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes a primary key as a unique identifier for each record"
+        },
+        {
+          "question": "Quel est le résultat de la requête SQL SELECT COUNT(*) FROM table;",
+          "choices": [
+            "Un nombre de colonnes pour chaque ligne",
+            "Un nombre de lignes pour chaque catégorie",
+            "Un message d'erreur si la table est vide",
+            "Un seul nombre représentant le nombre total de lignes"
+          ],
+          "answer": 3,
+          "page": 99,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states COUNT(*) returns a single number of total rows"
+        },
+        {
+          "question": "Quel est le but de la fonction GROUP_CONCAT() dans SQL ?",
+          "choices": [
+            "Mettre en cache les résultats d'une requête",
+            "Regrouper les valeurs non nulles d'un groupe en une chaîne de caractère",
+            "Optimiser la vitesse d'exécution d'une requête",
+            "Sélectionner des données en fonction d'une condition"
+          ],
+          "answer": 1,
+          "page": 121,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains GROUP_CONCAT() concatenates non‑null values of a group"
+        }
+      ]
+    },
+    {
+      "file": "BIGDATA_GAHI/Technologies big data II_CH4-CH5-CH6.pdf",
+      "drive_id": "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+      "seconds": 9.3,
+      "passages_used": 14,
+      "passages_total": 210,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 3344,
+        "output_tokens": 778,
+        "total_tokens": 4122,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est l'objectif principal de l'utilisation de Hive ?",
+          "choices": [
+            "Effectuer des transformations complexes sur les données",
+            "Stocker et interroger des données opérationnelles",
+            "Utiliser des outils SQL existants",
+            "Gérer des files d'attente priorisées"
+          ],
+          "answer": 1,
+          "page": 2,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage states Hive stores/queries operational data and uses existing SQL tools, so B is correct but C is also supported"
+        },
+        {
+          "question": "Qu'est-ce que le bucketing dans Hive ?",
+          "choices": [
+            "Un processus de partitionnement de données",
+            "Un processus de jointure de données",
+            "Un processus de stockage de données",
+            "Un processus de transformation de données"
+          ],
+          "answer": 0,
+          "page": 12,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines bucketing as dividing data into buckets, i.e., partitioning"
+        },
+        {
+          "question": "Quel est le rôle d'un processeur dans NiFi ?",
+          "choices": [
+            "Exécuter des opérations spécifiques sur les données",
+            "Effectuer des transformations complexes sur les données",
+            "Gérer des files d'attente priorisées",
+            "Surveiller l'état des ressources externes"
+          ],
+          "answer": 0,
+          "page": 61,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage says a processor executes specific operations on data"
+        },
+        {
+          "question": "Qu'est-ce que la scalabilité dans un contexte Big Data ?",
+          "choices": [
+            "La capacité d'un système à gérer une diminution du volume de données sans compromettre les performances",
+            "La capacité d'un système à gérer une augmentation du volume de données sans compromettre les performances",
+            "La capacité d'un système à gérer une diminution du nombre de tâches sans compromettre les performances",
+            "La capacité d'un système à gérer une augmentation du nombre de tâches sans compromettre les performances"
+          ],
+          "answer": 1,
+          "page": 94,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage defines scalability as handling increased data volume *or* task count, making both B and D correct"
+        },
+        {
+          "question": "Qu'est-ce qu'un Sensor dans Airflow ?",
+          "choices": [
+            "Un type d'opérateur qui surveille l'état des ressources externes",
+            "Un type d'opérateur qui attend qu'un certain événement ou condition soit rempli avant de continuer l'exécution du DAG",
+            "Un type d'opérateur qui gère des files d'attente priorisées",
+            "Un type d'opérateur qui exécute des tâches spécifiques"
+          ],
+          "answer": 1,
+          "page": 117,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage describes a Sensor both as monitoring external resources and waiting for a condition, so A and B are both supported"
+        }
+      ]
+    },
+    {
+      "file": "SE_OUATIK/Chap5_Shell_Pr_Ouatik.pdf",
+      "drive_id": "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+      "seconds": 8.5,
+      "passages_used": 33,
+      "passages_total": 101,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 4650,
+        "output_tokens": 435,
+        "total_tokens": 5085,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Quel est le rôle du shell ?",
+          "choices": [
+            "Il permet de supprimer des utilisateurs",
+            "Il permet de créer des fichiers",
+            "Il permet de dialoguer avec le système",
+            "Il permet de modifier les droits d'accès"
+          ],
+          "answer": 2,
+          "page": 14,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage says shell lets user dialog with system"
+        },
+        {
+          "question": "Quelle est la commande pour créer un nouveau répertoire ?",
+          "choices": [
+            "mkdir",
+            "rm",
+            "ls",
+            "cd"
+          ],
+          "answer": 0,
+          "page": 32,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage lists mkdir as the command to create a directory"
+        },
+        {
+          "question": "Quel est le but de la commande tar ?",
+          "choices": [
+            "Compresser des fichiers",
+            "Créer des archives",
+            "Décompresser des fichiers",
+            "Toutes les réponses précédentes"
+          ],
+          "answer": 3,
+          "page": 43,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage shows tar can create, compress and extract archives, so all options are true"
+        },
+        {
+          "question": "Quelle est la syntaxe de la commande pour afficher le début d'un fichier ?",
+          "choices": [
+            "head -n nline fichier",
+            "head -c nchar fichier",
+            "head fichier",
+            "Toutes les réponses précédentes"
+          ],
+          "answer": 3,
+          "page": 37,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage presents all three syntaxes and a default form, making every option correct"
+        },
+        {
+          "question": "Quel est le but de la commande chmod ?",
+          "choices": [
+            "Supprimer un fichier",
+            "Changer le propriétaire d'un fichier",
+            "Créer un fichier",
+            "Changer les droits d'accès d'un fichier"
+          ],
+          "answer": 3,
+          "page": 69,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage explains chmod changes file access rights"
+        }
+      ]
+    },
+    {
+      "file": "AI_TI_AMINE/Chapitre I-II_Pr AMINE.pdf",
+      "drive_id": "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+      "seconds": 9.0,
+      "passages_used": 29,
+      "passages_total": 100,
+      "asked": 5,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 4373,
+        "output_tokens": 677,
+        "total_tokens": 5050,
+        "reasoning_tokens": 0,
+        "model": "openrouter:meta-llama/llama-3.3-70b-instruct",
+        "fallback_from": null
+      },
+      "questions": [
+        {
+          "question": "Qu'est-ce que le traitement d'images ?",
+          "choices": [
+            "La restitution d'images à partir de données numériques",
+            "La compréhension d'une scène ou d'un phénomène à partir d'informations d'image",
+            "L'ensemble des opérations sur les images numériques qui transforment une image en une autre image ou en une autre représentation formelle",
+            "La compression d'images pour réduire leur taille"
+          ],
+          "answer": 2,
+          "page": 2,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage defines processing as operations transforming an image, matching C"
+        },
+        {
+          "question": "Quels sont les objectifs du traitement d'images dans les années 1950-1970 ?",
+          "choices": [
+            "Améliorer la qualité des images, réduire leur taille et les restaurer",
+            "Compresser les images, les restaurer et les améliorer",
+            "Compresser les images, les améliorer et les transmettre",
+            "Restaurer les images, les améliorer et les compresser"
+          ],
+          "answer": 3,
+          "page": 5,
+          "supported": true,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage lists restoration, improvement, compression; both D and A describe same set"
+        },
+        {
+          "question": "Qu'est-ce qu'une image vectorielle ?",
+          "choices": [
+            "Une image représentée par des matrices de pixels",
+            "Une image représentée par des points et des lignes",
+            "Une image représentée par des formes géométriques simples",
+            "Une image représentée par des courbes et des surfaces"
+          ],
+          "answer": 2,
+          "page": 24,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage states vector images use simple geometric shapes, matching C"
+        },
+        {
+          "question": "Qu'est-ce que le filtrage linéaire ?",
+          "choices": [
+            "Un processus de convolution de l'image avec un noyau de convolution",
+            "Un processus de modification de la valeur des pixels d'une image pour améliorer son aspect",
+            "Un processus de réduction du bruit dans l'image",
+            "Un processus de transformation de l'image en espace fréquentiel"
+          ],
+          "answer": 0,
+          "page": 59,
+          "supported": false,
+          "unique": false,
+          "useful": true,
+          "reason": "Passage does not specify linear filtering or convolution, so C is not supported"
+        },
+        {
+          "question": "Qu'est-ce que le filtre de Prewitt ?",
+          "choices": [
+            "Un filtre qui améliore la qualité d'une image",
+            "Un filtre qui détecte les contours horizontaux et verticaux d'une image",
+            "Un filtre qui compresser une image",
+            "Un filtre qui réduit le bruit dans une image"
+          ],
+          "answer": 1,
+          "page": 97,
+          "supported": true,
+          "unique": true,
+          "useful": true,
+          "reason": "Passage describes Prewitt filter detecting horizontal and vertical edges, matching B"
+        }
+      ]
+    }
+  ]
+}
