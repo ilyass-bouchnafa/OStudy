@@ -38,7 +38,7 @@ Judge only from the passage (and, for "unique", from basic knowledge of the subj
 - "supported": true if the passage states, or makes certain, that the marked answer is correct.
 - "unique": true if no other choice is also correct.
 - "useful": true if the question tests a notion of the course (definition, role, difference, step, syntax, result), false if it asks about a title, a page, an author or wording without meaning.
-Reply with only: {"verdicts": [{"n": 1, "supported": true, "unique": true, "useful": true, "reason": "one short sentence"}]}"""
+Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "unique": true, "useful": true, "reason": "one short sentence"}]}"""
 
 
 def pick_documents(count: int) -> list[dict]:
@@ -73,10 +73,12 @@ async def check_document(doc: dict, count: int) -> dict:
     start = time.perf_counter()
     try:
         result = await study.make_study("quiz", scope=scope, count=count, seed=0)
-    except study.StudyError as e:
-        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": str(e), "questions": []}
-    seconds = round(time.perf_counter() - start, 1)
-    verdicts = await asyncio.to_thread(judge, result.questions)
+        seconds = round(time.perf_counter() - start, 1)
+        verdicts = await asyncio.to_thread(judge, result.questions)
+    except Exception as e:      # one document failing (quota, provider error) does not lose the others
+        print(f"   error: {type(e).__name__}: {e}", flush=True)
+        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {e}",
+                "asked": count, "questions": []}
     return {
         "file": doc["path"], "drive_id": doc["drive_id"], "seconds": seconds,
         "passages_used": result.passages_used, "passages_total": result.passages_total,

@@ -135,3 +135,9 @@ def test_the_quiz_check_reads_each_verdict_and_counts_checkable_questions(fake_l
     assert "Marked answer: C" in fake_llm.prompts[0] and SEQ in fake_llm.prompts[0]
     summary = study_check.summarize([{"asked": 2, "questions": verdicts}])
     assert summary["supported"] == 0.5 and summary["checkable"] == 0.5 and summary["useful"] == 1.0
+
+
+def test_prompts_sent_in_json_mode_say_json():
+    """Groq refuses response_format json_object (400) when no message contains the word."""
+    from evaluation import study_check
+    assert "json" in study_check.JUDGE_SYSTEM.lower() and "json" in study._QUIZ.lower()
