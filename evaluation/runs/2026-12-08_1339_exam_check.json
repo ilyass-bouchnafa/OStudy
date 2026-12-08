@@ -1,0 +1,371 @@
+{
+  "run_id": "2026-12-08_1339_exam_check",
+  "judge_model": "groq:openai/gpt-oss-120b",
+  "summary": {
+    "documents": 4,
+    "errors": 0,
+    "questions": 23,
+    "asked": 24,
+    "supported": 1.0,
+    "unique": 1.0,
+    "useful": 1.0,
+    "checkable": 1.0,
+    "all_three": 1.0
+  },
+  "judge_usage": {
+    "requests": 4,
+    "prompt_tokens": 6521,
+    "completion_tokens": 2790
+  },
+  "documents": [
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap2_SGF_Pr_Ouatik.pdf + Chap3_Les processus_Partie I_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 16.3,
+      "passages_used": 20,
+      "passages_total": 150,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3902,
+        "output_tokens": 2224,
+        "total_tokens": 6126,
+        "reasoning_tokens": 1702,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 3,
+      "answer_from_exam": 5,
+      "questions": [
+        {
+          "question": "Vrai ou faux : Si les droits demandés ne sont pas accordés, l'OS renvoie un code d'erreur au processus.",
+          "answer": "Vrai : Si les droits demandés ne sont pas accordés, l'OS renvoie un code d'erreur au processus.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states OS returns error code when rights denied"
+        },
+        {
+          "question": "Vrai ou faux : Une distribution d'un SE est le noyau seul.",
+          "answer": "Faux : Distribution = noyau + un ensemble d'applications rangées dans une arborescence de fichiers.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage marks distribution not just kernel and defines it as kernel plus apps"
+        },
+        {
+          "question": "Vrai ou faux : Un processus peut lire directement les blocs d'un fichier sur le disque, sans passer par l'OS.",
+          "answer": "Faux : Un processus n'accède jamais directement à une ressource : il demande à l'OS, qui contrôle les droits puis fait l'opération.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 1,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains a process never reads disk blocks directly, OS mediates"
+        },
+        {
+          "question": "Quelle information l'inode ne contient‑t‑il pas ?",
+          "answer": "Il ne contient pas le contenu du fichier.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 7,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says inode lacks the file's content"
+        },
+        {
+          "question": "Quel est le rôle de la journalisation dans un système de fichiers ?",
+          "answer": "Elle consiste à écrire d'abord les modifications dans un journal avant de les appliquer sur le disque.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 7,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes journaling as writing changes to a journal first"
+        },
+        {
+          "question": "Nommez les trois variantes d’allocation par blocs présentées dans le cours.",
+          "answer": "Liste chaînée de blocs, table d’allocation des blocs, i-nœuds.",
+          "file_cited": "Chap2_SGF_Pr_Ouatik.pdf",
+          "page": 36,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists the three block allocation variants"
+        }
+      ]
+    },
+    {
+      "file": "QCM_VF_Systeme_exploitation.pdf + Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+      "exams_in_scope": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "exam_files_used": [
+        "QCM_VF_Systeme_exploitation.pdf"
+      ],
+      "seconds": 52.8,
+      "passages_used": 17,
+      "passages_total": 81,
+      "asked": 6,
+      "kept": 5,
+      "usage": {
+        "input_tokens": 4110,
+        "output_tokens": 2841,
+        "total_tokens": 6951,
+        "reasoning_tokens": 2332,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 3,
+      "answer_from_exam": 3,
+      "questions": [
+        {
+          "question": "Vrai ou faux : Si les droits demandés ne sont pas accordés, l'OS renvoie un code d'erreur au processus.",
+          "answer": "Vrai : l'OS renvoie un code d'erreur au processus.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 5,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explicitly says the OS returns an error code when rights are denied."
+        },
+        {
+          "question": "Vrai ou faux : Une distribution d'un SE est le noyau seul.",
+          "answer": "Faux : une distribution comprend le noyau + un ensemble d'applications.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 5,
+          "from_exam_page": 5,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines a distribution as kernel plus applications, contradicting the statement."
+        },
+        {
+          "question": "Vrai ou faux : Un même bloc peut appartenir à deux fichiers différents.",
+          "answer": "Faux : un bloc appartient à un seul fichier.",
+          "file_cited": "QCM_VF_Systeme_exploitation.pdf",
+          "page": 7,
+          "from_exam_page": 7,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage clearly states a block belongs to only one file."
+        },
+        {
+          "question": "Qu'appelle‑t‑on le swapping (ou « va et vient ») en gestion de mémoire ?",
+          "answer": "C’est l’opération de passer les processus sur disque puis de les recharger en mémoire.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 17,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes swapping as moving processes to disk and back to memory."
+        },
+        {
+          "question": "Quel phénomène se produit lorsqu’une page requise par un programme n’est pas présente en mémoire physique ?",
+          "answer": "Une faute de page (page fault) survient.",
+          "file_cited": "Chap4_Gestion de la memoire_Pr_Ouatik.pdf",
+          "page": 36,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains that a page fault occurs when a required page is not in memory."
+        }
+      ]
+    },
+    {
+      "file": "Cours Final.pdf",
+      "exams_in_scope": [],
+      "exam_files_used": [],
+      "seconds": 47.7,
+      "passages_used": 15,
+      "passages_total": 33,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3379,
+        "output_tokens": 1932,
+        "total_tokens": 5311,
+        "reasoning_tokens": 1469,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 0,
+      "answer_from_exam": 0,
+      "questions": [
+        {
+          "question": "Quel privilège permet à l'utilisateur de se connecter à la base ?",
+          "answer": "Le privilège CONNEC1 permet à l'utilisateur de se connecter à la base de données.",
+          "file_cited": "Cours Final.pdf",
+          "page": 1,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states CONNEC1 allows connection."
+        },
+        {
+          "question": "Quelle contrainte est utilisée sur le champ email de la table Client pour éviter les doublons ?",
+          "answer": "Le champ email possède une contrainte UNIQUE pour empêcher les doublons.",
+          "file_cited": "Cours Final.pdf",
+          "page": 2,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage mentions UNIQUE constraint on email."
+        },
+        {
+          "question": "Quelle est la syntaxe pour créer une séquence qui démarre à 100 et incrémente de 5 ?",
+          "answer": "CREATE SEQUENCE nom_sequence START WITH 100 INCREMENT BY 5;",
+          "file_cited": "Cours Final.pdf",
+          "page": 6,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage gives generic CREATE SEQUENCE syntax, answer fits."
+        },
+        {
+          "question": "Quelle est la différence principale entre une procédure et une fonction en PL/SQL ?",
+          "answer": "Une procédure n’est pas censée retourner une valeur, alors qu’une fonction renvoie une valeur.",
+          "file_cited": "Cours Final.pdf",
+          "page": 9,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage contrasts procedure (no return) with function."
+        },
+        {
+          "question": "Quel est le rôle d’une SEQUENCE en Oracle ?",
+          "answer": "Une SEQUENCE génère automatiquement des numéros uniques et croissants, généralement pour les identifiants de table.",
+          "file_cited": "Cours Final.pdf",
+          "page": 5,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines SEQUENCE role as generating unique identifiers."
+        },
+        {
+          "question": "Quel est le rôle d’un curseur dans le bloc PL/SQL décrit à la page 19 ?",
+          "answer": "Le curseur parcourt chaque ligne de la table produit, récupère le nom et le stock, puis les affiche.",
+          "file_cited": "Cours Final.pdf",
+          "page": 19,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage explains cursor iterates rows to display product name and stock."
+        }
+      ]
+    },
+    {
+      "file": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+      "exams_in_scope": [],
+      "exam_files_used": [],
+      "seconds": 38.4,
+      "passages_used": 20,
+      "passages_total": 76,
+      "asked": 6,
+      "kept": 6,
+      "usage": {
+        "input_tokens": 3463,
+        "output_tokens": 1897,
+        "total_tokens": 5360,
+        "reasoning_tokens": 1452,
+        "model": "groq:openai/gpt-oss-120b",
+        "fallback_from": null
+      },
+      "from_exam": 0,
+      "answer_from_exam": 0,
+      "questions": [
+        {
+          "question": "Quel critère de volume caractérise le Big Data selon le cours ?",
+          "answer": "Le Big Data implique des volumes très importants, de l’ordre du petabyte.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 3,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage states Big Data uses petabyte‑scale volumes"
+        },
+        {
+          "question": "Que fait Hadoop lorsqu’un serveur du cluster est perdu ?",
+          "answer": "Hadoop recrée automatiquement les répliques manquantes pour atteindre le facteur de réplication configuré.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 13,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage says Hadoop recreates missing replicas after a server loss"
+        },
+        {
+          "question": "Que signifie l’acronyme ETL et à quoi sert‑il ?",
+          "answer": "ETL signifie Extract-Transform-Load, c’est une opération courante de traitement des données.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 24,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage defines ETL as Extract‑Transform‑Load and a common data‑processing operation"
+        },
+        {
+          "question": "Quels sont les avantages des données structurées mentionnés dans le cours ?",
+          "answer": "Les données structurées sont faciles à ajouter, stocker, requêter et analyser.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 30,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage lists easy addition, storage, query and analysis as advantages"
+        },
+        {
+          "question": "Quel est le rôle principal de YARN dans Hadoop 2 ?",
+          "answer": "YARN orchestre l’ordonnancement des tâches et gère les ressources CPU et mémoire du cluster.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 55,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage describes YARN’s role in task scheduling and resource management"
+        },
+        {
+          "question": "Quelles sont les deux étapes distinctes du modèle MapReduce ?",
+          "answer": "MapReduce comprend deux étapes distinctes : la phase map puis, éventuellement, la phase reduce.",
+          "file_cited": "2026-Fondamentaux du Big Data-CH1-CH2-CH3.pdf",
+          "page": 67,
+          "from_exam_page": null,
+          "supported": true,
+          "useful": true,
+          "unique": true,
+          "reason": "Passage identifies map and reduce as the two MapReduce steps"
+        }
+      ]
+    }
+  ]
+}
