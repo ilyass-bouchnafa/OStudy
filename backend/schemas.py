@@ -8,14 +8,15 @@ documents the exact shape in /docs.
 
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from src.config import MAX_MESSAGE_CHARS
 
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
 MessageMode = Literal["rag", "direct", "study"]
-StudyKind = Literal["quiz", "sheet", "summary"]
+StudyKind = Literal["quiz", "sheet", "summary"]          # built-in skills that can be named by kind
+Renderer = Literal["quiz", "sheet", "summary", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
 
 
@@ -147,9 +148,15 @@ class QuizQuestion(BaseModel):
     source: Source
 
 
+class SkillRef(BaseModel):
+    id: str
+    name: str
+
+
 class Study(BaseModel):
-    kind: StudyKind
+    kind: Renderer
     topic: Optional[str] = None
+    skill: Optional[SkillRef] = Field(default=None, description="The skill that wrote it")
     questions: list[QuizQuestion] = Field(default=[], description="Quiz only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
@@ -157,9 +164,55 @@ class Study(BaseModel):
 
 class StudyRequest(BaseModel):
     thread_id: str = Field(min_length=1, max_length=100)
-    kind: StudyKind
-    topic: Optional[str] = Field(default=None, max_length=300, description="None: the conversation's documents")
+    skill: Optional[str] = Field(default=None, max_length=40, description="Id of the skill to run")
+    kind: Optional[StudyKind] = Field(default=None, description="A built-in skill, when skill is not given")
+    topic: Optional[str] = Field(default=None, max_length=4000,
+                                 description="What was typed after the tag: a topic, or a text to work on. "
+                                             "None: the conversation's documents")
     count: int = Field(default=5, ge=1, le=10, description="Quiz questions")
+
+    @model_validator(mode="after")
+    def _one_skill(self):
+        if not (self.skill or self.kind):
+            raise ValueError("skill (or kind) is required")
+        return self
+
+
+# ─── Skills ──────────────────────────────────────────────
+
+InputMode = Literal["topic", "text"]
+Length = Literal["short", "medium", "long"]
+
+
+class SkillView(BaseModel):
+    id: str
+    name: str
+    handle: str = Field(description='Called by "@handle"')
+    description: str
+    renderer: Renderer
+    builtin: bool = Field(description="Built-in skills can be deactivated, not edited or deleted")
+    active: bool = Field(description='In the "@" list; otherwise only in the library')
+    instructions: Optional[str] = Field(default=None, description="The user's skills only")
+    input_mode: InputMode = Field(description="topic: a topic to search; text: a text to work on")
+    length: Length
+    keywords: list[str] = []
+
+
+class SkillDraft(BaseModel):
+    name: str = Field(max_length=100)
+    description: str = Field(default="", max_length=500)
+    instructions: str = Field(max_length=5000)
+    input_mode: InputMode = "topic"
+    length: Length = "medium"
+
+
+class SkillActive(BaseModel):
+    active: bool
+
+
+class SkillTry(SkillDraft):
+    thread_id: str = Field(min_length=1, max_length=100)
+    topic: Optional[str] = Field(default=None, max_length=4000)
 
 
 class StudyResponse(BaseModel):

@@ -34,6 +34,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from backend.settings_routes import router as settings_router
+from backend.skills_routes import router as skills_router
 from backend.schemas import (
     ChatRequest,
     ChatResponse,
@@ -47,6 +48,7 @@ from backend.schemas import (
     ImportJob,
     ScopeRequest,
     ScopeView,
+    SkillTry,
     StudyRequest,
     StudyResponse,
     ErrorResponse,
@@ -66,6 +68,7 @@ from src.generation.conversation_store import (append_message, delete_messages, 
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.generation.study import StudyError, make_study
+from src import skills as skill_library
 from src.ingestion import file_registry, import_queue
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
@@ -150,6 +153,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="DriveRAG API", version="2.0.0", lifespan=lifespan)
 app.include_router(settings_router)
+app.include_router(skills_router)
 
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
@@ -246,30 +250,48 @@ async def chat(req: ChatRequest):
     }
 
 
-@app.post("/study", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})
-async def study(req: StudyRequest):
-    """
-    Quiz, fiche de revision ou resume, sur un sujet (topic) ou sur les
-    documents de la conversation ; chaque element cite sa page. Enregistre
-    dans la conversation (mode "study", jamais relu comme historique RAG).
-    """
-    scope = resolve_scope(get_scope(req.thread_id))
+async def _run_skill(skill, thread_id: str, topic, count: int, save: bool) -> dict:
+    scope = resolve_scope(get_scope(thread_id))
     try:
-        result = await make_study(req.kind, req.topic, scope, req.count)
+        result = await make_study(skill, topic, scope, count)
     except StudyError as e:
         raise HTTPException(422, detail=str(e)) from e
     except Exception as e:
-        raise _http_error("Writing the study material", e) from e
-    topic = (req.topic or "").strip() or None
+        raise _http_error("Running the skill", e) from e
+    topic = (topic or "").strip() or None
     study_data = result.study(topic)
     scope_summary = scope.summary() if not topic or scope.active else None
-    message_ids = [append_message(req.thread_id, "human", result.title, mode="study"),
-                   append_message(req.thread_id, "ai", result.content, mode="study", sources=result.sources,
-                                  scope=scope_summary, study=study_data)]
+    message_ids = [append_message(thread_id, "human", result.title, mode="study"),
+                   append_message(thread_id, "ai", result.content, mode="study", sources=result.sources,
+                                  scope=scope_summary, study=study_data)] if save else []
     usage = result.usage or {}
     return {"title": result.title, "answer": result.content, "sources": result.sources, "study": study_data,
-            "message_ids": message_ids, "thread_id": req.thread_id, "model": usage.get("model"),
+            "message_ids": message_ids, "thread_id": thread_id, "model": usage.get("model"),
             "notice": _fallback_notice(usage), "scope": scope_summary}
+
+
+@app.post("/study", response_model=StudyResponse, responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+async def study(req: StudyRequest):
+    """
+    Lance une skill (quiz, fiche, resume, ou une skill de l'utilisateur) sur
+    ce qui est tape apres son etiquette ou sur les documents de la
+    conversation ; chaque element cite sa page. Enregistre dans la
+    conversation (mode "study", jamais relu comme historique RAG).
+    """
+    skill = skill_library.get_skill(req.skill or req.kind)
+    if skill is None:
+        raise HTTPException(404, detail="Unknown skill.")
+    return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True)
+
+
+@app.post("/skills/try", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})
+async def try_skill(req: SkillTry):
+    """Essai d'une skill avant de l'enregistrer, dans la conversation ouverte ; rien n'est enregistre."""
+    try:
+        draft = skill_library.draft_skill(req.name, req.description, req.instructions, req.input_mode, req.length)
+    except skill_library.SkillError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    return await _run_skill(draft, req.thread_id, req.topic, 5, save=False)
 
 
 def _fallback_notice(usage: dict):
