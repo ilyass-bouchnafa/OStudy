@@ -14,6 +14,7 @@ TOUTES les requetes, /health compris. Regle suivie ici :
     progression se lit sur GET /sync/status.
 """
 
+import asyncio
 import logging
 import os
 import sys
@@ -52,6 +53,8 @@ from backend.schemas import (
     StudyRequest,
     StudyResponse,
     ErrorResponse,
+    CourseSuggestion,
+    ExamCourse,
     ExamMark,
     ExportRequest,
     FileAction,
@@ -88,7 +91,8 @@ from src.llm.client import ProviderNotConfigured, QuotaExhausted
 from src.llm.providers import PROVIDERS, parse_model_ref
 from src.retrieval.embedder import get_embedder
 from src.retrieval.reranker import get_reranker
-from src.retrieval.scope import InvalidScope
+from src.retrieval.exam_course import suggest_course
+from src.retrieval.scope import InvalidScope, folders_of
 from src.retrieval.scope import resolve as resolve_scope
 from src.retrieval.scope import validate as validate_scope
 from src.transcription.whisper_service import transcribe_audio
@@ -554,6 +558,30 @@ def mark_exam(drive_id: str, req: ExamMark):
         raise HTTPException(status_code=404, detail="Unknown file")
     file_registry.set_exam(drive_id, req.exam)
     return next(f for f in file_registry.list_files() if f["drive_id"] == drive_id)
+
+
+@app.put("/files/{drive_id}/exam-course", response_model=FileEntry, responses={404: {"model": ErrorResponse}})
+def link_exam_course(drive_id: str, req: ExamCourse):
+    """Le cours d'un examen : un dossier, un fichier, aucun, ou "auto" (le dossier ou il est range)."""
+    files = file_registry.list_files()
+    if not any(f["drive_id"] == drive_id for f in files):
+        raise HTTPException(status_code=404, detail="Unknown file")
+    if req.type == "folder" and req.id not in folders_of(files):
+        raise HTTPException(status_code=404, detail="Unknown folder")
+    if req.type == "file" and not any(f["drive_id"] == req.id for f in files):
+        raise HTTPException(status_code=404, detail="Unknown course file")
+    file_registry.set_exam_course(drive_id, None if req.type == "auto" else req.type, req.id)
+    return next(f for f in file_registry.list_files() if f["drive_id"] == drive_id)
+
+
+@app.get("/files/{drive_id}/exam-course/suggestion", response_model=CourseSuggestion,
+         responses={404: {"model": ErrorResponse}})
+async def suggest_exam_course(drive_id: str):
+    """Le dossier dont le vocabulaire est le plus proche de celui de l'examen (une suggestion)."""
+    if file_registry.get_file(drive_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown file")
+    found = await asyncio.to_thread(suggest_course, drive_id)
+    return {"suggestion": {k: found[k] for k in ("type", "id", "name")} if found else None}
 
 
 @app.post("/files/{drive_id}/restore", response_model=FileAction, responses={404: {"model": ErrorResponse}})

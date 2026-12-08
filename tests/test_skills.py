@@ -4,6 +4,8 @@ user's skill (src/generation/study.py): rules it cannot lift, citations
 checked by the code, text to work on.
 """
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -380,7 +382,7 @@ def test_an_exercise_applies_the_course_to_new_values(client, fake_llm, course_a
                                    "from_exam": ""}]})
     body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
     system = fake_llm.requests[0]["messages"][0]["content"]
-    assert '"exercise" when the student must apply' in system and "exercises of the same kind" in system
+    assert '"exercise" only when the student must apply' in system and "exercises of the same kind" in system
     assert body["study"]["exam_questions"][0]["kind"] == "exercise"
     assert "Solution: 1. L'inode garde le contenu." in body["answer"]
 
@@ -510,3 +512,46 @@ def test_an_exercise_answer_says_to_check_it_and_a_same_page_model_is_not_cited_
     assert "*Modelled on a past exam question* [QCM_VF.pdf, Page 10]" in text
     system = study._EXAM.format(count=6, language="French", exam_note="")
     assert "is a question" in system and "TD, TP" in system
+
+
+def test_an_exam_of_the_course_outside_the_chosen_documents_is_suggested_not_used(client, fake_llm, course_and_exam):
+    # QCM_VF_SE.pdf is filed in SE/, like the course: it is SE's exam, but only Chap2 is chosen
+    conversation_store.set_scope("t1", [{"type": "file", "id": "se", "name": "Chap2_SGF.pdf"}])
+    fake_llm.reply({"questions": [{"question": "Que contient l'inode ?", "answer": "Tout sauf le contenu et le nom.",
+                                   "source": "C1", "evidence": "L'inode contient toutes les informations de l'objet"}]})
+    body = client.post("/study", json={"thread_id": "t1", "skill": "exam"}).json()
+    assert course_and_exam == [["se"]]                                  # the exam was not read
+    assert "No past exam is among the excerpts" in fake_llm.requests[0]["messages"][0]["content"]
+    assert body["study"]["exam_files"] == []
+    assert body["study"]["exam_suggestions"] == [{"drive_id": "qcm", "name": "QCM_VF_SE.pdf"}]
+    client.put("/files/qcm/exam-course", json={"type": "none"})          # not this course's exam after all
+    assert file_registry.exams_for({"se"}) == set()
+
+
+def test_without_chosen_documents_the_exams_of_the_course_found_are_used(fake_llm, course_and_exam, monkeypatch):
+    cours, enonce = (make_chunk("c", "L'inode contient toutes les informations de l'objet sauf son contenu. " * 3,
+                                source="Chap2_SGF.pdf", drive_id="se", page=14),
+                     make_chunk("e", "33 Copier un fichier cree un lien physique. Vrai Faux " * 3,
+                                source="QCM_VF_SE.pdf", drive_id="qcm", page=1))
+    asked = []
+
+    async def fake_best(query, drive_ids, top_k, whole_topic=False):
+        asked.append((query, drive_ids, whole_topic))
+        if drive_ids is None:
+            return [{**cours, "rerank_score": 4.0}]
+        return [{**enonce, "rerank_score": -3.5}]                   # far below the threshold: an exam's short statements
+    monkeypatch.setattr(study, "_best_passages", fake_best)
+    material = asyncio.run(study.gather_exam("sur le système de fichiers", None))
+    assert asked[1] == ("système de fichiers", ["qcm"], True)       # the exam linked to SE, where the topic was found
+    assert [c["metadata"]["page"] for c in material.past] == [1] and material.suggested == []
+
+
+def test_the_course_of_an_exam_is_chosen_or_suggested_through_the_api(client, course_and_exam, monkeypatch):
+    assert client.put("/files/qcm/exam-course", json={"type": "folder", "id": "SE"}).json()["exam_for_auto"] is False
+    assert client.put("/files/qcm/exam-course", json={"type": "folder", "id": "Nope"}).status_code == 404
+    assert client.put("/files/qcm/exam-course", json={"type": "folder"}).status_code == 422
+    assert client.put("/files/qcm/exam-course", json={"type": "auto"}).json()["exam_for"]["id"] == "SE"
+    assert client.put("/files/nope/exam-course", json={"type": "none"}).status_code == 404
+    monkeypatch.setattr(main, "suggest_course", lambda d: {"type": "folder", "id": "SE", "name": "SE", "score": 0.15})
+    assert client.get("/files/qcm/exam-course/suggestion").json() == {
+        "suggestion": {"type": "folder", "id": "SE", "name": "SE"}}

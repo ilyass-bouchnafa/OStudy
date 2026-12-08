@@ -69,3 +69,33 @@ def test_a_registry_from_before_the_reading_rules_is_migrated(tmp_path, monkeypa
     assert registry.read_with_older_rules(2, ("pdf", "gdoc")) == {"scan"}     # only PDFs are read again
     registry.set_extraction_version("scan", 2)
     assert registry.read_with_older_rules(2, ("pdf",)) == set()
+
+
+def _record(id_, path):
+    registry.record({"id": id_, "name": path.rsplit("/", 1)[-1], "path": path, "format": "pdf", "modifiedTime": "t"},
+                    n_chunks=1)
+
+
+def test_an_exam_belongs_to_the_folder_it_is_filed_in():
+    assert registry.default_course("SE/QCM.pdf") == "SE"
+    assert registry.default_course("SE/Annales/DS1 2024.pdf") == "SE"      # a folder of exams: the course is above
+    assert registry.default_course("Annales/DS1.pdf") is None and registry.default_course("QCM.pdf") is None
+
+
+def test_an_exam_course_is_its_folder_unless_the_user_chooses_another():
+    _record("qcm", "SE/QCM_VF.pdf")
+    _record("chap4", "SE/Chap4.pdf")
+    _record("root", "QCM_root.pdf")
+    _record("crypto", "CYBER/Crypto.pdf")
+    files = {f["drive_id"]: f for f in registry.list_files()}
+    assert files["qcm"]["exam_for"] == {"type": "folder", "id": "SE", "name": "SE"} and files["qcm"]["exam_for_auto"]
+    assert files["root"]["exam_for"] is None and files["chap4"]["exam_for"] is None   # not an exam
+    assert registry.exams_for({"chap4"}) == {"qcm"} and registry.exams_for({"crypto"}) == set()
+
+    registry.set_exam_course("root", "folder", "CYBER")
+    registry.set_exam_course("qcm", "none")
+    assert registry.exams_for({"crypto"}) == {"root"} and registry.exams_for({"chap4"}) == set()
+    registry.set_exam_course("qcm", "file", "chap4")
+    assert registry.exams_for({"chap4"}) == {"qcm"}
+    registry.set_exam_course("qcm", None)                    # back to its folder
+    assert {f["drive_id"]: f for f in registry.list_files()}["qcm"]["exam_for_auto"] is True

@@ -86,6 +86,9 @@ def _connect():
         """)
         # Marque de l'utilisateur : 1 = examen, 0 = pas un examen (le nom se trompe)
         conn.execute("CREATE TABLE IF NOT EXISTS exam_marks (drive_id TEXT PRIMARY KEY, exam INTEGER NOT NULL)")
+        # Le cours d'un examen, choisi par l'utilisateur : kind "folder" (target = chemin), "file"
+        # (target = drive_id) ou "none" ; sans ligne, le dossier ou l'examen est range
+        conn.execute("CREATE TABLE IF NOT EXISTS exam_courses (drive_id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT)")
         yield conn
         conn.commit()
     finally:
@@ -211,13 +214,18 @@ def list_files() -> List[dict]:
         ).fetchall()
         excluded = conn.execute("SELECT drive_id, name, path, format FROM excluded_files ORDER BY path").fetchall()
         marks = _exam_marks(conn)
+        links = _exam_courses(conn)
     keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error")
     files = ([dict(zip(keys, row, strict=True)) for row in rows]
              + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
                 for d, n, p, f in excluded])
+    names = {f["drive_id"]: f["name"] for f in files}
     for f in files:
         f["exam_marked"] = marks.get(f["drive_id"])
         f["exam"] = f["exam_marked"] if f["exam_marked"] is not None else looks_like_exam(f["path"])
+        f["exam_for"], f["exam_for_auto"] = (_course_of(f, links.get(f["drive_id"]), names) if f["exam"]
+                                             else (None, False))
+        f["exam_folder"] = default_course(f["path"]) if f["exam"] else None
     return files
 
 
@@ -247,6 +255,58 @@ def set_exam(drive_id: str, exam: Optional[bool]) -> None:
         else:
             conn.execute("INSERT INTO exam_marks VALUES (?, ?) ON CONFLICT(drive_id) DO UPDATE SET exam = excluded.exam",
                          (drive_id, int(exam)))
+
+
+def _exam_courses(conn) -> Dict[str, tuple]:
+    return {d: (k, t) for d, k, t in conn.execute("SELECT drive_id, kind, target FROM exam_courses")}
+
+
+def default_course(path: str) -> Optional[str]:
+    """The folder an exam is filed in: "SE/QCM.pdf" -> "SE" ; "SE/Annales/DS1.pdf" -> "SE" (a folder
+    of exams groups them, the course is above it) ; at the root, or in a folder of exams at the root -> None."""
+    folders = (path or "").split("/")[:-1]
+    while folders and looks_like_exam(folders[-1]):
+        folders.pop()
+    return "/".join(folders) or None
+
+
+def _course_of(f: dict, link: Optional[tuple], names: Dict[str, str]) -> tuple:
+    """({"type", "id", "name"} or None, chosen automatically)."""
+    if link is None:
+        folder = default_course(f["path"])
+        return ({"type": "folder", "id": folder, "name": folder.rsplit("/", 1)[-1]} if folder else None), True
+    kind, target = link
+    if kind == "folder":
+        return {"type": "folder", "id": target, "name": target.rsplit("/", 1)[-1]}, False
+    if kind == "file" and target in names:
+        return {"type": "file", "id": target, "name": names[target]}, False
+    return None, False
+
+
+def set_exam_course(drive_id: str, kind: Optional[str], target: Optional[str] = None) -> None:
+    """The course of an exam: kind "folder" / "file" (target), "none" (no course), None (its folder)."""
+    with _connect() as conn:
+        if kind is None:
+            conn.execute("DELETE FROM exam_courses WHERE drive_id = ?", (drive_id,))
+        else:
+            conn.execute("INSERT INTO exam_courses VALUES (?, ?, ?) ON CONFLICT(drive_id) DO UPDATE SET "
+                         "kind = excluded.kind, target = excluded.target", (drive_id, kind, target))
+
+
+def exams_for(course_ids: set, files: Optional[List[dict]] = None) -> set:
+    """The indexed exams whose course holds one of these files (its folder, or the file itself)."""
+    files = files if files is not None else list_files()
+    paths = {f["drive_id"]: f["path"] for f in files if f["drive_id"] in course_ids}
+    found = set()
+    for f in files:
+        course = f.get("exam_for")
+        if not (f["exam"] and f["status"] == INDEXED and course):
+            continue
+        if (course["type"] == "file" and course["id"] in course_ids) or (
+                course["type"] == "folder"
+                and any(p.startswith(course["id"].rstrip("/") + "/") for p in paths.values())):
+            found.add(f["drive_id"])
+    return found
 
 
 def exam_ids(among: Optional[set] = None) -> set:

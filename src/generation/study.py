@@ -130,6 +130,7 @@ class StudyResult:
     table: Optional[dict] = None   # compare only: {"notions", "rows": [{"aspect", "cells": [cell or None]}]}
     exam_questions: list = field(default_factory=list)   # exam only
     exam_files: list = field(default_factory=list)       # exam only: names of the past exams read
+    exam_suggestions: list = field(default_factory=list)  # exam only: exams of the course not chosen
     mindmap: Optional[dict] = None  # mind map only: {"title", "branches": [{"label", "source", "children"}]}
     passages_used: int = 0
     passages_total: int = 0
@@ -141,7 +142,8 @@ class StudyResult:
     def study(self, topic: Optional[str]) -> dict:
         """What the interface needs besides the text (stored with the message)."""
         return {"kind": self.kind, "topic": topic, "questions": self.questions, "cards": self.cards, "table": self.table,
-                "exam_questions": self.exam_questions, "exam_files": self.exam_files, "mindmap": self.mindmap,
+                "exam_questions": self.exam_questions, "exam_files": self.exam_files,
+                "exam_suggestions": self.exam_suggestions, "mindmap": self.mindmap,
                 "skill": self.skill, "coverage": self.coverage, "count": self.count,
                 "passages_used": self.passages_used, "passages_total": self.passages_total}
 
@@ -274,19 +276,36 @@ def split_notions(text: Optional[str]) -> list[str]:
     return []
 
 
+@dataclass
+class ExamMaterial:
+    course: list                  # course passages of this part
+    past: list                    # past exam passages
+    available: int                # passages there were to choose from
+    coverage: dict                # what the course part covers
+    suggested: list               # [{"drive_id", "name"}]: exams of this course outside the chosen documents
+
+
 async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope],
-                      part: Optional[int] = None) -> tuple[list[dict], list[dict], int, dict]:
-    """(course passages, past exam passages, passages available, what the course part covers).
-    Past exams: those of the conversation's documents, or of the whole library when none are chosen.
-    The course is read part by part, each part spread across it (an exam covers the whole course)."""
-    scoped = list(scope.drive_ids) if scope and scope.active else None
-    exams = await asyncio.to_thread(file_registry.exam_ids, set(scoped) if scoped is not None else None)
-    course_ids = [d for d in scoped if d not in exams] if scoped is not None else None
+                      part: Optional[int] = None) -> ExamMaterial:
+    """The course, read part by part (each part spread across it: an exam covers the whole course), and
+    the past exams: those among the conversation's documents; with none chosen (all documents), the exams
+    linked to the course files where the topic was found. An exam of the course outside the chosen
+    documents is only suggested: which documents to use is the user's choice."""
+    files = await asyncio.to_thread(file_registry.list_files)
+    all_exams = {f["drive_id"] for f in files if f["exam"] and f["status"] == file_registry.INDEXED}
+    scoped = set(scope.drive_ids) if scope and scope.active else None
+    exams = scoped & all_exams if scoped is not None else set()
+    course_ids = sorted(scoped - all_exams) if scoped is not None else None
     if topic:
-        course = (_relevant(await _best_passages(topic_query(topic), course_ids, TOPIC_CANDIDATES, whole_topic=True))
+        query = topic_query(topic)
+        course = (_relevant(await _best_passages(query, course_ids, TOPIC_CANDIDATES, whole_topic=True))
                   if course_ids is None or course_ids else [])
-        course = [c for c in course if c["metadata"].get("drive_id") not in exams]
-        past = _relevant(await _best_passages(topic_query(topic), sorted(exams), EXAM_PASSAGES)) if exams else []
+        course = [c for c in course if c["metadata"].get("drive_id") not in all_exams]
+        if scoped is None:
+            exams = file_registry.exams_for({c["metadata"].get("drive_id") for c in course}, files)
+        # Exams of this course: their best pages on the topic, however low they score (the short
+        # statements of a true/false exam score low against a broad topic)
+        past = await _best_passages(query, sorted(exams), EXAM_PASSAGES, whole_topic=True) if exams else []
         if not course and not past:
             raise StudyError(f'No passage of your documents is about "{topic}". Try the words of your documents.')
     else:
@@ -296,11 +315,13 @@ async def gather_exam(topic: Optional[str], scope: Optional[ResolvedScope],
         past = await asyncio.to_thread(qdrant_store.get_file_chunks, sorted(exams)) if exams else []
         if not course and not past:
             raise StudyError("The documents of this conversation have no text to work from yet.")
+    linked = file_registry.exams_for(set(course_ids), files) if course_ids else set()
+    suggested = [{"drive_id": f["drive_id"], "name": f["name"]} for f in files if f["drive_id"] in linked - exams]
     available = len(course) + len(past)
     past = spread(sorted(past, key=_reading_order), EXAM_CONTEXT_CHARS) if past else []
     course_budget = STUDY_CONTEXT_CHARS - sum(len(c["text"]) for c in past)
     course, coverage = pick_part(sorted(course, key=_reading_order), part, course_budget, spread_out=True)
-    return course, past, available, coverage
+    return ExamMaterial(course, past, available, coverage, suggested)
 
 
 async def gather_notions(notions: list[str], scope: Optional[ResolvedScope]) -> tuple[list[dict], int]:
@@ -905,13 +926,14 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     notions = split_notions(topic) if kind == "compare" else []
     if kind == "compare" and not notions:
         raise StudyError("Type the notions to compare after the tag, separated by \"vs\": e.g. trigger vs procedure.")
-    exam_drive_ids, coverage = set(), None
+    exam_drive_ids, coverage, exam_suggestions = set(), None, []
     if notions:
         passages, available = await gather_notions(notions, scope)
     elif kind == "exam":
-        course, past, available, coverage = await gather_exam(topic, scope, part)
-        passages = past + course          # past exams first: their style is read before the course
-        exam_drive_ids = {c["metadata"].get("drive_id") for c in past}
+        material = await gather_exam(topic, scope, part)
+        passages = material.past + material.course      # past exams first: their style is read before the course
+        available, coverage, exam_suggestions = material.available, material.coverage, material.suggested
+        exam_drive_ids = {c["metadata"].get("drive_id") for c in material.past}
     else:
         passages, available, coverage = await gather_passages(topic, scope, pasted=pasted, part=part)
     kept, _ = filter_chunks(passages)
@@ -928,6 +950,7 @@ async def make_study(skill, topic: Optional[str] = None, scope: Optional[Resolve
     result = StudyResult(kind=kind, title=title, content="", sources=[],
                          passages_used=len(kept), passages_total=available, usage=completion.usage,
                          skill={"id": skill.id, "name": skill.name}, coverage=coverage,
+                         exam_suggestions=exam_suggestions,
                          count=count if kind in ("quiz", "flashcards", "exam") else None)
     if kind == "quiz":
         try:

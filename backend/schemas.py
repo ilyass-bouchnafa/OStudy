@@ -202,6 +202,11 @@ class Coverage(BaseModel):
     spread: bool = Field(default=False, description="Each part spread across the course (an exam), else in order")
 
 
+class ExamSuggestion(BaseModel):
+    drive_id: str
+    name: str
+
+
 class Study(BaseModel):
     kind: Renderer
     topic: Optional[str] = None
@@ -211,6 +216,8 @@ class Study(BaseModel):
     table: Optional[CompareTable] = Field(default=None, description="Compare only")
     exam_questions: list[ExamQuestion] = Field(default=[], description="Exam questions only")
     exam_files: list[str] = Field(default=[], description="Exam questions only: the past exams read")
+    exam_suggestions: list[ExamSuggestion] = Field(
+        default=[], description="Exam questions only: exams of this course outside the conversation's documents")
     mindmap: Optional[MindMap] = Field(default=None, description="Mind map only")
     passages_used: int = Field(description="Passages sent to the model")
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
@@ -326,6 +333,12 @@ class DeleteMessagesResponse(BaseModel):
 
 # ─── Files and sync ──────────────────────────────────────
 
+class CourseRef(BaseModel):
+    type: Literal["folder", "file"]
+    id: str
+    name: str
+
+
 class FileEntry(BaseModel):
     drive_id: str
     name: str
@@ -336,10 +349,30 @@ class FileEntry(BaseModel):
     last_error: Optional[str] = None
     exam: bool = Field(default=False, description="A past exam (marked by the user, else from its name or folder)")
     exam_marked: Optional[bool] = Field(default=None, description="The user's mark; None: from the name")
+    exam_for: Optional[CourseRef] = Field(default=None, description="An exam's course: the folder it is filed in, "
+                                                                     "or the one the user chose")
+    exam_for_auto: bool = Field(default=False, description="exam_for is the folder it is filed in (not chosen)")
+    exam_folder: Optional[str] = Field(default=None, description="An exam's own folder: its course unless chosen")
 
 
 class ExamMark(BaseModel):
     exam: Optional[bool] = Field(description="True: a past exam; False: not one; None: from its name")
+
+
+class ExamCourse(BaseModel):
+    type: Literal["auto", "folder", "file", "none"] = Field(
+        description="auto: the folder it is filed in; folder / file: id; none: no course")
+    id: Optional[str] = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _needs_id(self):
+        if self.type in ("folder", "file") and not self.id:
+            raise ValueError("a folder or a file needs its id")
+        return self
+
+
+class CourseSuggestion(BaseModel):
+    suggestion: Optional[CourseRef] = Field(description="The folder whose words are closest to the exam's, if clear")
 
 
 class FileAction(BaseModel):
