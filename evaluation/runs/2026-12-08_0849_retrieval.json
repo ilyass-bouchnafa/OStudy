@@ -1,0 +1,604 @@
+{
+ "run_id": "2026-12-08_0849_retrieval",
+ "config_name": "retrieval",
+ "config": {
+  "generate": false,
+  "use_multi_query": false,
+  "use_hyde": false,
+  "use_rewrite": false
+ },
+ "judge": false,
+ "started_at": "2026-12-08T08:49:41",
+ "settings": {
+  "qdrant_points": 1770,
+  "git_commit": "4536f1c",
+  "src_uncommitted_changes": false,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "meta-llama/llama-3.3-70b-instruct",
+  "llm_provider": "openrouter",
+  "planner_llm": "openrouter:meta-llama/llama-3.3-70b-instruct",
+  "judge_llm": "groq:openai/gpt-oss-120b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "medium",
+  "use_decomposition": true,
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "rerank_margin": 4.0,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "9141588c3bd8"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset_ocr.jsonl",
+  "sha256": "86c7b50c9ef5",
+  "n_items": 8,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "ocr_01",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels sont les avantages des séquences Oracle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 12451,
+    "rerank_ms": 15642,
+    "total_ms": 28093
+   },
+   "usage": null,
+   "best_rerank_score": 10.108838081359863,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     5
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     8
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "ocr_02",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu'est-ce qu'un BLOB et qu'est-ce qu'on peut stocker dedans?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Qu'est-ce qu'un BLOB?",
+     "Qu'est-ce qu'on peut stocker dans un BLOB?"
+    ]
+   },
+   "timings_ms": {
+    "retrieval_ms": 11196,
+    "rerank_ms": 42298,
+    "total_ms": 53494
+   },
+   "usage": null,
+   "best_rerank_score": 7.690846920013428,
+   "sub_questions": [
+    "Qu'est-ce qu'un BLOB?",
+    "Qu'est-ce qu'on peut stocker dans un BLOB?"
+   ],
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     33
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     22
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "ocr_03",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment charger une image dans une colonne BLOB avec SQL Developer ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 374,
+    "rerank_ms": 8755,
+    "total_ms": 9129
+   },
+   "usage": null,
+   "best_rerank_score": 10.469588279724121,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     26
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "ocr_04",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles tables faut-il créer pour le projet e-commerce ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 146,
+    "rerank_ms": 3738,
+    "total_ms": 3884
+   },
+   "usage": null,
+   "best_rerank_score": 8.663052558898926,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     2
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     5
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.39106560501896365
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.46927872602275644
+   }
+  },
+  {
+   "id": "ocr_05",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Que fait le trigger d'audit sur les commandes ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 53,
+    "rerank_ms": 2732,
+    "total_ms": 2785
+   },
+   "usage": null,
+   "best_rerank_score": 5.696934223175049,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     13
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     7
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6509209298071326
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.38685280723454163
+   }
+  },
+  {
+   "id": "ocr_06",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelles procédures et fonctions contient le package pkg_store ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 74,
+    "rerank_ms": 3845,
+    "total_ms": 3919
+   },
+   "usage": null,
+   "best_rerank_score": 10.82979679107666,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     13
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     20
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     23
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     16
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     30
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6112833214150002
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6713860725233041
+   }
+  },
+  {
+   "id": "ocr_07",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quels privilèges donner à l'utilisateur Admin_ecommerce ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 170,
+    "rerank_ms": 5712,
+    "total_ms": 5882
+   },
+   "usage": null,
+   "best_rerank_score": 6.083341121673584,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     1
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     3
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "ocr_08",
+   "type": "ocr",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la différence entre une procédure et une function en PL/SQL ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": []
+   },
+   "timings_ms": {
+    "retrieval_ms": 86,
+    "rerank_ms": 4777,
+    "total_ms": 4863
+   },
+   "usage": null,
+   "best_rerank_score": 6.611257553100586,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     9
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     16
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     10
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     17
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6934264036172708
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6509209298071326
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 8,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.25,
+   "recall@5": 0.8333333333333334,
+   "recall@10": 0.9583333333333333,
+   "hit@5": 1.0,
+   "mrr": 0.5833333333333334,
+   "ndcg@10": 0.684703251678728
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.45833333333333337,
+   "recall@5": 0.8125,
+   "recall@10": 0.8125,
+   "hit@5": 1.0,
+   "mrr": 0.8125,
+   "ndcg@10": 0.7261710361448991
+  },
+  "gate": {
+   "refusal_precision": null,
+   "refusal_recall": null,
+   "refusal_f1": null,
+   "false_refusal_rate": 0.0
+  },
+  "latency_ms": {
+   "rerank_ms": {
+    "p50": 4777,
+    "p95": 42298
+   },
+   "retrieval_ms": {
+    "p50": 146,
+    "p95": 12451
+   },
+   "total_ms": {
+    "p50": 4863,
+    "p95": 53494
+   }
+  },
+  "planner": {
+   "llm_call_rate": 0.125,
+   "rewritten_rate": 0.0,
+   "errors": 0
+  },
+  "by_type": {
+   "ocr": {
+    "n": 8,
+    "recall@10": 0.9583333333333333,
+    "mrr": 0.5833333333333334,
+    "mrr_reranked": 0.8125,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 7.690846920013428
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-12-08T08:52:06"
+}

@@ -37,17 +37,15 @@ Retrieval au niveau page, avant rerank (Recall@10, MRR, nDCG@10) puis après (MR
 | `2026-12-07_1551_retrieval_second_chance` | 7580377 | ecbc9c1cefa5 · 82/82 · 0 | 0.946 | 0.762 | 0.795 | 0.904 | — | — | — | — | — | — | — | 4636 / 14918 | 0 |
 | `2026-12-07_1743_retrieval_rewrite` | a939411 | ea61228fdf41 · 8/8 · 0 | 0.438 | 0.227 | 0.271 | 0.307 | — | — | — | — | — | — | — | 3306 / 128043 | 0 |
 | `2026-12-07_1753_retrieval_second_chance` | f491515 | ea61228fdf41 · 8/8 · 0 | 0.469 | 0.352 | 0.319 | 0.370 | — | — | — | — | — | — | — | 1995 / 18751 | 0 |
+| `2026-12-08_0849_retrieval` | 4536f1c | 86c7b50c9ef5 · 8/8 · 0 | 0.958 | 0.583 | 0.685 | 0.812 | — | — | — | — | — | — | — | 4863 / 53494 | 0 |
 
-## Détail par type — `retrieval` (dernière exécution : `2026-12-07_1544_retrieval`)
+## Détail par type — `retrieval` (dernière exécution : `2026-12-08_0849_retrieval`)
 
 | Type | n | Recall@10 | MRR | MRR rerank | Taux de refus | Score rerank max (médiane) |
 |---|---|---|---|---|---|---|
-| followup | 9 | 0.556 | 0.287 | 0.516 | — | -0.56 |
-| multipart | 8 | 0.771 | 0.490 | 0.875 | — | 5.50 |
-| single | 54 | 0.988 | 0.827 | 0.901 | — | 3.75 |
-| unanswerable | 11 | — | — | — | — | -4.01 |
+| ocr | 8 | 0.958 | 0.583 | 0.812 | — | 7.69 |
 
-Latence par étape (ms, p50 / p95) : rerank 5674 / 13813 · retrieval 201 / 3274 · total 5916 / 15535
+Latence par étape (ms, p50 / p95) : rerank 4777 / 42298 · retrieval 146 / 12451 · total 4863 / 53494
 
 ## Détail par type — `baseline` (dernière exécution : `2026-10-31_1636_baseline_judge`)
 
