@@ -103,3 +103,45 @@ test("an e-mail-like @ inside a question is left alone", () => {
   expect(tag()).toBeNull();
   expect(textarea.value).toBe("contact@ensa.ma c'est quoi ?");
 });
+
+describe("typing @", () => {
+  const options = () => [...container.querySelectorAll("[role=option]")].map(o => o.textContent);
+  const key = (el, k) => act(() => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
+
+  test("lists the study tools, filtered as you type, in French or English", () => {
+    render({ onStudy: jest.fn() });
+    type("@");
+    expect(options()).toHaveLength(3);
+    type("@r");                                        // révision, résumé
+    expect(options()).toHaveLength(2);
+    expect(options()[0]).toContain("Revision sheet");
+    expect(options()[1]).toContain("Summary");
+    type("@qcm");
+    expect(options()[0]).toContain("Quiz");
+    type("@xyz");
+    expect(container.querySelector(".mention-list")).toBeNull();
+  });
+
+  test("the chosen tool becomes a tag, with the keyboard or the mouse", () => {
+    render({ onStudy: jest.fn() });
+    const textarea = type("@");
+    key(textarea, "ArrowDown");
+    key(textarea, "Enter");
+    expect(tag().textContent).toContain("Revision sheet");
+    expect(textarea.value).toBe("");
+    expect(container.querySelector(".mention-list")).toBeNull();
+
+    act(() => container.querySelector(".study-tag-x").click());
+    type("@su");
+    act(() => container.querySelector("[role=option]").dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    expect(tag().textContent).toContain("Summary");
+  });
+
+  test("Escape closes the list and keeps the text", () => {
+    render({ onStudy: jest.fn() });
+    const textarea = type("@");
+    key(textarea, "Escape");
+    expect(container.querySelector(".mention-list")).toBeNull();
+    expect(textarea.value).toBe("@");
+  });
+});

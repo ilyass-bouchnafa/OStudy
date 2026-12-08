@@ -2,16 +2,19 @@ import React, { useState, useRef, useEffect } from "react";
 import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, ListChecks, BookOpen, AlignLeft } from "lucide-react";
 import { api } from "../api";
 
-// Study tools: chosen in "+" (or typed "@quiz", "@fiche", "@résumé"...), they sit as
-// a tag in the box; the text typed after is the topic, nothing = the conversation's documents
+// Study tools: chosen in "+" or by typing "@" at the start of the box (a list
+// opens, filtered as you type), they sit as a tag in the box; the text typed
+// after is the topic, nothing = the conversation's documents
 const STUDY = [
-  { kind: "quiz", label: "Quiz", Icon: ListChecks },
-  { kind: "sheet", label: "Revision sheet", Icon: BookOpen },
-  { kind: "summary", label: "Summary", Icon: AlignLeft },
+  { kind: "quiz", label: "Quiz", Icon: ListChecks, hint: "Multiple-choice questions", words: ["quiz", "qcm", "mcq"] },
+  { kind: "sheet", label: "Revision sheet", Icon: BookOpen, hint: "What to know, point by point", words: ["revision", "sheet", "fiche"] },
+  { kind: "summary", label: "Summary", Icon: AlignLeft, hint: "The main ideas", words: ["summary", "resume", "synthese"] },
 ];
 const STUDY_BY_KIND = Object.fromEntries(STUDY.map(t => [t.kind, t]));
-const TYPED_TOOLS = { quiz: "quiz", qcm: "quiz", sheet: "sheet", fiche: "sheet", summary: "summary", resume: "summary", "résumé": "summary" };
-const TYPED_RE = /^@(\S+)\s/;
+const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const matching = (query) => STUDY.filter(t => t.words.some(w => w.startsWith(plain(query))));
+const MENTION_RE = /^@(\S*)$/;          // "@", "@qu"... while the word is being typed
+const TYPED_RE = /^@(\S+)\s/;           // "@quiz " typed in full
 
 // "+" acts on this conversation: files added here join the library and this
 // conversation's scope; study tools; the mode; clearing it. Adding to the
@@ -54,10 +57,24 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     textareaRef.current?.focus();
   };
 
+  // "@" at the start of an empty box: the list of study tools
+  const [active, setActive] = useState(0);
+  const [listClosed, setListClosed] = useState(false);
+  const mention = onStudy && !tool && !listClosed ? MENTION_RE.exec(value) : null;
+  const choices = mention ? matching(mention[1]) : [];
+
+  const chooseFromList = (kind) => {
+    setTool(kind);
+    setValue("");
+    textareaRef.current?.focus();
+  };
+
   const changeText = (text) => {
-    const typed = onStudy && TYPED_RE.exec(text);
-    const kind = typed && TYPED_TOOLS[typed[1].toLowerCase()];
-    if (kind) { setTool(kind); setValue(text.slice(typed[0].length)); return; }
+    setListClosed(false);
+    setActive(0);
+    const typed = onStudy && !tool && TYPED_RE.exec(text);
+    const [found] = typed ? matching(typed[1]).filter(t => t.words.includes(plain(typed[1]))) : [];
+    if (found) { setTool(found.kind); setValue(text.slice(typed[0].length)); return; }
     setValue(text);
   };
 
@@ -80,6 +97,16 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
   };
 
   const handleKey = (e) => {
+    if (choices.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : choices.length - 1;
+        setActive(i => (i + step) % choices.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); chooseFromList(choices[Math.min(active, choices.length - 1)].kind); return; }
+      if (e.key === "Escape") { e.preventDefault(); setListClosed(true); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
     if (e.key === "Backspace" && tool && !value) setTool(null);
   };
@@ -138,6 +165,19 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
       {transcribing && <div className="upload-msg upload-msg--ok">Transcribing audio…</div>}
 
       <div className="inputbar">
+        {choices.length > 0 && (
+          <div className="mention-list" role="listbox" aria-label="Study tools">
+            <div className="menu-section-label">Study tools<small className="menu-section-hint">Then type a topic, or nothing for this conversation's documents</small></div>
+            {choices.map(({ kind, label, Icon, hint }, i) => (
+              <button key={kind} role="option" aria-selected={i === active}
+                      className={`menu-item${i === active ? " mention-item--active" : ""}`}
+                      onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); chooseFromList(kind); }}>
+                <Icon size={14} />
+                <span className="menu-text">{label}<small>{hint}</small></span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="menu-wrap" ref={menuRef}>
           <button className={`icon-btn ${menuOpen ? "active" : ""}`} onClick={() => setMenuOpen(v => !v)} title="More options">
             {menuOpen ? <X size={16} /> : <Plus size={16} />}
@@ -196,8 +236,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           className="input-textarea"
           rows={1}
           placeholder={recording ? "Recording… click the mic to stop" : transcribing ? "Transcribing…"
-            : tool ? (scoped ? "Topic (optional): leave empty for this conversation's documents" : "Topic, e.g. triggers, chapter 3…")
-            : mode === "rag" ? "Ask anything about your documents… (@quiz, @fiche, @résumé)" : "Ask the AI directly…"}
+            : tool ? (scoped ? "Topic (optional): leave empty for this conversation's documents" : "Topic")
+            : mode === "rag" ? "Ask anything about your documents, or type @ for study tools" : "Ask the AI directly…"}
           value={value}
           onChange={(e) => changeText(e.target.value)}
           onKeyDown={handleKey}
@@ -262,6 +302,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .mode-pill--rag    { color: var(--accent-2); border-color: rgba(79,70,229,0.3); }
         .mode-pill--direct { color: var(--green);    border-color: rgba(22,163,74,0.3); }
         .mode-pill:hover { opacity: 0.8; }
+        .inputbar { position: relative; }
+        .mention-list { position: absolute; bottom: calc(100% + 8px); left: 0; width: 300px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .mention-item--active { background: var(--surface-2); color: var(--text); }
         .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 2px; height: 26px; padding: 0 4px 0 9px; border-radius: 7px; background: var(--accent); color: white; font-size: 12px; font-weight: 600; }
         .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: rgba(255,255,255,0.18); color: white; cursor: pointer; }
         .study-tag-x:hover { background: rgba(255,255,255,0.32); }

@@ -113,7 +113,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 - **Persistent conversations** (SQLite, scoped by thread) with a sidebar to resume or delete them
 - **Edit a question** — the edited question replaces its answer and the turns after it
 - **Voice input** — local Whisper transcription with automatic FR/EN language detection
-- **Study tools** — a multiple-choice quiz, a revision sheet or a summary: chosen in "+" (or by typing `@quiz`, `@fiche`, `@résumé`), the tool waits as a tag in the question box; the text typed after it is the topic, nothing means the documents of the conversation. Every question, bullet or sentence cites its page; the code drops quiz questions that cite no excerpt or whose answer is not among their choices, and shuffles the choices. Long documents are read evenly from start to end within one model call, and the result says how many passages it used
+- **Study tools** — a multiple-choice quiz, a revision sheet or a summary: chosen in "+" or by typing `@` in the question box (a list opens, filtered as you type, in English or French), the tool waits as a tag in the box; the text typed after it is the topic, nothing means the documents of the conversation. Every question, bullet or sentence cites its page; the code drops quiz questions that cite no excerpt or whose answer is not among their choices, and shuffles the choices. Long documents are read evenly from start to end within one model call, and the result says how many passages it used
 - **Rate an answer** — 👍 / 👎 with an optional comment; `python -m evaluation.candidates` turns the 👎 into candidate test questions (question, earlier turns, the answer given, its pages), reviewed by hand before they join the test set
 
 ---
