@@ -149,17 +149,27 @@ def drive_status() -> dict:
     return {"state": "connected", "message": None}
 
 
-def main() -> int:
+def main(argv: Optional[list] = None) -> int:
+    """
+    python -m src.ingestion.auth            connects the main Google account
+    python -m src.ingestion.auth --another  another account (Google asks which one)
+    Run on the machine that has a browser: with Docker, on the host; the
+    token is written in credentials/, which the container reads.
+    """
+    another = "--another" in (sys.argv[1:] if argv is None else argv)
     if not os.path.exists(CREDENTIALS_FILE):
         print(f"OAuth client secret not found: {CREDENTIALS_FILE}\n"
               "Create an OAuth client (desktop application) in the Google Cloud Console "
               "and save its JSON there.", file=sys.stderr)
         return 1
     try:
-        authorize()
+        authorize(another=another)
     except AuthorizationRefused as e:
         print(e, file=sys.stderr)
         return 1
+    if another:
+        print(f"Google account connected: {_connected_email or 'see Settings'}.")
+        return 0
     print(f"Google Drive authorized. Token saved to {TOKEN_FILE}")
     if os.path.exists(LEGACY_TOKEN_FILE):
         print(f"The old token is no longer used, you can delete it: {LEGACY_TOKEN_FILE}")

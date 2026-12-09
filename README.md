@@ -88,7 +88,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 - **Background auto-sync** every 30 minutes; manual sync runs in the background (`202`, progress on `/sync/status`)
 - **Upload from the UI** — the file is pushed to Drive and indexed immediately
 - **Exclude / restore a document** from the UI — removed from the index and skipped by future syncs (it stays on Drive)
-- **Several sources** (⚙️ Settings → Sources) — besides the Drive folder set in `.env`: other Google Drive folders (a link pasted) and folders of this computer (chosen in a folder browser, read in place, changes detected by date and size). Each source is synced on its own: a source that cannot be read keeps its files and does not stop the others. Removing a source removes its passages, never the folder. In Docker, a folder of the host is only visible if it is mounted as a volume (`-v "C:/Cours:/data/cours"`, then add `/data/cours`)
+- **Several sources** (⚙️ Settings → Sources) — besides the Drive folder set in `.env`: other Google Drive folders (a link pasted) and folders of this computer (chosen in a folder browser, read in place, changes detected by date and size). Each source is synced on its own: a source that cannot be read keeps its files and does not stop the others. Removing a source removes its passages, never the folder. In Docker, a folder of the host is only visible if it is mounted as a volume (in `docker-compose.yml`: `- C:/Cours:/sources/cours:ro`, then add `/sources/cours`)
 - **Several Google accounts** (a school one, a personal one) — each Drive folder is read with its own account; another account is connected from ⚙️ (Google asks which one), its token stays in `credentials/`. Folders are chosen in My Drive or Shared with me of that account, or from a pasted link. While the OAuth app is in testing on Google Cloud, each account must be added there as a test user
 - **Conversation export** — the button at the top right exports the open conversation as Word, PDF or Markdown, each answer with the pages it cited. Answers are capped at 4 096 output tokens (search planning at 2 048, reasoning included; `ANSWER_MAX_TOKENS` / `PLANNER_MAX_TOKENS` in `.env`); an answer that reaches the cap says so
 - **Local mode** (⚙️ → Local mode) — one click: every answer written by an Ollama model on this computer (`qwen3:8b` recommended), no other provider called. The app makes from the chosen model one with a 16k context (`ostudy-qwen3-8b`), since Ollama's OpenAI route cannot set it; models can be downloaded from the app. Search, OCR and voice are local in every mode
@@ -416,8 +416,8 @@ driverag/
 │   ├── metrics.py · report.py · calibrate_refusal.py · injection.py
 │   └── runs/                    # One JSON per run + REPORT.md
 ├── tests/                       # pytest suite
-├── docker-compose.yml           # Qdrant (+ backend, minimal image)
-├── Dockerfile
+├── docker-compose.yml           # Qdrant + API + interface (nginx), see "Run with Docker"
+├── Dockerfile                   # API: CPU torch, ffmpeg, not root, healthcheck
 ├── requirements.txt · requirements-dev.txt · pyproject.toml
 ├── TODO.md                      # Work plan, ablation table and journal
 └── .env.example
@@ -461,6 +461,24 @@ cd frontend && npm install && npm start                       # UI on :3000
 Click **+ → Sync Google Drive** in DOCUMENTS, or call `curl -X POST http://localhost:8000/sync`, to index your Drive folder.
 
 **Logs.** One line per request (method, path, status, duration; the requests the interface polls every second only when they fail) and one per question asked to the documents: outcome (answered, refused by the gate or by the model), time of each step, number of candidates and passages, best reranking score, sources, citations that matched no excerpt, model. Every line carries the request id, also sent back in the `X-Request-ID` header (the caller's own id is kept when it sends one). Questions, passages and answers are never logged. `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT=json` (one object per line, for Docker or a log collector) in `.env`.
+
+### Run with Docker
+
+The whole app in three containers: Qdrant, the API and the interface (nginx, which also passes `/api/` to the API, answers streamed as they come).
+
+```bash
+python -m src.ingestion.auth             # once, ON THE HOST: the container has no browser
+python -m src.ingestion.auth --another   # optional: another Google account
+docker compose up -d --build             # interface on http://localhost:8080
+```
+
+- `.env` is read by the API; `credentials/` (OAuth client, tokens) and `data/` (conversations, settings, encrypted keys, registry, download cache) are mounted from the host, so nothing is lost when an image is rebuilt.
+- The models (embedding, reranker, Whisper) are downloaded on first use into the `models` volume, once.
+- Ollama on the host is reached at `host.docker.internal` (local mode and last backup).
+- Folders of the host used as sources must be mounted (see the comment in `docker-compose.yml`). The native folder window is not available in a container: the folder browser of the settings is used instead.
+- Logs are written as JSON (`LOG_FORMAT=json`): `docker compose logs -f backend`.
+- Ports are bound to `127.0.0.1`: the app is not reachable from the network.
+- The API container uses port 8000 like `uvicorn` in development: stop one before starting the other. Qdrant is the same service in both setups, so the index is shared.
 
 ### 4. Tests
 
@@ -543,10 +561,8 @@ curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
 | Dec 2026 | Security and API: JSON OAuth token with narrower scopes, upload size limits, typed responses, generic errors, model preloading |
 
 **Next** (phase 4):
-- Streaming answers (SSE)
 - Migrate the frontend from Create React App to Vite
-- Docker images for the full stack
-- Structured logs and traces
+- Traces per step (Langfuse or LangSmith)
 - CI with a retrieval-regression gate
 - Architecture decision records
 - A demo GIF

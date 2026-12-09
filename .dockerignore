@@ -13,3 +13,8 @@ frontend/
 graphify-out/
 .git/
 docs/
+tests/
+evaluation/
+.pytest_cache/
+.ruff_cache/
+*.log

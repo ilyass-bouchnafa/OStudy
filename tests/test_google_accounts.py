@@ -236,3 +236,20 @@ def test_the_main_drive_folder_is_read_with_the_main_account(google, monkeypatch
     sources.list_files(sources.main_source())
     assert accounts == [{}]
     assert file_registry.MAIN_SOURCE == "drive"
+
+
+def test_another_account_can_be_connected_from_the_command_line(monkeypatch, tmp_path, capsys):
+    from src.ingestion import auth
+    secret = tmp_path / "credentials.json"
+    secret.write_text("{}")
+    monkeypatch.setattr(auth, "CREDENTIALS_FILE", str(secret))
+    asked = []
+
+    def authorize(another=False, timeout_seconds=None):
+        asked.append(another)
+        auth._connected_email = "ecole@example.org"
+        return object()
+
+    monkeypatch.setattr(auth, "authorize", authorize)
+    assert auth.main(["--another"]) == 0 and asked == [True]
+    assert "ecole@example.org" in capsys.readouterr().out

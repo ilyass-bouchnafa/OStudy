@@ -20,7 +20,7 @@ request_id: ContextVar[str] = ContextVar("request_id", default="-")
 
 _VALID_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # Libraries that log every HTTP call or every model load at INFO
-_QUIET = ("httpx", "httpcore", "urllib3", "googleapiclient.discovery_cache", "sentence_transformers", "filelock",
+_QUIET = ("httpx", "httpx2", "httpcore", "urllib3", "googleapiclient.discovery_cache", "sentence_transformers", "filelock",
           "huggingface_hub", "multipart")
 _HANDLER_NAME = "ostudy"
 
