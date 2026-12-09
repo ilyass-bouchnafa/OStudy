@@ -343,6 +343,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
         "thread_id": thread_id,
         "model": usage.get("model"),
         "notice": _fallback_notice(usage),
+        "truncated": bool(usage.get("truncated")),
         "scope": result.get("scope"),
         "suggestions": result.get("suggestions", []),
     }

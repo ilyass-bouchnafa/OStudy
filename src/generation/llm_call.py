@@ -16,7 +16,7 @@ L'effort de raisonnement n'est envoye qu'aux modeles qui le gerent.
 
 from typing import Callable, Optional
 
-from src.config import LLM_REASONING_EFFORT, LLM_TEMPERATURE
+from src.config import ANSWER_MAX_TOKENS, LLM_REASONING_EFFORT, LLM_TEMPERATURE
 from src.llm import client
 
 _ROLES = {"system": "system", "human": "user", "ai": "assistant"}
@@ -31,7 +31,7 @@ async def call_llm(messages: list, temperature: Optional[float] = None, role: st
     """
     payload = [{"role": _ROLES[m.type], "content": m.content} for m in messages]
     options = {"temperature": LLM_TEMPERATURE if temperature is None else temperature,
-               "reasoning_effort": LLM_REASONING_EFFORT}
+               "reasoning_effort": LLM_REASONING_EFFORT, "max_tokens": ANSWER_MAX_TOKENS}
     completion = (await client.chat_stream(role, payload, on_text, **options) if on_text
                   else await client.chat(role, payload, **options))
     return completion.content, completion.usage

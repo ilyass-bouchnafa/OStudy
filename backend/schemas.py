@@ -105,6 +105,7 @@ class ChatResponse(BaseModel):
     thread_id: str
     model: Optional[str] = Field(default=None, description='"provider:model" that wrote the answer (none if refused)')
     notice: Optional[str] = Field(default=None, description="Set when another provider answered (quota fallback)")
+    truncated: bool = Field(default=False, description="The answer reached its length cap and was cut")
     scope: Optional[AnswerScope] = Field(default=None, description="Documents searched; absent: all documents")
     suggestions: list[Suggestion] = Field(default=[], description="Refused but close: the closest passages")
 

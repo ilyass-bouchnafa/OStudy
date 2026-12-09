@@ -75,6 +75,7 @@ class FakeLLM:
         self.replies: list = ["ok"]
         self.provider_replies: dict[str, object] = {}   # reponse fixe d'un fournisseur (bascule)
         self.headers: dict[str, str] = {}               # en-tetes renvoyes (quotas)
+        self.finish_reason = "stop"                     # "length": cut at its cap
 
     def reply(self, *replies):
         self.replies = list(replies)
@@ -96,7 +97,8 @@ class FakeLLM:
         content = reply if isinstance(reply, str) else json.dumps(reply)
         usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15,
                                 completion_tokens_details=SimpleNamespace(reasoning_tokens=2))
-        return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+        return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content),
+                                                                     finish_reason=self.finish_reason)])
 
     @staticmethod
     async def _stream(response):
@@ -105,6 +107,8 @@ class FakeLLM:
         for piece in re.findall(r"\S+\s*|\s+", content):
             delta = SimpleNamespace(content=piece)
             yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=delta)])
+        yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=SimpleNamespace(content=None),
+                                                                   finish_reason=response.choices[0].finish_reason)])
         yield SimpleNamespace(usage=response.usage, choices=[])
 
     def client_for(self, provider: str, asynchronous: bool, api_key=None):

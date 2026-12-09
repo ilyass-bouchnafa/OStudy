@@ -21,6 +21,7 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Optional
 
+from src.config import PLANNER_MAX_TOKENS
 from src.llm import client as llm
 from src.llm.client import parse_json_object
 
@@ -81,6 +82,7 @@ async def reformulate(question: str, near_chunks: list[dict]) -> SecondChance:
              {"role": "user", "content": f"Question: {question}\n\nClosest passages:\n{_excerpts(near_chunks)}"}],
             json_mode=True,
             reasoning_effort="low",
+            max_tokens=PLANNER_MAX_TOKENS,
             temperature=0,
             max_retries=2,
         )

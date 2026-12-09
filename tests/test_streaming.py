@@ -124,3 +124,28 @@ def test_previews_are_spaced_out_for_a_fast_provider(monkeypatch, fake_llm):
     shown = []
     asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr", on_text=lambda text, sources: shown.append(text)))
     assert len(shown) == 1        # the final answer follows in the "done" event
+
+
+# ─── Output caps ─────────────────────────────────────────
+
+def test_an_answer_has_an_output_cap_and_says_when_it_was_cut(fake_llm):
+    fake_llm.reply("Un thread est un fil d'execution, il partage")
+    fake_llm.finish_reason = "length"
+    events = _lines(TestClient(main.app).post("/chat/stream", json={"message": "Un thread ?", "mode": "direct"}))
+    assert fake_llm.requests[0]["max_tokens"] == config.ANSWER_MAX_TOKENS
+    assert events[-1]["type"] == "done" and events[-1]["truncated"] is True
+
+
+def test_a_complete_answer_is_not_marked_cut(fake_llm):
+    fake_llm.reply("Un fil d'execution.")
+    completion = asyncio.run(llm.chat("rag", [{"role": "user", "content": "Q ?"}]))
+    assert completion.usage["truncated"] is False
+    fake_llm.finish_reason = "length"
+    assert asyncio.run(llm.chat("rag", [{"role": "user", "content": "Q ?"}])).usage["truncated"] is True
+
+
+def test_the_search_planning_has_its_own_cap(fake_llm):
+    from src.retrieval.query_planner import plan_query
+    fake_llm.reply({"standalone_question": "Q ?", "queries": [], "language": "fr"})
+    asyncio.run(plan_query("Q ?", use_multi_query=True))
+    assert fake_llm.requests[0]["max_tokens"] == config.PLANNER_MAX_TOKENS

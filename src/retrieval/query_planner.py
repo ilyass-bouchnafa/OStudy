@@ -38,7 +38,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
-from src.config import MAX_SUB_QUESTIONS, MULTI_QUERY_COUNT
+from src.config import MAX_SUB_QUESTIONS, MULTI_QUERY_COUNT, PLANNER_MAX_TOKENS
 from src.llm import client as llm
 from src.llm.client import parse_json_object
 
@@ -176,6 +176,7 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
              {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde, decompose)}],
             json_mode=True,
             reasoning_effort="low",
+            max_tokens=PLANNER_MAX_TOKENS,
             temperature=0,   # reecriture stable d'une execution a l'autre
             max_retries=2,
         )

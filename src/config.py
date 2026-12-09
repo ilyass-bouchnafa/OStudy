@@ -128,6 +128,11 @@ class Settings(BaseSettings):
     # de raisonnement factures. 0,1 + medium mesures (src/generation/groq_llm.py).
     llm_temperature: float = Field(0.1, ge=0, le=2)
     llm_reasoning_effort: Literal["low", "medium", "high"] = "medium"
+    # Output caps, reasoning included. Longest answers seen: ~1 600 tokens of
+    # text, ~1 900 with the reasoning. OpenRouter reserves the credit of the cap
+    # before the call (without one, the whole context: 402 on a low balance).
+    answer_max_tokens: int = Field(4096, ge=256)
+    planner_max_tokens: int = Field(2048, ge=256)
 
     # Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
     # 15 000 tokens/min) : si active, chaque chunk est score A L'INGESTION (score
@@ -302,6 +307,8 @@ DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else No
 JUDGE_LLM = parse_model_ref(settings.judge_llm)
 LLM_TEMPERATURE = settings.llm_temperature
 LLM_REASONING_EFFORT = settings.llm_reasoning_effort
+ANSWER_MAX_TOKENS = settings.answer_max_tokens
+PLANNER_MAX_TOKENS = settings.planner_max_tokens
 
 INJECTION_CLASSIFIER = settings.injection_classifier
 INJECTION_CLASSIFIER_LLM = parse_model_ref(settings.injection_classifier_llm)

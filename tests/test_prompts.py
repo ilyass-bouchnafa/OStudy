@@ -119,7 +119,7 @@ def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkey
     assert sent["provider"] == "groq" and sent["model"] == "openai/gpt-oss-20b"
     assert sent["reasoning_effort"] == "low"
     assert usage == {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15, "reasoning_tokens": 2,
-                     "model": "groq:openai/gpt-oss-20b", "fallback_from": None}
+                     "model": "groq:openai/gpt-oss-20b", "fallback_from": None, "truncated": False}
 
 
 def test_a_no_answer_reply_is_flagged_as_refused(monkeypatch):

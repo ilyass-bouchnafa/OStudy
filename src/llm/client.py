@@ -322,8 +322,9 @@ def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], t
 
 def _finish(role, ref: ModelRef, primary: ModelRef, raw) -> Completion:
     response = raw.parse()
-    content = without_thinking(response.choices[0].message.content or "")
-    return _completion(role, ref, primary, content, response, raw.headers)
+    choice = response.choices[0]
+    content = without_thinking(choice.message.content or "")
+    return _completion(role, ref, primary, content, response, raw.headers, getattr(choice, "finish_reason", None))
 
 
 _THINKING = re.compile(r"^\s*<think>.*?(?:</think>\s*|$)", re.DOTALL)
@@ -338,10 +339,15 @@ def without_thinking(text: str) -> str:
     return _THINKING.sub("", text, count=1) if text.lstrip().startswith("<think>") else text
 
 
-def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers) -> Completion:
-    """Counts the call (src/usage_store.py) and says when another provider answered in place of the role's."""
+def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers,
+                finish_reason: Optional[str] = None) -> Completion:
+    """
+    Counts the call (src/usage_store.py), says when another provider answered in
+    place of the role's, and when the output was cut at its cap (truncated).
+    """
     fallback_from = primary if ref != primary else None
-    usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None}
+    usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None,
+             "truncated": finish_reason == "length"}
     usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
                        headers=headers, fallback=fallback_from is not None)
     return Completion(content, usage, ref, fallback_from)
@@ -391,7 +397,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
     candidates = _candidates(role_or_ref, primary)
     for i, ref in enumerate(candidates):
-        text, usage = "", None
+        text, usage, finish_reason = "", None, None
         try:
             raw = await _client_for(ref, True, None, None).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
@@ -399,6 +405,8 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
                 stream=True, stream_options={"include_usage": True})
             async for chunk in raw.parse():
                 usage = chunk.usage or usage
+                if chunk.choices:
+                    finish_reason = getattr(chunk.choices[0], "finish_reason", None) or finish_reason
                 piece = chunk.choices[0].delta.content if chunk.choices else None
                 if piece:
                     text += piece
@@ -411,7 +419,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
             _on_failure(ref, primary, e, last=i == len(candidates) - 1)
             continue
         return _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
-                           raw.headers)
+                           raw.headers, finish_reason)
     raise AssertionError("unreachable")
 
 
