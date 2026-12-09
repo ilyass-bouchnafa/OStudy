@@ -27,7 +27,8 @@ import re
 import threading
 import time
 from dataclasses import dataclass
-from typing import Optional, Union
+from types import SimpleNamespace
+from typing import Callable, Optional, Union
 
 import openai
 from openai import AsyncOpenAI, OpenAI
@@ -247,11 +248,16 @@ def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], t
 
 def _finish(role, ref: ModelRef, primary: ModelRef, raw) -> Completion:
     response = raw.parse()
+    return _completion(role, ref, primary, response.choices[0].message.content or "", response, raw.headers)
+
+
+def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers) -> Completion:
+    """Counts the call (src/usage_store.py) and says when another provider answered in place of the role's."""
     fallback_from = primary if ref != primary else None
     usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None}
     usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
-                       headers=raw.headers, fallback=fallback_from is not None)
-    return Completion(response.choices[0].message.content or "", usage, ref, fallback_from)
+                       headers=headers, fallback=fallback_from is not None)
+    return Completion(content, usage, ref, fallback_from)
 
 
 def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception, last: bool) -> None:
@@ -283,6 +289,39 @@ async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, tempe
             _on_failure(ref, primary, e, last=i == len(candidates) - 1)
             continue
         return _finish(role_or_ref, ref, primary, raw)
+    raise AssertionError("unreachable")
+
+
+async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], on_text: Callable[[str], None], *,
+                      temperature: Optional[float] = None, reasoning_effort: Optional[str] = None,
+                      max_tokens: Optional[int] = None) -> Completion:
+    """
+    Same call as chat(), the answer read as it is written: on_text receives the
+    whole text so far after each piece. The switch to another provider (daily
+    quota) only happens before the first piece: once text is on screen, an
+    error ends the answer instead of starting another one under it.
+    """
+    primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
+    candidates = _candidates(role_or_ref, primary)
+    for i, ref in enumerate(candidates):
+        text, usage = "", None
+        try:
+            raw = await _client_for(ref, True, None, None).chat.completions.with_raw_response.create(
+                **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
+                                 max_tokens=max_tokens),
+                stream=True, stream_options={"include_usage": True})
+            async for chunk in raw.parse():
+                usage = chunk.usage or usage
+                piece = chunk.choices[0].delta.content if chunk.choices else None
+                if piece:
+                    text += piece
+                    on_text(text)
+        except Exception as e:
+            if text:
+                raise
+            _on_failure(ref, primary, e, last=i == len(candidates) - 1)
+            continue
+        return _completion(role_or_ref, ref, primary, text, SimpleNamespace(usage=usage), raw.headers)
     raise AssertionError("unreachable")
 
 

@@ -33,6 +33,34 @@ export const api = {
       body: JSON.stringify(payload),
     }).then(handle),
 
+  // The same answer read as it is written: onEvent gets each stage and the text so far.
+  // Resolves with the final answer; aborting the signal stops it (nothing is saved).
+  chatStream: async (payload, onEvent, signal) => {
+    const res = await fetch(`${BASE}/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!res.ok) await handle(res);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines.filter(l => l.trim())) {
+        const event = JSON.parse(line);
+        if (event.type === "done") return event;
+        if (event.type === "error") throw new Error(event.message || "Request failed");
+        onEvent(event);
+      }
+      if (done) throw new Error("The answer was cut off. Try again.");
+    }
+  },
+
   getFiles: () => fetch(`${BASE}/files`).then(handle),
 
   // Content of a DOCX, PPTX, TXT or MD file for the built-in viewer

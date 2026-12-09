@@ -14,7 +14,7 @@ effort medium gardes :
 L'effort de raisonnement n'est envoye qu'aux modeles qui le gerent.
 """
 
-from typing import Optional
+from typing import Callable, Optional
 
 from src.config import LLM_REASONING_EFFORT, LLM_TEMPERATURE
 from src.llm import client
@@ -22,14 +22,16 @@ from src.llm import client
 _ROLES = {"system": "system", "human": "user", "ai": "assistant"}
 
 
-async def call_llm(messages: list, temperature: Optional[float] = None, role: str = "rag") -> tuple[str, dict]:
+async def call_llm(messages: list, temperature: Optional[float] = None, role: str = "rag",
+                   on_text: Optional[Callable[[str], None]] = None) -> tuple[str, dict]:
     """
     Messages langchain (system / human / ai) -> (texte, usage). L'usage
-    compte les tokens de raisonnement, factures en sortie.
+    compte les tokens de raisonnement, factures en sortie. on_text : la
+    reponse est lue au fur et a mesure (texte complet jusque-la a chaque morceau).
     """
-    completion = await client.chat(
-        role, [{"role": _ROLES[m.type], "content": m.content} for m in messages],
-        temperature=LLM_TEMPERATURE if temperature is None else temperature,
-        reasoning_effort=LLM_REASONING_EFFORT,
-    )
+    payload = [{"role": _ROLES[m.type], "content": m.content} for m in messages]
+    options = {"temperature": LLM_TEMPERATURE if temperature is None else temperature,
+               "reasoning_effort": LLM_REASONING_EFFORT}
+    completion = (await client.chat_stream(role, payload, on_text, **options) if on_text
+                  else await client.chat(role, payload, **options))
     return completion.content, completion.usage

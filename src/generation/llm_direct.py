@@ -18,6 +18,8 @@ aucune : lui faire lire le contexte RAG n'affaiblit rien.
 """
 
 import logging
+from typing import Callable, Optional
+
 from langchain.schema import AIMessage, HumanMessage, SystemMessage
 from langsmith import traceable
 
@@ -40,7 +42,7 @@ SYSTEM_PROMPT_DIRECT = f"""You are OStudy in Direct mode: an academic assistant 
 
 
 @traceable(run_type="chain", name="Direct LLM Query")
-async def ask_direct(question: str, thread_id: str) -> dict:
+async def ask_direct(question: str, thread_id: str, on_event: Optional[Callable[[dict], None]] = None) -> dict:
     messages = [SystemMessage(content=SYSTEM_PROMPT_DIRECT)]
     for message in get_history(thread_id):
         if message.type == "ai":
@@ -53,7 +55,12 @@ async def ask_direct(question: str, thread_id: str) -> dict:
     # du LLM remonte a l'API (code HTTP et message generique), au lieu d'etre
     # renvoyee comme une reponse.
     # Temperature 0,7 (connaissances generales), non mesuree.
-    answer, usage = await call_llm(messages, temperature=0.7, role="direct")
+    on_text = None
+    if on_event:
+        on_event({"type": "stage", "stage": "writing"})
+        on_text = lambda text: on_event({"type": "text", "text": text})  # noqa: E731
+    followed = {"on_text": on_text} if on_text else {}
+    answer, usage = await call_llm(messages, temperature=0.7, role="direct", **followed)
 
     message_ids = [append_message(thread_id, "human", question, mode="direct"),
                    append_message(thread_id, "ai", answer, mode="direct")]

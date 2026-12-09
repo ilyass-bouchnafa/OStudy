@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import tempfile
 from types import SimpleNamespace
@@ -89,11 +90,22 @@ class FakeLLM:
                                 completion_tokens_details=SimpleNamespace(reasoning_tokens=2))
         return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
 
+    @staticmethod
+    async def _stream(response):
+        """The answer as a provider streams it: one piece per word, then the usage alone."""
+        content = response.choices[0].message.content
+        for piece in re.findall(r"\S+\s*|\s+", content):
+            delta = SimpleNamespace(content=piece)
+            yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=delta)])
+        yield SimpleNamespace(usage=response.usage, choices=[])
+
     def client_for(self, provider: str, asynchronous: bool, api_key=None):
         fake = self
 
         def raw(kwargs):
             response = fake._answer(provider, kwargs)
+            if kwargs.get("stream"):
+                return SimpleNamespace(headers=dict(fake.headers), parse=lambda: fake._stream(response))
             return SimpleNamespace(headers=dict(fake.headers), parse=lambda: response)
 
         class Raw:

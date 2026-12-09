@@ -15,6 +15,7 @@ TOUTES les requetes, /health compris. Regle suivie ici :
 """
 
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -28,7 +29,7 @@ import openai
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from qdrant_client.http.exceptions import ResponseHandlingException
 
 ROOT = Path(__file__).parent.parent
@@ -238,13 +239,72 @@ async def chat(req: ChatRequest):
     """
     thread_id = req.thread_id or str(uuid.uuid4())
     try:
-        if req.mode == "rag":
-            scope = None if req.search_all else resolve_scope(get_scope(thread_id))
-            result = await ask_async(question=req.message, thread_id=thread_id, scope=scope)
-        else:
-            result = await ask_direct(req.message, thread_id=thread_id)
+        result = await _answer(req, thread_id)
     except Exception as e:
         raise _http_error("Answering", e) from e
+    return _chat_payload(req, thread_id, result)
+
+
+DISCONNECT_CHECK_S = 0.3
+
+
+@app.post("/chat/stream", responses={200: {"content": {"application/x-ndjson": {}},
+                                           "description": "One JSON object per line"}})
+async def chat_stream(req: ChatRequest, request: Request):
+    """
+    Meme reponse que /chat, suivie pendant qu'elle se fait, une ligne JSON par
+    evenement : {"type": "stage", "stage": ...} (searching, ranking,
+    second_chance, writing), {"type": "text", "text": ...} (toute la reponse
+    jusque-la, citations deja resolues), puis {"type": "done", ...} (les champs
+    de /chat) ou {"type": "error", "status": ..., "message": ...}. Le client
+    qui se deconnecte arrete la reponse : rien n'est enregistre.
+    """
+    thread_id = req.thread_id or str(uuid.uuid4())
+    events: asyncio.Queue = asyncio.Queue()
+
+    async def run():
+        try:
+            result = await _answer(req, thread_id, on_event=events.put_nowait)
+            events.put_nowait({"type": "done", **_chat_payload(req, thread_id, result)})
+        except Exception as e:
+            error = _http_error("Answering", e)
+            events.put_nowait({"type": "error", "status": error.status_code, "message": error.detail})
+        finally:
+            events.put_nowait(None)
+
+    task = asyncio.create_task(run())
+
+    async def watch():
+        # The server only notices a closed page when it next writes: watched here,
+        # so a stopped answer ends at once and is never saved
+        while not task.done():
+            if await request.is_disconnected():
+                task.cancel()
+                return
+            await asyncio.sleep(DISCONNECT_CHECK_S)
+
+    watcher = asyncio.create_task(watch())
+
+    async def lines():
+        try:
+            while (event := await events.get()) is not None:
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        finally:
+            task.cancel()
+            watcher.cancel()
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
+    followed = {"on_event": on_event} if on_event else {}
+    if req.mode == "rag":
+        scope = None if req.search_all else resolve_scope(get_scope(thread_id))
+        return await ask_async(question=req.message, thread_id=thread_id, scope=scope, **followed)
+    return await ask_direct(req.message, thread_id=thread_id, **followed)
+
+
+def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
     usage = result.get("usage") or {}
     return {
         "answer": result.get("answer", ""),

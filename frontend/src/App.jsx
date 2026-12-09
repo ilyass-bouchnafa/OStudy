@@ -47,6 +47,7 @@ function useCursorGlow() {
 export default function App() {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
+  const [stage, setStage]             = useState(null);   // step of the answer on its way
   const [mode, setMode]               = useState("rag");
   const [syncStatus, setSyncStatus]   = useState("idle"); // idle | syncing | error
   const [files, setFiles]             = useState([]);
@@ -68,6 +69,7 @@ export default function App() {
   const [skills, setSkills] = useState(DEFAULT_SKILLS);      // the library (GET /skills)
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
   const loadingRef = useRef(false);
+  const abortRef = useRef(null);       // stops the answer being written
   const threadIdRef = useRef(threadId);
   threadIdRef.current = threadId;
 
@@ -193,11 +195,28 @@ export default function App() {
     loadingRef.current = true;
     setLoading(sendMode);
 
+    // The answer shows up as it is written, under one id from the first words to the end
+    const answerKey = crypto.randomUUID();
+    const upsert = (fields) => setMessages(prev => (prev.some(m => m.id === answerKey)
+      ? prev.map(m => (m.id === answerKey ? { ...m, ...fields } : m))
+      : [...prev, { id: answerKey, role: "assistant", mode: sendMode, question: text, timestamp: now(), ...fields }]));
+    const stopper = new AbortController();
+    abortRef.current = stopper;
+    setStage(null);
+
     try {
-      const result = await api.chat({ message: text, mode: sendMode, thread_id: threadId, search_all: searchAll });
+      const result = await api.chatStream(
+        { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll },
+        (event) => {
+          if (event.type === "stage") setStage(event.stage);
+          if (event.type === "text") upsert({ content: event.text, sources: event.sources || [], streaming: true });
+        },
+        stopper.signal,
+      );
       const [questionId, answerId] = result.message_ids || [];
-      setMessages(prev => [...prev.map(m => (m.id === userId ? { ...m, dbId: questionId } : m)), {
-        id: crypto.randomUUID(),
+      setMessages(prev => prev.map(m => (m.id === userId ? { ...m, dbId: questionId } : m)));
+      upsert({
+        streaming: false,
         dbId: answerId,
         role: "assistant",
         content: result.answer || "No response.",
@@ -208,22 +227,29 @@ export default function App() {
         scope: result.scope || null,     // documents searched (none: all documents)
         suggestions: result.suggestions || [],   // refused but close: the closest passages
         mode: result.mode || sendMode,
-        question: text,
-        timestamp: now(),
-      }]);
+      });
     } catch (err) {
-      setMessages(prev => [...prev, {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        error: true,
-        content: `Error: ${err.message}`,
-        timestamp: now(),
-      }]);
+      if (stopper.signal.aborted) {
+        // Stopped by the student: what was written stays on screen, nothing was saved
+        setMessages(prev => prev.map(m => (m.id === answerKey ? { ...m, streaming: false, stopped: true } : m)));
+      } else {
+        setMessages(prev => [...prev.filter(m => m.id !== answerKey), {
+          id: answerKey,
+          role: "assistant",
+          error: true,
+          content: `Error: ${err.message}`,
+          timestamp: now(),
+        }]);
+      }
     } finally {
+      abortRef.current = null;
       loadingRef.current = false;
       setLoading(false);
+      setStage(null);
     }
   }, [mode, threadId]);
+
+  const handleStop = useCallback(() => abortRef.current?.abort(), []);
 
   const handleAskDirect = useCallback((question) => handleSend(question, "direct"), [handleSend]);
 
@@ -629,6 +655,7 @@ export default function App() {
             <ChatWindow
               messages={messages}
               loading={loading}
+              stage={stage}
               progress={studyProgress}
               files={scopedFiles || files}
               scoped={Boolean(scopedFiles)}
@@ -663,6 +690,7 @@ export default function App() {
               skills={skills}
               scoped={Boolean(scopeView && !scopeView.searched_all)}
               disabled={Boolean(loading) || !online}
+              onStop={loading && loading !== "study" ? handleStop : null}
               fileCount={indexedCount}
             />
           </div>

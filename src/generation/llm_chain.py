@@ -19,7 +19,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from typing import Optional
+from typing import Callable, Optional
 
 from langsmith import traceable
 
@@ -34,7 +34,7 @@ from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, dete
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
-from src.generation.prompts import build_messages, is_no_answer, replace_inline_no_answer
+from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, replace_inline_no_answer
 
 logger = logging.getLogger(__name__)
 init_db()
@@ -97,8 +97,36 @@ class Generation:
     refused: bool = False          # refus (NO_ANSWER ou tous les extraits ecartes)
 
 
+# A fast provider writes a whole answer in under a second: one preview per
+# word would send it a hundred times; 50 ms still reads as continuous.
+PREVIEW_EVERY_S = 0.05
+
+
+def preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[str]) -> Optional[tuple[str, list]]:
+    """
+    What can be shown of an answer still being written, with the same
+    treatment as the final one: citations resolved, URLs absent from the
+    excerpts removed, NO_ANSWER replaced. Only complete words are shown (a
+    citation or a link is whole only once followed by a space), and nothing
+    while the text could still be the NO_ANSWER marker. Returns (text, sources
+    cited so far), or None: nothing to show yet.
+    """
+    if NO_ANSWER.startswith(raw.strip().strip(".!\"'`*").upper()):
+        return None
+    end = max(raw.rfind(" "), raw.rfind("\n"))
+    safe = raw[:end + 1]
+    bracket = safe.rfind("[")
+    if bracket > safe.rfind("]"):
+        safe = safe[:bracket]       # citation still open: "[C1, "
+    if not safe.strip():
+        return None
+    content = bracket_bare_ids(replace_inline_no_answer(safe, partial_message(language)))
+    clean, sources = resolve_citations(content, id_to_chunk)
+    return strip_untrusted_urls(clean, trusted), sources
+
+
 async def generate_answer(question: str, chunks: list[dict], history: list,
-                          language: Optional[str]) -> Generation:
+                          language: Optional[str], on_text: Optional[Callable[[str, list], None]] = None) -> Generation:
     """
     Etape de generation, partagee par ask_async et par la suite d'injection
     (evaluation/injection.py) : celle-ci teste donc exactement le chemin de
@@ -117,13 +145,25 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         return Generation(message, message, [], None, [], [], dropped, None, refused=True)
 
     messages, id_to_chunk = build_messages(question, kept, history, language)
-    raw_answer, usage = await call_llm(messages)
+    trusted = [c["text"] for c in kept]
+    shown, shown_at = None, 0.0
+
+    def show(raw: str):
+        # At most one preview every PREVIEW_EVERY_S: each one carries the whole text so far
+        nonlocal shown, shown_at
+        if time.perf_counter() - shown_at < PREVIEW_EVERY_S:
+            return
+        shown_now = preview(raw, id_to_chunk, trusted, language)
+        if shown_now is not None and shown_now[0] != shown:
+            shown, shown_at = shown_now[0], time.perf_counter()
+            on_text(*shown_now)
+
+    raw_answer, usage = await (call_llm(messages, on_text=show) if on_text else call_llm(messages))
 
     if is_no_answer(raw_answer):
         message = refusal_message(language)
         return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage, refused=True)
 
-    trusted = [c["text"] for c in kept]
     content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(language)))
     clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
@@ -254,6 +294,7 @@ async def ask_async(
     with_trace: bool = False,
     scope: Optional[ResolvedScope] = None,
     use_second_chance: bool = SECOND_CHANCE,
+    on_event: Optional[Callable[[dict], None]] = None,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -274,6 +315,10 @@ async def ask_async(
         inactif = tous les documents. Un refus dans un perimetre le dit.
     use_second_chance : avant un refus de la porte, reformuler la question
         avec les termes des documents et chercher a nouveau (second_chance).
+    on_event : the answer followed as it is made: {"type": "stage", "stage":
+        "searching" | "ranking" | "second_chance" | "writing"}, then
+        {"type": "text", "text": ..., "sources": [...]} (the whole answer so far
+        and the pages it cites).
 
     Returns
     -------
@@ -285,6 +330,7 @@ async def ask_async(
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
+    emit = on_event or (lambda event: None)
     timings = {}
     start = time.perf_counter()
 
@@ -294,6 +340,7 @@ async def ask_async(
     # Messages RAG seulement : une reponse du mode Direct (non sourcee) ne
     # doit jamais servir de base a une reponse tiree des documents.
     history = get_history(thread_id, modes=("rag",))
+    emit({"type": "stage", "stage": "searching"})
 
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
     retrieval = await advanced_retrieve_async(
@@ -335,6 +382,7 @@ async def ask_async(
     # inconvenients ?") ou, question a plusieurs parties, par sous-question.
     # Cross-encoder sur CPU : dans un thread, sinon il gele la boucle
     # d'evenements (toutes les autres requetes attendent).
+    emit({"type": "stage", "stage": "ranking"})
     step = time.perf_counter()
     final_chunks = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
@@ -348,6 +396,7 @@ async def ask_async(
     # question d'origine reste celle a laquelle le LLM repond).
     attempt: Optional[SecondChance] = None
     if not passes_gate(final_chunks) and use_second_chance:
+        emit({"type": "stage", "stage": "second_chance"})
         step = time.perf_counter()
         retried, retried_final, attempt = await second_chance(plan, final_chunks,
                                                               scope.drive_ids if scoped else None)
@@ -387,8 +436,11 @@ async def ask_async(
     # ETAPES 3 a 5 : generation (filtre anti-injection, prompt, appel LLM,
     # NO_ANSWER, citations, URL) -- voir generate_answer. Question d'origine
     # + historique : le LLM voit la conversation telle qu'elle a eu lieu.
+    emit({"type": "stage", "stage": "writing"})
     step = time.perf_counter()
-    generation = await generate_answer(question, final_chunks, history, plan.language)
+    generation = await generate_answer(question, final_chunks, history, plan.language,
+                                       on_text=(lambda text, sources: emit({"type": "text", "text": text, "sources": sources}))
+                                       if on_event else None)
     timings["generation_ms"] = _elapsed_ms(step)
     if generation.refused and scoped:
         generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
@@ -410,6 +462,8 @@ async def ask_async(
         "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
         "scope": scope_summary,
         "suggestions": [],
+        # Model that answered: the API says when a backup provider answered in place of the chosen one
+        "usage": generation.usage,
     }
     if with_trace:
         timings["total_ms"] = _elapsed_ms(start)

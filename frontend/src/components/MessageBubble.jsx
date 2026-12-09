@@ -364,7 +364,8 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
       )}
 
       <div className="msg-body">
-        <div className={`msg-bubble ${bubbleClass}`}>
+        <div className={`msg-bubble ${bubbleClass}${message.streaming ? " msg-bubble--streaming" : ""}`}
+             aria-busy={message.streaming || undefined}>
           {isUser && editing ? (
             <div className="edit-box">
               <textarea
@@ -439,8 +440,14 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
           <Notice tone="warning" title="Answered by a backup model" className="msg-notice">{message.notice}</Notice>
         )}
 
-        <div className="msg-meta">
+        {/* Copy, export, rating: once the answer is complete */}
+        <div className="msg-meta" hidden={message.streaming}>
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
+          {message.stopped && (
+            <span className="msg-badge msg-badge--stopped" title="You stopped this answer: it is not kept in the conversation">
+              Stopped · not saved
+            </span>
+          )}
           {!isUser && message.study && (
             <span className="msg-badge msg-badge--study">{message.study.skill?.name || STUDY_LABELS[message.study.kind] || "Skill"}</span>
           )}
@@ -496,6 +503,13 @@ ${scope.notice}` : "")}>
       )}
 
       <style>{`
+        .msg-meta[hidden] { display: none; }
+        .msg-bubble--streaming > :last-child::after {
+          content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 3px; vertical-align: -2px;
+          border-radius: 2px; background: var(--teal); animation: msg-caret 1s steps(1) infinite;
+        }
+        @keyframes msg-caret { 50% { opacity: 0; } }
+        .msg-badge.msg-badge--stopped { color: var(--text-3); border: 1px dashed var(--border-hi); background: none; }
         .msg-row {
           display: flex;
           gap: var(--space-3);

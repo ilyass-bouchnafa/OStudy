@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2 } from "lucide-react";
+import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2 } from "lucide-react";
 import { api } from "../api";
 import { DEFAULT_SKILLS, iconOf, matchingSkills, skillNamed } from "../skills";
 
@@ -39,7 +39,7 @@ function SkillOptions({ skills, isActive, onPick, onHover, role }) {
 // conversation's scope; study tools; the mode; clearing it. Adding to the
 // library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
 export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
-                                   skills = DEFAULT_SKILLS, scoped = false, disabled, fileCount }) {
+                                   skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -266,10 +266,17 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           disabled={disabled || transcribing}
         />
 
-        <button className={`os-send send-btn ${ready ? "os-send--ready send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
-                title={tool ? `Run ${tool.name} (Enter)` : "Send (Enter)"}>
-          <Send />
-        </button>
+        {onStop ? (
+          // An answer is being written: the same place stops it
+          <button className="os-send send-btn send-btn--stop" onClick={onStop} title="Stop the answer" aria-label="Stop the answer">
+            <Square />
+          </button>
+        ) : (
+          <button className={`os-send send-btn ${ready ? "os-send--ready send-btn--ready" : ""}`} onClick={submit} disabled={disabled || (!tool && !topic)}
+                  title={tool ? `Run ${tool.name} (Enter)` : "Send (Enter)"}>
+            <Send />
+          </button>
+        )}
 
         <button
           className={`mic-btn ${recording ? "mic-btn--recording" : ""} ${transcribing ? "mic-btn--transcribing" : ""}`}
@@ -338,6 +345,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .input-textarea::placeholder { color: var(--text-3); }
         .input-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
         .send-btn:disabled { cursor: not-allowed; }
+        .send-btn--stop { background: var(--grad-ink); color: var(--on-ink); cursor: pointer; }
+        .send-btn--stop svg { width: 12px; height: 12px; fill: currentColor; }
         .mic-btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--ink-3); flex-shrink: 0; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); cursor: pointer; }
         .mic-btn:hover { color: var(--teal-strong); background: var(--teal-soft); }
         .mic-btn--recording, .mic-btn--recording:hover { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); animation: micPulse 1s ease-in-out infinite; }

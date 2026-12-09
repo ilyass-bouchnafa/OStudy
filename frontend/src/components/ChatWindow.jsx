@@ -63,8 +63,18 @@ export function suggestionsFrom(files, scoped = false) {
   });
 }
 
-export default function ChatWindow({ messages, loading, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
+// What the tutor is doing before the first words (stages sent by the server)
+export const STAGE_LABELS = {
+  searching: "Searching your documents…",
+  ranking: "Reading the best passages…",
+  second_chance: "Trying the words of your documents…",
+  writing: "Writing…",
+};
+
+export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
   const bottomRef = useRef(null);
+  // Once the first words are on screen, the answer itself shows the progress
+  const waiting = Boolean(loading) && !messages[messages.length - 1]?.streaming;
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
   const suggestions = useMemo(() => suggestionsFrom(files, scoped), [files, scoped]);
@@ -137,20 +147,20 @@ export default function ChatWindow({ messages, loading, progress, files, scoped 
         />
       ))}
 
-      {loading && (
+      {waiting && (
         <div className="os-msg os-msg--ai typing-row">
           <TutorAvatar />
           <div className="os-thinking" role="status">
             <span className="os-dots" aria-hidden="true"><i /><i /><i /></span>
             <span className="os-shimmer">
-              {loading === "rag" ? "Searching your documents…"
-                : loading === "study" ? (progress || "Reading your documents and writing…") : "Thinking…"}
+              {loading === "study" ? (progress || "Reading your documents and writing…")
+                : STAGE_LABELS[stage] || (loading === "rag" ? STAGE_LABELS.searching : "Thinking…")}
             </span>
           </div>
         </div>
       )}
       {/* The shape of the answer on its way (a study tool shows its own progress instead) */}
-      {loading && loading !== "study" && <AnswerSkeleton />}
+      {waiting && loading !== "study" && <AnswerSkeleton />}
 
       <div ref={bottomRef} />
 
