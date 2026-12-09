@@ -463,6 +463,10 @@ Click **+ → Sync Google Drive** in DOCUMENTS, or call `curl -X POST http://loc
 
 **Logs.** One line per request (method, path, status, duration; the requests the interface polls every second only when they fail) and one per question asked to the documents: outcome (answered, refused by the gate or by the model), time of each step, number of candidates and passages, best reranking score, sources, citations that matched no excerpt, model. Every line carries the request id, also sent back in the `X-Request-ID` header (the caller's own id is kept when it sends one). Questions, passages and answers are never logged. `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT=json` (one object per line, for Docker or a log collector) in `.env`.
 
+### Public site
+
+`site/` is the presentation site (home, About, Contact, 404): static HTML, its own `site.css` and a small `site.js`, no framework and no tracker. `python scripts/build_site.py` builds it into `build/site/` with the app's design tokens, component styles and logos copied in, so the two never drift (`--base /ostudy/` when it is served under a path, as on GitHub Pages). Preview: `python -m http.server -d build/site 8090`. Its texts only claim what the code does or what was measured; `tests/test_site.py` checks the links, those claims and the image texts. The contact address, LinkedIn, download link and photo are set at the top of `site/site.js`; while one is empty, what needs it stays hidden (the contact form says it cannot send yet). The form sends nothing to a server: it opens the visitor's mail app with the message ready.
+
 ### Run with Docker
 
 The whole app in three containers: Qdrant, the API and the interface (nginx, which also passes `/api/` to the API, answers streamed as they come).

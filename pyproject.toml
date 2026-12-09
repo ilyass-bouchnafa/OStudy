@@ -26,6 +26,7 @@ select = ["E4", "E7", "E9", "F", "B", "T20"]
 # print is the output of a command line tool; the server logs (src/logging_setup.py)
 "evaluation/*.py" = ["T201"]
 "src/ingestion/auth.py" = ["T201"]
+"scripts/*.py" = ["T201"]
 "src/ingestion/reindex.py" = ["T201"]
 "src/ingestion/score_injection.py" = ["T201"]
 

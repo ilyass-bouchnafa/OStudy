@@ -148,8 +148,7 @@ celerybeat.pid
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
-/site
+# (no mkdocs here: site/ is the public site, built into build/site/)
 
 # mypy
 .mypy_cache/

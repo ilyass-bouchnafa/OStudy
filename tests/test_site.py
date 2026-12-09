@@ -1,0 +1,115 @@
+"""The public site (site/, built by scripts/build_site.py): links, claims and accessibility basics."""
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import build_site  # noqa: E402
+
+PAGES = ["index.html", "about.html", "contact.html", "404.html"]
+
+# Said in the mockups, false or unmeasured (docs/design/maquettes/VERIFICATION.md): never on the site
+FORBIDDEN = [
+    "plain words", "invented citations", "and more", "right to left", "no setup",
+    "after every change", "each change is tested", "every sentence points", "[your", "sign in",
+    "saved and will be sent", "resets in",
+]
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links, self.images, self.ids, self.text = [], [], set(), []
+        self.title = self.description = self.lang = None
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "html":
+            self.lang = a.get("lang")
+        if tag == "a" and a.get("href"):
+            self.links.append(a["href"])
+        if tag in ("link", "script") and (a.get("href") or a.get("src")):
+            self.links.append(a.get("href") or a.get("src"))
+        if tag == "img":
+            self.images.append(a)
+        if tag == "meta" and a.get("name") == "description":
+            self.description = a.get("content")
+        self._in_title = tag == "title"
+
+    def handle_endtag(self, tag):
+        self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title = data
+        self.text.append(data)
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    out = build_site.build(tmp_path_factory.mktemp("site") / "site")
+    pages = {}
+    for name in PAGES:
+        parser = Page()
+        parser.feed((out / name).read_text(encoding="utf-8"))
+        pages[name] = parser
+    return out, pages
+
+
+def test_every_local_link_and_anchor_exists(site):
+    out, pages = site
+    for name, page in pages.items():
+        for href in page.links:
+            if href.startswith(("http", "mailto:", "data:")) or href == "#":
+                continue
+            path, _, anchor = href.partition("#")
+            target = path or name
+            assert (out / target).exists(), f"{name}: {href}"
+            if anchor and target in pages:
+                assert anchor in pages[target].ids, f"{name}: #{anchor} not in {target}"
+
+
+def test_no_claim_the_code_does_not_back(site):
+    _, pages = site
+    for name, page in pages.items():
+        text = " ".join(page.text).lower()
+        for phrase in FORBIDDEN:
+            assert phrase not in text, f"{name} says '{phrase}'"
+
+
+def test_each_page_has_a_language_a_title_a_description_and_image_texts(site):
+    _, pages = site
+    for name, page in pages.items():
+        assert page.lang == "en" and page.title and page.description, name
+        for image in page.images:
+            assert "alt" in image, f"{name}: {image.get('src')} has no alt"
+
+
+def test_colours_come_from_the_tokens(site):
+    out, _ = site
+    for name in PAGES + ["site.js"]:
+        source = (out / name).read_text(encoding="utf-8")
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", re.sub(r'href="[^"]*"', "", source)), name
+
+
+def test_the_404_page_follows_the_path_the_site_is_served_under(tmp_path):
+    out = build_site.build(tmp_path / "site", base="/ostudy/")
+    assert '<base href="/ostudy/">' in (out / "404.html").read_text(encoding="utf-8")
+    assert (out / ".nojekyll").exists() and (out / "assets" / "tokens.css").exists()
+    with pytest.raises(ValueError):
+        build_site.build(tmp_path / "other", base="ostudy")
+
+
+def test_contact_details_are_empty_until_given_and_hidden_meanwhile():
+    script = (Path(build_site.SITE) / "site.js").read_text(encoding="utf-8")
+    config = re.search(r"const SITE = \{(.*?)\};", script, re.DOTALL).group(1)
+    values = dict(re.findall(r'(\w+): "([^"]*)"', config))
+    assert set(values) == {"email", "linkedin", "repo", "photo"}
+    contact = (Path(build_site.SITE) / "contact.html").read_text(encoding="utf-8")
+    assert 'data-site-missing="email"' in contact and 'type="submit" data-site="email"' in contact
