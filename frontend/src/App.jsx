@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
+import { Languages, MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
@@ -21,10 +21,11 @@ import { BrandLink } from "./components/Brand";
 import { DailyLimit, EmptyState, Notice } from "./components/States";
 import Onboarding, { shouldOnboard } from "./components/Onboarding";
 import { useTheme } from "./theme";
+import { LANGUAGES, formatTime, useI18n } from "./i18n";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
 
-const now = () => new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+const now = () => formatTime(new Date());
 
 // Background glow following the cursor, at most one style write per frame
 function useCursorGlow() {
@@ -59,6 +60,7 @@ const PREVIEW = PREVIEW_STATES ? {
 } : null;
 
 export default function App() {
+  const { t, lang, setLang } = useI18n();
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
   const [stage, setStage]             = useState(null);   // step of the answer on its way
@@ -203,7 +205,7 @@ export default function App() {
       if (status.last_result?.errors?.length) throw new Error(status.last_result.errors[0]);
       setSyncStatus("idle");
     } catch (e) {
-      setSyncError(e.message || "The sync failed.");
+      setSyncError(e.message || t("The sync failed."));
       setSyncStatus("error");
       setTimeout(() => setSyncStatus("idle"), 4000);
     } finally {
@@ -265,7 +267,7 @@ export default function App() {
         streaming: false,
         dbId: answerId,
         role: "assistant",
-        content: result.answer || "No response.",
+        content: result.answer || t("No response."),
         sources: result.sources || [],
         refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
@@ -326,11 +328,11 @@ export default function App() {
         const plan = await api.studyPlan({ thread_id: threadId, topic });
         const toRead = plan.pieces.filter(p => !p.cached);
         for (const [i, piece] of toRead.entries()) {
-          setStudyProgress(`Reading part ${i + 1} of ${toRead.length} (${piece.file}${piece.pages ? `, ${piece.pages}` : ""})…`
+          setStudyProgress(t("Reading part {i} of {n} ({file})…", { i: i + 1, n: toRead.length, file: `${piece.file}${piece.pages ? `, ${piece.pages}` : ""}` })
                            + " The first full reading takes a few minutes; the next ones are immediate.");
           await api.studyRead({ thread_id: threadId, topic, key: piece.key });
         }
-        setStudyProgress(`Writing from the notes on all ${plan.pages_total} pages…`);
+        setStudyProgress(t("Writing from the notes on all {n} pages…", { n: plan.pages_total }));
       }
       const result = await api.study({ thread_id: threadId, skill: skill.id, topic, ...options });
       const [questionId, answerId] = result.message_ids || [];
@@ -430,7 +432,7 @@ export default function App() {
       set(saved.rating ? saved : null);
     } catch (err) {
       set(before);
-      window.alert(`Your rating could not be saved: ${err.message}`);
+      window.alert(t("Your rating could not be saved: {error}", { error: err.message }));
     }
   }, [threadId]);
 
@@ -446,7 +448,7 @@ export default function App() {
     try {
       setScopeView(await api.setScope(threadId, items));
     } catch (err) {
-      window.alert(`The documents of this conversation could not be changed: ${err.message}`);
+      window.alert(t("The documents of this conversation could not be changed: {error}", { error: err.message }));
     }
   }, [threadId]);
 
@@ -457,7 +459,7 @@ export default function App() {
       const items = (scopeView?.items || []).map(i => ({ type: i.type, id: i.id }));
       setScopeView(await api.setScope(threadId, [...items, { type: "file", id: exam.drive_id }]));
     } catch (err) {
-      window.alert(`The exam could not be added to this conversation: ${err.message}`);
+      window.alert(t("The exam could not be added to this conversation: {error}", { error: err.message }));
       return;
     }
     handleStudy(study.skill, study.topic, study.count ? { count: study.count } : {});
@@ -490,7 +492,7 @@ export default function App() {
       const view = await api.setScope(thread, withFiles(current.items || [], ids));
       if (threadIdRef.current === thread) setScopeView(view);
     } catch (err) {
-      window.alert(`The imported files could not be added to this conversation: ${err.message}`);
+      window.alert(t("The imported files could not be added to this conversation: {error}", { error: err.message }));
     }
   }, [addFiles]);
 
@@ -505,7 +507,7 @@ export default function App() {
 
   // ── Delete ────────────────────────────────────────────────────────────────
   const handleDeleteThread = useCallback(async (thread) => {
-    if (!window.confirm(`Delete the conversation "${thread.preview || "New conversation"}"?`)) return;
+    if (!window.confirm(t("Delete the conversation \"{name}\"?", { name: thread.preview || t("New conversation") }))) return;
     try { await api.clearMemory(thread.thread_id); } catch {}
     if (thread.thread_id === threadId) {
       setThreadId(crypto.randomUUID());
@@ -515,7 +517,7 @@ export default function App() {
   }, [threadId, loadThreads]);
 
   const handleExcludeFile = useCallback(async (file) => {
-    if (!window.confirm(`Remove "${file.name}" from the index?\n\nIt stays in your Google Drive, but its pages will no longer be searched or synced until you restore it.`)) return;
+    if (!window.confirm(t("Remove \"{name}\" from the index?\n\nIt stays in your Google Drive, but its pages will no longer be searched or synced until you restore it.", { name: file.name }))) return;
     try {
       await api.excludeFile(file.drive_id);
     } catch (err) {
@@ -588,7 +590,7 @@ export default function App() {
 
   const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
     || messages.find(m => m.role === "user")?.content
-    || "New conversation";
+    || t("New conversation");
 
   return (
     <ViewerContext.Provider value={setViewerSource}>
@@ -605,18 +607,18 @@ export default function App() {
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(v => !v)}
-            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            title={sidebarOpen ? t("Hide sidebar") : t("Show sidebar")}
           >
-            {sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
+            {sidebarOpen ? <PanelLeftClose size={15} className="flip-rtl" /> : <PanelLeftOpen size={15} className="flip-rtl" />}
           </button>
         </div>
 
         {!sidebarOpen && (
           <>
-            <button className="sidebar-icon-btn" onClick={handleNewConversation} title="New conversation">
+            <button className="sidebar-icon-btn" onClick={handleNewConversation} title={t("New conversation")}>
               <Plus size={16} />
             </button>
-            <button className="sidebar-icon-btn sidebar-icon-btn--bottom" onClick={() => setSettingsOpen(true)} title="Settings">
+            <button className="sidebar-icon-btn sidebar-icon-btn--bottom" onClick={() => setSettingsOpen(true)} title={t("Settings")}>
               <Settings size={16} />
             </button>
           </>
@@ -626,22 +628,22 @@ export default function App() {
           <div className="sidebar-body">
             <div className="sidebar-section">
               <button className="new-conv-btn" onClick={handleNewConversation}>
-                <Plus size={14} /> New conversation
+                <Plus size={14} /> {t("New conversation")}
               </button>
-              <div className="sidebar-section-header">Conversations</div>
+              <div className="sidebar-section-header">{t("Conversations")}</div>
               <div className="thread-list">
                 {pastThreads.length === 0 && (
-                  <EmptyState icon={MessageCircle} title="Your conversations will appear here" variant="dashed" compact>
-                    Each one keeps its own documents, so you can have one per course.
+                  <EmptyState icon={MessageCircle} title={t("Your conversations will appear here")} variant="dashed" compact>
+                    {t("Each one keeps its own documents, so you can have one per course.")}
                   </EmptyState>
                 )}
-                {pastThreads.map((t) => (
-                  <div key={t.thread_id} className={`list-row ${t.thread_id === threadId ? "list-row--active" : ""}`}>
-                    <button className="thread-item" onClick={() => handleSelectThread(t.thread_id)} title={t.preview}>
+                {pastThreads.map((thread) => (
+                  <div key={thread.thread_id} className={`list-row ${thread.thread_id === threadId ? "list-row--active" : ""}`}>
+                    <button className="thread-item" onClick={() => handleSelectThread(thread.thread_id)} title={thread.preview}>
                       <MessageSquare size={12} className="thread-icon" />
-                      <span className="thread-text">{t.preview || "New conversation"}</span>
+                      <span className="thread-text">{thread.preview || t("New conversation")}</span>
                     </button>
-                    <button className="row-action row-action--danger" onClick={() => handleDeleteThread(t)} title="Delete conversation">
+                    <button className="row-action row-action--danger" onClick={() => handleDeleteThread(thread)} title={t("Delete conversation")}>
                       <Trash2 size={12} />
                     </button>
                   </div>
@@ -671,10 +673,10 @@ export default function App() {
 
             <div className="sidebar-footer">
               <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
-                <Settings size={14} /> Settings
+                <Settings size={14} /> {t("Settings")}
               </button>
-              <div className="theme-switch" role="radiogroup" aria-label="Theme">
-                {[["system", Monitor, "Like the system"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]].map(([value, Icon, label]) => (
+              <div className="theme-switch" role="radiogroup" aria-label={t("Theme")}>
+                {[["system", Monitor, t("Like the system")], ["light", Sun, t("Light")], ["dark", Moon, t("Dark")]].map(([value, Icon, label]) => (
                   <button key={value} role="radio" aria-checked={themeChoice === value} aria-label={label} title={label}
                           className={`theme-option${themeChoice === value ? " theme-option--on" : ""}`}
                           onClick={() => chooseTheme(value)}>
@@ -682,6 +684,13 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              <label className="lang-switch" title={t("Language of the interface")}>
+                <Languages size={14} aria-hidden="true" />
+                <span className="os-sr-only">{t("Language of the interface")}</span>
+                <select value={lang} onChange={(e) => setLang(e.target.value)}>
+                  {LANGUAGES.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+                </select>
+              </label>
             </div>
           </div>
         )}
@@ -699,7 +708,7 @@ export default function App() {
       )}
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">
-          <div className="drop-card">Drop your files to import them<span>PDF · DOCX · PPTX · TXT · MD · 20 files at most</span></div>
+          <div className="drop-card">{t("Drop your files to import them")}<span>PDF · DOCX · PPTX · TXT · MD · {t("20 files at most")}</span></div>
         </div>
       )}
       {viewerSource && (
@@ -714,14 +723,14 @@ export default function App() {
           <div className="topbar-left">
             <div
               className={`status-dot ${online ? "status-dot--online" : "status-dot--offline"}`}
-              title={online ? "Server connected" : "Server unreachable"}
+              title={online ? t("Server connected") : t("Server unreachable")}
             />
-            <span className="topbar-title">{messages.length ? currentTitle : "New conversation"}</span>
+            <span className="topbar-title">{messages.length ? currentTitle : t("New conversation")}</span>
           </div>
           <div className="topbar-right">
             {messages.length > 0 && !loading && (
               <ExportMenu title={currentTitle} content={conversationMarkdown(messages)} below
-                          buttonClassName="os-btn os-btn--icon topbar-export" label="Export this conversation" iconSize={16} />
+                          buttonClassName="os-btn os-btn--icon topbar-export" label={t("Export this conversation")} iconSize={16} />
             )}
             <SyncBadge
               status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
@@ -755,8 +764,8 @@ export default function App() {
         <div className="input-area">
           <div className="input-container">
             {!online && (
-              <Notice tone="danger" icon={WifiOff} title="OStudy can't reach its server" className="offline-notice">
-                Your question stays in the box: send it once the server is back. Is the backend running?
+              <Notice tone="danger" icon={WifiOff} title={t("OStudy can't reach its server")} className="offline-notice">
+                {t("Your question stays in the box: send it once the server is back. Is the backend running?")}
               </Notice>
             )}
             {online && <DailyLimit llm={PREVIEW?.llm || system.llm} onOpenSettings={() => setSettingsOpen(true)} />}
@@ -796,7 +805,7 @@ export default function App() {
           display: flex;
           flex-direction: column;
           background: var(--surface);
-          border-right: 1px solid var(--border);
+          border-inline-end: 1px solid var(--border);
           transition: width 0.25s cubic-bezier(0.16,1,0.3,1);
           overflow: hidden;
           flex-shrink: 0;
@@ -818,7 +827,7 @@ export default function App() {
           flex-shrink: 0;
         }
         .sidebar--closed .sidebar-header { justify-content: center; }
-        .sidebar-logo { display: flex; align-items: center; min-width: 0; padding-left: 4px; }
+        .sidebar-logo { display: flex; align-items: center; min-width: 0; padding-inline-start: 4px; }
         .sidebar-logo .os-brand { --reveal-w: 118px; }
         .sidebar-toggle, .sidebar-icon-btn {
           width: 28px; height: 28px;
@@ -854,7 +863,7 @@ export default function App() {
           padding: 0 6px 8px;
         }
         .nav-count {
-          margin-left: auto;
+          margin-inline-start: auto;
           background: var(--surface-3);
           border: 1px solid var(--border);
           border-radius: 10px;
@@ -864,7 +873,16 @@ export default function App() {
           color: var(--text-2);
         }
         .sidebar-icon-btn--bottom { margin-top: auto; margin-bottom: 12px; }
-        .sidebar-footer { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .sidebar-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .lang-switch {
+          flex: 1 1 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
+          border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--canvas-tint); color: var(--text-2);
+        }
+        .lang-switch:focus-within { border-color: var(--accent); }
+        .lang-switch select {
+          flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); cursor: pointer;
+          font: 500 12.5px/1 var(--font-sans); outline: none;
+        }
         .sidebar-footer .settings-btn { flex: 1; width: auto; }
         .theme-switch {
           display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm);
@@ -923,7 +941,7 @@ export default function App() {
           background: none;
           font-size: 12.5px;
           color: var(--text-2);
-          text-align: left;
+          text-align: start;
           transition: color 0.12s ease;
         }
         .list-row {
@@ -944,7 +962,7 @@ export default function App() {
           justify-content: center;
           width: 24px;
           height: 24px;
-          margin-right: 4px;
+          margin-inline-end: 4px;
           border-radius: 6px;
           border: none;
           background: none;
@@ -962,7 +980,7 @@ export default function App() {
           border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; font-size: 12px;
         }
         .exs-row { display: flex; align-items: center; gap: 8px; }
-        .exs-row--suggest { padding-left: 64px; }
+        .exs-row--suggest { padding-inline-start: 64px; }
         .exs-label { min-width: 56px; flex-shrink: 0; white-space: nowrap; color: var(--text-2); font-weight: 500; }
         .exs-switch {
           position: relative; width: 30px; height: 17px; border-radius: 9px; border: none; padding: 0;
@@ -975,7 +993,7 @@ export default function App() {
         .exs-switch--on { background: var(--teal); }
         .exs-switch--on span { transform: translateX(13px); }
         .exs-close {
-          margin-left: auto; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+          margin-inline-start: auto; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
           border: none; border-radius: 5px; background: none; color: var(--text-3); cursor: pointer;
         }
         .exs-close:hover { background: var(--surface-3); color: var(--text); }
@@ -992,7 +1010,7 @@ export default function App() {
         .exs-help { margin: 0; font-size: 11px; color: var(--text-3); }
         .file-exam {
           flex-shrink: 0; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-          color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-left: 4px;
+          color: var(--accent-2); background: var(--accent-glow); border-radius: 4px; padding: 1px 5px; margin-inline-start: 4px;
         }
         .file-exam--unlinked { color: var(--amber); background: var(--warning-soft); }
         .list-row--excluded .file-name { text-decoration: line-through; }
@@ -1037,7 +1055,7 @@ export default function App() {
         .drop-card span { font-size: 12px; font-weight: 400; color: var(--text-2); }
         .file-item--empty, .file-item--error { color: var(--text-3); }
         .file-tag {
-          margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
+          margin-inline-start: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
           border-radius: var(--radius-full); font-size: 10.5px; font-weight: 600;
         }
         .file-tag--warning { color: var(--warning); background: var(--warning-soft); }
@@ -1045,7 +1063,7 @@ export default function App() {
         .offline-notice { margin-bottom: var(--space-3); }
         .list-row--pending:hover { background: none; }
         .file-item--pending, .list-row--pending:hover .file-item--pending { color: var(--text-3); cursor: progress; }
-        .file-spinner { margin-left: auto; margin-right: 6px; flex-shrink: 0; color: var(--accent-2); animation: fileSpin 0.9s linear infinite; }
+        .file-spinner { margin-inline-start: auto; margin-inline-end: 6px; flex-shrink: 0; color: var(--accent-2); animation: fileSpin 0.9s linear infinite; }
         @keyframes fileSpin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { .file-spinner { animation-duration: 2.4s; } }
 
@@ -1121,7 +1139,7 @@ export default function App() {
         @media (max-width: ${NARROW}px) {
           .sidebar--open {
             position: absolute;
-            top: 0; bottom: 0; left: 0;
+            top: 0; bottom: 0; inset-inline-start: 0;
             box-shadow: 8px 0 32px var(--shadow-tint);
           }
           .sidebar-backdrop {

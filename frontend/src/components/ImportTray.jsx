@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, CircleAlert, Clock, Copy, FileText, Loader2, X } from "lucide-react";
 import { ACTIVE, describe, summary } from "../imports";
 import { Notice } from "./States";
+import { useT } from "../i18n";
 
 // Progress of the files being imported, one line per file
 export default function ImportTray({ items, onDismiss, onClearFinished }) {
+  const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   if (!items.length) return null;
   const anyFinished = items.some(i => !ACTIVE.has(i.status));
@@ -15,8 +17,8 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
     <div className="it" role="status" aria-live="polite">
       <div className="it-head">
         <span className="it-summary">{summary(items)}</span>
-        {anyFinished && <button className="it-link" onClick={onClearFinished}>Clear</button>}
-        <button className="it-icon" onClick={() => setCollapsed(c => !c)} title={collapsed ? "Show the files" : "Hide the files"}>
+        {anyFinished && <button className="it-link" onClick={onClearFinished}>{t("Clear")}</button>}
+        <button className="it-icon" onClick={() => setCollapsed(c => !c)} title={collapsed ? t("Show the files") : t("Hide the files")}>
           {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
@@ -34,10 +36,10 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
               <span className="it-name" title={item.name}>{item.name}</span>
               <span className="it-detail" title={describe(item)}>{describe(item)}</span>
               {!ACTIVE.has(item.status) && (
-                <button className="it-icon" onClick={() => onDismiss(item.key)} title="Dismiss"><X size={12} /></button>
+                <button className="it-icon" onClick={() => onDismiss(item.key)} title={t("Dismiss")}><X size={12} /></button>
               )}
               {item.status === "indexing" && item.ocr && (
-                <span className="os-meter it-meter" role="progressbar" aria-label={`${item.name}: scanned pages read`}
+                <span className="os-meter it-meter" role="progressbar" aria-label={t("{name}: scanned pages read", { name: item.name })}
                       aria-valuemin={0} aria-valuemax={item.ocr.pages} aria-valuenow={item.ocr.page}>
                   <span className="os-meter-fill" style={{ width: `${Math.round((100 * item.ocr.page) / item.ocr.pages)}%` }} />
                 </span>
@@ -47,8 +49,8 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
         </ul>
       )}
       {!collapsed && readingPdf && (
-        <Notice icon={Clock} title="Scanned pages take longer" className="it-note">
-          About 7 seconds a page. You can keep asking meanwhile: each file joins the search as soon as it's read.
+        <Notice icon={Clock} title={t("Scanned pages take longer")} className="it-note">
+          {t("About 7 seconds a page. You can keep asking meanwhile: each file joins the search as soon as it's read.")}
         </Notice>
       )}
 
@@ -62,7 +64,7 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
         .it-icon:hover { color: var(--text); background: var(--surface-2); }
         .it-list { list-style: none; margin: 0; padding: 0 0 4px; max-height: 180px; overflow-y: auto; }
         .it-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 3px 10px; font-size: 12.5px; }
-        .it-meter { flex-basis: 100%; margin-left: 21px; }
+        .it-meter { flex-basis: 100%; margin-inline-start: 21px; }
         .it-state { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
         .it-row--indexed .it-state { color: var(--green); }
         .it-row--duplicate .it-state, .it-row--empty .it-state { color: var(--amber); }

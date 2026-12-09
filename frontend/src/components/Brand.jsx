@@ -1,4 +1,5 @@
 import React from "react";
+import { t } from "../i18n";
 
 const BRAND = `${process.env.PUBLIC_URL || ""}/brand`;
 
@@ -12,7 +13,7 @@ export function BrandLink({ start = false, onClick, className = "", style }) {
   };
   return (
     <a className={`os-brand${start ? " os-brand--start" : ""} ${className}`} href="/" onClick={go} style={style}
-       aria-label="OStudy: new conversation">
+       aria-label={t("OStudy: new conversation")}>
       <img className="os-brand-compact only-light" src={`${BRAND}/ostudy-logo.svg`} alt="OStudy" />
       <img className="os-brand-compact only-dark" src={`${BRAND}/ostudy-logo-blanc.svg`} alt="OStudy" />
       <img className="os-brand-large only-light" src={`${BRAND}/ostudy-logo-large.svg`} alt="" aria-hidden="true" />

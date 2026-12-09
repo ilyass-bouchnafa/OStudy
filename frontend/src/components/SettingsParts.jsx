@@ -1,16 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Loader2, Plus } from "lucide-react";
 import { api } from "../api";
+import { formatNumber, formatTime, t, useT } from "../i18n";
 
 // The parts of the settings, shared by the quick panel and the full page.
 // Keys are typed here and sent to the backend, which stores them encrypted;
 // they are never read back or kept in the browser, only a masked hint is shown.
 
-const SOURCE_TEXT = {
-  settings: "Key saved",
-  env: "Key from .env",
-  none: "No key needed (local)",
-};
+const SOURCE_TEXT = () => ({
+  settings: t("Key saved"),
+  env: t("Key from .env"),
+  none: t("No key needed (local)"),
+});
+
+// What each model role is for, in the language of the interface (the server's label otherwise)
+export const roleLabel = (role) => ({
+  rag: t("Answers from your documents"),
+  planner: t("Search planning (follow-ups, multi-part questions)"),
+  direct: t("Direct mode (no documents)"),
+}[role.role] || role.label);
 
 // Can answer now: a key (settings or .env), or none needed (Ollama)
 export const usable = (provider) => Boolean(provider?.key_source);
@@ -36,6 +44,7 @@ function Result({ result }) {
 }
 
 export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) {
+  const t = useT();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(null);          // "test" | "save" | "delete"
   const [result, setResult] = useState(null);      // { ok, message }
@@ -62,16 +71,16 @@ export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) 
   const save = () => run("save", async () => {
     await api.saveKey(provider.name, key.trim());
     setKey("");
-    setResult({ ok: true, message: "Saved (encrypted). Used from the next question on." });
+    setResult({ ok: true, message: t("Saved (encrypted). Used from the next question on.") });
     onChanged();
   });
   const remove = () => run("delete", async () => {
     await api.deleteKey(provider.name);
-    setResult({ ok: true, message: provider.key_setting ? `Removed. Falls back to ${provider.key_setting} if set.` : "Removed." });
+    setResult({ ok: true, message: provider.key_setting ? t("Removed. Falls back to {setting} if set.", { setting: provider.key_setting }) : t("Removed.") });
     onChanged();
   });
 
-  const status = provider.key_source ? SOURCE_TEXT[provider.key_source] : "No key";
+  const status = provider.key_source ? SOURCE_TEXT()[provider.key_source] : t("No key");
   return (
     <div className={`st-card${isNew && !provider.key_source ? " st-card--new" : ""}`}>
       <div className="st-card-head">
@@ -86,7 +95,7 @@ export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) 
           {provider.offer}
           {provider.needs_key && provider.signup_url && (
             <> <a href={provider.signup_url} target="_blank" rel="noreferrer">
-              {provider.key_source ? "Manage keys" : "Get a key"}
+              {provider.key_source ? t("Manage keys") : t("Get a key")}
             </a></>
           )}
         </p>
@@ -100,25 +109,25 @@ export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) 
             autoComplete="off"
             spellCheck={false}
             value={key}
-            aria-label={`API key for ${provider.label}`}
+            aria-label={t("API key for {provider}", { provider: provider.label })}
             onChange={(e) => setKey(e.target.value)}
-            placeholder={provider.key_source ? "Paste a new key to replace it" : "Paste your API key"}
+            placeholder={provider.key_source ? t("Paste a new key to replace it") : t("Paste your API key")}
           />
         )}
         <button className="st-btn" onClick={test} disabled={Boolean(busy) || (provider.needs_key && !key.trim() && !provider.key_source)}
-                title={key.trim() ? "Test the key typed here" : "Test the key in use"}>
-          {busy === "test" ? <Loader2 size={13} className="st-spin" /> : "Test"}
+                title={key.trim() ? t("Test the key typed here") : t("Test the key in use")}>
+          {busy === "test" ? <Loader2 size={13} className="st-spin" /> : t("Test")}
         </button>
         {provider.needs_key && (
           <button className="st-btn st-btn--primary" onClick={save} disabled={Boolean(busy) || key.trim().length < 8}>
-            {busy === "save" ? <Loader2 size={13} className="st-spin" /> : "Save"}
+            {busy === "save" ? <Loader2 size={13} className="st-spin" /> : t("Save")}
           </button>
         )}
         {provider.key_source === "settings" && (
-          <button className="st-btn st-btn--danger" onClick={remove} disabled={Boolean(busy)}>Remove</button>
+          <button className="st-btn st-btn--danger" onClick={remove} disabled={Boolean(busy)}>{t("Remove")}</button>
         )}
         {!provider.key_source && onDismiss && (
-          <button className="st-btn" onClick={onDismiss} disabled={Boolean(busy)}>Cancel</button>
+          <button className="st-btn" onClick={onDismiss} disabled={Boolean(busy)}>{t("Cancel")}</button>
         )}
       </div>
       <Result result={result} />
@@ -128,11 +137,12 @@ export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) 
 
 // The providers not added yet: one click adds its card, ready for a key
 export function ProviderCatalog({ providers, onAdd }) {
+  const t = useT();
   if (providers.length === 0) {
-    return <p className="st-note">Every provider is added.</p>;
+    return <p className="st-note">{t("Every provider is added.")}</p>;
   }
   return (
-    <div className="sp-catalog" role="list" aria-label="Providers you can add">
+    <div className="sp-catalog" role="list" aria-label={t("Providers you can add")}>
       {providers.map(p => (
         <button key={p.name} role="listitem" className="sp-catalog-item" onClick={() => onAdd(p.name)}>
           <span className="sp-catalog-name"><Plus size={14} /> {p.label}</span>
@@ -144,6 +154,7 @@ export function ProviderCatalog({ providers, onAdd }) {
 }
 
 export function RoleModels({ settings, onChanged }) {
+  const t = useT();
   const initial = Object.fromEntries(settings.roles.map(r => [r.role, r.source === "settings" ? r.model : ""]));
   const [choice, setChoice] = useState(initial);
   const [thinking, setThinking] = useState(Object.fromEntries(settings.roles.map(r => [r.role, r.reasoning || ""])));
@@ -164,7 +175,7 @@ export function RoleModels({ settings, onChanged }) {
     try {
       await api.saveModels(Object.fromEntries(settings.roles.map(r => [r.role, valueOf(r.role) || null])),
                            Object.fromEntries(settings.roles.map(r => [r.role, thinking[r.role] || null])));
-      setResult({ ok: true, message: "Saved. Used from the next question on." });
+      setResult({ ok: true, message: t("Saved. Used from the next question on.") });
       onChanged();
     } catch (err) {
       setResult({ ok: false, message: err.message });
@@ -182,7 +193,7 @@ export function RoleModels({ settings, onChanged }) {
         const canThink = effective ? Boolean(reasons[effective]) : r.reasoning_supported;
         return (
           <div key={r.role} className="st-role">
-            <label className="st-role-label" htmlFor={`role-${r.role}`}>{r.label}</label>
+            <label className="st-role-label" htmlFor={`role-${r.role}`}>{roleLabel(r)}</label>
             <div className="st-row">
               <select
                 id={`role-${r.role}`}
@@ -190,30 +201,30 @@ export function RoleModels({ settings, onChanged }) {
                 value={selected}
                 onChange={(e) => setChoice(c => ({ ...c, [r.role]: e.target.value }))}
               >
-                <option value="">Default ({r.source === "default" ? r.model : "from .env"})</option>
+                <option value="">{t("Default ({model})", { model: r.source === "default" ? r.model : t("from .env") })}</option>
                 {offered(r.role).map(p => (
-                  <optgroup key={p.name} label={usable(p) ? p.label : `${p.label} (no key)`}>
+                  <optgroup key={p.name} label={usable(p) ? p.label : t("{provider} (no key)", { provider: p.label })}>
                     {p.models.map(m => (
                       <option key={m.id} value={m.id}>
-                        {m.model}{m.reasoning_effort ? " · reasoning" : ""}{m.json_mode ? "" : " · no JSON mode"}
+                        {m.model}{m.reasoning_effort ? ` · ${t("reasoning")}` : ""}{m.json_mode ? "" : ` · ${t("no JSON mode")}`}
                       </option>
                     ))}
                   </optgroup>
                 ))}
-                <option value="__other">Other model…</option>
+                <option value="__other">{t("Other model…")}</option>
               </select>
               <select
                 className="st-input st-input--thinking"
-                aria-label={`Thinking level: ${r.label}`}
+                aria-label={t("Thinking level: {role}", { role: roleLabel(r) })}
                 value={canThink ? thinking[r.role] : ""}
                 disabled={!canThink}
-                title={canThink ? "How long the model thinks before answering: deeper, but slower" : "This model has no thinking level"}
+                title={canThink ? t("How long the model thinks before answering: deeper, but slower") : t("This model has no thinking level")}
                 onChange={(e) => setThinking(t => ({ ...t, [r.role]: e.target.value }))}
               >
-                <option value="">{canThink ? `Thinking: default (${r.reasoning_default})` : "No thinking level"}</option>
-                <option value="low">Thinking: low</option>
-                <option value="medium">Thinking: medium</option>
-                <option value="high">Thinking: high</option>
+                <option value="">{canThink ? t("Thinking: default ({level})", { level: r.reasoning_default }) : t("No thinking level")}</option>
+                <option value="low">{t("Thinking: low")}</option>
+                <option value="medium">{t("Thinking: medium")}</option>
+                <option value="high">{t("Thinking: high")}</option>
               </select>
             </div>
             {selected === "__other" && (
@@ -221,18 +232,18 @@ export function RoleModels({ settings, onChanged }) {
                 className="st-input st-input--block"
                 value={custom[r.role] ?? (known.has(choice[r.role]) ? "" : choice[r.role])}
                 onChange={(e) => setCustom(c => ({ ...c, [r.role]: e.target.value }))}
-                placeholder="provider:model, e.g. ollama:mistral:7b"
+                placeholder={t("provider:model, e.g. ollama:mistral:7b")}
               />
             )}
             {provider && !configured.has(provider) && settings.providers.some(p => p.name === provider) && (
-              <p className="st-result st-result--warn"><CircleAlert size={12} /> This provider has no key yet.</p>
+              <p className="st-result st-result--warn"><CircleAlert size={12} /> {t("This provider has no key yet.")}</p>
             )}
           </div>
         );
       })}
       <div className="st-row st-row--end">
         <button className="st-btn st-btn--primary" onClick={save} disabled={saving}>
-          {saving ? <Loader2 size={13} className="st-spin" /> : "Save models"}
+          {saving ? <Loader2 size={13} className="st-spin" /> : t("Save models")}
         </button>
       </div>
       <Result result={result} />
@@ -241,6 +252,7 @@ export function RoleModels({ settings, onChanged }) {
 }
 
 export function FallbackOrder({ settings, onChanged, onAddProvider }) {
+  const t = useT();
   const [order, setOrder] = useState(settings.fallback_order);
   const [models, setModels] = useState(settings.fallback_models || {});
   const [result, setResult] = useState(null);
@@ -279,18 +291,18 @@ export function FallbackOrder({ settings, onChanged, onAddProvider }) {
               {provider.models.length > 0 && (
                 <select
                   className="st-input st-order-model"
-                  aria-label={`Model of ${provider.label} as a backup`}
-                  title={`Without the same model: ${models[name] || provider.models[0].model}`}
+                  aria-label={t("Model of {provider} as a backup", { provider: provider.label })}
+                  title={t("Without the same model: {model}", { model: models[name] || provider.models[0].model })}
                   value={models[name] || ""}
                   onChange={(e) => setModels(m => ({ ...m, [name]: e.target.value }))}
                 >
-                  <option value="">Same model if offered</option>
+                  <option value="">{t("Same model if offered")}</option>
                   {provider.models.map(m => <option key={m.id} value={m.model}>{m.model}</option>)}
                 </select>
               )}
               <span className="st-order-actions">
-                <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title="Move up"><ArrowUp size={12} /></button>
-                <button className="st-icon" onClick={() => move(i, 1)} disabled={i === shown.length - 1} title="Move down"><ArrowDown size={12} /></button>
+                <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title={t("Move up")}><ArrowUp size={12} /></button>
+                <button className="st-icon" onClick={() => move(i, 1)} disabled={i === shown.length - 1} title={t("Move down")}><ArrowDown size={12} /></button>
               </span>
             </li>
           );
@@ -298,12 +310,12 @@ export function FallbackOrder({ settings, onChanged, onAddProvider }) {
       </ol>
       {skipped > 0 && (
         <p className="sp-skipped">
-          {skipped} provider{skipped > 1 ? "s" : ""} without a key {skipped > 1 ? "are" : "is"} skipped.
-          {onAddProvider && <> <button className="sp-inline-link" onClick={onAddProvider}>Add a provider</button></>}
+          {t("{n} providers without a key are skipped.", { n: skipped })}
+          {onAddProvider && <> <button className="sp-inline-link" onClick={onAddProvider}>{t("Add a provider")}</button></>}
         </p>
       )}
       <div className="st-row st-row--end">
-        <button className="st-btn" onClick={save}>Save order</button>
+        <button className="st-btn" onClick={save}>{t("Save order")}</button>
       </div>
       {result && (
         <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`}>{result.message}</p>
@@ -312,9 +324,10 @@ export function FallbackOrder({ settings, onChanged, onAddProvider }) {
   );
 }
 
-const fmt = (n) => (n === null || n === undefined ? "?" : n.toLocaleString());
+const fmt = formatNumber;
 
 export function UsageSection({ providers }) {
+  const t = useT();
   const [usage, setUsage] = useState(null);
   const [error, setError] = useState(null);
   const labels = Object.fromEntries(providers.map(p => [p.name, p.label]));
@@ -324,7 +337,7 @@ export function UsageSection({ providers }) {
   }, []);
 
   if (error) return <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>;
-  if (!usage) return <p className="st-note"><Loader2 size={13} className="st-spin" /> Loading…</p>;
+  if (!usage) return <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>;
   return (
     <div className="st-card">
       {usage.rate_limits.map(r => (
@@ -332,30 +345,30 @@ export function UsageSection({ providers }) {
           <div className="st-quota-title">{labels[r.provider] || r.provider} · {r.model}</div>
           {r.limit_requests !== null && (
             <div className="st-quota-line">
-              <span>Requests left today</span>
+              <span>{t("Requests left today")}</span>
               <span><b>{fmt(r.remaining_requests)}</b> / {fmt(r.limit_requests)}</span>
             </div>
           )}
           {r.limit_tokens !== null && (
             <div className="st-quota-line">
-              <span>Tokens left this minute</span>
+              <span>{t("Tokens left this minute")}</span>
               <span><b>{fmt(r.remaining_tokens)}</b> / {fmt(r.limit_tokens)}</span>
             </div>
           )}
-          <div className="st-note">As announced by the provider at {new Date(r.observed_at).toLocaleTimeString()}.</div>
+          <div className="st-note">{t("As announced by the provider at {time}.", { time: formatTime(r.observed_at) })}</div>
         </div>
       ))}
       {usage.days.length === 0 ? (
-        <p className="st-note">No calls recorded in the last 7 days.</p>
+        <p className="st-note">{t("No calls recorded in the last 7 days.")}</p>
       ) : (
         <table className="st-table st-table--usage">
           <thead>
-            <tr><th>Day</th><th>Model</th><th>Requests</th><th>Tokens</th></tr>
+            <tr><th>{t("Day")}</th><th>{t("Model")}</th><th>{t("Requests")}</th><th>{t("Tokens")}</th></tr>
           </thead>
           <tbody>
             {usage.days.map(d => (
               <tr key={`${d.day}:${d.provider}:${d.model}`}
-                  title={d.fallbacks ? `${d.fallbacks} answer(s) served here because another provider's quota was used up` : undefined}>
+                  title={d.fallbacks ? t("{n} answers served here because another provider's quota was used up", { n: d.fallbacks }) : undefined}>
                 <td>{d.day.slice(5)}</td>
                 <td>{labels[d.provider] || d.provider} · {d.model}{d.fallbacks ? " ↺" : ""}</td>
                 <td>{fmt(d.requests)}</td>
@@ -376,7 +389,7 @@ export function AdvancedTable({ advanced }) {
         {advanced.map(a => (
           <tr key={a.name} title={a.note}>
             <td>{a.name}</td>
-            <td><code>{a.value === null ? "off" : String(a.value)}</code></td>
+            <td><code>{a.value === null ? t("off") : String(a.value)}</code></td>
           </tr>
         ))}
       </tbody>

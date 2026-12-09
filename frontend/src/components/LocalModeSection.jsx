@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, CircleAlert, Download, HardDrive, Loader2 } from "lucide-react";
 import { api } from "../api";
+import { currentLanguage, rich, t, useT } from "../i18n";
 
 // Local mode: every answer written by an Ollama model on this computer, nothing
 // sent to another provider. One click: the server checks Ollama and the model,
@@ -9,10 +10,11 @@ import { api } from "../api";
 const POLL_DOWNLOAD_MS = 1500;
 
 function sizeOf(gb) {
-  return gb ? `${gb.toLocaleString(undefined, { maximumFractionDigits: 1 })} GB` : "";
+  return gb ? t("{size} GB", { size: gb.toLocaleString(currentLanguage(), { maximumFractionDigits: 1 }) }) : "";
 }
 
 export default function LocalModeSection({ onChanged }) {
+  const t = useT();
   const [view, setView] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [busy, setBusy] = useState(null);         // "on" | "off" | "pull"
@@ -67,11 +69,11 @@ export default function LocalModeSection({ onChanged }) {
     <div className="lm">
       {view.enabled ? (
         <p className="lm-state lm-state--on" role="status">
-          <Check size={13} /> On: every answer is written by <strong>{view.model}</strong> on this computer.
+          <Check size={13} /> {rich(t("On: every answer is written by {model} on this computer."), { model: <strong>{view.model}</strong> })}
         </p>
       ) : (
         <p className="st-note">
-          Questions, passages of your documents and answers stay on this computer: no quota, no key, slower answers.
+          {t("Questions, passages of your documents and answers stay on this computer: no quota, no key, slower answers.")}
         </p>
       )}
 
@@ -79,14 +81,16 @@ export default function LocalModeSection({ onChanged }) {
         <p className="lm-state lm-state--off">
           <CircleAlert size={13} />
           <span>
-            Ollama is not running. Install it from <a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com</a>,
-            open it, then <button className="lm-link" onClick={load}>check again</button>.
+            {rich(t("Ollama is not running. Install it from {site}, open it, then {check}."), {
+              site: <a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com</a>,
+              check: <button className="lm-link" onClick={load}>{t("check again")}</button>,
+            })}
           </span>
         </p>
       ) : (
         <>
-          <p className="lm-version">Ollama {view.ollama.version} is running.</p>
-          <ul className="lm-models" role="radiogroup" aria-label="Local model">
+          <p className="lm-version">{t("Ollama {version} is running.", { version: view.ollama.version })}</p>
+          <ul className="lm-models" role="radiogroup" aria-label={t("Local model")}>
             {choices.map(c => {
               const has = installed.has(c.model);
               return (
@@ -102,7 +106,7 @@ export default function LocalModeSection({ onChanged }) {
                   {!has && (
                     pull?.model === c.model && !pull.done ? (
                       <span className="lm-pull">
-                        <span className="os-meter" role="progressbar" aria-label={`Downloading ${c.model}`}
+                        <span className="os-meter" role="progressbar" aria-label={t("Downloading {model}", { model: c.model })}
                               aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
                           <span className="os-meter-fill" style={{ width: `${pct}%` }} />
                         </span>
@@ -110,7 +114,7 @@ export default function LocalModeSection({ onChanged }) {
                       </span>
                     ) : (
                       <button className="st-btn" onClick={() => download(c.model)} disabled={downloading || busy === "pull"}>
-                        <Download size={13} /> Download
+                        <Download size={13} /> {t("Download")}
                       </button>
                     )
                   )}
@@ -124,11 +128,11 @@ export default function LocalModeSection({ onChanged }) {
           <div className="st-row st-row--end">
             {view.enabled ? (
               <button className="st-btn" onClick={turnOff} disabled={Boolean(busy)}>
-                {busy === "off" ? <Loader2 size={13} className="st-spin" /> : "Turn off"}
+                {busy === "off" ? <Loader2 size={13} className="st-spin" /> : t("Turn off")}
               </button>
             ) : (
               <button className="st-btn st-btn--primary" onClick={turnOn} disabled={Boolean(busy) || !installed.has(model)}>
-                {busy === "on" ? <Loader2 size={13} className="st-spin" /> : <><HardDrive size={13} /> Use {model || "a model"} for every answer</>}
+                {busy === "on" ? <Loader2 size={13} className="st-spin" /> : <><HardDrive size={13} /> {t("Use {model} for every answer", { model: model || t("a model") })}</>}
               </button>
             )}
           </div>
@@ -136,8 +140,7 @@ export default function LocalModeSection({ onChanged }) {
       )}
       {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
       <p className="lm-hint">
-        Already on this computer in any mode: search, OCR and voice. Not changed by this mode: Google Drive folders
-        are still read from Google, and imported files are still added to your Drive.
+        {t("Already on this computer in any mode: search, OCR and voice. Not changed by this mode: Google Drive folders are still read from Google, and imported files are still added to your Drive.")}
       </p>
       <style>{`
         .lm-state { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.45; margin-bottom: 8px; }

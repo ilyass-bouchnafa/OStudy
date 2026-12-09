@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { ChevronLeft, ChevronRight, CircleAlert, ExternalLink, Highlighter, Loader2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { api, driveUrl } from "../api";
 import { highlightPassages } from "../highlight";
+import { t, useT } from "../i18n";
 import { VIEWER_CSS } from "./viewerStyles";
 import { PAPER } from "../styles/paper";
 
@@ -54,14 +55,14 @@ const HtmlContent = memo(function HtmlContent({ html, title, excerpts, onMarks, 
 
 const mdComponents = {
   // No picture is fetched from outside: only its description is shown
-  img: ({ alt }) => <span className="dv-img-alt">[{alt || "image"}]</span>,
+  img: ({ alt }) => <span className="dv-img-alt">[{alt || t("image")}]</span>,
   a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
 };
 
 function Slide({ slide }) {
   return (
     <section className="dv-slide" data-slide={slide.number}>
-      <div className="dv-slide-num">Slide {slide.number}</div>
+      <div className="dv-slide-num">{t("Slide {n}", { n: slide.number })}</div>
       {slide.title && <h2 className="dv-slide-title">{slide.title}</h2>}
       {slide.blocks.map((block, i) => {
         if (block.type === "text") {
@@ -84,7 +85,7 @@ function Slide({ slide }) {
       })}
       {slide.notes && (
         <div className="dv-notes">
-          <div className="dv-notes-label">Speaker notes</div>
+          <div className="dv-notes-label">{t("Speaker notes")}</div>
           <p>{slide.notes}</p>
         </div>
       )}
@@ -114,6 +115,7 @@ const TextContent = memo(function TextContent({ view, excerpts, citedSlide, onMa
 });
 
 export default function DocViewer({ source, onClose }) {
+  const t = useT();
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [scale, setScale] = useState(1);
@@ -207,36 +209,36 @@ export default function DocViewer({ source, onClose }) {
           <div className="pv-tools">
             {slideCount > 0 && (
               <>
-                <button className="pv-btn" onClick={() => go(-1)} disabled={slide <= 1} title="Previous slide"><ChevronLeft size={16} /></button>
+                <button className="pv-btn" onClick={() => go(-1)} disabled={slide <= 1} title={t("Previous slide")}><ChevronLeft size={16} className="flip-rtl" /></button>
                 <span className="pv-page">
                   {slide} / {slideCount}
                   {slide !== citedSlide && (
                     <button className="pv-back" onClick={() => { setSlide(citedSlide); scrollToSlide(citedSlide); }}
-                            title="Back to the cited slide">slide {citedSlide}</button>
+                            title={t("Back to the cited slide")}>{t("slide")} {citedSlide}</button>
                   )}
                 </span>
-                <button className="pv-btn" onClick={() => go(1)} disabled={slide >= slideCount} title="Next slide"><ChevronRight size={16} /></button>
+                <button className="pv-btn" onClick={() => go(1)} disabled={slide >= slideCount} title={t("Next slide")}><ChevronRight size={16} className="flip-rtl" /></button>
               </>
             )}
             {found && (
-              <button className="pv-btn" onClick={() => showPassage()} title="Back to the cited passage"><Highlighter size={15} /></button>
+              <button className="pv-btn" onClick={() => showPassage()} title={t("Back to the cited passage")}><Highlighter size={15} /></button>
             )}
-            <button className="pv-btn" onClick={() => zoom(-0.15)} disabled={!view || scale <= MIN_SCALE} title="Zoom out"><ZoomOut size={15} /></button>
-            <button className="pv-btn" onClick={() => zoom(0.15)} disabled={!view || scale >= MAX_SCALE} title="Zoom in"><ZoomIn size={15} /></button>
-            <a className="pv-btn" href={driveUrl(source.drive_id)} target="_blank" rel="noopener noreferrer" title="Open in Google Drive">
+            <button className="pv-btn" onClick={() => zoom(-0.15)} disabled={!view || scale <= MIN_SCALE} title={t("Zoom out")}><ZoomOut size={15} /></button>
+            <button className="pv-btn" onClick={() => zoom(0.15)} disabled={!view || scale >= MAX_SCALE} title={t("Zoom in")}><ZoomIn size={15} /></button>
+            <a className="pv-btn" href={driveUrl(source.drive_id)} target="_blank" rel="noopener noreferrer" title={t("Open in Google Drive")}>
               <ExternalLink size={14} />
             </a>
-            <button className="pv-btn" onClick={onClose} title="Close"><X size={16} /></button>
+            <button className="pv-btn" onClick={onClose} title={t("Close")}><X size={16} /></button>
           </div>
         </div>
 
-        {found === false && <p className="pv-note">The cited passage could not be located precisely in this document.</p>}
+        {found === false && <p className="pv-note">{t("The cited passage could not be located precisely in this document.")}</p>}
         {view?.omitted_images > 0 && (
           <p className="pv-info">
-            {view.omitted_images} picture{view.omitted_images > 1 ? "s" : ""} not shown (format not displayable or too large); open the file in Drive to see {view.omitted_images > 1 ? "them" : "it"}.
+            {t("{n} pictures not shown (format not displayable or too large); open the file in Drive to see them.", { n: view.omitted_images })}
           </p>
         )}
-        {view?.truncated && <p className="pv-info">Only the beginning of this file is shown.</p>}
+        {view?.truncated && <p className="pv-info">{t("Only the beginning of this file is shown.")}</p>}
 
         <div className={`pv-body${isHtml ? " dv-frame-body" : ""}`} ref={bodyRef} onScroll={onScroll}>
           {error ? (
@@ -244,7 +246,7 @@ export default function DocViewer({ source, onClose }) {
           ) : !view ? (
             <div className="pv-loading"><Loader2 size={20} className="pv-spin" /></div>
           ) : view.kind === "pdf" ? (
-            <p className="pv-error"><CircleAlert size={14} /> This file opens as a PDF.</p>
+            <p className="pv-error"><CircleAlert size={14} /> {t("This file opens as a PDF.")}</p>
           ) : isHtml ? (
             <HtmlContent html={view.html} title={source.file} excerpts={excerpts} onMarks={onMarks} onFrame={onFrame} />
           ) : (

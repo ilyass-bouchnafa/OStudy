@@ -4,9 +4,10 @@ import { BrandLink } from "./Brand";
 import { DriveDisconnected, Notice } from "./States";
 import { suggestionsFrom } from "./ChatWindow";
 import { ACCEPTED_EXTENSIONS, ACTIVE } from "../imports";
+import { LANGUAGES, t, useI18n } from "../i18n";
 
 export const ONBOARDED_KEY = "ostudy-onboarded";
-const STEPS = ["Your courses", "Reading", "Ready"];
+const STEPS = () => [t("Language"), t("Your courses"), t("Reading"), t("Ready")];
 const REFRESH_MS = 2000;
 
 // Shown at the first launch, when the library is empty (once the list of files
@@ -28,13 +29,15 @@ export function markOnboarded(storage = window.localStorage) {
   }
 }
 
-const STATUS_LABEL = { indexed: "Read", empty: "No text", error: "Error", duplicate: "Already there", waiting: "Waiting",
-                       queued: "Waiting", uploading: "Sending", indexing: "Reading" };
+const STATUS_LABEL = () => ({ indexed: t("Read"), empty: t("No text"), error: t("Error"), duplicate: t("Already there"),
+                               waiting: t("Waiting"), queued: t("Waiting"), uploading: t("Sending"), indexing: t("Reading") });
 
-// First launch: where the courses are, reading them (real progress), then the
-// first questions. Every step runs the app's own flows: sync, import, files.
+// First launch: the language of the interface, where the courses are, reading
+// them (real progress), then the first questions. Every step runs the app's own
+// flows: language, sync, import, files.
 export default function Onboarding({ files, imports, syncing, syncError, onSync, onImport, onRefresh, onAsk, onDone,
                                      drive = null, onConnectDrive }) {
+  const { t, lang, setLang } = useI18n();
   const [step, setStep] = useState(0);
   const inputRef = useRef(null);
   const rootRef = useRef(null);
@@ -53,7 +56,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
 
   // While the documents are read, the list of files grows: look again every 2 s
   useEffect(() => {
-    if (step !== 1 || !busy) return undefined;
+    if (step !== 2 || !busy) return undefined;
     const timer = setInterval(onRefresh, REFRESH_MS);
     return () => clearInterval(timer);
   }, [step, busy, onRefresh]);
@@ -69,7 +72,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
   useEffect(() => {
     if (waitingDrive && drive?.state === "connected") {
       setWaitingDrive(false);
-      setStep(1);
+      setStep(2);
     }
   }, [waitingDrive, drive?.state]);
   const startSync = () => {
@@ -79,14 +82,14 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
       return;
     }
     onSync();
-    setStep(1);
+    setStep(2);
   };
   const pick = (e) => {
     const chosen = [...e.target.files];
     e.target.value = "";
     if (chosen.length) {
       onImport(chosen);
-      setStep(1);
+      setStep(2);
     }
   };
 
@@ -100,36 +103,56 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
     <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title" ref={rootRef}>
       <header className="ob-head">
         <BrandLink className="ob-brand" onClick={() => {}} />
-        <ol className="ob-steps" aria-label="Progress">
-          {STEPS.map((label, i) => (
+        <ol className="ob-steps" aria-label={t("Progress")}>
+          {STEPS().map((label, i) => (
             <li key={label} className={i <= step ? "ob-step--on" : ""} aria-current={i === step ? "step" : undefined}
                 title={label} />
           ))}
         </ol>
-        <button className="os-btn os-btn--quiet" onClick={finish}>Skip for now</button>
+        <button className="os-btn os-btn--quiet" onClick={finish}>{t("Skip for now")}</button>
       </header>
 
       <main className="ob-main">
         {step === 0 && (
+          <section className="ob-panel os-rise" key="language">
+            <span className="ob-count">{t("Step {n} of {total}", { n: 1, total: 4 })}</span>
+            <h1 id="ob-title" tabIndex={-1}>{t("Welcome. Which language do you study in?")}</h1>
+            <p className="ob-lead">{t("Pick the language of the interface. Your courses can be in any language, and you can mix them.")}</p>
+            <div className="ob-langs" role="radiogroup" aria-label={t("Language of the interface")}>
+              {LANGUAGES.map(l => (
+                <button key={l.code} className="ob-lang" role="radio" aria-checked={lang === l.code}
+                        lang={l.code} dir={l.dir} onClick={() => setLang(l.code)}>
+                  <span className="ob-lang-tag" aria-hidden="true">{l.code.toUpperCase()}</span>
+                  {l.name}
+                </button>
+              ))}
+            </div>
+            <div className="ob-actions">
+              <button className="os-btn os-btn--primary" onClick={() => setStep(1)}>{t("Continue")}</button>
+            </div>
+          </section>
+        )}
+
+        {step === 1 && (
           <section className="ob-panel os-rise" key="source">
-            <span className="ob-count">Step 1 of 3</span>
-            <h1 id="ob-title" tabIndex={-1}>Where are your courses?</h1>
-            <p className="ob-lead">OStudy only answers from the documents you give it, and cites the page each answer comes from.</p>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 2, total: 4 })}</span>
+            <h1 id="ob-title" tabIndex={-1}>{t("Where are your courses?")}</h1>
+            <p className="ob-lead">{t("OStudy only answers from the documents you give it, and cites the page each answer comes from.")}</p>
             <div className="ob-picks">
               <button className="ob-pick" onClick={startSync} disabled={syncing || noDrive || drive?.state === "connecting"}>
                 <span className="ob-pick-icon"><FolderSync /></span>
                 <span className="ob-pick-text">
                   <strong>Google Drive</strong>
-                  <span>{noDrive ? "Not set up on this server yet"
-                    : needsAuth ? "Connect your Google account, then read the folder"
-                    : "Sync the Drive folder set up for OStudy"}</span>
+                  <span>{noDrive ? t("Not set up on this server yet")
+                    : needsAuth ? t("Connect your Google account, then read the folder")
+                    : t("Sync the Drive folder set up for OStudy")}</span>
                 </span>
               </button>
               <button className="ob-pick" onClick={() => inputRef.current?.click()}>
                 <span className="ob-pick-icon"><Upload /></span>
                 <span className="ob-pick-text">
-                  <strong>Upload files</strong>
-                  <span>PDF, Word, PowerPoint, text or Markdown</span>
+                  <strong>{t("Upload files")}</strong>
+                  <span>{t("PDF, Word, PowerPoint, text or Markdown")}</span>
                 </span>
               </button>
             </div>
@@ -137,21 +160,24 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
                    data-testid="ob-file-input" />
             {drive?.state === "connecting" && <DriveDisconnected drive={drive} />}
             {waitingDrive && drive?.state === "not_authorized" && drive.message && (
-              <Notice tone="danger" title="Google Drive is not connected">{drive.message}</Notice>
+              <Notice tone="danger" title={t("Google Drive is not connected")}>{drive.message}</Notice>
             )}
             {syncError && (
-              <Notice tone="danger" title="Google Drive could not be synced">{syncError}</Notice>
+              <Notice tone="danger" title={t("Google Drive could not be synced")}>{syncError}</Notice>
             )}
+            <div className="ob-actions">
+              <button className="os-btn os-btn--secondary" onClick={() => setStep(0)}>{t("Back")}</button>
+            </div>
           </section>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <section className="ob-panel os-rise" key="reading">
-            <span className="ob-count">Step 2 of 3</span>
-            <h1 id="ob-title" tabIndex={-1}>{busy ? "Reading your documents…" : indexed.length ? "Your documents are read" : "Nothing read yet"}</h1>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 3, total: 4 })}</span>
+            <h1 id="ob-title" tabIndex={-1}>{busy ? t("Reading your documents…") : indexed.length ? t("Your documents are read") : t("Nothing read yet")}</h1>
             <p className="ob-lead" role="status" aria-live="polite">
-              {indexed.length} file{indexed.length === 1 ? "" : "s"} ready to search
-              {busy ? ", more on the way." : "."}
+              {busy ? t("{n} files ready to search, more on the way.", { n: indexed.length })
+                : t("{n} files ready to search.", { n: indexed.length })}
             </p>
             {rows.length > 0 && (
               <ul className="ob-files">
@@ -161,35 +187,34 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
                       ? <Loader2 className="ob-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
                     <span className="ob-file-name">{r.name}</span>
                     <span className="ob-file-status">
-                      {r.status === "indexing" && r.ocr ? `OCR · page ${r.ocr.page} of ${r.ocr.pages}` : STATUS_LABEL[r.status] || r.status}
+                      {r.status === "indexing" && r.ocr ? `OCR · ${t("page {page} of {pages}", r.ocr)}` : STATUS_LABEL()[r.status] || r.status}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
             {busy && (
-              <Notice title="Scanned pages take longer">
-                About 7 seconds a page, read on your computer. You can start as soon as one file is ready:
-                the others join the search when they are read.
+              <Notice title={t("Scanned pages take longer")}>
+                {t("About 7 seconds a page, read on your computer. You can start as soon as one file is ready: the others join the search when they are read.")}
               </Notice>
             )}
             {!busy && syncError && (
-              <Notice tone="danger" title="Google Drive could not be synced">{syncError}</Notice>
+              <Notice tone="danger" title={t("Google Drive could not be synced")}>{syncError}</Notice>
             )}
             <div className="ob-actions">
-              <button className="os-btn os-btn--secondary" onClick={() => setStep(0)}>Back</button>
-              <button className="os-btn os-btn--primary" onClick={() => setStep(2)} disabled={!indexed.length}>
-                Continue
+              <button className="os-btn os-btn--secondary" onClick={() => setStep(1)}>{t("Back")}</button>
+              <button className="os-btn os-btn--primary" onClick={() => setStep(3)} disabled={!indexed.length}>
+                {t("Continue")}
               </button>
             </div>
           </section>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <section className="ob-panel ob-panel--ready os-rise" key="ready">
-            <span className="ob-count">Step 3 of 3</span>
-            <h1 id="ob-title" tabIndex={-1}>Your tutor is ready.</h1>
-            <p className="ob-lead">Start with one of these, drawn from your courses.</p>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 4, total: 4 })}</span>
+            <h1 id="ob-title" tabIndex={-1}>{t("Your tutor is ready.")}</h1>
+            <p className="ob-lead">{t("Start with one of these, drawn from your courses.")}</p>
             <div className="os-cards ob-cards">
               {suggestionsFrom(indexed).map((s, i) => (
                 <button key={s.text} className="os-card" onClick={() => { finish(); onAsk(s.text); }}>
@@ -199,7 +224,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
                 </button>
               ))}
             </div>
-            <button className="os-btn os-btn--quiet" onClick={finish}>Or ask your own question</button>
+            <button className="os-btn os-btn--quiet" onClick={finish}>{t("Or ask your own question")}</button>
           </section>
         )}
       </main>

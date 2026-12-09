@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Info, OctagonAlert, Unlink } from "lucide-react";
+import { formatNumber, rich, t } from "../i18n";
 
 // An empty place says what is missing and gives the next step: a teal icon,
 // a short title, one sentence, then the actions. "dashed" frames it as a
@@ -54,10 +55,10 @@ export function AnswerSkeleton() {
 // "7 h 12 min", "12 min", "less than a minute" until this moment (ISO time)
 export function timeUntil(iso, now = Date.now()) {
   const minutes = Math.ceil((new Date(iso).getTime() - now) / 60000);
-  if (!(minutes > 0)) return "less than a minute";
+  if (!(minutes > 0)) return t("less than a minute");
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+  return h ? (m ? t("{h} h {m} min", { h, m }) : t("{h} h", { h })) : t("{m} min", { m });
 }
 
 // Scanned pages being read: the slowest step of indexing, shown page by page
@@ -65,8 +66,8 @@ export function OcrProgress({ ocr, className = "" }) {
   if (!ocr || !ocr.pages) return null;
   return (
     <div className={`os-ocr ${className}`}>
-      <span className="os-ocr-text">Reading with OCR · page {ocr.page} of {ocr.pages}</span>
-      <span className="os-meter" role="progressbar" aria-label="Scanned pages read" aria-valuemin={0}
+      <span className="os-ocr-text">{t("Reading with OCR · page {page} of {pages}", ocr)}</span>
+      <span className="os-meter" role="progressbar" aria-label={t("Scanned pages read")} aria-valuemin={0}
             aria-valuemax={ocr.pages} aria-valuenow={ocr.page}>
         <span className="os-meter-fill" style={{ width: `${Math.round((100 * ocr.page) / ocr.pages)}%` }} />
       </span>
@@ -82,13 +83,13 @@ export function UsageGauge({ llm, children }) {
   const resetAt = llm.exhausted ? null : llm.requests_reset_at;
   return (
     <span className="os-gauge">
-      <span className="os-gauge-label">Requests today</span>
-      <span className="os-meter os-meter--warning" role="meter" aria-label="Requests used today" aria-valuemin={0}
+      <span className="os-gauge-label">{t("Requests today")}</span>
+      <span className="os-meter os-meter--warning" role="meter" aria-label={t("Requests used today")} aria-valuemin={0}
             aria-valuemax={llm.requests_limit} aria-valuenow={used}>
         <span className="os-meter-fill" style={{ width: `${Math.min(100, Math.round((100 * used) / llm.requests_limit))}%` }} />
       </span>
-      <span className="os-gauge-count">{used.toLocaleString("en")} / {llm.requests_limit.toLocaleString("en")}</span>
-      {resetAt && <span className="os-gauge-foot">· resets in {timeUntil(resetAt)}</span>}
+      <span className="os-gauge-count">{formatNumber(used)} / {formatNumber(llm.requests_limit)}</span>
+      {resetAt && <span className="os-gauge-foot">· {t("resets in {time}", { time: timeUntil(resetAt) })}</span>}
       {children}
     </span>
   );
@@ -97,18 +98,18 @@ export function UsageGauge({ llm, children }) {
 // The answer model used up its daily quota: who answers meanwhile, and when it is back
 export function DailyLimit({ llm, onOpenSettings }) {
   if (!llm?.exhausted) return null;
-  const back = llm.back_at ? ` ${llm.provider} is back in ${timeUntil(llm.back_at)}.` : "";
+  const back = llm.back_at ? ` ${t("{provider} is back in {time}.", { provider: llm.provider, time: timeUntil(llm.back_at) })}` : "";
   const settings = onOpenSettings && (
-    <button className="os-notice-link" onClick={onOpenSettings}>{llm.backup ? "See usage in Settings" : "Add a key in Settings"}</button>
+    <button className="os-notice-link" onClick={onOpenSettings}>{llm.backup ? t("See usage in Settings") : t("Add a key in Settings")}</button>
   );
   return llm.backup ? (
-    <Notice tone="warning" title="Main model limit reached for today" className="os-daily">
-      Answers now come from {llm.backup}; quality may vary slightly.{back}
+    <Notice tone="warning" title={t("Main model limit reached for today")} className="os-daily">
+      {t("Answers now come from {backup}; quality may vary slightly.", { backup: llm.backup })}{back}
       <UsageGauge llm={llm}>{settings}</UsageGauge>
     </Notice>
   ) : (
-    <Notice tone="danger" title="Daily limit reached" className="os-daily">
-      {llm.provider} has used up today's quota and no other provider has a key.{back}
+    <Notice tone="danger" title={t("Daily limit reached")} className="os-daily">
+      {t("{provider} has used up today's quota and no other provider has a key.", { provider: llm.provider })}{back}
       <UsageGauge llm={llm}>{settings}</UsageGauge>
     </Notice>
   );
@@ -119,17 +120,17 @@ export function DriveDisconnected({ drive, onConnect, compact = false }) {
   if (!drive || !["not_authorized", "connecting"].includes(drive.state)) return null;
   if (drive.state === "connecting") {
     return (
-      <Notice title="Finish on Google's page" className="os-drive" compact={compact}>
-        A Google page opened in your browser: allow access, then come back here. If no page opened, run{" "}
-        <code>python -m src.ingestion.auth</code> in the project folder.
+      <Notice title={t("Finish on Google's page")} className="os-drive" compact={compact}>
+        {rich(t("A Google page opened in your browser: allow access, then come back here. If no page opened, run {command} in the project folder."),
+              { command: <code>python -m src.ingestion.auth</code> })}
       </Notice>
     );
   }
   return (
-    <Notice tone="danger" icon={Unlink} title="Google Drive is disconnected" className="os-drive" compact={compact}
-            action={<button className="os-btn os-btn--primary os-btn--sm" onClick={onConnect}>Reconnect Google Drive</button>}>
+    <Notice tone="danger" icon={Unlink} title={t("Google Drive is disconnected")} className="os-drive" compact={compact}
+            action={<button className="os-btn os-btn--primary os-btn--sm" onClick={onConnect}>{t("Reconnect Google Drive")}</button>}>
       <span title={drive.message || undefined}>
-        Your documents are still searchable, but new files won't be added until you reconnect.
+        {t("Your documents are still searchable, but new files won't be added until you reconnect.")}
       </span>
     </Notice>
   );

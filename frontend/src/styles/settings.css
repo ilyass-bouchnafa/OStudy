@@ -8,7 +8,7 @@
 }
 .st-panel {
   width: min(460px, 100%); height: 100%;
-  background: var(--surface); border-left: 1px solid var(--border-hi);
+  background: var(--surface); border-inline-start: 1px solid var(--border-hi);
   display: flex; flex-direction: column;
   box-shadow: -12px 0 32px var(--shadow-tint);
   animation: stSlide var(--dur-3) var(--ease-out);
@@ -48,7 +48,7 @@
 .st-link {
   width: 100%; display: flex; align-items: center; gap: 10px;
   padding: 10px 12px; background: none; border: none; cursor: pointer;
-  font: inherit; color: var(--text); text-align: left;
+  font: inherit; color: var(--text); text-align: start;
   transition: background var(--dur-1) var(--ease-out);
 }
 .st-link:hover { background: var(--surface-2); }
@@ -81,13 +81,13 @@
 .sp-layout { flex: 1; min-height: 0; display: flex; }
 .sp-nav {
   width: 220px; flex-shrink: 0; padding: 16px 10px;
-  border-right: 1px solid var(--border); background: var(--surface);
+  border-inline-end: 1px solid var(--border); background: var(--surface);
   display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
 }
 .sp-nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; border-radius: 8px; border: none; background: none;
-  font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; text-align: left;
+  font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; text-align: start;
   transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 .sp-nav-item:hover { background: var(--surface-2); color: var(--text); }
@@ -111,7 +111,7 @@
 .sp-catalog-item {
   display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
   border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface);
-  text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  text-align: start; font: inherit; color: var(--text); cursor: pointer;
   transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
 .sp-catalog-item:hover { border-color: var(--accent); transform: translateY(-1px); }
@@ -126,7 +126,7 @@
   .sp-layout { flex-direction: column; }
   .sp-nav {
     width: auto; flex-direction: row; overflow-x: auto; padding: 8px 10px;
-    border-right: none; border-bottom: 1px solid var(--border);
+    border-inline-end: none; border-bottom: 1px solid var(--border);
   }
   .sp-nav-item { white-space: nowrap; }
   .sp-content { padding: 18px 16px 40px; }
@@ -143,7 +143,7 @@
 .st-input--thinking { flex: 0 0 190px; }
 .st-order-name { flex: 1; min-width: 0; }
 .st-order--off .st-order-name { color: var(--text-3); }
-.st-order-model { flex: 0 0 210px; height: 30px; font-size: 12px; }
+.st-order-model { flex: 0 0 210px; height: 30px; padding-block: 0; font-size: 12px; }   /* no inner padding: taller scripts (Arabic) fit */
 .st-offer { font-size: 12px; color: var(--text-2); line-height: 1.45; margin: -2px 0 8px; }
 .st-offer a { color: var(--teal-strong); font-weight: 600; }
 .st-badge {
@@ -195,21 +195,21 @@
 .st-order-actions { display: flex; gap: 2px; }
 .st-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .st-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); }
-.st-table td:last-child { text-align: right; }
+.st-table td:last-child { text-align: end; }
 .st-table code { font-size: 12px; color: var(--text-2); }
-.st-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 4px;
+.st-table th { text-align: start; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 4px;
                border-bottom: 1px solid var(--border-hi); }
 .st-table--usage td:last-child, .st-table--usage th:last-child,
-.st-table--usage td:nth-child(3), .st-table--usage th:nth-child(3) { text-align: right; white-space: nowrap; }
+.st-table--usage td:nth-child(3), .st-table--usage th:nth-child(3) { text-align: end; white-space: nowrap; }
 .st-table--usage td:nth-child(2) { word-break: break-word; }
-.st-table--usage td:first-child { text-align: left; white-space: nowrap; color: var(--text-2); }
+.st-table--usage td:first-child { text-align: start; white-space: nowrap; color: var(--text-2); }
 .st-quota { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
 .st-quota-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
 .st-quota-line { display: flex; justify-content: space-between; font-size: 13px; }
 .st-spin { animation: stSpin 0.9s linear infinite; }
 @keyframes stSpin { to { transform: rotate(360deg); } }
 @media (max-width: 560px) {
-  .st-header, .st-body, .st-footer { padding-left: 16px; padding-right: 16px; }
+  .st-header, .st-body, .st-footer { padding-inline-start: 16px; padding-inline-end: 16px; }
   .st-row { flex-wrap: wrap; }
   .st-input--thinking, .st-order-model { flex: 1 1 100%; }
 }

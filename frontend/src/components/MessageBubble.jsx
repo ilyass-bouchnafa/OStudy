@@ -13,6 +13,8 @@ import MindMap from "./MindMap";
 import { TutorAvatar } from "./Brand";
 import { Notice } from "./States";
 import ExportMenu from "./ExportMenu";
+import { t, useT } from "../i18n";
+import { skillName } from "../skills";
 
 // One chip per cited page (two excerpts of the same page give one chip,
 // whose passages are all highlighted in the viewer)
@@ -41,11 +43,14 @@ function withCitationMarkers(content, pages) {
 }
 
 const unitOf = (src) => (src.format === "pptx" || src.format === "gslides" ? "slide" : "page");
+// "slide 4", "page 12" in the language of the interface
+const whereOf = (src) => (unitOf(src) === "slide" ? t("slide {n}", { n: src.page }) : t("page {n}", { n: src.page }));
+const openAt = (src) => t("Open \"{file}\" at {where}, passage highlighted", { file: src.file, where: whereOf(src) });
 
 function SourceChip({ src, n, highlighted }) {
   const openViewer = useContext(ViewerContext);
-  const unit = unitOf(src) === "slide" ? "slide" : "p.";
-  const label = (src.file || "Document").replace(/\.[a-z0-9]+$/i, "");
+  const unit = unitOf(src) === "slide" ? t("slide") : t("p.");
+  const label = (src.file || t("Document")).replace(/\.[a-z0-9]+$/i, "");
   const inViewer = Boolean(src.drive_id && openViewer && VIEWABLE_FORMATS.has(src.format));
   const open = !src.drive_id ? undefined
     : inViewer ? () => openViewer(src)
@@ -54,14 +59,14 @@ function SourceChip({ src, n, highlighted }) {
     <button
       className={`source-chip ${open ? "" : "source-chip--static"} ${highlighted ? "source-chip--flash" : ""}`}
       onClick={open}
-      title={inViewer ? `Open "${src.file}" at ${unitOf(src)} ${src.page}, passage highlighted`
-        : src.drive_id ? `Open "${src.file}" in Google Drive (${unitOf(src)} ${src.page})` : src.file}
+      title={inViewer ? openAt(src)
+        : src.drive_id ? t("Open \"{file}\" in Google Drive ({where})", { file: src.file, where: whereOf(src) }) : src.file}
     >
       <span className="source-num">{n}</span>
       <FileText size={12} className="source-chip-icon" />
       <span className="source-file">{label}</span>
       {src.page != null && <span className="source-page">{unit} {src.page}</span>}
-      {src.ocr && <span className="source-ocr" title="Scanned page: its text was read by OCR">OCR</span>}
+      {src.ocr && <span className="source-ocr" title={t("Scanned page: its text was read by OCR")}>OCR</span>}
       {open && !inViewer && <ExternalLink size={10} className="source-open" />}
     </button>
   );
@@ -72,7 +77,7 @@ function NearPassages({ items }) {
   const openViewer = useContext(ViewerContext);
   return (
     <div className="near">
-      <span className="near-label">The closest passages, not enough to answer. Their wording may help you rephrase:</span>
+      <span className="near-label">{t("The closest passages, not enough to answer. Their wording may help you rephrase:")}</span>
       <div className="near-list">
         {items.map((s, i) => {
           const inViewer = Boolean(s.drive_id && openViewer && VIEWABLE_FORMATS.has(s.format));
@@ -81,10 +86,10 @@ function NearPassages({ items }) {
             : () => window.open(driveUrl(s.drive_id), "_blank", "noopener");
           return (
             <button key={i} className="near-item" onClick={open} disabled={!open}
-                    title={inViewer ? `Open "${s.file}" at ${unitOf(s)} ${s.page}, passage highlighted` : s.file}>
+                    title={inViewer ? openAt(s) : s.file}>
               <span className="near-title">{s.title}</span>
               <span className="near-where">
-                {(s.file || "").replace(/\.[a-z0-9]+$/i, "")}{s.page != null && ` · ${unitOf(s) === "slide" ? "slide" : "p."} ${s.page}`}
+                {(s.file || "").replace(/\.[a-z0-9]+$/i, "")}{s.page != null && ` · ${unitOf(s) === "slide" ? t("slide") : t("p.")} ${s.page}`}
               </span>
             </button>
           );
@@ -94,12 +99,13 @@ function NearPassages({ items }) {
   );
 }
 
-const STUDY_LABELS = { quiz: "Quiz", sheet: "Revision sheet", summary: "Summary", flashcards: "Flashcards", compare: "Compare", exam: "Exam questions", mindmap: "Mind map" };
+// The name of the skill that wrote a result (a built-in one in the language of the interface)
+const studyLabel = (study, fallback) => skillName(study.skill || { id: study.kind }) || fallback;
 // Title of an exported result: the skill and what it was about, or the question answered
 const exportTitle = (message) => {
   const study = message.study;
-  if (study) return `${study.skill?.name || STUDY_LABELS[study.kind] || "Result"} · ${study.topic || "documents of the conversation"}`;
-  return message.question || "OStudy answer";
+  if (study) return `${studyLabel(study, t("Result"))} · ${study.topic || t("documents of the conversation")}`;
+  return message.question || t("OStudy answer");
 };
 const pageIndex = (pages, src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
 // The chip of a card or a question: same number as in the list of sources
@@ -112,6 +118,7 @@ const fileName = (topic) => ["flashcards", ...(topic || "").normalize("NFD").rep
 
 // A quiz: pick a choice to see if it is right, why, and the page it comes from
 function Quiz({ questions, pages }) {
+  const t = useT();
   const [picked, setPicked] = useState({});
   const answered = Object.keys(picked).length;
   const score = questions.filter((q, i) => picked[i] === q.answer).length;
@@ -135,8 +142,8 @@ function Quiz({ questions, pages }) {
                           onClick={() => setPicked(p => ({ ...p, [i]: c }))}>
                     <span className="os-choice-key">{String.fromCharCode(65 + c)}</span>
                     <span className="quiz-choice-text">{choice}</span>
-                    {right && <Check className="os-choice-mark" aria-label="Right answer" />}
-                    {wrong && <X className="os-choice-mark" aria-label="Your answer, wrong" />}
+                    {right && <Check className="os-choice-mark" aria-label={t("Right answer")} />}
+                    {wrong && <X className="os-choice-mark" aria-label={t("Your answer, wrong")} />}
                   </button>
                 );
               })}
@@ -147,7 +154,7 @@ function Quiz({ questions, pages }) {
                 {picked[i] === q.answer ? <CircleCheck /> : <CircleX />}
                 <div className="quiz-feedback-body">
                   <span>
-                    <strong>{picked[i] === q.answer ? "Right." : `Not quite: the answer is ${String.fromCharCode(65 + q.answer)}.`}</strong>{" "}
+                    <strong>{picked[i] === q.answer ? t("Right.") : t("Not quite: the answer is {letter}.", { letter: String.fromCharCode(65 + q.answer) })}</strong>{" "}
                     {q.explanation}
                   </span>
                   <SourceChip src={{ ...(n >= 0 ? pages[n] : q.source) }} n={n >= 0 ? n + 1 : "·"} />
@@ -158,9 +165,9 @@ function Quiz({ questions, pages }) {
         );
       })}
       <div className="quiz-score">
-        {answered === questions.length ? `Score: ${score} / ${questions.length}` : `${answered} / ${questions.length} answered`}
+        {answered === questions.length ? t("Score: {score} / {n}", { score, n: questions.length }) : t("{answered} / {n} answered", { answered, n: questions.length })}
         {answered > 0 && (
-          <button className="edit-btn" onClick={() => setPicked({})}><RotateCcw size={11} /> Start again</button>
+          <button className="edit-btn" onClick={() => setPicked({})}><RotateCcw size={11} /> {t("Start again")}</button>
         )}
       </div>
     </div>
@@ -170,6 +177,7 @@ function Quiz({ questions, pages }) {
 // Thumbs up / down under an answer; thumbs down opens an optional comment.
 // Clicking the chosen thumb again removes the rating.
 function Rating({ message, onRate }) {
+  const t = useT();
   const rating = message.feedback?.rating || null;
   const [commenting, setCommenting] = useState(false);
   const [comment, setComment] = useState(message.feedback?.comment || "");
@@ -183,23 +191,23 @@ function Rating({ message, onRate }) {
     <>
       <span className={`rating${rating ? " rating--set" : ""}`}>
         <button className={`copy-btn rate-btn${rating === "up" ? " rate-btn--on" : ""}`} onClick={() => rate("up")}
-                title={rating === "up" ? "Remove your rating" : "Good answer"} aria-pressed={rating === "up"}>
+                title={rating === "up" ? t("Remove your rating") : t("Good answer")} aria-pressed={rating === "up"}>
           <ThumbsUp size={12} />
         </button>
         <button className={`copy-btn rate-btn${rating === "down" ? " rate-btn--on rate-btn--down" : ""}`}
-                onClick={() => rate("down")} title={rating === "down" ? "Remove your rating" : "Bad answer"}
+                onClick={() => rate("down")} title={rating === "down" ? t("Remove your rating") : t("Bad answer")}
                 aria-pressed={rating === "down"}>
           <ThumbsDown size={12} />
         </button>
       </span>
       {commenting && (
         <div className="rate-form">
-          <textarea className="rate-text" value={comment} onChange={(e) => setComment(e.target.value)} rows={2}
-                    maxLength={2000} autoFocus placeholder="What was wrong? (optional, e.g. the answer is on page 12)" />
-          <p className="rate-note">Your question and this answer are kept to become a test question, reviewed before use.</p>
+          <textarea className="rate-text" dir="auto" value={comment} onChange={(e) => setComment(e.target.value)} rows={2}
+                    maxLength={2000} autoFocus placeholder={t("What was wrong? (optional, e.g. the answer is on page 12)")} />
+          <p className="rate-note">{t("Your question and this answer are kept to become a test question, reviewed before use.")}</p>
           <div className="edit-actions">
-            <button className="edit-btn" onClick={() => setCommenting(false)}>Skip</button>
-            <button className="edit-btn edit-btn--primary" onClick={send} disabled={!comment.trim()}>Send</button>
+            <button className="edit-btn" onClick={() => setCommenting(false)}>{t("Skip")}</button>
+            <button className="edit-btn edit-btn--primary" onClick={send} disabled={!comment.trim()}>{t("Send")}</button>
           </div>
         </div>
       )}
@@ -229,20 +237,23 @@ const BASE_COMPONENTS = {
 // full (every page); a quick one offers the full one
 function WholeCoverage({ study, disabled, onStudy }) {
   const { pages_read: read, pages_total: total, depth } = study.coverage;
-  const what = (study.skill?.name || "summary").toLowerCase();
+  const t = useT();
+  const what = studyLabel(study, t("Summary")).toLowerCase();
+  // "résumé en version complète…" starts the sentence: its first letter up
+  const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   if (depth === "full") {
-    return <p className="study-coverage">Full {what}: every page read ({total}).</p>;
+    return <p className="study-coverage">{cap(t("Full {what}: every page read ({total}).", { what, total }))}</p>;
   }
   if (read >= total) return null;
   return (
     <div className="study-coverage study-coverage--parts">
       <span className="study-coverage-text">
-        Quick {what} from {read} of {total} pages, taken across the whole course.
+        {cap(t("Quick {what} from {read} of {total} pages, taken across the whole course.", { what, read, total }))}
       </span>
       {onStudy && study.skill && (
         <button className="study-next" onClick={() => onStudy(study.skill, study.topic, { depth: "full" })}
-                disabled={disabled} title="Reads every page once (a few minutes the first time), then writes">
-          Full {what} <ChevronRight size={13} />
+                disabled={disabled} title={t("Reads every page once (a few minutes the first time), then writes")}>
+          {cap(t("Full {what}", { what }))} <ChevronRight size={13} className="flip-rtl" />
         </button>
       )}
     </div>
@@ -251,24 +262,25 @@ function WholeCoverage({ study, disabled, onStudy }) {
 
 // Quiz, flashcards, exam questions: each set is taken across the whole course,
 // the next one from other pages, until every page has been used
-const PRACTICE = { quiz: ["questions", "More questions"], exam: ["questions", "More questions"],
-                   flashcards: ["cards", "More cards"] };
+const PRACTICE = { quiz: "questions", exam: "questions", flashcards: "cards" };
 
 function PracticeCoverage({ study, disabled, onStudy }) {
   const { part, parts, pages_read: read, pages_total: total } = study.coverage;
   if (parts <= 1) return null;
-  const [these, more] = PRACTICE[study.kind];
+  const t = useT();
+  const cards = PRACTICE[study.kind] === "cards";
   const next = () => onStudy(study.skill, study.topic, { part: part + 1, ...(study.count ? { count: study.count } : {}) });
   return (
     <div className="study-coverage study-coverage--parts">
       <span className="study-progress" aria-hidden="true"><span style={{ width: `${(100 * part) / parts}%` }} /></span>
       <span className="study-coverage-text">
-        These {these} use {read} of {total} pages, taken across the whole course.
-        {part === parts && " Every page has now been used."}
+        {cards ? t("These cards use {read} of {total} pages, taken across the whole course.", { read, total })
+          : t("These questions use {read} of {total} pages, taken across the whole course.", { read, total })}
+        {part === parts && ` ${t("Every page has now been used.")}`}
       </span>
       {part < parts && onStudy && study.skill && (
-        <button className="study-next" onClick={next} disabled={disabled} title="From pages not used yet">
-          {more} <ChevronRight size={13} />
+        <button className="study-next" onClick={next} disabled={disabled} title={t("From pages not used yet")}>
+          {cards ? t("More cards") : t("More questions")} <ChevronRight size={13} className="flip-rtl" />
         </button>
       )}
     </div>
@@ -276,23 +288,25 @@ function PracticeCoverage({ study, disabled, onStudy }) {
 }
 
 export function StudyCoverage({ study, disabled, onStudy }) {
+  const t = useT();
   if (study.coverage.depth) return <WholeCoverage study={study} disabled={disabled} onStudy={onStudy} />;
   if (PRACTICE[study.kind]) return <PracticeCoverage study={study} disabled={disabled} onStudy={onStudy} />;
   const { part, parts, pages_read: read, pages_total: total, spread } = study.coverage;
   if (parts <= 1) {
-    return read < total ? <p className="study-coverage">Written from {read} of {total} pages.</p> : null;
+    return read < total ? <p className="study-coverage">{t("Written from {read} of {total} pages.", { read, total })}</p> : null;
   }
   const next = () => onStudy(study.skill, study.topic, { part: part + 1, ...(study.count ? { count: study.count } : {}) });
   return (
     <div className="study-coverage study-coverage--parts">
       <span className="study-progress" aria-hidden="true"><span style={{ width: `${(100 * part) / parts}%` }} /></span>
       <span className="study-coverage-text">
-        Part {part} of {parts} · {read} of {total} pages{spread ? ", taken across the whole course" : ""}.
-        {part === parts && " Last part: every page has been read."}
+        {spread ? t("Part {part} of {parts} · {read} of {total} pages, taken across the whole course.", { part, parts, read, total })
+          : t("Part {part} of {parts} · {read} of {total} pages.", { part, parts, read, total })}
+        {part === parts && ` ${t("Last part: every page has been read.")}`}
       </span>
       {part < parts && onStudy && study.skill && (
         <button className="study-next" onClick={next} disabled={disabled}>
-          Next part <ChevronRight size={13} />
+          {t("Next part")} <ChevronRight size={13} className="flip-rtl" />
         </button>
       )}
     </div>
@@ -300,6 +314,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
 }
 
 export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -326,7 +341,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
         setTimeout(() => setHighlighted(h => (h === n ? null : h)), 1600);
       };
       return (
-        <button className="cite" title={`${src.file}, ${unitOf(src)} ${src.page}`} onClick={reveal}>
+        <button className="cite" title={`${src.file}, ${whereOf(src)}`} onClick={reveal}>
           {n}
         </button>
       );
@@ -370,6 +385,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             <div className="edit-box">
               <textarea
                 className="edit-textarea"
+                dir="auto"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleEditKey}
@@ -377,17 +393,17 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
                 autoFocus
               />
               {hasFollowUps && (
-                <p className="edit-warning">The answer and the messages after this question will be replaced.</p>
+                <p className="edit-warning">{t("The answer and the messages after this question will be replaced.")}</p>
               )}
               <div className="edit-actions">
-                <button className="edit-btn" onClick={() => setEditing(false)}>Cancel</button>
+                <button className="edit-btn" onClick={() => setEditing(false)}>{t("Cancel")}</button>
                 <button className="edit-btn edit-btn--primary" onClick={saveEdit} disabled={!draft.trim() || disabled}>
-                  Save &amp; send
+                  {t("Save & send")}
                 </button>
               </div>
             </div>
           ) : isUser ? (
-            <p>{message.content}</p>
+            <p dir="auto">{message.content}</p>
           ) : message.refused ? (
             <div className="refused">
               <div className="refused-body">
@@ -395,15 +411,15 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
                 {message.suggestions?.length > 0 && <NearPassages items={message.suggestions} />}
                 {canSearchAll && (
                   <button className="ask-direct-btn" onClick={() => onSearchAll(message)} disabled={disabled}>
-                    <Library size={12} /> Search all my documents
+                    <Library size={12} /> {t("Search all my documents")}
                   </button>
                 )}
                 {canAskDirect && (
                   <span className="ask-direct">
                     <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
-                      <Cpu size={12} /> Ask without my documents
+                      <Cpu size={12} /> {t("Ask without my documents")}
                     </button>
-                    <span className="ask-direct-hint">General knowledge, no sources</span>
+                    <span className="ask-direct-hint">{t("General knowledge, no sources")}</span>
                   </span>
                 )}
               </div>
@@ -421,27 +437,29 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
                         name={fileName(message.study.topic)} />
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {content}
-            </ReactMarkdown>
+            <div dir="auto" className="md-dir">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+                {content}
+              </ReactMarkdown>
+            </div>
           )}
           {!isUser && message.study?.coverage ? (
             <StudyCoverage study={message.study} disabled={disabled} onStudy={onStudy} />
           ) : !isUser && message.study && message.study.passages_used < message.study.passages_total && (
             <p className="study-coverage">
-              Written from {message.study.passages_used} of {message.study.passages_total} passages, taken evenly across
-              the documents. Type a topic before choosing a study tool to go deeper on one part.
+              {t("Written from {used} of {total} passages, taken evenly across the documents. Type a topic before choosing a study tool to go deeper on one part.",
+                 { used: message.study.passages_used, total: message.study.passages_total })}
             </p>
           )}
         </div>
 
         {!isUser && message.notice && (
           // Another provider answered (the chosen one used up its daily quota)
-          <Notice tone="warning" title="Answered by a backup model" className="msg-notice">{message.notice}</Notice>
+          <Notice tone="warning" title={t("Answered by a backup model")} className="msg-notice">{message.notice}</Notice>
         )}
         {!isUser && message.truncated && !message.streaming && (
-          <Notice tone="warning" title="Answer cut short" className="msg-notice">
-            It reached the length limit. Ask for the rest, or for a shorter answer.
+          <Notice tone="warning" title={t("Answer cut short")} className="msg-notice">
+            {t("It reached the length limit. Ask for the rest, or for a shorter answer.")}
           </Notice>
         )}
 
@@ -449,38 +467,38 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
         <div className="msg-meta" hidden={message.streaming}>
           {message.timestamp && <span className="msg-time">{message.timestamp}</span>}
           {message.stopped && (
-            <span className="msg-badge msg-badge--stopped" title="You stopped this answer: it is not kept in the conversation">
-              Stopped · not saved
+            <span className="msg-badge msg-badge--stopped" title={t("You stopped this answer: it is not kept in the conversation")}>
+              {t("Stopped · not saved")}
             </span>
           )}
           {!isUser && message.study && (
-            <span className="msg-badge msg-badge--study">{message.study.skill?.name || STUDY_LABELS[message.study.kind] || "Skill"}</span>
+            <span className="msg-badge msg-badge--study">{studyLabel(message.study, t("Skill"))}</span>
           )}
           {!isUser && message.mode === "direct" && (
-            <span className="msg-badge msg-badge--direct" title="Answered without your documents">Direct</span>
+            <span className="msg-badge msg-badge--direct" title={t("Answered without your documents")}>{t("Direct")}</span>
           )}
           {!isUser && message.unsourced && (
-            <span className="msg-badge msg-badge--unsourced" title="No valid citation: check this answer against your documents">
-              <AlertTriangle size={11} /> Unsourced
+            <span className="msg-badge msg-badge--unsourced" title={t("No valid citation: check this answer against your documents")}>
+              <AlertTriangle size={11} /> {t("Unsourced")}
             </span>
           )}
           {!isUser && scope && (
             <span className={`msg-badge msg-badge--scope${scope.notice ? " msg-badge--scope-warn" : ""}`} role="note"
-                  title={(scope.searched_all ? "Searched in all documents" : `Searched only in: ${scopeNames}`)
+                  title={(scope.searched_all ? t("Searched in all documents") : t("Searched only in: {names}", { names: scopeNames }))
                          + (scope.notice ? `
 ${scope.notice}` : "")}>
               <Library size={11} />
-              {scope.searched_all ? "All documents" : `${scope.file_count} document${scope.file_count > 1 ? "s" : ""}`}
+              {scope.searched_all ? t("All documents") : t("{n} documents", { n: scope.file_count })}
             </span>
           )}
           {pages.length > 0 && (
             <button className="sources-toggle" onClick={() => setShowSources(v => !v)}>
               {showSources ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              {pages.length} source{pages.length > 1 ? "s" : ""}
+              {t("{n} sources", { n: pages.length })}
             </button>
           )}
           {!message.error && (
-            <button className="copy-btn" onClick={handleCopy} title="Copy message">
+            <button className="copy-btn" onClick={handleCopy} title={t("Copy message")}>
               {copied ? <Check size={12} style={{ color: "var(--green)" }} /> : <Copy size={12} />}
             </button>
           )}
@@ -489,7 +507,7 @@ ${scope.notice}` : "")}>
           )}
           {!isUser && !message.error && message.dbId != null && onRate && <Rating message={message} onRate={onRate} />}
           {isUser && onEditQuestion && !editing && message.mode !== "study" && (
-            <button className="copy-btn" onClick={startEdit} disabled={disabled} title="Edit question">
+            <button className="copy-btn" onClick={startEdit} disabled={disabled} title={t("Edit question")}>
               <Pencil size={12} />
             </button>
           )}
@@ -510,7 +528,7 @@ ${scope.notice}` : "")}>
       <style>{`
         .msg-meta[hidden] { display: none; }
         .msg-bubble--streaming > :last-child::after {
-          content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 3px; vertical-align: -2px;
+          content: ""; display: inline-block; width: 7px; height: 1em; margin-inline-start: 3px; vertical-align: -2px;
           border-radius: 2px; background: var(--teal); animation: msg-caret 1s steps(1) infinite;
         }
         @keyframes msg-caret { 50% { opacity: 0; } }
@@ -559,14 +577,14 @@ ${scope.notice}` : "")}>
         .msg-bubble--user {
           background: var(--grad-ink);
           color: var(--on-ink);
-          border-top-right-radius: 4px;
+          border-start-end-radius: 4px;
           box-shadow: var(--glow-ink);
           white-space: pre-wrap;
         }
         .msg-bubble--ai {
           background: var(--surface-ai);
           border: 1px solid var(--hairline);
-          border-top-left-radius: 4px;
+          border-start-start-radius: 4px;
           color: var(--ink);
           font-size: 16px;
           line-height: 27px;
@@ -585,7 +603,7 @@ ${scope.notice}` : "")}>
         .near-label { font-size: 12px; color: var(--text-3); }
         .near-list { display: flex; flex-direction: column; gap: 4px; }
         .near-item {
-          display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left;
+          display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: start;
           padding: 6px var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--hairline); background: var(--canvas);
           box-shadow: var(--shadow-xs); font: inherit; cursor: pointer; max-width: 100%;
           transition: border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
@@ -830,7 +848,7 @@ ${scope.notice}` : "")}>
         .md-h:first-child { margin-top: 0; }
         .md-h2 { font-size: 16px; }
         .md-h3 { font-size: 14.5px; }
-        .md-quote { border-left: 3px solid var(--accent-glow); padding: 2px 0 2px 12px; margin: 8px 0; color: var(--text-2); }
+        .md-quote { border-inline-start: 3px solid var(--accent-glow); padding: 2px 0; padding-inline-start: 12px; margin: 8px 0; color: var(--text-2); }
         .msg-bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
         .inline-code {
           background: var(--surface-3);
@@ -858,7 +876,7 @@ ${scope.notice}` : "")}>
         }
         .md-table-wrap { overflow-x: auto; margin: 10px 0; }
         .md-table { border-collapse: collapse; font-size: 13.5px; min-width: 50%; }
-        .md-table th, .md-table td { border: 1px solid var(--border-hi); padding: 6px 10px; text-align: left; vertical-align: top; }
+        .md-table th, .md-table td { border: 1px solid var(--border-hi); padding: 6px 10px; text-align: start; vertical-align: top; }
         .md-table th { background: var(--surface-3); font-weight: 600; }
       `}</style>
     </div>

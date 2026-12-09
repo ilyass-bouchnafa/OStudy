@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "../i18n";
 import {
   ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Maximize2, Minimize2, Minus, Network, Plus,
 } from "lucide-react";
@@ -101,6 +102,7 @@ const withChildren = (tree) => {
 };
 
 export default function MindMap({ map, renderSource }) {
+  const t = useT();
   const tree = useMemo(() => buildTree(map), [map]);
   const byId = useMemo(() => {
     const all = new Map();
@@ -206,20 +208,20 @@ export default function MindMap({ map, renderSource }) {
           <span className="mm-title"><Network size={14} /> {map.title}</span>
           <div className="mm-tools">
             <button className="mm-tool mm-tool--text" onClick={allOpen ? closeAll : openAll}>
-              {allOpen ? <><ChevronsDownUp size={13} /> Close all</> : <><ChevronsUpDown size={13} /> Open all</>}
+              {allOpen ? <><ChevronsDownUp size={13} /> {t("Close all")}</> : <><ChevronsUpDown size={13} /> {t("Open all")}</>}
             </button>
             <span className="mm-sep" />
-            <button className="mm-tool" onClick={() => zoom(1 / 1.2)} title="Zoom out"><Minus size={14} /></button>
+            <button className="mm-tool" onClick={() => zoom(1 / 1.2)} title={t("Zoom out")}><Minus size={14} /></button>
             <span className="mm-zoom">{Math.round(view.k * 100)}%</span>
-            <button className="mm-tool" onClick={() => zoom(1.2)} title="Zoom in"><Plus size={14} /></button>
-            <button className="mm-tool" onClick={fit} title="Fit to the window"><Crosshair size={14} /></button>
-            <button className="mm-tool" onClick={() => setFull(f => !f)} title={full ? "Leave full screen" : "Full screen"}>
+            <button className="mm-tool" onClick={() => zoom(1.2)} title={t("Zoom in")}><Plus size={14} /></button>
+            <button className="mm-tool" onClick={fit} title={t("Fit to the window")}><Crosshair size={14} /></button>
+            <button className="mm-tool" onClick={() => setFull(f => !f)} title={full ? t("Leave full screen") : t("Full screen")}>
               {full ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
           </div>
         </div>
 
-        <div ref={viewport} className="mm-viewport"
+        <div ref={viewport} className="mm-viewport" dir="ltr"
              onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mm-canvas"
                style={{ width: placed.width, height: placed.height,
@@ -241,7 +243,7 @@ export default function MindMap({ map, renderSource }) {
                   </button>
                   {n.children.length > 0 && (
                     <button className={`mm-toggle${isOpen ? " mm-toggle--open" : ""}`} onClick={() => toggle(n.id)}
-                            aria-expanded={isOpen} title={isOpen ? "Hide its parts" : "Show its parts"}>
+                            aria-expanded={isOpen} title={isOpen ? t("Hide its parts") : t("Show its parts")}>
                       {isOpen ? <ChevronLeft size={12} /> : <><span>{n.children.length}</span><ChevronRight size={11} /></>}
                     </button>
                   )}
@@ -259,7 +261,7 @@ export default function MindMap({ map, renderSource }) {
               {chosen.node.source && renderSource(chosen.node.source)}
             </div>
           ) : (
-            <span className="mm-hint">Click a notion to see its page · drag to move · Ctrl + wheel to zoom</span>
+            <span className="mm-hint">{t("Click a notion to see its page · drag to move · Ctrl + wheel to zoom")}</span>
           )}
         </div>
       </div>

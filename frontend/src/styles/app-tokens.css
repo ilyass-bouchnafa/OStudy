@@ -131,3 +131,20 @@
 .os-scope button:hover { border-color: var(--teal-line); }
 .os-cite[aria-current="true"] { color: var(--on-teal); }
 .os-composer::before { background: conic-gradient(from var(--os-angle), var(--teal), var(--blue), var(--teal-glow), var(--teal)); }
+
+/* ── Languages ───────────────────────────────────────────── */
+/* Arabic letters come from Noto Sans Arabic (DM Sans has none); the Latin ones stay in DM Sans */
+:root { --font-sans: "DM Sans", "Noto Sans Arabic", system-ui, sans-serif; }
+/* Letter spacing breaks the joins of Arabic script: none in Arabic, whatever the style asks */
+:lang(ar), :lang(ar) * { letter-spacing: 0 !important; }
+/* Arrows and chevrons point the way of reading */
+[dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+/* The send arrow, turned for right-to-left, keeps its nudge on hover (towards the reading way) */
+[dir="rtl"] .os-send--ready:hover svg.flip-rtl { transform: scaleX(-1) translate(2px, -2px); }
+/* Names and titles written by the user or taken from the courses keep their own
+   direction inside the interface's ("? c'est quoi" never shows in Arabic) */
+.thread-text, .file-name, .sb-chip-name, .os-card strong, .os-card span, .src-name, .src-file-name, .it-name,
+.topbar-title, .ob-file-name, .sp-name, .near-title, .near-where, .source-file, .pv-title, .doc-ocr-file, .mm-title,
+.quiz-question, .quiz-choice-text, .fc-text, .ex-question, .ex-answer-text, .refused-title { unicode-bidi: plaintext; }
+/* An answer reads in its own language's direction (dir="auto"), whatever the interface's */
+.md-dir { display: contents; }

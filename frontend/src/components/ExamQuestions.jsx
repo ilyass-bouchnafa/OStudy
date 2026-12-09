@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, Eye, EyeOff, GraduationCap, Lightbulb } from "lucide-react";
+import { rich, useT } from "../i18n";
 
 // Probable exam questions: try to answer, then show the expected answer and
 // the page that states it. A question modelled on a past exam says so; which
@@ -8,6 +9,7 @@ const samePage = (a, b) => a && b && a.file === b.file && a.page === b.page;
 const bare = (name) => name.replace(/\.[a-z0-9]+$/i, "");
 
 export default function ExamQuestions({ questions, examFiles = [], suggestions = [], onAddExam, disabled, renderSource }) {
+  const t = useT();
   const [shown, setShown] = useState({});
   const allShown = questions.every((_, i) => shown[i]);
   const showAll = () => setShown(allShown ? {} : Object.fromEntries(questions.map((_, i) => [i, true])));
@@ -18,13 +20,13 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
         <p className="ex-basis">
           <GraduationCap size={14} />
           {examFiles.length
-            ? <span>Course and past exams: <strong>{examFiles.map(bare).join(", ")}</strong></span>
-            : <span title="Mark your past exams in DOCUMENTS to get questions in their style">
-                Course only: no past exam among these documents. Mark your past exams in DOCUMENTS.
+            ? <span>{rich(t("Course and past exams: {files}"), { files: <strong>{examFiles.map(bare).join(", ")}</strong> })}</span>
+            : <span title={t("Mark your past exams in DOCUMENTS to get questions in their style")}>
+                {t("Course only: no past exam among these documents. Mark your past exams in DOCUMENTS.")}
               </span>}
         </p>
         <button className="os-btn os-btn--quiet ex-all" onClick={showAll}>
-          {allShown ? <><EyeOff size={13} /> Hide all answers</> : <><Eye size={13} /> Show all answers</>}
+          {allShown ? <><EyeOff size={13} /> {t("Hide all answers")}</> : <><Eye size={13} /> {t("Show all answers")}</>}
         </button>
       </div>
 
@@ -33,12 +35,12 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
         <div key={exam.drive_id} className="ex-suggest" role="note">
           <span className="os-note-icon"><Lightbulb /></span>
           <div className="ex-suggest-text">
-            <strong>A past exam of this course is in your library</strong>
-            <span>{bare(exam.name)} is not among this conversation's documents.</span>
+            <strong>{t("A past exam of this course is in your library")}</strong>
+            <span>{t("{name} is not among this conversation's documents.", { name: bare(exam.name) })}</span>
           </div>
           {onAddExam && (
             <button className="os-btn os-btn--secondary ex-suggest-btn" onClick={() => onAddExam(exam)} disabled={disabled}>
-              Add it and write again
+              {t("Add it and write again")}
             </button>
           )}
         </div>
@@ -52,8 +54,8 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
               <p className="ex-question">{q.question}</p>
               {(q.from_exam || q.kind === "exercise") && (
                 <div className="ex-tags">
-                  {q.kind === "exercise" && <span className="ex-tag ex-tag--exercise">Exercise</span>}
-                  {q.from_exam && <span className="ex-tag">Like a past exam</span>}
+                  {q.kind === "exercise" && <span className="ex-tag ex-tag--exercise">{t("Exercise")}</span>}
+                  {q.from_exam && <span className="ex-tag">{t("Like a past exam")}</span>}
                 </div>
               )}
             </div>
@@ -65,17 +67,17 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
                   {q.from_exam && (
                     // Shown with the answer only: the past exam page holds its answer key
                     samePage(q.from_exam, q.source)
-                      ? <span className="ex-model">Modelled on this past exam page</span>
-                      : <span className="ex-model">Modelled on {renderSource(q.from_exam)}</span>
+                      ? <span className="ex-model">{t("Modelled on this past exam page")}</span>
+                      : <span className="ex-model">{rich(t("Modelled on {page}"), { page: renderSource(q.from_exam) })}</span>
                   )}
                 </div>
                 {q.kind === "exercise" && (
-                  <p className="ex-check"><AlertTriangle size={12} /> Generated solution: check the steps.</p>
+                  <p className="ex-check"><AlertTriangle size={12} /> {t("Generated solution: check the steps.")}</p>
                 )}
               </div>
             )}
             <button className="ex-reveal" onClick={() => toggle(i)} aria-expanded={Boolean(shown[i])}>
-              {shown[i] ? <>Hide the answer <ChevronUp size={13} /></> : <>Show the answer <ChevronDown size={13} /></>}
+              {shown[i] ? <>{t("Hide the answer")} <ChevronUp size={13} /></> : <>{t("Show the answer")} <ChevronDown size={13} /></>}
             </button>
           </li>
         ))}
@@ -119,7 +121,7 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
         /* The expected answer: the tutor's note, in teal */
         .ex-answer {
           margin: 0 var(--space-4) var(--space-1) 46px; padding: 10px var(--space-3); border-radius: var(--radius-md);
-          background: var(--teal-tint); border-left: 3px solid var(--teal); display: flex; flex-direction: column; gap: var(--space-2);
+          background: var(--teal-tint); border-inline-start: 3px solid var(--teal); display: flex; flex-direction: column; gap: var(--space-2);
           animation: os-rise var(--dur-3) var(--ease-out) both;
         }
         .ex-answer-text { margin: 0; white-space: pre-wrap; font-size: 14px; color: var(--ink); line-height: 1.6; }
@@ -139,8 +141,8 @@ export default function ExamQuestions({ questions, examFiles = [], suggestions =
         @media (max-width: 560px) {
           .ex-head { flex-direction: column; align-items: flex-start; }
           .ex-suggest { flex-wrap: wrap; }
-          .ex-answer { margin-left: 14px; }
-          .ex-reveal { margin-left: 8px; }
+          .ex-answer { margin-inline-start: 14px; }
+          .ex-reveal { margin-inline-start: 8px; }
         }
       `}</style>
     </div>

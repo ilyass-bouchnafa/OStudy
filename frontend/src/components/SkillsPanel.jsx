@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { CircleAlert, Loader2, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { api } from "../api";
-import { iconOf } from "../skills";
+import { iconOf, skillDescription, skillName } from "../skills";
+import { rich, t, useT } from "../i18n";
 import MessageBubble from "./MessageBubble";
 
 // Library of skills. Active ones are offered after "@" and in "+"; the others
@@ -10,34 +11,36 @@ import MessageBubble from "./MessageBubble";
 
 const EMPTY = { name: "", description: "", instructions: "", input_mode: "topic", length: "medium" };
 const INSTRUCTIONS_MAX = 2000;
-const LENGTHS = [["short", "Short"], ["medium", "Medium"], ["long", "Long"]];
+const LENGTHS = () => [["short", t("Short")], ["medium", t("Medium")], ["long", t("Long")]];
 
 function SkillRow({ skill, busy, onToggle, onEdit, onDelete }) {
+  const t = useT();
   const Icon = iconOf(skill);
   return (
     <div className="sk-row">
       <span className="sk-icon"><Icon size={15} /></span>
       <span className="sk-text">
-        <span className="sk-name">{skill.name} <span className="sk-handle">@{skill.handle}</span></span>
-        {skill.description && <span className="sk-desc">{skill.description}</span>}
+        <span className="sk-name">{skillName(skill)} <span className="sk-handle">@{skill.handle}</span></span>
+        {skillDescription(skill) && <span className="sk-desc">{skillDescription(skill)}</span>}
       </span>
-      <span className={`sk-badge${skill.builtin ? "" : " sk-badge--mine"}`}>{skill.builtin ? "Built-in" : "Mine"}</span>
+      <span className={`sk-badge${skill.builtin ? "" : " sk-badge--mine"}`}>{skill.builtin ? t("Built-in") : t("Mine")}</span>
       {!skill.builtin && (
         <>
-          <button className="sk-icon-btn" onClick={() => onEdit(skill)} title="Edit" disabled={busy}><Pencil size={13} /></button>
-          <button className="sk-icon-btn sk-icon-btn--danger" onClick={() => onDelete(skill)} title="Delete" disabled={busy}>
+          <button className="sk-icon-btn" onClick={() => onEdit(skill)} title={t("Edit")} disabled={busy}><Pencil size={13} /></button>
+          <button className="sk-icon-btn sk-icon-btn--danger" onClick={() => onDelete(skill)} title={t("Delete")} disabled={busy}>
             <Trash2 size={13} />
           </button>
         </>
       )}
       <button className={`sk-btn${skill.active ? "" : " sk-btn--primary"}`} onClick={() => onToggle(skill)} disabled={busy}>
-        {skill.active ? "Remove" : "Add"}
+        {skill.active ? t("Remove") : t("Add")}
       </button>
     </div>
   );
 }
 
 function SkillEditor({ initial, threadId, onSaved, onCancel }) {
+  const t = useT();
   const [draft, setDraft] = useState({ ...EMPTY, ...initial });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -78,33 +81,32 @@ function SkillEditor({ initial, threadId, onSaved, onCancel }) {
   const text = draft.input_mode === "text";
   return (
     <div className="sk-editor">
-      <h3>{initial.id ? "Edit the skill" : "New skill"}</h3>
-      <label className="sk-label">Name
+      <h3>{initial.id ? t("Edit the skill") : t("New skill")}</h3>
+      <label className="sk-label">{t("Name")}
         <input className="sk-input" value={draft.name} onChange={set("name")} maxLength={40} autoFocus />
       </label>
-      <label className="sk-label">Description <small>(optional, shown in the list)</small>
+      <label className="sk-label">{t("Description")} <small>{t("(optional, shown in the list)")}</small>
         <input className="sk-input" value={draft.description} onChange={set("description")} maxLength={120} />
       </label>
-      <label className="sk-label">Instructions
+      <label className="sk-label">{t("Instructions")}
         <textarea className="sk-input sk-textarea" value={draft.instructions} onChange={set("instructions")}
                   maxLength={INSTRUCTIONS_MAX} rows={6}
-                  placeholder="What to write from the documents: its form, its parts, its tone…" />
+                  placeholder={t("What to write from the documents: its form, its parts, its tone…")} />
         <small className="sk-count">{draft.instructions.length} / {INSTRUCTIONS_MAX}</small>
       </label>
       <p className="sk-note">
-        Whatever the instructions say, the skill writes only from your documents and cites the page of each sentence or
-        bullet; a result without any citation is not kept.
+        {t("Whatever the instructions say, the skill writes only from your documents and cites the page of each sentence or bullet; a result without any citation is not kept.")}
       </p>
       <fieldset className="sk-choice">
-        <legend>What is typed after its tag</legend>
+        <legend>{t("What is typed after its tag")}</legend>
         <label><input type="radio" checked={!text} onChange={() => setDraft(d => ({ ...d, input_mode: "topic" }))} />
-          A topic to look for (or nothing: the documents of the conversation)</label>
+          {t("A topic to look for (or nothing: the documents of the conversation)")}</label>
         <label><input type="radio" checked={text} onChange={() => setDraft(d => ({ ...d, input_mode: "text" }))} />
-          A text to work on (pasted or typed)</label>
+          {t("A text to work on (pasted or typed)")}</label>
       </fieldset>
       <fieldset className="sk-choice sk-choice--row">
-        <legend>Length</legend>
-        {LENGTHS.map(([value, label]) => (
+        <legend>{t("Length")}</legend>
+        {LENGTHS().map(([value, label]) => (
           <label key={value}>
             <input type="radio" checked={draft.length === value} onChange={() => setDraft(d => ({ ...d, length: value }))} />
             {label}
@@ -113,12 +115,12 @@ function SkillEditor({ initial, threadId, onSaved, onCancel }) {
       </fieldset>
 
       <div className="sk-try">
-        <span className="sk-label">Try it in this conversation <small>(nothing is saved)</small></span>
+        <span className="sk-label">{t("Try it in this conversation")} <small>{t("(nothing is saved)")}</small></span>
         <div className="sk-try-row">
           <input className="sk-input" value={tryInput} onChange={(e) => setTryInput(e.target.value)}
-                 placeholder={text ? "Text to work on" : "Topic (optional)"} />
+                 placeholder={text ? t("Text to work on") : t("Topic (optional)")} />
           <button className="sk-btn" onClick={tryIt} disabled={trying || saving}>
-            {trying ? <Loader2 size={13} className="sk-spin" /> : <Play size={13} />} Try
+            {trying ? <Loader2 size={13} className="sk-spin" /> : <Play size={13} className="flip-rtl" />} {t("Try")}
           </button>
         </div>
         {preview && <div className="sk-preview"><MessageBubble message={preview} /></div>}
@@ -126,9 +128,9 @@ function SkillEditor({ initial, threadId, onSaved, onCancel }) {
 
       {error && <p className="sk-error"><CircleAlert size={12} /> {error}</p>}
       <div className="sk-actions">
-        <button className="sk-btn" onClick={onCancel} disabled={saving}>Cancel</button>
+        <button className="sk-btn" onClick={onCancel} disabled={saving}>{t("Cancel")}</button>
         <button className="sk-btn sk-btn--primary" onClick={save} disabled={saving || !draft.name.trim() || !draft.instructions.trim()}>
-          {saving ? "Saving…" : "Save"}
+          {saving ? t("Saving…") : t("Save")}
         </button>
       </div>
     </div>
@@ -136,6 +138,7 @@ function SkillEditor({ initial, threadId, onSaved, onCancel }) {
 }
 
 export default function SkillsPanel({ skills, threadId, onChange, onReload, onClose }) {
+  const t = useT();
   const [editing, setEditing] = useState(null);      // null | {} (new) | a skill
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -155,7 +158,7 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
   const replace = (updated) => onChange(skills.map(s => (s.id === updated.id ? updated : s)));
   const toggle = (skill) => run(async () => replace(await api.setSkillActive(skill.id, !skill.active)));
   const remove = (skill) => {
-    if (!window.confirm(`Delete the skill "${skill.name}"? This cannot be undone.`)) return;
+    if (!window.confirm(t("Delete the skill \"{name}\"? This cannot be undone.", { name: skillName(skill) }))) return;
     run(async () => onChange(await api.deleteSkill(skill.id)));
   };
   const saved = (skill) => {
@@ -171,8 +174,8 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
     <div className="sk-backdrop" onClick={onClose}>
       <div className="sk-panel" role="dialog" aria-modal="true" aria-labelledby="sk-title" onClick={(e) => e.stopPropagation()}>
         <div className="sk-header">
-          <h2 id="sk-title">Skills</h2>
-          <button className="sk-icon-btn" onClick={onClose} title="Close"><X size={16} /></button>
+          <h2 id="sk-title">{t("Skills")}</h2>
+          <button className="sk-icon-btn" onClick={onClose} title={t("Close")}><X size={16} /></button>
         </div>
         <div className="sk-body">
           {editing ? (
@@ -180,21 +183,21 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
           ) : (
             <>
               <p className="sk-note">
-                Skills write from your documents and cite the page of everything they say. Active skills appear when you
-                type <b>@</b> in the question box, or in <b>+</b>.
+                {rich(t("Skills write from your documents and cite the page of everything they say. Active skills appear when you type {at} in the question box, or in {plus}."),
+                      { at: <b>@</b>, plus: <b>+</b> })}
               </p>
               {error && <p className="sk-error"><CircleAlert size={12} /> {error}</p>}
               <section>
-                <h3>Active</h3>
+                <h3>{t("Active")}</h3>
                 {active.length ? active.map(s => <SkillRow key={s.id} skill={s} {...rowProps} />)
-                  : <p className="sk-note">No active skill: add one below.</p>}
+                  : <p className="sk-note">{t("No active skill: add one below.")}</p>}
               </section>
               <section>
-                <h3>Available</h3>
+                <h3>{t("Available")}</h3>
                 {available.length ? available.map(s => <SkillRow key={s.id} skill={s} {...rowProps} />)
-                  : <p className="sk-note">Removed skills wait here, ready to be added back.</p>}
+                  : <p className="sk-note">{t("Removed skills wait here, ready to be added back.")}</p>}
               </section>
-              <button className="sk-btn sk-btn--new" onClick={() => setEditing({})}><Plus size={14} /> Create a skill</button>
+              <button className="sk-btn sk-btn--new" onClick={() => setEditing({})}><Plus size={14} /> {t("Create a skill")}</button>
             </>
           )}
         </div>
@@ -203,7 +206,7 @@ export default function SkillsPanel({ skills, threadId, onChange, onReload, onCl
       <style>{`
         .sk-backdrop { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: flex; justify-content: flex-end; }
         .sk-panel {
-          width: min(560px, 100%); height: 100%; background: var(--surface); border-left: 1px solid var(--border-hi);
+          width: min(560px, 100%); height: 100%; background: var(--surface); border-inline-start: 1px solid var(--border-hi);
           display: flex; flex-direction: column; box-shadow: -12px 0 32px var(--shadow-tint);
         }
         .sk-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }

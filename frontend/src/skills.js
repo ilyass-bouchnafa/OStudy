@@ -1,4 +1,5 @@
 import { AlignLeft, BookA, BookOpen, CheckCheck, Columns2, GraduationCap, Layers, ListChecks, Network, Wand2 } from "lucide-react";
+import { t } from "./i18n";
 
 // Built-in skills as the server lists them (GET /skills), used until it answers
 export const DEFAULT_SKILLS = [
@@ -29,11 +30,28 @@ export const DEFAULT_SKILLS = [
 const ICONS = { quiz: ListChecks, sheet: BookOpen, summary: AlignLeft, flashcards: Layers, compare: Columns2, exam: GraduationCap, mindmap: Network, glossary: BookA, correct: CheckCheck };
 export const iconOf = (skill) => ICONS[skill?.id] || Wand2;
 
+// The built-in skills speak the language of the interface; the user's own keep their words
+const BUILTIN_TEXT = () => ({
+  quiz: [t("Quiz"), t("Multiple-choice questions")],
+  sheet: [t("Revision sheet"), t("What to know, point by point")],
+  summary: [t("Summary"), t("The main ideas")],
+  flashcards: [t("Flashcards"), t("A question on the front, its answer on the back")],
+  compare: [t("Compare"), t("Two or three notions side by side, in a table")],
+  exam: [t("Exam questions"), t("Questions likely at the exam, from your past exams and the course")],
+  mindmap: [t("Mind map"), t("The notions and how they fit together, as a tree")],
+  glossary: [t("Glossary"), t("The terms to know, each with its definition")],
+  correct: [t("Check my answer"), t("Paste your answer: what is right, wrong or missing")],
+});
+const builtinText = (skill) => (skill?.id ? BUILTIN_TEXT()[skill.id] : null);   // a user's skill never takes a built-in id
+export const skillName = (skill) => builtinText(skill)?.[0] || skill?.name || "";
+export const skillDescription = (skill) => builtinText(skill)?.[1] || skill?.description || "";
+
 // Accents and case ignored: "résumé" finds "resume"
 export const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const wordsOf = (skill) => [
-  skill.handle, ...(skill.keywords || []), ...plain(skill.name).split(/[^a-z0-9]+/).filter(Boolean),
+  skill.handle, ...(skill.keywords || []),
+  ...plain(`${skill.name} ${skillName(skill)}`).split(/[^\p{L}\p{N}]+/u).filter(Boolean),
 ];
 
 // Skills whose handle, name or keywords start with what follows "@"

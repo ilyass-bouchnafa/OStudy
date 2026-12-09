@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, RotateCcw, Undo2 } from "lucide-react";
 import { downloadText } from "../download";
+import { t, useT } from "../i18n";
 
 // Flashcards, 4 at a time: the question on the front, a click turns the card
 // over to its answer and the page it comes from. "Knew it" / "Review again"
@@ -9,7 +10,7 @@ import { downloadText } from "../download";
 
 export const PER_PAGE = 4;
 
-const unit = (src) => (src.format === "pptx" || src.format === "gslides" ? "slide" : "p.");
+const unit = (src) => (src.format === "pptx" || src.format === "gslides" ? t("slide") : t("p."));
 const where = (src) => `${(src.file || "").replace(/\.[a-z0-9]+$/i, "")}, ${unit(src)} ${src.page}`;
 const csvCell = (text) => `"${String(text).replace(/"/g, '""')}"`;
 
@@ -20,6 +21,7 @@ export function ankiCsv(cards) {
 }
 
 function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
+  const t = useT();
   const flip = (e) => {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
@@ -29,13 +31,13 @@ function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
   return (
     <div className={`fc-card${flipped ? " fc-card--flipped" : ""}${mark ? ` fc-card--${mark}` : ""}`}
          role="button" tabIndex={0} aria-pressed={flipped}
-         aria-label={flipped ? `Card ${n}, answer shown` : `Card ${n}: ${card.front}`}
+         aria-label={flipped ? t("Card {n}, answer shown", { n }) : t("Card {n}: {front}", { n, front: card.front })}
          onClick={flip} onKeyDown={flip}>
       <div className="fc-inner">
         <div className="fc-face fc-front" aria-hidden={flipped}>
           <span className="fc-n">{n}</span>
           <p className="fc-text fc-question">{card.front}</p>
-          <span className="fc-hint">Click to see the answer</span>
+          <span className="fc-hint">{t("Click to see the answer")}</span>
         </div>
         <div className="fc-face fc-back" aria-hidden={!flipped}>
           <p className="fc-text">{card.back}</p>
@@ -44,11 +46,11 @@ function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
             <span className="fc-marks">
               <button className={`fc-mark fc-mark--knew${mark === "knew" ? " fc-mark--on" : ""}`} tabIndex={flipped ? 0 : -1}
                       onClick={() => onMark(mark === "knew" ? null : "knew")} aria-pressed={mark === "knew"}>
-                <Check size={12} /> Knew it
+                <Check size={12} /> {t("Knew it")}
               </button>
               <button className={`fc-mark fc-mark--review${mark === "review" ? " fc-mark--on" : ""}`} tabIndex={flipped ? 0 : -1}
                       onClick={() => onMark(mark === "review" ? null : "review")} aria-pressed={mark === "review"}>
-                <Undo2 size={12} /> Review again
+                <Undo2 size={12} /> {t("Review again")}
               </button>
             </span>
           </div>
@@ -59,6 +61,7 @@ function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
 }
 
 export default function Flashcards({ cards, renderSource, name = "flashcards" }) {
+  const t = useT();
   const all = useMemo(() => cards.map((_, i) => i), [cards]);
   const [deck, setDeck] = useState(all);          // indices of the cards gone through
   const [page, setPage] = useState(0);
@@ -92,26 +95,28 @@ export default function Flashcards({ cards, renderSource, name = "flashcards" })
 
       <div className="fc-bar">
         <span className="fc-pager">
-          <button className="fc-nav" onClick={() => go(-1)} disabled={page === 0} title="Previous cards"><ChevronLeft size={14} /></button>
-          <span>Cards {page * PER_PAGE + 1}–{page * PER_PAGE + shown.length} of {deck.length}{deck.length < cards.length ? " to review" : ""}</span>
-          <button className="fc-nav" onClick={() => go(1)} disabled={page >= pages - 1} title="Next cards"><ChevronRight size={14} /></button>
+          <button className="fc-nav" onClick={() => go(-1)} disabled={page === 0} title={t("Previous cards")}><ChevronLeft size={14} className="flip-rtl" /></button>
+          <span>{deck.length < cards.length
+            ? t("Cards {from}–{to} of {n} to review", { from: page * PER_PAGE + 1, to: page * PER_PAGE + shown.length, n: deck.length })
+            : t("Cards {from}–{to} of {n}", { from: page * PER_PAGE + 1, to: page * PER_PAGE + shown.length, n: deck.length })}</span>
+          <button className="fc-nav" onClick={() => go(1)} disabled={page >= pages - 1} title={t("Next cards")}><ChevronRight size={14} className="flip-rtl" /></button>
         </span>
         <span className="fc-tally">
-          {marked > 0 && <>{knew} known · {toReview.length} to review</>}
+          {marked > 0 && t("{knew} known · {review} to review", { knew, review: toReview.length })}
         </span>
       </div>
 
       <div className="fc-actions">
         {toReview.length > 0 && marked === deck.length && (
           <button className="edit-btn edit-btn--primary" onClick={() => restart(toReview)}>
-            <Undo2 size={11} /> Review the {toReview.length} again
+            <Undo2 size={11} /> {t("Review the {n} again", { n: toReview.length })}
           </button>
         )}
         {(marked > 0 || deck.length < cards.length) && (
-          <button className="edit-btn" onClick={() => { setMarks({}); restart(all); }}><RotateCcw size={11} /> Start again</button>
+          <button className="edit-btn" onClick={() => { setMarks({}); restart(all); }}><RotateCcw size={11} /> {t("Start again")}</button>
         )}
-        <button className="edit-btn" onClick={() => downloadText(`${name}.csv`, ankiCsv(cards), "text/csv")} title="A CSV file Anki imports (File > Import)">
-          <Download size={11} /> Export for Anki
+        <button className="edit-btn" onClick={() => downloadText(`${name}.csv`, ankiCsv(cards), "text/csv")} title={t("A CSV file Anki imports (File > Import)")}>
+          <Download size={11} /> {t("Export for Anki")}
         </button>
       </div>
 

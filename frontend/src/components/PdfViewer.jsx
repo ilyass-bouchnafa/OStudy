@@ -3,6 +3,7 @@ import * as pdfjsLib from "pdfjs-dist/build/pdf";
 import { ChevronLeft, ChevronRight, CircleAlert, ExternalLink, Loader2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { driveUrl, fileContentUrl } from "../api";
 import { passageMatches } from "../passageMatch";
+import { useT } from "../i18n";
 import { VIEWER_CSS } from "./viewerStyles";
 
 // Built-in viewer: opens a cited PDF at the cited page and highlights the
@@ -12,6 +13,7 @@ import { VIEWER_CSS } from "./viewerStyles";
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.js", import.meta.url).toString();
 
 export default function PdfViewer({ source, onClose }) {
+  const t = useT();
   const [doc, setDoc] = useState(null);
   const [page, setPage] = useState(Number(source.page) || 1);
   const [scale, setScale] = useState(1.25);
@@ -34,7 +36,7 @@ export default function PdfViewer({ source, onClose }) {
         const res = await fetch(fileContentUrl(source.drive_id));
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || `The file could not be opened (${res.status}).`);
+          throw new Error(err.detail || t("The file could not be opened ({status}).", { status: res.status }));
         }
         const data = new Uint8Array(await res.arrayBuffer());
         loaded = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
@@ -118,34 +120,34 @@ export default function PdfViewer({ source, onClose }) {
 
   return (
     <div className="pv-backdrop" onClick={onClose}>
-      <div className="pv-panel" role="dialog" aria-modal="true" aria-label={`${source.file}, page ${page}`}
+      <div className="pv-panel" role="dialog" aria-modal="true" aria-label={t("{file}, page {page}", { file: source.file, page })}
            onClick={(e) => e.stopPropagation()}>
         <div className="pv-header">
           <div className="pv-title" title={source.path || source.file}>{source.file}</div>
           <div className="pv-tools">
-            <button className="pv-btn" onClick={() => go(-1)} disabled={!doc || page <= 1} title="Previous page"><ChevronLeft size={16} /></button>
+            <button className="pv-btn" onClick={() => go(-1)} disabled={!doc || page <= 1} title={t("Previous page")}><ChevronLeft size={16} className="flip-rtl" /></button>
             <span className="pv-page">
               {page}{doc ? ` / ${doc.numPages}` : ""}
               {page !== citedPage && (
-                <button className="pv-back" onClick={() => setPage(citedPage)} title="Back to the cited page">p. {citedPage}</button>
+                <button className="pv-back" onClick={() => setPage(citedPage)} title={t("Back to the cited page")}>{t("p.")} {citedPage}</button>
               )}
             </span>
-            <button className="pv-btn" onClick={() => go(1)} disabled={!doc || page >= doc.numPages} title="Next page"><ChevronRight size={16} /></button>
-            <button className="pv-btn" onClick={() => setScale(s => Math.max(0.6, s - 0.25))} title="Zoom out"><ZoomOut size={15} /></button>
-            <button className="pv-btn" onClick={() => setScale(s => Math.min(3, s + 0.25))} title="Zoom in"><ZoomIn size={15} /></button>
-            <a className="pv-btn" href={driveUrl(source.drive_id)} target="_blank" rel="noopener noreferrer" title="Open in Google Drive">
+            <button className="pv-btn" onClick={() => go(1)} disabled={!doc || page >= doc.numPages} title={t("Next page")}><ChevronRight size={16} className="flip-rtl" /></button>
+            <button className="pv-btn" onClick={() => setScale(s => Math.max(0.6, s - 0.25))} title={t("Zoom out")}><ZoomOut size={15} /></button>
+            <button className="pv-btn" onClick={() => setScale(s => Math.min(3, s + 0.25))} title={t("Zoom in")}><ZoomIn size={15} /></button>
+            <a className="pv-btn" href={driveUrl(source.drive_id)} target="_blank" rel="noopener noreferrer" title={t("Open in Google Drive")}>
               <ExternalLink size={14} />
             </a>
-            <button className="pv-btn" onClick={onClose} title="Close"><X size={16} /></button>
+            <button className="pv-btn" onClick={onClose} title={t("Close")}><X size={16} /></button>
           </div>
         </div>
 
         {page === citedPage && found === false && !rendering && (
-          <p className="pv-note">The cited passage could not be located precisely on this page.</p>
+          <p className="pv-note">{t("The cited passage could not be located precisely on this page.")}</p>
         )}
         {page === citedPage && source.ocr && (
           <div className="pv-note pv-note--ocr">
-            This page is a scan: its text was read by OCR, so the passage cannot be highlighted on the image.
+            {t("This page is a scan: its text was read by OCR, so the passage cannot be highlighted on the image.")}
             {(source.excerpts || [])[0] && <blockquote className="pv-ocr-text">{source.excerpts[0]}</blockquote>}
           </div>
         )}

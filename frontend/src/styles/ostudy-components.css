@@ -111,8 +111,8 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-avatar { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: var(--shadow-xs); }
 .os-avatar img { width: 22px; height: auto; display: block; }
 .os-bubble { max-width: 82%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); overflow-wrap: anywhere; }
-.os-bubble--user { background: var(--grad-ink); color: var(--on-ink); border-top-right-radius: 4px; box-shadow: var(--glow-ink); font: 400 15px/24px var(--font-sans); }
-.os-bubble--ai { max-width: 100%; background: var(--surface-ai); border: 1px solid var(--hairline); border-top-left-radius: 4px; color: var(--ink); font: 400 16px/27px var(--font-sans); }
+.os-bubble--user { background: var(--grad-ink); color: var(--on-ink); border-start-end-radius: 4px; box-shadow: var(--glow-ink); font: 400 15px/24px var(--font-sans); }
+.os-bubble--ai { max-width: 100%; background: var(--surface-ai); border: 1px solid var(--hairline); border-start-start-radius: 4px; color: var(--ink); font: 400 16px/27px var(--font-sans); }
 .os-bubble p { margin: 0; }
 .os-bubble p + p, .os-bubble p + ol, .os-bubble ol + p { margin-top: var(--space-3); }
 .os-bubble ol { margin: 0; padding-inline-start: 1.3em; }

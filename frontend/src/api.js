@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
 
 const handle = async (res) => {
@@ -5,7 +7,7 @@ const handle = async (res) => {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     // Validation errors (422) list each invalid field
     const detail = Array.isArray(err.detail) ? err.detail.map(d => d.msg).join("; ") : err.detail;
-    throw new Error(detail || "Request failed");
+    throw new Error(detail || t("Request failed"));
   }
   return res.json();
 };
@@ -54,10 +56,10 @@ export const api = {
       for (const line of lines.filter(l => l.trim())) {
         const event = JSON.parse(line);
         if (event.type === "done") return event;
-        if (event.type === "error") throw new Error(event.message || "Request failed");
+        if (event.type === "error") throw new Error(event.message || t("Request failed"));
         onEvent(event);
       }
-      if (done) throw new Error("The answer was cut off. Try again.");
+      if (done) throw new Error(t("The answer was cut off. Try again."));
     }
   },
 

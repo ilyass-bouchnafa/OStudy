@@ -1,31 +1,33 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Folder, Library, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { buildTree, countFiles, coveredBy, keyOf, search, toggle } from "../scopeTree";
+import { useT } from "../i18n";
 
 // What the conversation searches: all documents, or only the chosen ones.
 // The choice is saved with the conversation (PUT /threads/{id}/scope).
 export default function ScopeBar({ view, files, mode, onChange }) {
+  const t = useT();
   const [picking, setPicking] = useState(false);
   const items = view?.items || [];
   const direct = mode === "direct";
 
   return (
-    <div className={`sb${direct ? " sb--off" : ""}`} title={direct ? "Direct mode answers without searching your documents" : undefined}>
+    <div className={`sb${direct ? " sb--off" : ""}`} title={direct ? t("Direct mode answers without searching your documents") : undefined}>
       <Library size={13} className="sb-icon" />
-      <span className="sb-label">Searching in</span>
+      <span className="sb-label">{t("Searching in")}</span>
       {items.length === 0 ? (
-        <button className="sb-all" onClick={() => setPicking(true)} disabled={direct}>All documents</button>
+        <button className="sb-all" onClick={() => setPicking(true)} disabled={direct}>{t("All documents")}</button>
       ) : (
         <div className="sb-chips">
           {items.map(item => (
             <span key={keyOf(item)} className={`sb-chip sb-chip--${item.status}`}
-                  title={item.status === "pending" ? `${item.name}: still being indexed`
-                    : item.status === "unavailable" ? `${item.name}: removed from your documents or without text`
-                    : `${item.name}${item.type === "folder" ? ` · ${item.file_count} document${item.file_count > 1 ? "s" : ""}` : ""}`}>
+                  title={item.status === "pending" ? t("{name}: still being indexed", { name: item.name })
+                    : item.status === "unavailable" ? t("{name}: removed from your documents or without text", { name: item.name })
+                    : `${item.name}${item.type === "folder" ? ` · ${t("{n} documents", { n: item.file_count })}` : ""}`}>
               {item.type === "folder" ? <Folder size={11} /> : <FileText size={11} />}
               <span className="sb-chip-name">{item.name}</span>
               {item.status === "pending" && <Loader2 size={10} className="sb-spin" />}
-              <button className="sb-chip-x" disabled={direct} title="Remove from this conversation"
+              <button className="sb-chip-x" disabled={direct} title={t("Remove from this conversation")}
                       onClick={() => onChange(items.filter(i => keyOf(i) !== keyOf(item)).map(({ type, id }) => ({ type, id })))}>
                 <X size={10} />
               </button>
@@ -34,13 +36,13 @@ export default function ScopeBar({ view, files, mode, onChange }) {
         </div>
       )}
       {items.length > 0 && view && !view.searched_all && (
-        <span className="sb-count">{view.file_count} document{view.file_count > 1 ? "s" : ""}</span>
+        <span className="sb-count">{t("{n} documents", { n: view.file_count })}</span>
       )}
-      <button className="sb-edit" onClick={() => setPicking(true)} disabled={direct} title="Choose the documents of this conversation">
+      <button className="sb-edit" onClick={() => setPicking(true)} disabled={direct} title={t("Choose the documents of this conversation")}>
         <SlidersHorizontal size={13} />
       </button>
       {items.length > 0 && (
-        <button className="sb-reset" onClick={() => onChange([])} disabled={direct}>All documents</button>
+        <button className="sb-reset" onClick={() => onChange([])} disabled={direct}>{t("All documents")}</button>
       )}
       {view?.notice && items.length > 0 && <span className="sb-notice" title={view.notice}>⚠</span>}
 
@@ -83,6 +85,7 @@ export default function ScopeBar({ view, files, mode, onChange }) {
 }
 
 function ScopePicker({ files, initial, onClose, onSave }) {
+  const t = useT();
   const [selection, setSelection] = useState(() => new Map(initial.map(i => [keyOf(i), { type: i.type, id: i.id }])));
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState(() => new Set());
@@ -101,7 +104,7 @@ function ScopePicker({ files, initial, onClose, onSave }) {
     const covered = coveredBy(selection, { ...item, path: item.type === "file" ? pathOf.get(item.id) : item.id });
     const checked = Boolean(covered) || selection.has(keyOf(item));
     return (
-      <label className={`sp-row${covered ? " sp-row--covered" : ""}`} title={covered ? `Included with the folder ${covered}` : undefined}>
+      <label className={`sp-row${covered ? " sp-row--covered" : ""}`} title={covered ? t("Included with the folder {name}", { name: covered }) : undefined}>
         <input type="checkbox" checked={checked} disabled={Boolean(covered)} onChange={() => pick(item)} />
         {label}
         {extra}
@@ -113,7 +116,7 @@ function ScopePicker({ files, initial, onClose, onSave }) {
     <li key={f.drive_id}>
       {checkbox({ type: "file", id: f.drive_id },
         <><FileText size={12} className="sp-icon" /><span className="sp-name">{f.name}</span></>,
-        f.status !== "indexed" && <span className="sp-state">{f.status === "empty" ? "no text" : f.status === "error" ? "error" : "indexing"}</span>)}
+        f.status !== "indexed" && <span className="sp-state">{f.status === "empty" ? t("no text") : f.status === "error" ? t("error") : t("indexing")}</span>)}
     </li>
   );
 
@@ -123,7 +126,7 @@ function ScopePicker({ files, initial, onClose, onSave }) {
       <li key={node.path}>
         <div className="sp-folder">
           <button className="sp-caret" onClick={() => setClosed(c => { const n = new Set(c); open ? n.add(node.path) : n.delete(node.path); return n; })}>
-            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} className="flip-rtl" />}
           </button>
           {checkbox({ type: "folder", id: node.path },
             <><Folder size={12} className="sp-icon" /><span className="sp-name">{node.name}</span></>,
@@ -137,21 +140,21 @@ function ScopePicker({ files, initial, onClose, onSave }) {
   const chosen = [...selection.values()];
   return (
     <div className="sp-backdrop" onClick={onClose}>
-      <div className="sp-panel" role="dialog" aria-modal="true" aria-label="Documents of this conversation" onClick={e => e.stopPropagation()}>
+      <div className="sp-panel" role="dialog" aria-modal="true" aria-label={t("Documents of this conversation")} onClick={e => e.stopPropagation()}>
         <div className="sp-head">
           <div>
-            <div className="sp-title">Documents of this conversation</div>
-            <div className="sp-sub">Answers will only search the chosen documents and folders. A folder also covers files added to it later.</div>
+            <div className="sp-title">{t("Documents of this conversation")}</div>
+            <div className="sp-sub">{t("Answers will only search the chosen documents and folders. A folder also covers files added to it later.")}</div>
           </div>
-          <button className="sp-x" onClick={onClose} title="Close"><X size={16} /></button>
+          <button className="sp-x" onClick={onClose} title={t("Close")}><X size={16} /></button>
         </div>
         <label className="sp-search">
           <Search size={13} />
-          <input autoFocus placeholder="Search a document or folder…" value={query} onChange={e => setQuery(e.target.value)} />
+          <input autoFocus placeholder={t("Search a document or folder…")} value={query} onChange={e => setQuery(e.target.value)} />
         </label>
         <div className="sp-body">
           {query.trim() ? (
-            found.folders.length + found.files.length === 0 ? <p className="sp-empty">No matching document.</p> : (
+            found.folders.length + found.files.length === 0 ? <p className="sp-empty">{t("No matching document.")}</p> : (
               <ul className="sp-list sp-list--top">
                 {found.folders.map(path => (
                   <li key={path}>{checkbox({ type: "folder", id: path },
@@ -164,17 +167,17 @@ function ScopePicker({ files, initial, onClose, onSave }) {
               </ul>
             )
           ) : tree.folders.size + tree.files.length === 0 ? (
-            <p className="sp-empty">No documents yet: import or sync some first.</p>
+            <p className="sp-empty">{t("No documents yet: import or sync some first.")}</p>
           ) : (
             <ul className="sp-list sp-list--top">{[...tree.folders.values()].map(folderRow)}{tree.files.map(fileRow)}</ul>
           )}
         </div>
         <div className="sp-foot">
-          <button className="sp-btn" onClick={() => onSave([])}>Search all documents</button>
+          <button className="sp-btn" onClick={() => onSave([])}>{t("Search all documents")}</button>
           <span className="sp-spacer" />
-          <button className="sp-btn" onClick={onClose}>Cancel</button>
+          <button className="sp-btn" onClick={onClose}>{t("Cancel")}</button>
           <button className="sp-btn sp-btn--primary" disabled={!chosen.length} onClick={() => onSave(chosen)}>
-            Search only these ({chosen.length})
+            {t("Search only these ({n})", { n: chosen.length })}
           </button>
         </div>
       </div>
@@ -190,8 +193,8 @@ function ScopePicker({ files, initial, onClose, onSave }) {
         .sp-search { display: flex; align-items: center; gap: 8px; margin: 0 18px 8px; padding: 7px 10px; border: 1px solid var(--border-hi); border-radius: 8px; color: var(--text-3); }
         .sp-search input { flex: 1; border: none; outline: none; font: inherit; font-size: 13px; background: none; color: var(--text); }
         .sp-body { flex: 1; overflow-y: auto; padding: 0 12px 8px; min-height: 160px; }
-        .sp-list { list-style: none; margin: 0; padding-left: 18px; }
-        .sp-list--top { padding-left: 0; }
+        .sp-list { list-style: none; margin: 0; padding-inline-start: 18px; }
+        .sp-list--top { padding-inline-start: 0; }
         .sp-folder { display: flex; align-items: center; }
         .sp-caret { display: inline-flex; border: none; background: none; color: var(--text-3); cursor: pointer; padding: 2px; }
         .sp-row { flex: 1; display: flex; align-items: center; gap: 7px; padding: 4px 6px; border-radius: 6px; font-size: 13px; color: var(--text); cursor: pointer; min-width: 0; }
@@ -200,7 +203,7 @@ function ScopePicker({ files, initial, onClose, onSave }) {
         .sp-row input { accent-color: var(--accent); margin: 0; }
         .sp-icon { color: var(--text-3); flex-shrink: 0; }
         .sp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .sp-state { margin-left: auto; font-size: 11px; color: var(--text-3); padding-left: 8px; flex-shrink: 0; }
+        .sp-state { margin-inline-start: auto; font-size: 11px; color: var(--text-3); padding-inline-start: 8px; flex-shrink: 0; }
         .sp-empty { font-size: 13px; color: var(--text-2); padding: 12px 6px; }
         .sp-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
         .sp-spacer { flex: 1; }

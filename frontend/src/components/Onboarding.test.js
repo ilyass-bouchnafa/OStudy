@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import Onboarding, { ONBOARDED_KEY, shouldOnboard } from "./Onboarding";
+import { I18nProvider, applyLanguage } from "../i18n";
 
 jest.mock("react-markdown", () => ({ children }) => children);
 jest.mock("remark-gfm", () => () => {});
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  applyLanguage("en");
   container.remove();
 });
 
@@ -43,6 +45,8 @@ const props = (over = {}) => ({
   onRefresh: jest.fn(), onAsk: jest.fn(), onDone: jest.fn(), ...over,
 });
 const button = (text) => [...container.querySelectorAll("button")].find(b => b.textContent.includes(text));
+// Past the first step, the language of the interface
+const pastLanguage = () => act(() => button("Continue").click());
 
 test("Skip for now closes it for good", () => {
   const p = props();
@@ -55,9 +59,10 @@ test("Skip for now closes it for good", () => {
 test("Google Drive starts the real sync and shows the files as they are read", () => {
   const p = props();
   act(() => root.render(<Onboarding {...p} />));
+  pastLanguage();
   act(() => button("Google Drive").click());
   expect(p.onSync).toHaveBeenCalled();
-  expect(container.textContent).toContain("Step 2 of 3");
+  expect(container.textContent).toContain("Step 3 of 4");
   expect(button("Continue").disabled).toBe(true);                  // nothing read yet
 
   act(() => root.render(<Onboarding {...p} syncing
@@ -69,6 +74,7 @@ test("Google Drive starts the real sync and shows the files as they are read", (
 
 test("a failed sync says why, from the server's own message", () => {
   act(() => root.render(<Onboarding {...props({ syncError: "Google Drive is not authorized: run python -m src.ingestion.auth" })} />));
+  pastLanguage();
   const alert = container.querySelector("[role=alert]");
   expect(alert.textContent).toContain("python -m src.ingestion.auth");
 });
@@ -76,6 +82,7 @@ test("a failed sync says why, from the server's own message", () => {
 test("the last step asks a first question drawn from the courses", () => {
   const p = props({ files: [{ drive_id: "d1", name: "Cours TP PLSQL.pdf", status: "indexed" }] });
   act(() => root.render(<Onboarding {...p} />));
+  pastLanguage();
   act(() => button("Google Drive").click());
   act(() => button("Continue").click());
   expect(container.textContent).toContain("Your tutor is ready.");
@@ -90,21 +97,36 @@ test("Drive never authorized: Google's page first, then the reading step once co
   const p = props({ drive: { state: "not_authorized", message: "Google Drive was never authorized." },
                     onConnectDrive: jest.fn() });
   act(() => root.render(<Onboarding {...p} />));
+  pastLanguage();
   expect(button("Google Drive").textContent).toContain("Connect your Google account");
   act(() => button("Google Drive").click());
   expect(p.onConnectDrive).toHaveBeenCalled();
   expect(p.onSync).not.toHaveBeenCalled();
   act(() => root.render(<Onboarding {...p} drive={{ state: "connecting" }} />));
   expect(container.textContent).toContain("Finish on Google's page");
-  expect(container.textContent).toContain("Step 1 of 3");
+  expect(container.textContent).toContain("Step 2 of 4");
   act(() => root.render(<Onboarding {...p} drive={{ state: "connected" }} />));
-  expect(container.textContent).toContain("Step 2 of 3");
+  expect(container.textContent).toContain("Step 3 of 4");
 });
 
 test("a file read by OCR says its page", () => {
   const p = props({ files: [{ drive_id: "d1", name: "Scan.pdf", status: "indexing", ocr: { page: 3, pages: 12 } }] });
   act(() => root.render(<Onboarding {...p} />));
+  pastLanguage();
   act(() => button("Upload files").click());
   act(() => button("Google Drive").click());
   expect(container.querySelector(".ob-file--indexing").textContent).toContain("OCR · page 3 of 12");
+});
+
+test("the first step chooses the language of the interface, kept and applied at once", () => {
+  act(() => root.render(<I18nProvider initial="en"><Onboarding {...props()} /></I18nProvider>));
+  expect(container.textContent).toContain("Which language do you study in?");
+  act(() => button("العربية").click());
+  expect(document.documentElement.dir).toBe("rtl");
+  expect(localStorage.getItem("ostudy-lang")).toBe("ar");
+  expect(container.querySelector("h1").textContent).toBe("مرحبًا. بأي لغة تدرس؟");
+  act(() => button("Français").click());
+  expect(document.documentElement.dir).toBe("ltr");
+  act(() => button("Continuer").click());
+  expect(container.querySelector("h1").textContent).toBe("Où sont vos cours ?");
 });

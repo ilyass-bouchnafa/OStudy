@@ -26,6 +26,22 @@
 .ob-panel h1 { margin: 0; font: 600 clamp(28px, 4vw, 40px)/1.15 var(--font-sans); letter-spacing: -0.02em; color: var(--ink); }
 .ob-lead { margin: 0; max-width: 56ch; font: 400 16px/26px var(--font-sans); color: var(--ink-2); }
 
+/* The language step: four choices, each written in its own language */
+.ob-langs { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
+.ob-lang {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas); box-shadow: var(--shadow-xs);
+  font: 500 16px/22px var(--font-sans); color: var(--ink); text-align: start; cursor: pointer;
+  transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
+}
+.ob-lang:hover { border-color: var(--teal-line); background: var(--teal-tint); }
+.ob-lang[aria-checked="true"] { border-color: var(--teal-strong); background: var(--teal-tint); box-shadow: 0 0 0 1px var(--teal-strong); }
+.ob-lang-tag {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm);
+  background: var(--canvas-tint); font: 600 12px/1 var(--font-mono); color: var(--teal-strong);
+}
+.ob-lang[aria-checked="true"] .ob-lang-tag { background: var(--teal-strong); color: var(--on-teal); }
+
 .ob-picks { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
 .ob-pick {
   display: flex; align-items: center; gap: var(--space-3); min-height: 72px; padding: var(--space-3) var(--space-4);

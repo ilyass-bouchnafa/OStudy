@@ -1,7 +1,9 @@
 import React from "react";
 import { RefreshCw, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { useT } from "../i18n";
 
 export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
+  const t = useT();
   const isRunning = status === "syncing";
   const isError   = status === "error";
 
@@ -10,7 +12,7 @@ export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
       className="sync-badge"
       data-status={status}
       onClick={!isRunning ? onSync : undefined}
-      title={isRunning ? "Syncing with Google Drive" : "Sync with Google Drive"}
+      title={isRunning ? t("Syncing with Google Drive") : t("Sync with Google Drive")}
     >
       <span className="sync-dot" />
 
@@ -24,10 +26,10 @@ export default function SyncBadge({ status, lastSync, fileCount, onSync }) {
 
       <span className="sync-text">
         {isRunning
-          ? "Syncing…"
+          ? t("Syncing…")
           : isError
-          ? "Sync failed"
-          : `${fileCount} file${fileCount !== 1 ? "s" : ""} · ${lastSync ? `synced ${lastSync.slice(0, 5)}` : "not synced yet"}`}
+          ? t("Sync failed")
+          : `${t("{n} files", { n: fileCount })} · ${lastSync ? t("synced {time}", { time: lastSync.slice(0, 5) }) : t("not synced yet")}`}
       </span>
 
       {!isRunning && (

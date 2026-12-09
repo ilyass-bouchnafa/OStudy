@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ChevronRight, CircleAlert, Cloud, Folder, Loader2, Plus, UserRound, X } from "lucide-react";
 import { api } from "../api";
+import { t, useT } from "../i18n";
 
 // Google Drive in the sources: the folders of each connected Google account
 // (a school one, a personal one…), chosen in a list or from a pasted link, and
 // the accounts themselves (connect another one, reconnect, remove).
 
 const PLACES = [
-  { id: "root", label: "My Drive" },
-  { id: "shared", label: "Shared with me" },
+  { id: "root", get label() { return t("My Drive"); } },
+  { id: "shared", get label() { return t("Shared with me"); } },
 ];
 
-export const accountLabel = (account) => account?.email || (account?.main ? "Main Google account" : "Google account");
+export const accountLabel = (account) => account?.email || (account?.main ? t("Main Google account") : t("Google account"));
 
 export function AddDriveFolder({ accounts, onAdded }) {
+  const t = useT();
   const usable = accounts.filter(a => a.state === "connected");
   const [account, setAccount] = useState(usable[0]?.id || "main");
   const [trail, setTrail] = useState([PLACES[0]]);       // where we are: a place, then the folders opened
@@ -51,7 +53,7 @@ export function AddDriveFolder({ accounts, onAdded }) {
   if (!usable.length) {
     return (
       <div className="st-card">
-        <p className="st-note"><CircleAlert size={13} /> No Google account is connected: connect one below.</p>
+        <p className="st-note"><CircleAlert size={13} /> {t("No Google account is connected: connect one below.")}</p>
       </div>
     );
   }
@@ -59,9 +61,9 @@ export function AddDriveFolder({ accounts, onAdded }) {
   const isPlace = trail.length === 1;
   return (
     <div className="st-card">
-      <div className="st-card-head"><span className="st-card-title"><Cloud size={14} /> A Google Drive folder</span></div>
+      <div className="st-card-head"><span className="st-card-title"><Cloud size={14} /> {t("A Google Drive folder")}</span></div>
       {usable.length > 1 && (
-        <div className="drv-accounts" role="radiogroup" aria-label="Google account">
+        <div className="drv-accounts" role="radiogroup" aria-label={t("Google account")}>
           {usable.map(a => (
             <button key={a.id} role="radio" aria-checked={a.id === account}
                     className={`drv-chip${a.id === account ? " drv-chip--on" : ""}`}
@@ -71,7 +73,7 @@ export function AddDriveFolder({ accounts, onAdded }) {
           ))}
         </div>
       )}
-      <div className="drv-places" role="tablist" aria-label="Where">
+      <div className="drv-places" role="tablist" aria-label={t("Where")}>
         {PLACES.map(p => (
           <button key={p.id} role="tab" aria-selected={trail[0].id === p.id}
                   className={`drv-place${trail[0].id === p.id ? " drv-place--on" : ""}`} onClick={() => setTrail([p])}>
@@ -80,20 +82,20 @@ export function AddDriveFolder({ accounts, onAdded }) {
         ))}
       </div>
       {!isPlace && (
-        <nav className="drv-trail" aria-label="Folder">
-          {trail.map((t, i) => (
-            <React.Fragment key={`${t.id}-${i}`}>
-              {i > 0 && <ChevronRight size={11} aria-hidden="true" />}
+        <nav className="drv-trail" aria-label={t("Folder")}>
+          {trail.map((step, i) => (
+            <React.Fragment key={`${step.id}-${i}`}>
+              {i > 0 && <ChevronRight size={11} aria-hidden="true" className="flip-rtl" />}
               {i < trail.length - 1
-                ? <button onClick={() => setTrail(trail.slice(0, i + 1))}>{t.label}</button>
-                : <span>{t.label}</span>}
+                ? <button onClick={() => setTrail(trail.slice(0, i + 1))}>{step.label}</button>
+                : <span>{step.label}</span>}
             </React.Fragment>
           ))}
         </nav>
       )}
-      <ul className="src-folders" aria-label="Drive folders">
-        {folders === null && <li className="src-empty"><Loader2 size={12} className="st-spin" /> Loading…</li>}
-        {folders && folders.length === 0 && !error && <li className="src-empty">No folder here.</li>}
+      <ul className="src-folders" aria-label={t("Drive folders")}>
+        {folders === null && <li className="src-empty"><Loader2 size={12} className="st-spin" /> {t("Loading…")}</li>}
+        {folders && folders.length === 0 && !error && <li className="src-empty">{t("No folder here.")}</li>}
         {(folders || []).map(f => (
           <li key={f.id}>
             <button onClick={() => setTrail([...trail, { id: f.id, label: f.name }])}>
@@ -103,15 +105,15 @@ export function AddDriveFolder({ accounts, onAdded }) {
         ))}
       </ul>
       <div className="st-row st-row--end">
-        <span className="src-count">{isPlace ? "Open the folder of your courses" : `Every document inside ${here.label}, sub-folders included`}</span>
+        <span className="src-count">{isPlace ? t("Open the folder of your courses") : t("Every document inside {name}, sub-folders included", { name: here.label })}</span>
         <button className="st-btn st-btn--primary" onClick={() => add(here.id)} disabled={busy || isPlace}>
-          {busy ? <Loader2 size={13} className="st-spin" /> : "Add this folder"}
+          {busy ? <Loader2 size={13} className="st-spin" /> : t("Add this folder")}
         </button>
       </div>
       <form className="drv-link" onSubmit={(e) => { e.preventDefault(); add(link.trim()); }}>
         <input className="st-input" value={link} onChange={(e) => setLink(e.target.value)} spellCheck={false}
-               placeholder="Or paste a folder link" aria-label="Drive folder address" />
-        <button className="st-btn" type="submit" disabled={busy || !link.trim()}>Add</button>
+               placeholder={t("Or paste a folder link")} aria-label={t("Drive folder address")} />
+        <button className="st-btn" type="submit" disabled={busy || !link.trim()}>{t("Add")}</button>
       </form>
       {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
     </div>
@@ -119,6 +121,7 @@ export function AddDriveFolder({ accounts, onAdded }) {
 }
 
 function AccountRow({ account, onConnect, onRemoved }) {
+  const t = useT();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -128,7 +131,7 @@ function AccountRow({ account, onConnect, onRemoved }) {
     setError(null);
     try {
       await api.removeAccount(account.id);
-      onRemoved(`${accountLabel(account)} removed from OStudy.`);
+      onRemoved(t("{name} removed from OStudy.", { name: accountLabel(account) }));
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -143,26 +146,26 @@ function AccountRow({ account, onConnect, onRemoved }) {
       <div className="src-text">
         <span className="src-name">{accountLabel(account)}</span>
         <span className="src-where">
-          {account.main ? "Main account · " : ""}
-          {used ? `${used} ${used === 1 ? "folder" : "folders"}: ${account.sources.join(", ")}` : "No folder yet"}
+          {account.main ? `${t("Main account")} · ` : ""}
+          {used ? t("{n} folders: {names}", { n: used, names: account.sources.join(", ") }) : t("No folder yet")}
         </span>
         {account.state !== "connected" && (
-          <span className="drv-warn"><CircleAlert size={12} /> {account.message || "Needs reconnecting."}</span>
+          <span className="drv-warn"><CircleAlert size={12} /> {account.message || t("Needs reconnecting.")}</span>
         )}
-        {confirm && !busy && <span className="src-confirm">OStudy forgets this account. Your Drive is not touched.</span>}
+        {confirm && !busy && <span className="src-confirm">{t("OStudy forgets this account. Your Drive is not touched.")}</span>}
         {error && <span className="st-result st-result--error"><CircleAlert size={12} /> {error}</span>}
       </div>
       <span className="src-actions">
-        {account.state !== "connected" && <button className="st-btn" onClick={onConnect}>Reconnect</button>}
+        {account.state !== "connected" && <button className="st-btn" onClick={onConnect}>{t("Reconnect")}</button>}
         {!account.main && (confirm ? (
           <>
             <button className="st-btn st-btn--danger" onClick={remove} disabled={busy}>
-              {busy ? <Loader2 size={13} className="st-spin" /> : "Remove"}
+              {busy ? <Loader2 size={13} className="st-spin" /> : t("Remove")}
             </button>
-            <button className="st-icon" onClick={() => setConfirm(false)} disabled={busy} title="Keep it"><X size={14} /></button>
+            <button className="st-icon" onClick={() => setConfirm(false)} disabled={busy} title={t("Keep it")}><X size={14} /></button>
           </>
         ) : (
-          <button className="st-btn" onClick={() => setConfirm(true)} title={`Remove ${accountLabel(account)}`}>Remove</button>
+          <button className="st-btn" onClick={() => setConfirm(true)} title={t("Remove {name}", { name: accountLabel(account) })}>{t("Remove")}</button>
         ))}
       </span>
     </li>
@@ -170,6 +173,7 @@ function AccountRow({ account, onConnect, onRemoved }) {
 }
 
 export function GoogleAccounts({ status, onChanged }) {
+  const t = useT();
   const [error, setError] = useState(null);
 
   const connect = async () => {
@@ -184,25 +188,25 @@ export function GoogleAccounts({ status, onChanged }) {
 
   return (
     <div className="drv-block">
-      <h4 className="drv-title">Google accounts</h4>
+      <h4 className="drv-title">{t("Google accounts")}</h4>
       <ul className="src-list">
         {status.accounts.map(a => <AccountRow key={a.id} account={a} onConnect={connect} onRemoved={onChanged} />)}
       </ul>
       {status.connecting ? (
         <p className="st-note" role="status">
-          <Loader2 size={13} className="st-spin" /> Choose the account on Google's page that opened in your browser.
+          <Loader2 size={13} className="st-spin" /> {t("Choose the account on Google's page that opened in your browser.")}
         </p>
       ) : (
-        <button className="st-btn" onClick={connect}><Plus size={13} /> Connect another Google account</button>
+        <button className="st-btn" onClick={connect}><Plus size={13} /> {t("Connect another Google account")}</button>
       )}
       {status.connected && !status.connecting && (
-        <p className="st-result st-result--ok" role="status">{status.connected} is connected: add its folders above.</p>
+        <p className="st-result st-result--ok" role="status">{t("{name} is connected: add its folders above.", { name: status.connected })}</p>
       )}
       {(error || status.error) && !status.connecting && (
         <p className="st-result st-result--error"><CircleAlert size={12} /> {error || status.error}</p>
       )}
       <p className="st-note drv-hint">
-        While the app is in testing on Google Cloud, an account can only connect once it is added as a test user there.
+        {t("While the app is in testing on Google Cloud, an account can only connect once it is added as a test user there.")}
       </p>
       <style>{`
         .drv-block { margin-top: 14px; }

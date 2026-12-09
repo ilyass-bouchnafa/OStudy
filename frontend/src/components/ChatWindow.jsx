@@ -3,27 +3,29 @@ import MessageBubble from "./MessageBubble";
 import { Database } from "lucide-react";
 import { BrandLink, TutorAvatar } from "./Brand";
 import { AnswerSkeleton } from "./States";
+import { t, useT } from "../i18n";
 
-const FALLBACK_SUGGESTIONS = [
-  { title: "A definition", text: "What is an operating system?" },
-  { title: "A comparison", text: "What is the difference between a process and a thread?" },
-  { title: "An algorithm", text: "What are the scheduling algorithms and how do they work?" },
-  { title: "A method", text: "What are the steps to use an explicit cursor in PL/SQL?" },
+// Functions: read in the language of the moment
+const FALLBACK_SUGGESTIONS = () => [
+  { title: t("A definition"), text: t("What is an operating system?") },
+  { title: t("A comparison"), text: t("What is the difference between a process and a thread?") },
+  { title: t("An algorithm"), text: t("What are the scheduling algorithms and how do they work?") },
+  { title: t("A method"), text: t("What are the steps to use an explicit cursor in PL/SQL?") },
 ];
 
 // A conversation limited to documents whose names say nothing of their content
-const SCOPED_FALLBACK = [
-  { title: "A summary", text: "What are the main ideas of these documents?" },
-  { title: "Definitions", text: "Which definitions should I remember from these documents?" },
-  { title: "Key points", text: "What are the most important points to know?" },
-  { title: "Methods", text: "Which methods or algorithms are presented, and how do they work?" },
+const SCOPED_FALLBACK = () => [
+  { title: t("A summary"), text: t("What are the main ideas of these documents?") },
+  { title: t("Definitions"), text: t("Which definitions should I remember from these documents?") },
+  { title: t("Key points"), text: t("What are the most important points to know?") },
+  { title: t("Methods"), text: t("Which methods or algorithms are presented, and how do they work?") },
 ];
 
 const TEMPLATES = [
-  (topic) => `What are the key concepts of the course "${topic}"?`,
-  (topic) => `Which definitions should I remember from "${topic}"?`,
-  (topic) => `What are the most important points of "${topic}"?`,
-  (topic) => `Explain the main ideas of "${topic}"`,
+  (topic) => t("What are the key concepts of the course \"{topic}\"?", { topic }),
+  (topic) => t("Which definitions should I remember from \"{topic}\"?", { topic }),
+  (topic) => t("What are the most important points of \"{topic}\"?", { topic }),
+  (topic) => t("Explain the main ideas of \"{topic}\"", { topic }),
 ];
 
 // "Chap3_Les processus_Partie I_Pr_Ouatik.pdf" -> "Les processus Partie I"
@@ -54,7 +56,7 @@ export function suggestionsFrom(files, scoped = false) {
     const usable = topic.length >= 10 && topic.length <= 48 && topic.includes(" ") && !GENERIC.test(topic);
     if (usable && !topics.some(t => t.toLowerCase() === topic.toLowerCase())) topics.push(topic);
   }
-  if (!topics.length) return scoped ? SCOPED_FALLBACK : FALLBACK_SUGGESTIONS;
+  if (!topics.length) return scoped ? SCOPED_FALLBACK() : FALLBACK_SUGGESTIONS();
   // Fewer than 4 courses: several questions on the same course
   const picked = [...topics].sort(() => Math.random() - 0.5).slice(0, 4);
   return TEMPLATES.map((template, i) => {
@@ -65,19 +67,21 @@ export function suggestionsFrom(files, scoped = false) {
 
 // What the tutor is doing before the first words (stages sent by the server)
 export const STAGE_LABELS = {
-  searching: "Searching your documents…",
-  ranking: "Reading the best passages…",
-  second_chance: "Trying the words of your documents…",
-  writing: "Writing…",
+  get searching() { return t("Searching your documents…"); },
+  get ranking() { return t("Reading the best passages…"); },
+  get second_chance() { return t("Trying the words of your documents…"); },
+  get writing() { return t("Writing…"); },
 };
 
 export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
+  const t = useT();
   const bottomRef = useRef(null);
   // Once the first words are on screen, the answer itself shows the progress
   const waiting = Boolean(loading) && !messages[messages.length - 1]?.streaming;
   const indexedCount = files.filter(f => f.status === "indexed").length;
   // Drawn once per file list: the cards do not reshuffle on every render
-  const suggestions = useMemo(() => suggestionsFrom(files, scoped), [files, scoped]);
+  // The language is a dependency: the cards are read again in a new language
+  const suggestions = useMemo(() => suggestionsFrom(files, scoped), [files, scoped, t]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -93,14 +97,14 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
     return (
       <div className="os-home chat-empty">
         <BrandLink className="os-mark-in" onClick={() => {}} />
-        <h1 className="os-rise" style={{ "--i": 2 }}>What are we studying today?</h1>
+        <h1 className="os-rise" style={{ "--i": 2 }}>{t("What are we studying today?")}</h1>
         <p className="os-rise" style={{ "--i": 3 }}>
-          Ask about your courses: every answer cites the file and page it comes from.
+          {t("Ask about your courses: every answer cites the file and page it comes from.")}
         </p>
         {indexedCount > 0 && (
           <div className="empty-badge os-rise" style={{ "--i": 4 }}>
             <Database size={12} />
-            {indexedCount} document{indexedCount > 1 ? "s" : ""} {scoped ? "in this conversation" : "ready"}
+            {scoped ? t("{n} documents in this conversation", { n: indexedCount }) : t("{n} documents ready", { n: indexedCount })}
           </div>
         )}
         <div className="os-cards">
@@ -153,8 +157,8 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
           <div className="os-thinking" role="status">
             <span className="os-dots" aria-hidden="true"><i /><i /><i /></span>
             <span className="os-shimmer">
-              {loading === "study" ? (progress || "Reading your documents and writing…")
-                : STAGE_LABELS[stage] || (loading === "rag" ? STAGE_LABELS.searching : "Thinking…")}
+              {loading === "study" ? (progress || t("Reading your documents and writing…"))
+                : STAGE_LABELS[stage] || (loading === "rag" ? STAGE_LABELS.searching : t("Thinking…"))}
             </span>
           </div>
         </div>

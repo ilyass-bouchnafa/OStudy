@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import { AddDriveFolder, GoogleAccounts } from "./DriveSources";
+import { rich, t, useT } from "../i18n";
 
 // Where the documents come from: the main Google Drive folder (set in the
 // server's .env), Drive folders added here (a link pasted), and folders of
@@ -18,27 +19,28 @@ const POLL_SYNCING_MS = 1000;
 const POLL_IDLE_MS = 4000;
 
 const FILE_STATE = {
-  reading: { icon: Loader2, label: "Reading", spin: true },
-  waiting: { icon: Clock, label: "Waiting" },
-  indexed: { icon: Check, label: "Indexed" },
-  unchanged: { icon: Check, label: "Unchanged" },
-  empty: { icon: FileWarning, label: "No text found" },
-  error: { icon: X, label: "Failed" },
+  reading: { icon: Loader2, get label() { return t("Reading"); }, spin: true },
+  waiting: { icon: Clock, get label() { return t("Waiting"); } },
+  indexed: { icon: Check, get label() { return t("Indexed"); } },
+  unchanged: { icon: Check, get label() { return t("Unchanged"); } },
+  empty: { icon: FileWarning, get label() { return t("No text found"); } },
+  error: { icon: X, get label() { return t("Failed"); } },
 };
 
 function progressLine(p) {
-  if (p.state === "listing") return "Looking for documents…";
+  if (p.state === "listing") return t("Looking for documents…");
   if (p.state === "error") return p.error;
-  if (p.state === "waiting") return p.total ? `${p.total} to read · waiting for the other sources` : "Up to date";
+  if (p.state === "waiting") return p.total ? t("{n} to read · waiting for the other sources", { n: p.total }) : t("Up to date");
   if (p.state === "done") {
-    if (!p.total) return "Up to date";
-    return `Done · ${p.done} read${p.errors ? `, ${p.errors} failed` : ""}`;
+    if (!p.total) return t("Up to date");
+    return p.errors ? t("Done · {done} read, {errors} failed", p) : t("Done · {done} read", p);
   }
-  return `Indexing · ${p.done} / ${p.total}${p.errors ? ` · ${p.errors} failed` : ""}`;
+  return p.errors ? t("Indexing · {done} / {total} · {errors} failed", p) : t("Indexing · {done} / {total}", p);
 }
 
 // The sync of one source: a bar, and on demand the files (being read, waiting, done)
 export function SourceProgress({ progress }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const p = progress;
   const pct = p.state === "done" || (p.state === "waiting" && !p.total) ? 100
@@ -53,18 +55,18 @@ export function SourceProgress({ progress }) {
         <span className="src-progress-text">{progressLine(p)}</span>
         {p.files.length > 0 && (
           <button className="src-more" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />} Details
+            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} className="flip-rtl" />} {t("Details")}
           </button>
         )}
       </div>
       {p.state !== "error" && (
-        <span className="os-meter" role="progressbar" aria-label="Documents read" aria-valuemin={0}
+        <span className="os-meter" role="progressbar" aria-label={t("Documents read")} aria-valuemin={0}
               aria-valuemax={p.total} aria-valuenow={p.done}>
           <span className="os-meter-fill" style={{ width: `${pct}%` }} />
         </span>
       )}
       {open && (
-        <ul className="src-files" aria-label="Files of this sync">
+        <ul className="src-files" aria-label={t("Files of this sync")}>
           {p.files.map(f => {
             const st = FILE_STATE[f.state] || FILE_STATE.waiting;
             const Icon = st.icon;
@@ -72,12 +74,12 @@ export function SourceProgress({ progress }) {
               <li key={f.id} className={`src-file src-file--${f.state}`} title={f.error || `${st.label} · ${f.path}`}>
                 <Icon size={12} className={st.spin ? "st-spin" : undefined} aria-label={st.label} />
                 <span className="src-file-name">{f.name}</span>
-                {f.ocr?.pages ? <span className="src-file-note">OCR · page {f.ocr.page} / {f.ocr.pages}</span> : null}
+                {f.ocr?.pages ? <span className="src-file-note">OCR · {t("page {n}", { n: f.ocr.page })} / {f.ocr.pages}</span> : null}
                 {f.state === "error" && <span className="src-file-note">{f.error}</span>}
               </li>
             );
           })}
-          {p.more_waiting > 0 && <li className="src-file src-file--waiting src-file-more">+ {p.more_waiting} more waiting</li>}
+          {p.more_waiting > 0 && <li className="src-file src-file--waiting src-file-more">{t("+ {n} more waiting", { n: p.more_waiting })}</li>}
         </ul>
       )}
     </div>
@@ -85,6 +87,7 @@ export function SourceProgress({ progress }) {
 }
 
 function SourceRow({ source, onRemoved }) {
+  const t = useT();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -96,8 +99,8 @@ function SourceRow({ source, onRemoved }) {
     try {
       const removed = await api.removeSource(source.id);
       onRemoved(removed.later
-        ? `${source.name} removed. Its passages leave the index when the current sync ends.`
-        : `${source.name} removed from the index.`);
+        ? t("{name} removed. Its passages leave the index when the current sync ends.", { name: source.name })
+        : t("{name} removed from the index.", { name: source.name }));
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -110,32 +113,33 @@ function SourceRow({ source, onRemoved }) {
       <div className="src-text">
         <span className="src-name">{source.name}</span>
         <span className="src-where" title={source.location}>
-          {source.main ? "Main folder, set in the server's .env"
-            : source.kind === "drive" ? `Google Drive folder${source.account_email ? ` · ${source.account_email}` : ""}`
+          {source.main ? t("Main folder, set in the server's .env")
+            : source.kind === "drive" ? `${t("Google Drive folder")}${source.account_email ? ` · ${source.account_email}` : ""}`
               : source.location}
-          {" · "}{source.files} {source.files === 1 ? "file" : "files"}
+          {" · "}{t("{n} files", { n: source.files })}
         </span>
         {source.progress && <SourceProgress progress={source.progress} />}
         {confirm && !busy && (
-          <span className="src-confirm">Its passages leave the index. The folder itself is not touched.</span>
+          <span className="src-confirm">{t("Its passages leave the index. The folder itself is not touched.")}</span>
         )}
         {error && <span className="st-result st-result--error"><CircleAlert size={12} /> {error}</span>}
       </div>
       {!source.main && (confirm ? (
         <span className="src-actions">
           <button className="st-btn st-btn--danger" onClick={remove} disabled={busy}>
-            {busy ? <Loader2 size={13} className="st-spin" /> : "Remove"}
+            {busy ? <Loader2 size={13} className="st-spin" /> : t("Remove")}
           </button>
-          <button className="st-icon" onClick={() => setConfirm(false)} disabled={busy} title="Keep it"><X size={14} /></button>
+          <button className="st-icon" onClick={() => setConfirm(false)} disabled={busy} title={t("Keep it")}><X size={14} /></button>
         </span>
       ) : (
-        <button className="st-btn" onClick={() => setConfirm(true)} title={`Remove ${source.name}`}>Remove</button>
+        <button className="st-btn" onClick={() => setConfirm(true)} title={t("Remove {name}", { name: source.name })}>{t("Remove")}</button>
       ))}
     </li>
   );
 }
 
 function AddPcFolder({ onAdded }) {
+  const t = useT();
   const [view, setView] = useState(null);         // { path, parent, folders, documents }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -165,18 +169,18 @@ function AddPcFolder({ onAdded }) {
 
   return (
     <div className="st-card">
-      <div className="st-card-head"><span className="st-card-title"><HardDrive size={14} /> A folder of this computer</span></div>
-      <p className="st-note">Its documents are read where they are, never copied. Changes are seen at each sync.</p>
+      <div className="st-card-head"><span className="st-card-title"><HardDrive size={14} /> {t("A folder of this computer")}</span></div>
+      <p className="st-note">{t("Its documents are read where they are, never copied. Changes are seen at each sync.")}</p>
       {view && (
         <>
           <div className="src-path">
-            <button className="st-icon" onClick={() => open(view.parent)} disabled={!view.parent} title="Parent folder">
+            <button className="st-icon" onClick={() => open(view.parent)} disabled={!view.parent} title={t("Parent folder")}>
               <ArrowUp size={14} />
             </button>
             <code title={view.path}>{view.path}</code>
           </div>
-          <ul className="src-folders" aria-label="Folders">
-            {view.folders.length === 0 && <li className="src-empty">No folder inside.</li>}
+          <ul className="src-folders" aria-label={t("Folders")}>
+            {view.folders.length === 0 && <li className="src-empty">{t("No folder inside.")}</li>}
             {view.folders.map(f => (
               <li key={f.path}>
                 <button onClick={() => open(f.path)}><Folder size={13} aria-hidden="true" /> {f.name}</button>
@@ -185,10 +189,10 @@ function AddPcFolder({ onAdded }) {
           </ul>
           <div className="st-row st-row--end">
             <span className="src-count">
-              {view.documents} {view.documents === 1 ? "document" : "documents"} directly in this folder
+              {t("{n} documents directly in this folder", { n: view.documents })}
             </span>
             <button className="st-btn st-btn--primary" onClick={add} disabled={busy}>
-              {busy ? <Loader2 size={13} className="st-spin" /> : "Add this folder"}
+              {busy ? <Loader2 size={13} className="st-spin" /> : t("Add this folder")}
             </button>
           </div>
         </>
@@ -199,6 +203,7 @@ function AddPcFolder({ onAdded }) {
 }
 
 export default function SourcesSection({ onChanged }) {
+  const t = useT();
   const [sources, setSources] = useState(null);
   const [accounts, setAccounts] = useState(null);   // { accounts, connecting, connected, error }
   const [adding, setAdding] = useState(null);       // "drive" | "local"
@@ -231,7 +236,7 @@ export default function SourcesSection({ onChanged }) {
     load();
     onChanged?.();
   };
-  const added = (source) => changed(`${source.name} added. Its documents are being indexed; they appear in Documents when ready.`);
+  const added = (source) => changed(t("{name} added. Its documents are being indexed; they appear in Documents when ready.", { name: source.name }));
 
   // The system's "choose a folder" window, opened by the server on this computer
   const chooseLocal = async () => {
@@ -252,28 +257,28 @@ export default function SourcesSection({ onChanged }) {
 
   return (
     <>
-      <p className="st-note">The folders your documents are read from. Each sync reads them all.</p>
+      <p className="st-note">{t("The folders your documents are read from. Each sync reads them all.")}</p>
       {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
       {sources && (
-        <ul className="src-list src-sources" aria-label="Sources">
-          {sources.length === 0 && <li className="src-empty">No source yet: add a folder below.</li>}
+        <ul className="src-list src-sources" aria-label={t("Sources")}>
+          {sources.length === 0 && <li className="src-empty">{t("No source yet: add a folder below.")}</li>}
           {sources.map(s => <SourceRow key={s.id} source={s} onRemoved={changed} />)}
         </ul>
       )}
       {done && <p className="st-result st-result--ok" role="status"><Check size={12} /> {done}</p>}
       {picking && (
         <p className="st-note" role="status">
-          <Loader2 size={13} className="st-spin" /> Choose a folder in the window that opened (it may be behind the browser).
+          <Loader2 size={13} className="st-spin" /> {t("Choose a folder in the window that opened (it may be behind the browser).")}
         </p>
       )}
       {adding === "drive" && accounts && <AddDriveFolder accounts={accounts.accounts} onAdded={added} />}
       {adding === "local" && <AddPcFolder onAdded={added} />}
       <div className="st-row">
         <button className={`st-btn${adding === "drive" ? " src-on" : ""}`} onClick={() => setAdding(a => (a === "drive" ? null : "drive"))}>
-          <Plus size={13} /> Drive folder
+          <Plus size={13} /> {t("Drive folder")}
         </button>
         <button className={`st-btn${adding === "local" ? " src-on" : ""}`} onClick={chooseLocal} disabled={picking}>
-          {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} Folder of this computer
+          {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} {t("Folder of this computer")}
         </button>
       </div>
       {accounts && <GoogleAccounts status={accounts} onChanged={(message) => { if (message) setDone(message); load(); }} />}
@@ -304,11 +309,11 @@ export default function SourcesSection({ onChanged }) {
         .src-folders button {
           display: flex; align-items: center; gap: 6px; width: 100%;
           border: none; background: none; color: var(--text); font: inherit; font-size: 13px;
-          padding: 5px 8px; border-radius: 6px; cursor: pointer; text-align: left;
+          padding: 5px 8px; border-radius: 6px; cursor: pointer; text-align: start;
         }
         .src-folders button:hover { background: var(--surface-2); color: var(--accent-2); }
         .src-folders svg { color: var(--text-3); flex-shrink: 0; }
-        .src-count { font-size: 12px; color: var(--text-2); margin-right: auto; }
+        .src-count { font-size: 12px; color: var(--text-2); margin-inline-end: auto; }
         .src-progress { display: grid; gap: 5px; margin-top: 6px; }
         .src-progress-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); min-width: 0; }
         .src-progress-head > svg { flex-shrink: 0; color: var(--teal-strong); }
@@ -328,7 +333,7 @@ export default function SourcesSection({ onChanged }) {
         .src-file { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 6px; border-radius: 6px; min-width: 0; }
         .src-file > svg { flex-shrink: 0; }
         .src-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .src-file-note { margin-left: auto; flex-shrink: 0; color: var(--text-3); font-size: 11px; max-width: 45%;
+        .src-file-note { margin-inline-start: auto; flex-shrink: 0; color: var(--text-3); font-size: 11px; max-width: 45%;
                          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .src-file--reading { background: var(--surface-2); font-weight: 600; }
         .src-file--reading > svg { color: var(--teal-strong); }
