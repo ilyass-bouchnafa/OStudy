@@ -12,6 +12,7 @@ import ImportTray from "./components/ImportTray";
 import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
+import SettingsPage, { partOf } from "./components/SettingsPage";
 import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
@@ -79,6 +80,8 @@ export default function App() {
   const [scopeView, setScopeView] = useState(null);
   const [studyProgress, setStudyProgress] = useState(null);   // a full reading: which piece is being read         // documents this conversation searches
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPart, setSettingsPart] = useState(() => partOf(window.location.hash));   // the full page, at #settings/<part>
+  const settingsFromApp = useRef(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [skills, setSkills] = useState(DEFAULT_SKILLS);      // the library (GET /skills)
   const [viewerSource, setViewerSource] = useState(null);   // cited source open in the built-in viewer
@@ -159,11 +162,13 @@ export default function App() {
   useEffect(() => {
     if (shouldOnboard({ filesLoaded, files })) setOnboarding(true);
   }, [filesLoaded, files]);
-  // localhost:3000/#welcome opens it again, whatever the library holds; #sources opens the settings at the sources
+  // localhost:3000/#welcome opens it again, whatever the library holds; #sources opens the settings at the sources;
+  // #settings/<part> is the full settings page (the browser's Back closes it)
   useEffect(() => {
     const open = () => {
       if (window.location.hash === "#welcome") setOnboarding(true);
       if (window.location.hash === "#sources") setSettingsOpen("sources");
+      setSettingsPart(partOf(window.location.hash));
     };
     open();
     window.addEventListener("hashchange", open);
@@ -560,6 +565,27 @@ export default function App() {
     return files.filter(f => scopeItems.some(i => (i.type === "file" ? i.id === f.drive_id : f.path.startsWith(`${i.id}/`))));
   }, [files, scopeItems]);
 
+  // The full settings page: opened from the quick panel (one history entry, so Back returns here);
+  // moving between its parts replaces the address instead of piling entries up
+  const openSettingsPart = (part) => {
+    settingsFromApp.current = true;
+    setSettingsOpen(false);
+    window.location.hash = `#settings/${part}`;
+  };
+  const navigateSettings = (part) => {
+    window.history.replaceState(null, "", `#settings/${part}`);
+    setSettingsPart(part);
+  };
+  const closeSettingsPage = useCallback(() => {
+    if (settingsFromApp.current) {
+      settingsFromApp.current = false;
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setSettingsPart(null);
+    }
+  }, []);
+
   const currentTitle = pastThreads.find(t => t.thread_id === threadId)?.preview
     || messages.find(m => m.role === "user")?.content
     || "New conversation";
@@ -662,8 +688,11 @@ export default function App() {
       </aside>
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} focus={settingsOpen === "sources" ? "sources" : null}
-                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }}
-                                      onModelChanged={checkHealth} />}
+                                      llm={system.llm} onOpenPart={openSettingsPart}
+                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }} />}
+      {settingsPart && <SettingsPage part={settingsPart} onNavigate={navigateSettings} onClose={closeSettingsPage}
+                                     onSourcesChanged={() => { checkHealth(); loadFiles(); }}
+                                     onModelChanged={checkHealth} />}
       {skillsOpen && (
         <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
                      onClose={() => setSkillsOpen(false)} />
