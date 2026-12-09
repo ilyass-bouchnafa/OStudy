@@ -15,6 +15,7 @@ from backend.schemas import (
     AdvancedSetting,
     ApiKeyRequest,
     FallbackRequest,
+    FallbackView,
     KeyTestRequest,
     KeyTestResult,
     LocalModeRequest,
@@ -53,13 +54,16 @@ def _provider_status(name: str) -> ProviderStatus:
     return ProviderStatus(
         name=name, label=provider.label, needs_key=provider.api_key_setting is not None,
         key_setting=provider.api_key_setting, key_source=source, key_hint=hint,
+        signup_url=provider.signup_url, offer=provider.offer,
         models=[{"id": f"{name}:{model}", "model": model, **vars(caps)} for model, caps in provider.models.items()],
     )
 
 
 def _roles() -> list[RoleModel]:
     return [RoleModel(role=role, label=ROLE_LABELS[role], model=str(client.model_for(role)),
-                      source="settings" if client.stored_model(role) else "default")
+                      source="settings" if client.stored_model(role) else "default",
+                      reasoning=client.stored_reasoning(role), reasoning_default=client.reasoning_default(role),
+                      reasoning_supported=client.model_for(role).capabilities.reasoning_effort)
             for role in client.USER_ROLES]
 
 
@@ -83,7 +87,8 @@ def _advanced() -> list[AdvancedSetting]:
 @router.get("", response_model=SettingsView)
 def get_settings():
     return SettingsView(providers=[_provider_status(name) for name in PROVIDERS], roles=_roles(),
-                        fallback_order=client.fallback_order(), advanced=_advanced())
+                        fallback_order=client.fallback_order(), fallback_models=client.fallback_models(),
+                        advanced=_advanced())
 
 
 @router.put("/keys/{provider}", response_model=ProviderStatus)
@@ -118,15 +123,24 @@ def save_models(body: RoleModelsRequest):
             except ValueError as e:
                 raise HTTPException(422, detail=f"{role}: {e}") from None
         settings_store.set_preference(f"model.{role}", spec.strip() if spec and spec.strip() else None)
+    for role, level in body.reasoning.items():
+        settings_store.set_preference(f"reasoning.{role}", level)
     return _roles()
 
 
-@router.put("/fallback", response_model=list[ProviderName])
+@router.put("/fallback", response_model=FallbackView)
 def save_fallback(body: FallbackRequest):
+    """Order of the providers tried when one cannot answer, and the model each answers with."""
     if len(set(body.order)) != len(body.order):
         raise HTTPException(422, detail="Each provider can appear only once.")
     settings_store.set_preference("fallback_order", body.order)
-    return client.fallback_order()
+    if body.models is not None:
+        models = {p: m.strip() for p, m in body.models.items() if m and m.strip()}
+        unknown = [f"{p}:{m}" for p, m in models.items() if m not in PROVIDERS[p].models and p != "ollama"]
+        if unknown:
+            raise HTTPException(422, detail=f"Unknown model: {', '.join(unknown)}.")
+        settings_store.set_preference("fallback_models", models)
+    return FallbackView(order=client.fallback_order(), models=client.fallback_models())
 
 
 @router.get("/usage", response_model=UsageView)

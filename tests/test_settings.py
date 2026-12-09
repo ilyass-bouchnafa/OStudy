@@ -14,6 +14,7 @@ from src import config, settings_store
 from src.generation import llm_call
 from src.llm import client as llm
 from src.llm.client import _make_client as real_make_client
+from src.llm.providers import PROVIDERS
 
 KEY = "gsk_TestKey0123456789abcdefXYZ9"
 
@@ -65,7 +66,7 @@ def test_a_key_saved_with_another_encryption_key_is_ignored(caplog, tmp_path, mo
 
 
 @pytest.mark.parametrize("method, url, payload, status", [
-    ("put", "/settings/keys/mistral", {"api_key": KEY}, 422),            # fournisseur inconnu
+    ("put", "/settings/keys/unknown", {"api_key": KEY}, 422),          # fournisseur inconnu
     ("put", "/settings/keys/groq", {"api_key": "short"}, 422),
     ("put", "/settings/keys/groq", {"api_key": "gsk with spaces inside"}, 422),
     ("put", "/settings/keys/ollama", {"api_key": KEY}, 400),             # pas de cle pour Ollama
@@ -103,7 +104,8 @@ def test_a_model_change_applies_to_the_next_answer_without_restart(api, fake_llm
     roles = api.put("/settings/models", json={"models": {"rag": "ollama:gpt-oss:20b"}}).json()
     by_role = {r["role"]: r for r in roles}
     assert by_role["rag"] == {"role": "rag", "label": by_role["rag"]["label"], "model": "ollama:gpt-oss:20b",
-                              "source": "settings"}
+                              "source": "settings", "reasoning": None, "reasoning_default": "medium",
+                              "reasoning_supported": True}
     assert by_role["planner"]["model"] == "ollama:gpt-oss:20b" and by_role["planner"]["source"] == "default"
 
     asyncio.run(llm_call.call_llm([HumanMessage(content="Bonjour")]))
@@ -131,10 +133,29 @@ def test_invalid_role_models_are_rejected(api, models):
 # ─── Bascule et reglages calibres ────────────────────────
 
 def test_fallback_order_is_saved_and_completed(api):
-    assert api.get("/settings").json()["fallback_order"] == ["groq", "openrouter", "nvidia", "ollama"]
-    assert api.put("/settings/fallback", json={"order": ["ollama", "groq"]}).json() == [
-        "ollama", "groq", "openrouter", "nvidia"]
+    assert api.get("/settings").json()["fallback_order"] == llm.DEFAULT_FALLBACK_ORDER
+    saved = api.put("/settings/fallback", json={"order": ["ollama", "groq"]}).json()
+    assert saved["order"][:3] == ["ollama", "groq", "cerebras"] and len(saved["order"]) == len(PROVIDERS)
     assert api.put("/settings/fallback", json={"order": ["groq", "groq"]}).status_code == 422
+
+
+def test_each_backup_provider_can_answer_with_a_chosen_model(api):
+    body = {"order": ["groq", "mistral"], "models": {"mistral": "mistral-medium-latest", "gemini": ""}}
+    assert api.put("/settings/fallback", json=body).json()["models"] == {"mistral": "mistral-medium-latest"}
+    assert api.get("/settings").json()["fallback_models"] == {"mistral": "mistral-medium-latest"}
+    wrong = api.put("/settings/fallback", json={"order": ["groq"], "models": {"mistral": "gpt-9"}})
+    assert wrong.status_code == 422 and "mistral:gpt-9" in wrong.json()["detail"]
+
+
+def test_the_reasoning_level_of_a_role_is_chosen_in_settings(api, fake_llm):
+    roles = {r["role"]: r for r in api.get("/settings").json()["roles"]}
+    assert roles["planner"]["reasoning_default"] == "low" and roles["direct"]["reasoning"] is None
+    api.put("/settings/models", json={"reasoning": {"direct": "high"}})
+    api.post("/chat", json={"message": "Salut", "mode": "direct"})
+    assert fake_llm.requests[-1]["reasoning_effort"] == "high"
+    api.put("/settings/models", json={"reasoning": {"direct": None}})
+    api.post("/chat", json={"message": "Salut", "mode": "direct"})
+    assert fake_llm.requests[-1]["reasoning_effort"] == config.LLM_REASONING_EFFORT
 
 
 def test_measured_settings_are_shown_but_cannot_be_changed(api):

@@ -596,7 +596,8 @@ class ErrorResponse(BaseModel):
 # ─── Settings ────────────────────────────────────────────
 # An API key is accepted in requests only; responses carry a masked hint.
 
-ProviderName = Literal["groq", "openrouter", "nvidia", "ollama"]
+ProviderName = Literal["groq", "openrouter", "nvidia", "cerebras", "sambanova", "gemini", "mistral", "github",
+                       "ollama"]
 UserRole = Literal["rag", "planner", "direct"]
 ApiKey = Annotated[str, StringConstraints(min_length=8, max_length=512, pattern=r"^\S+$")]
 
@@ -618,6 +619,11 @@ class ProviderStatus(BaseModel):
     key_source: Optional[Literal["settings", "env", "none"]] = None   # None: no key yet
     key_hint: Optional[str] = None           # "gsk_…a1B2", never the key itself
     models: list[ModelOption]
+    signup_url: Optional[str] = Field(default=None, description="Where to create a key")
+    offer: str = Field(default="", description="The free offer, data use included")
+
+
+ReasoningLevel = Literal["low", "medium", "high"]
 
 
 class RoleModel(BaseModel):
@@ -625,6 +631,9 @@ class RoleModel(BaseModel):
     label: str
     model: str                               # "provider:model" in use
     source: Literal["settings", "default"]   # default: .env, or the answer model
+    reasoning: Optional[ReasoningLevel] = Field(default=None, description="Chosen in Settings; none: the default")
+    reasoning_default: ReasoningLevel
+    reasoning_supported: bool = Field(description="The model in use takes a reasoning level")
 
 
 class AdvancedSetting(BaseModel):
@@ -684,6 +693,8 @@ class SettingsView(BaseModel):
     providers: list[ProviderStatus]
     roles: list[RoleModel]
     fallback_order: list[ProviderName]
+    fallback_models: dict[str, str] = Field(default={}, description="Backup provider -> model chosen when it "
+                                                                    "does not offer the same model")
     advanced: list[AdvancedSetting]
 
 
@@ -704,12 +715,20 @@ class KeyTestResult(BaseModel):
 
 
 class RoleModelsRequest(BaseModel):
-    """Role -> "provider:model"; null or "" goes back to the default."""
-    models: dict[UserRole, Optional[str]]
+    """Role -> "provider:model"; null or "" goes back to the default. Same for the reasoning level."""
+    models: dict[UserRole, Optional[str]] = {}
+    reasoning: dict[UserRole, Optional[ReasoningLevel]] = {}
 
 
 class FallbackRequest(BaseModel):
-    order: list[ProviderName] = Field(min_length=1, max_length=4)
+    order: list[ProviderName] = Field(min_length=1, max_length=20)
+    models: Optional[dict[ProviderName, Optional[str]]] = Field(
+        default=None, description="Backup model per provider; null or '' is the same model, else its first")
+
+
+class FallbackView(BaseModel):
+    order: list[ProviderName]
+    models: dict[str, str]
 
 
 class UsageRow(BaseModel):

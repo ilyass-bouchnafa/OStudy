@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     groq_api_key: Optional[SecretStr] = None
     openrouter_api_key: Optional[SecretStr] = None
     nvidia_api_key: Optional[SecretStr] = None
+    cerebras_api_key: Optional[SecretStr] = None
+    sambanova_api_key: Optional[SecretStr] = None
+    gemini_api_key: Optional[SecretStr] = None
+    mistral_api_key: Optional[SecretStr] = None
+    github_models_token: Optional[SecretStr] = None
     ollama_base_url: str = "http://localhost:11434/v1"
     google_drive_folder_id: Optional[str] = None
 
@@ -223,6 +228,8 @@ class Settings(BaseSettings):
         return None if value is None else str(parse_model_ref(value))
 
     @field_validator("refusal_threshold", "groq_api_key", "openrouter_api_key", "nvidia_api_key",
+                     "cerebras_api_key", "sambanova_api_key", "gemini_api_key", "mistral_api_key",
+                     "github_models_token",
                      "google_drive_folder_id", "conversations_db", "settings_db", "secret_key_file", "ffmpeg_dir",
                      "planner_llm", "direct_llm",
                      mode="before")
@@ -271,6 +278,11 @@ def _secret(value: Optional[SecretStr]) -> Optional[str]:
 GROQ_API_KEY = _secret(settings.groq_api_key)
 OPENROUTER_API_KEY = _secret(settings.openrouter_api_key)
 NVIDIA_API_KEY = _secret(settings.nvidia_api_key)
+CEREBRAS_API_KEY = _secret(settings.cerebras_api_key)
+SAMBANOVA_API_KEY = _secret(settings.sambanova_api_key)
+GEMINI_API_KEY = _secret(settings.gemini_api_key)
+MISTRAL_API_KEY = _secret(settings.mistral_api_key)
+GITHUB_MODELS_TOKEN = _secret(settings.github_models_token)
 OLLAMA_BASE_URL = settings.ollama_base_url
 GOOGLE_DRIVE_FOLDER_ID = settings.google_drive_folder_id
 

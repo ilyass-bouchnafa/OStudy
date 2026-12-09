@@ -32,7 +32,7 @@ def test_model_references_are_parsed(spec, expected):
     assert parse_model_ref(spec) == expected
 
 
-@pytest.mark.parametrize("spec", ["openai/gpt-oss-20b", "mistral:large", "groq:"])
+@pytest.mark.parametrize("spec", ["openai/gpt-oss-20b", "unknown:model", "groq:"])
 def test_invalid_model_references_are_rejected(spec):
     with pytest.raises(ValueError):
         parse_model_ref(spec)

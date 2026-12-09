@@ -94,11 +94,17 @@ class FakeLLM:
         reply = self.provider_replies.get(provider, self.replies[min(len(self.requests), len(self.replies)) - 1])
         if isinstance(reply, Exception):
             raise reply
+        broken = None
+        if isinstance(reply, tuple):          # (text written, error): the provider stops while writing
+            reply, broken = reply
+            if not kwargs.get("stream"):
+                raise broken
         content = reply if isinstance(reply, str) else json.dumps(reply)
         usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15,
                                 completion_tokens_details=SimpleNamespace(reasoning_tokens=2))
-        return SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=SimpleNamespace(content=content),
-                                                                     finish_reason=self.finish_reason)])
+        return SimpleNamespace(usage=usage, broken=broken,
+                               choices=[SimpleNamespace(message=SimpleNamespace(content=content),
+                                                        finish_reason=self.finish_reason)])
 
     @staticmethod
     async def _stream(response):
@@ -107,6 +113,8 @@ class FakeLLM:
         for piece in re.findall(r"\S+\s*|\s+", content):
             delta = SimpleNamespace(content=piece)
             yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=delta)])
+        if getattr(response, "broken", None):
+            raise response.broken
         yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=SimpleNamespace(content=None),
                                                                    finish_reason=response.choices[0].finish_reason)])
         yield SimpleNamespace(usage=response.usage, choices=[])
@@ -157,6 +165,7 @@ def no_real_llm(monkeypatch):
 
     monkeypatch.setattr(client, "_make_client", refuse)
     monkeypatch.setattr(client, "_exhausted", {})
+    monkeypatch.setattr(client, "_paused", {})
     monkeypatch.setattr(client, "_fallback_enabled", True)
     client.reset_clients()
     yield

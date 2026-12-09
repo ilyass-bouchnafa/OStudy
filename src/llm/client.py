@@ -37,7 +37,7 @@ from openai import AsyncOpenAI, OpenAI
 
 from src import config, settings_store, usage_store
 from src.llm import local_mode
-from src.llm.providers import PROVIDERS, ModelRef, equivalent_model, parse_model_ref
+from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref, same_model
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ ROLES = {
 }
 # Roles reglables depuis l'interface (le juge et le classifieur restent dans .env)
 USER_ROLES = ("rag", "planner", "direct")
+REASONING_LEVELS = ("low", "medium", "high")
 
 
 class ProviderNotConfigured(RuntimeError):
@@ -84,6 +85,19 @@ def model_for(role: str) -> ModelRef:
             return ModelRef("ollama", local)
     ref = stored_model(role) or getattr(config, ROLES[role])
     return ref if ref is not None else model_for("rag")
+
+
+def stored_reasoning(role) -> Optional[str]:
+    """Reasoning level chosen in Settings for a role of the interface, if any."""
+    if not isinstance(role, str) or role not in USER_ROLES:
+        return None
+    level = settings_store.get_preference(f"reasoning.{role}")
+    return level if level in REASONING_LEVELS else None
+
+
+def reasoning_default(role: str) -> str:
+    """The level a role uses without a choice: the search planning asks for low, the answers for .env's."""
+    return "low" if role == "planner" else config.LLM_REASONING_EFFORT
 
 
 def key_source(provider: str) -> Optional[str]:
@@ -148,7 +162,7 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
     if not ref.known and ref not in _warned:
         _warned.add(ref)
         logger.warning("model %s is not in the registry: reasoning effort and JSON mode are not sent", ref)
-    kwargs = {"model": ref.model, "messages": messages}
+    kwargs = {"model": ref.model, "messages": fit_to_window(messages, ref, max_tokens)}
     if temperature is not None:
         kwargs["temperature"] = temperature
     if reasoning_effort and caps.reasoning_effort:
@@ -161,6 +175,39 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
     if max_tokens:
         kwargs["max_tokens"] = max_tokens
     return kwargs
+
+
+CHARS_PER_TOKEN = 3.0     # French text is ~3.5 characters a token: an estimate on the safe side
+_RESERVED_OUTPUT = 1024   # when no output cap is given
+
+
+def _estimate(message: dict) -> float:
+    return len(str(message.get("content") or "")) / CHARS_PER_TOKEN + 4
+
+
+def fit_to_window(messages: list[dict], ref: ModelRef, max_tokens: Optional[int] = None) -> list[dict]:
+    """
+    The conversation as it fits in this model's window: the instructions (system)
+    and the last message are kept, the oldest exchanges go first. Only for a
+    model whose window is known; a model that cannot take even that refuses
+    the call, and the next provider is tried.
+    """
+    if not ref.known:
+        return messages
+    budget = ref.capabilities.context_window - (max_tokens or _RESERVED_OUTPUT)
+    if sum(map(_estimate, messages)) <= budget:
+        return messages
+    head = messages[:1] if messages and messages[0].get("role") == "system" else []
+    middle, last = messages[len(head):-1], messages[-1:]
+    fixed = sum(map(_estimate, head + last))
+    while middle and fixed + sum(map(_estimate, middle)) > budget:
+        middle = middle[1:]
+        while middle and middle[0].get("role") == "assistant":     # start again on a question
+            middle = middle[1:]
+    dropped = len(messages) - len(head) - len(middle) - len(last)
+    if dropped:
+        logger.info("%d oldest message(s) left out to fit the window of %s", dropped, ref)
+    return head + middle + last
 
 
 def _usage(response) -> dict:
@@ -179,10 +226,17 @@ def _usage(response) -> dict:
 
 # ─── Bascule sur quota epuise ────────────────────────────
 
-DEFAULT_FALLBACK_ORDER = ["groq", "openrouter", "nvidia", "ollama"]
+# Same models first (gpt-oss), then the others; only providers with a key are tried
+DEFAULT_FALLBACK_ORDER = ["groq", "cerebras", "sambanova", "openrouter", "nvidia", "mistral", "gemini", "github",
+                          "ollama"]
 _fallback_enabled = True
 _exhausted: dict[ModelRef, float] = {}   # modele -> instant (time.time) ou le reessayer
+# Short pauses (per-minute limit, provider down): model -> (until, reason); not a used-up daily quota
+_paused: dict[ModelRef, tuple[float, str]] = {}
 _DEFAULT_PAUSE_S = 600
+RATE_PAUSE_S = 60            # per-minute limit without a announced wait
+RATE_PAUSE_MAX_S = 300
+UNAVAILABLE_PAUSE_S = 120    # 5xx, timeout, connection refused
 _TRY_AGAIN = re.compile(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?", re.IGNORECASE)
 
 
@@ -196,6 +250,58 @@ def fallback_order() -> list[str]:
     stored = settings_store.get_preference("fallback_order") or []
     order = [p for p in stored if p in PROVIDERS]
     return order + [p for p in DEFAULT_FALLBACK_ORDER if p not in order]
+
+
+def fallback_models() -> dict[str, str]:
+    """Model chosen in Settings for each backup provider, used when it does not offer the same model."""
+    stored = settings_store.get_preference("fallback_models") or {}
+    return {p: m for p, m in stored.items() if p in PROVIDERS and isinstance(m, str) and m.strip()}
+
+
+def backup_model(ref: ModelRef, provider: str) -> ModelRef:
+    """
+    The model a backup provider answers with: the same model when it offers it,
+    else the one chosen in Settings, else (Ollama) the one prepared for local
+    mode, else its first model.
+    """
+    same = same_model(ref, provider)
+    if same:
+        return same
+    chosen = fallback_models().get(provider)
+    if chosen:
+        return ModelRef(provider, chosen)
+    if provider == "ollama":
+        prepared = local_mode.prepared_model()
+        if prepared:
+            return ModelRef(provider, prepared)
+    return ModelRef(provider, next(iter(PROVIDERS[provider].models)))
+
+
+# Over the model's window (a 400). Not Groq's 413 "Request too large" (a per-minute
+# token limit): the study tools split such a request themselves (src/generation/study.py).
+_TOO_LONG = re.compile(r"context.{0,20}(length|window)|maximum.{0,40}tokens|tokens.{0,40}exceed|"
+                       r"reduce the length|too long", re.IGNORECASE)
+
+
+def failure_reason(error: Exception) -> Optional[str]:
+    """
+    Why a provider did not answer, when another one can: "daily" (quota of the
+    day), "rate" (per-minute limit, after the SDK's own retries), "unavailable"
+    (5xx, timeout, unreachable), "too_long" (the conversation is over its
+    window). None: an error another provider would not fix (key, request).
+    """
+    if is_daily_quota(error):
+        return "daily"
+    if isinstance(error, openai.RateLimitError):
+        return "rate"
+    if isinstance(error, (openai.APIConnectionError, openai.InternalServerError)):
+        return "unavailable"
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int) and status >= 500:
+        return "unavailable"
+    if status in (400, 422) and _TOO_LONG.search(str(error)):
+        return "too_long"
+    return None
 
 
 def is_daily_quota(error: Exception) -> bool:
@@ -219,11 +325,24 @@ def _pause_s(error: Exception) -> float:
 
 
 def _available(ref: ModelRef) -> bool:
+    now = time.time()
     until = _exhausted.get(ref)
-    if until is None or until <= time.time():
-        _exhausted.pop(ref, None)
-        return True
-    return False
+    if until is not None and until > now:
+        return False
+    _exhausted.pop(ref, None)
+    paused = _paused.get(ref)
+    if paused is not None and paused[0] > now:
+        return False
+    _paused.pop(ref, None)
+    return True
+
+
+def _skip_reason(ref: ModelRef) -> Optional[str]:
+    """Why a model is skipped for now (it failed on an earlier question)."""
+    if ref in _exhausted:
+        return "daily"
+    paused = _paused.get(ref)
+    return paused[1] if paused else None
 
 
 def _candidates(role, ref: ModelRef) -> list[ModelRef]:
@@ -234,7 +353,7 @@ def _candidates(role, ref: ModelRef) -> list[ModelRef]:
     if _fallback_enabled and role in USER_ROLES:
         for provider in fallback_order():
             if provider != ref.provider and key_source(provider) is not None:
-                other = equivalent_model(ref, provider)
+                other = backup_model(ref, provider)
                 if _available(other):
                     candidates.append(other)
     return candidates or [ref]
@@ -320,11 +439,17 @@ def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], t
     return client.with_options(**options) if options else client
 
 
-def _finish(role, ref: ModelRef, primary: ModelRef, raw) -> Completion:
+def _stream_usage(ref: ModelRef) -> dict:
+    """Ask for the token count at the end of a stream where the provider documents it."""
+    return {"stream_options": {"include_usage": True}} if PROVIDERS[ref.provider].stream_usage else {}
+
+
+def _finish(role, ref: ModelRef, primary: ModelRef, raw, fallback_reason: Optional[str] = None) -> Completion:
     response = raw.parse()
     choice = response.choices[0]
     content = without_thinking(choice.message.content or "")
-    return _completion(role, ref, primary, content, response, raw.headers, getattr(choice, "finish_reason", None))
+    return _completion(role, ref, primary, content, response, raw.headers, getattr(choice, "finish_reason", None),
+                       fallback_reason)
 
 
 _THINKING = re.compile(r"^\s*<think>.*?(?:</think>\s*|$)", re.DOTALL)
@@ -340,49 +465,89 @@ def without_thinking(text: str) -> str:
 
 
 def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers,
-                finish_reason: Optional[str] = None) -> Completion:
+                finish_reason: Optional[str] = None, fallback_reason: Optional[str] = None) -> Completion:
     """
     Counts the call (src/usage_store.py), says when another provider answered in
     place of the role's, and when the output was cut at its cap (truncated).
     """
     fallback_from = primary if ref != primary else None
     usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None,
-             "truncated": finish_reason == "length"}
+             "fallback_reason": fallback_reason if fallback_from else None, "truncated": finish_reason == "length"}
     usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
                        headers=headers, fallback=fallback_from is not None)
     return Completion(content, usage, ref, fallback_from)
 
 
-def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception, last: bool) -> None:
-    """Erreur d'un candidat : relancee si on ne peut pas basculer, sinon notee et on passe au suivant."""
-    if is_daily_quota(error):
-        _exhausted[ref] = time.time() + _pause_s(error)
+def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
+    """
+    A candidate failed: its reason, after setting aside the model for a while
+    (daily quota: until the announced time; per-minute limit, outage: a few
+    minutes). An error another provider would not fix is raised for the role's
+    own model; a backup that fails that way is skipped.
+    """
+    reason = failure_reason(error)
+    now = time.time()
+    if reason == "daily":
+        _exhausted[ref] = now + _pause_s(error)
         logger.warning("daily quota used up for %s; trying the next provider", ref)
+    elif reason == "rate":
+        announced = _pause_s(error) if _announced(error) else RATE_PAUSE_S
+        _paused[ref] = (now + min(announced, RATE_PAUSE_MAX_S), reason)
+        logger.warning("rate limit of %s; trying the next provider", ref)
+    elif reason == "unavailable":
+        _paused[ref] = (now + UNAVAILABLE_PAUSE_S, reason)
+        logger.warning("%s did not answer (%s); trying the next provider", ref, type(error).__name__)
+    elif reason == "too_long":
+        logger.warning("the conversation is too long for %s; trying the next provider", ref)
     elif ref == primary:
         raise error                      # erreur ordinaire du modele choisi : pas de bascule
     else:
         logger.warning("fallback %s failed (%s)", ref, type(error).__name__)
-    if last:
-        if ref == primary:
-            raise error
-        raise QuotaExhausted(f"The daily quota of {primary} is used up and no other provider answered.") from error
+    return reason or "failed"
+
+
+def _announced(error: Exception) -> bool:
+    response = getattr(error, "response", None)
+    return bool(_TRY_AGAIN.search(str(error)) or (response is not None and response.headers.get("retry-after")))
+
+
+def _none_answered(primary: ModelRef, failures: list) -> Exception:
+    """Every candidate failed: the role's own error, or a used-up daily quota said plainly."""
+    first_ref, first_error, first_reason = failures[0]
+    if len(failures) == 1 and first_ref == primary:
+        return first_error               # no other provider to try (evaluation, judge, no other key)
+    if first_reason == "daily" or (first_ref != primary and _skip_reason(primary) == "daily"):
+        error = QuotaExhausted(f"The daily quota of {primary} is used up and no other provider answered.")
+        error.__cause__ = failures[-1][1]
+        return error
+    return first_error
+
+
+def _fallback_reason(primary: ModelRef, ref: ModelRef, failures: list) -> Optional[str]:
+    if ref == primary:
+        return None
+    for failed, _error, reason in failures:
+        if failed == primary:
+            return reason
+    return _skip_reason(primary) or "unavailable"
 
 
 async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,
                reasoning_effort: Optional[str] = None, json_mode: bool = False, max_tokens: Optional[int] = None,
                max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
-    candidates = _candidates(role_or_ref, primary)
-    for i, ref in enumerate(candidates):
+    reasoning_effort = stored_reasoning(role_or_ref) or reasoning_effort
+    failures = []
+    for ref in _candidates(role_or_ref, primary):
         try:
             raw = await _client_for(ref, True, max_retries, timeout).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
                                  json_mode=json_mode, max_tokens=max_tokens))
         except Exception as e:
-            _on_failure(ref, primary, e, last=i == len(candidates) - 1)
+            failures.append((ref, e, _on_failure(ref, primary, e)))
             continue
-        return _finish(role_or_ref, ref, primary, raw)
-    raise AssertionError("unreachable")
+        return _finish(role_or_ref, ref, primary, raw, _fallback_reason(primary, ref, failures))
+    raise _none_answered(primary, failures)
 
 
 async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], on_text: Callable[[str], None], *,
@@ -390,19 +555,20 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
                       max_tokens: Optional[int] = None) -> Completion:
     """
     Same call as chat(), the answer read as it is written: on_text receives the
-    whole text so far after each piece. The switch to another provider (daily
-    quota) only happens before the first piece: once text is on screen, an
-    error ends the answer instead of starting another one under it.
+    whole text so far after each piece. When a provider stops (quota, limit,
+    outage), the next one writes the answer again from the start: its first
+    piece replaces the text shown, nothing is stitched to another model's text.
     """
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
-    candidates = _candidates(role_or_ref, primary)
-    for i, ref in enumerate(candidates):
+    reasoning_effort = stored_reasoning(role_or_ref) or reasoning_effort
+    failures = []
+    for ref in _candidates(role_or_ref, primary):
         text, usage, finish_reason = "", None, None
         try:
             raw = await _client_for(ref, True, None, None).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
                                  max_tokens=max_tokens),
-                stream=True, stream_options={"include_usage": True})
+                stream=True, **_stream_usage(ref))
             async for chunk in raw.parse():
                 usage = chunk.usage or usage
                 if chunk.choices:
@@ -414,13 +580,11 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
                     if shown:
                         on_text(shown)
         except Exception as e:
-            if text:
-                raise
-            _on_failure(ref, primary, e, last=i == len(candidates) - 1)
+            failures.append((ref, e, _on_failure(ref, primary, e)))
             continue
         return _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
-                           raw.headers, finish_reason)
-    raise AssertionError("unreachable")
+                           raw.headers, finish_reason, _fallback_reason(primary, ref, failures))
+    raise _none_answered(primary, failures)
 
 
 def chat_sync(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,

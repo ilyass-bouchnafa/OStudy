@@ -427,12 +427,20 @@ async def try_skill(req: SkillTry):
     return await _run_skill(draft, req.thread_id, req.topic, None, save=False)
 
 
+_FALLBACK_REASONS = {
+    "daily": "{wanted} has used up its daily quota",
+    "rate": "{wanted} is at its per-minute limit",
+    "too_long": "This conversation is too long for {wanted}",
+}
+
+
 def _fallback_notice(usage: dict):
-    """Reponse servie par un autre fournisseur que celui choisi (quota du jour epuise) : on le dit."""
+    """Reponse servie par un autre fournisseur que celui choisi (quota, limite, panne) : on le dit, avec la cause."""
     if not usage.get("fallback_from"):
         return None
     used, wanted = parse_model_ref(usage["model"]), parse_model_ref(usage["fallback_from"])
-    return (f"{PROVIDERS[wanted.provider].label} has used up its daily quota: this answer comes from "
+    cause = _FALLBACK_REASONS.get(usage.get("fallback_reason") or "daily", "{wanted} did not answer")
+    return (f"{cause.format(wanted=PROVIDERS[wanted.provider].label)}: this answer comes from "
             f"{PROVIDERS[used.provider].label} ({used.model}).")
 
 

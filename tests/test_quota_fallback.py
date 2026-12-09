@@ -65,11 +65,22 @@ def test_the_chosen_order_is_followed(fake_llm, keys, monkeypatch):
     assert _chat().model.provider == "nvidia"
 
 
-@pytest.mark.parametrize("error", [
-    _error(openai.RateLimitError, 429, TPM),                      # quota par minute : le SDK a deja rejoue
-    _error(openai.InternalServerError, 500, "upstream error"),
+@pytest.mark.parametrize("error, reason", [
+    (_error(openai.RateLimitError, 429, TPM), "rate"),        # per-minute limit, after the SDK's own retries
+    (_error(openai.InternalServerError, 500, "upstream error"), "unavailable"),
 ])
-def test_other_errors_do_not_switch_provider(fake_llm, keys, error):
+def test_a_per_minute_limit_or_an_outage_also_switches_provider(fake_llm, keys, error, reason):
+    fake_llm.reply_for("groq", error).reply("Un fil d'execution.")
+    completion = _chat()
+    assert completion.model.provider == "openrouter" and completion.usage["fallback_reason"] == reason
+    assert ModelRef("groq", "openai/gpt-oss-20b") not in llm._exhausted     # not taken for a daily quota
+
+
+@pytest.mark.parametrize("error", [
+    _error(openai.AuthenticationError, 401, "Invalid API key"),
+    _error(openai.BadRequestError, 400, "messages: field required"),
+])
+def test_an_error_another_provider_would_not_fix_does_not_switch(fake_llm, keys, error):
     fake_llm.reply_for("groq", error)
     with pytest.raises(type(error)):
         _chat()

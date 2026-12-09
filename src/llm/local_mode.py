@@ -72,6 +72,18 @@ def served_model() -> Optional[str]:
     return current["served"]
 
 
+def prepared_model() -> Optional[str]:
+    """
+    The model made for local mode, even with local mode off: Ollama answers with
+    it as the last backup, with a context big enough for a question and its passages.
+    """
+    current = settings()
+    if not current["served"]:
+        return None
+    _register(current["served"], current["model"])
+    return current["served"]
+
+
 def _register(served: str, model: str) -> None:
     """The model made by OStudy can do what its base model does (JSON mode…), in the context it was given."""
     from dataclasses import replace
