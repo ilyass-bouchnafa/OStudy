@@ -58,6 +58,16 @@ function ProviderCard({ provider, onChanged }) {
           {status}{provider.key_hint ? ` · ${provider.key_hint}` : ""}
         </span>
       </div>
+      {provider.offer && (
+        <p className="st-offer">
+          {provider.offer}
+          {provider.needs_key && provider.signup_url && (
+            <> <a href={provider.signup_url} target="_blank" rel="noreferrer">
+              {provider.key_source ? "Manage keys" : "Get a key"}
+            </a></>
+          )}
+        </p>
+      )}
       <div className="st-row">
         {provider.needs_key && (
           <input
@@ -95,11 +105,13 @@ function ProviderCard({ provider, onChanged }) {
 function RoleModels({ settings, onChanged }) {
   const initial = Object.fromEntries(settings.roles.map(r => [r.role, r.source === "settings" ? r.model : ""]));
   const [choice, setChoice] = useState(initial);
+  const [thinking, setThinking] = useState(Object.fromEntries(settings.roles.map(r => [r.role, r.reasoning || ""])));
   const [custom, setCustom] = useState({});
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState(null);
 
   const known = new Set(settings.providers.flatMap(p => p.models.map(m => m.id)));
+  const reasons = Object.fromEntries(settings.providers.flatMap(p => p.models.map(m => [m.id, m.reasoning_effort])));
   const configured = new Set(settings.providers.filter(p => p.key_source).map(p => p.name));
 
   const valueOf = (role) => (choice[role] === "__other" ? (custom[role] || "").trim() : choice[role]);
@@ -107,7 +119,8 @@ function RoleModels({ settings, onChanged }) {
     setSaving(true);
     setResult(null);
     try {
-      await api.saveModels(Object.fromEntries(settings.roles.map(r => [r.role, valueOf(r.role) || null])));
+      await api.saveModels(Object.fromEntries(settings.roles.map(r => [r.role, valueOf(r.role) || null])),
+                           Object.fromEntries(settings.roles.map(r => [r.role, thinking[r.role] || null])));
       setResult({ ok: true, message: "Saved. Used from the next question on." });
       onChanged();
     } catch (err) {
@@ -123,6 +136,7 @@ function RoleModels({ settings, onChanged }) {
         const selected = choice[r.role] && !known.has(choice[r.role]) && choice[r.role] !== "__other" ? "__other" : choice[r.role];
         const effective = valueOf(r.role);
         const provider = effective ? effective.split(":")[0] : null;
+        const canThink = effective ? Boolean(reasons[effective]) : r.reasoning_supported;
         return (
           <div key={r.role} className="st-role">
             <label className="st-role-label" htmlFor={`role-${r.role}`}>{r.label}</label>
@@ -144,6 +158,19 @@ function RoleModels({ settings, onChanged }) {
                   </optgroup>
                 ))}
                 <option value="__other">Other model…</option>
+              </select>
+              <select
+                className="st-input st-input--thinking"
+                aria-label={`Thinking level: ${r.label}`}
+                value={canThink ? thinking[r.role] : ""}
+                disabled={!canThink}
+                title={canThink ? "How long the model thinks before answering: deeper, but slower" : "This model has no thinking level"}
+                onChange={(e) => setThinking(t => ({ ...t, [r.role]: e.target.value }))}
+              >
+                <option value="">{canThink ? `Thinking: default (${r.reasoning_default})` : "No thinking level"}</option>
+                <option value="low">Thinking: low</option>
+                <option value="medium">Thinking: medium</option>
+                <option value="high">Thinking: high</option>
               </select>
             </div>
             {selected === "__other" && (
@@ -176,8 +203,9 @@ function RoleModels({ settings, onChanged }) {
 
 function FallbackOrder({ settings, onChanged }) {
   const [order, setOrder] = useState(settings.fallback_order);
+  const [models, setModels] = useState(settings.fallback_models || {});
   const [result, setResult] = useState(null);
-  const labels = Object.fromEntries(settings.providers.map(p => [p.name, p.label]));
+  const byName = Object.fromEntries(settings.providers.map(p => [p.name, p]));
 
   const move = (i, delta) => setOrder(o => {
     const next = [...o];
@@ -186,7 +214,9 @@ function FallbackOrder({ settings, onChanged }) {
   });
   const save = async () => {
     try {
-      setOrder(await api.saveFallback(order));
+      const saved = await api.saveFallback(order, Object.fromEntries(order.map(name => [name, models[name] || null])));
+      setOrder(saved.order);
+      setModels(saved.models);
       setResult({ ok: true, message: "Saved." });
       onChanged();
     } catch (err) {
@@ -197,19 +227,36 @@ function FallbackOrder({ settings, onChanged }) {
   return (
     <div className="st-card">
       <p className="st-note">
-        When a provider has used up its daily quota, the question goes to the next provider that has a key, with
-        the same model when it offers it. Such answers are marked "Other provider".
+        When a provider cannot answer (daily quota used up, per-minute limit, outage, conversation too long for its
+        model), the next one with a key answers the same conversation, with the same model when it offers it, else
+        the model chosen here (by default its first one). Such answers say which provider wrote them, and why.
       </p>
       <ol className="st-order">
-        {order.map((name, i) => (
-          <li key={name}>
-            <span>{i + 1}. {labels[name] || name}</span>
-            <span className="st-order-actions">
-              <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title="Move up"><ArrowUp size={12} /></button>
-              <button className="st-icon" onClick={() => move(i, 1)} disabled={i === order.length - 1} title="Move down"><ArrowDown size={12} /></button>
-            </span>
-          </li>
-        ))}
+        {order.map((name, i) => {
+          const provider = byName[name];
+          const usable = provider && (provider.key_source || !provider.needs_key);
+          return (
+            <li key={name} className={usable ? "" : "st-order--off"}>
+              <span className="st-order-name">{i + 1}. {provider?.label || name}{usable ? "" : " (no key)"}</span>
+              {provider && provider.models.length > 0 && (
+                <select
+                  className="st-input st-order-model"
+                  aria-label={`Model of ${provider.label} as a backup`}
+                  title={`Without the same model: ${models[name] || provider.models[0].model}`}
+                  value={models[name] || ""}
+                  onChange={(e) => setModels(m => ({ ...m, [name]: e.target.value }))}
+                >
+                  <option value="">Same model if offered</option>
+                  {provider.models.map(m => <option key={m.id} value={m.model}>{m.model}</option>)}
+                </select>
+              )}
+              <span className="st-order-actions">
+                <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title="Move up"><ArrowUp size={12} /></button>
+                <button className="st-icon" onClick={() => move(i, 1)} disabled={i === order.length - 1} title="Move down"><ArrowDown size={12} /></button>
+              </span>
+            </li>
+          );
+        })}
       </ol>
       <div className="st-row st-row--end">
         <button className="st-btn" onClick={save}>Save order</button>
@@ -384,7 +431,7 @@ export default function SettingsPanel({ onClose, onSourcesChanged, onModelChange
           box-shadow: -12px 0 32px var(--shadow-tint);
         }
         .st-header {
-          display: flex; align-items: center; justify-content: space-between;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
           padding: 16px 20px; border-bottom: 1px solid var(--border);
         }
         .st-header h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; }
@@ -402,6 +449,12 @@ export default function SettingsPanel({ onClose, onSourcesChanged, onModelChange
         }
         .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
         .st-card-title { font-weight: 600; font-size: 14px; }
+        .st-input--thinking { flex: 0 0 190px; }
+        .st-order-name { flex: 1; min-width: 0; }
+        .st-order--off .st-order-name { color: var(--text-3); }
+        .st-order-model { flex: 0 0 210px; height: 30px; font-size: 12px; }
+        .st-offer { font-size: 12px; color: var(--text-2); line-height: 1.45; margin: -2px 0 8px; }
+        .st-offer a { color: var(--teal-strong); font-weight: 600; }
         .st-badge {
           display: inline-flex; align-items: center; gap: 4px;
           font-size: 11px; color: var(--text-2);
@@ -444,7 +497,7 @@ export default function SettingsPanel({ onClose, onSourcesChanged, onModelChange
         .st-role-label { display: block; font-size: 13px; margin-bottom: 4px; }
         .st-order { list-style: none; }
         .st-order li {
-          display: flex; align-items: center; justify-content: space-between;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
           font-size: 13px; padding: 4px 6px; border-radius: 6px;
         }
         .st-order li:hover { background: var(--surface-2); }

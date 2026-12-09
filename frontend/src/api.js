@@ -164,8 +164,8 @@ export const api = {
   deleteKey: (provider) => fetch(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
   // apiKey omitted: tests the saved key
   testKey: (provider, apiKey) => sendJson("POST", `/settings/keys/${provider}/test`, apiKey ? { api_key: apiKey } : {}),
-  saveModels: (models) => sendJson("PUT", "/settings/models", { models }),
-  saveFallback: (order) => sendJson("PUT", "/settings/fallback", { order }),
+  saveModels: (models, reasoning = {}) => sendJson("PUT", "/settings/models", { models, reasoning }),
+  saveFallback: (order, models) => sendJson("PUT", "/settings/fallback", { order, models }),
   getUsage: (days = 7) => fetch(`${BASE}/settings/usage?days=${days}`).then(handle),
 
   getThreads: () => fetch(`${BASE}/threads`).then(handle),

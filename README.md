@@ -351,7 +351,7 @@ On Groq's free tier, each model gets 200k tokens per day. When that daily quota 
 |-------|-----------|---------|
 | **Frontend** | React 18 (Create React App), react-markdown, lucide-react | Chat UI with inline citations |
 | **Backend** | FastAPI, Uvicorn, Pydantic | Async REST API |
-| **LLM** | `openai/gpt-oss-20b` on Groq by default; OpenRouter, NVIDIA NIM or Ollama through one OpenAI-compatible client (`openai` SDK) | Query planning, generation, Direct mode, evaluation judge |
+| **LLM** | `openai/gpt-oss-20b` on Groq by default; OpenRouter, NVIDIA NIM, Cerebras, SambaNova, Google Gemini, Mistral, GitHub Models or Ollama through one OpenAI-compatible client (`openai` SDK) | Query planning, generation, Direct mode, evaluation judge |
 | **Embeddings** | `intfloat/multilingual-e5-small` (sentence-transformers) | Multilingual dense vectors (384 d) |
 | **Sparse** | BM25 with hashed token indices + Qdrant `Modifier.IDF` | Keyword matching |
 | **Reranker** | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Multilingual reranking and refusal gate |
@@ -389,7 +389,7 @@ driverag/
 │   │   ├── reindex.py           # Rebuild a collection from Drive
 │   │   └── score_injection.py   # Backfill injection-classifier scores
 │   ├── llm/
-│   │   ├── providers.py         # Groq, OpenRouter, NVIDIA NIM, Ollama: URLs, models, capabilities
+│   │   ├── providers.py         # 9 providers: URLs, models, capabilities, free offer and data use
 │   │   └── client.py            # One OpenAI-compatible client, one model per role
 │   ├── retrieval/
 │   │   ├── embedder.py          # e5 embeddings with query/passage prefixes
@@ -496,10 +496,10 @@ ruff check .
 | `PUT` / `DELETE` | `/settings/keys/{provider}` | Save (encrypted) or remove a provider's API key; `.env` stays the fallback |
 | `POST` | `/settings/keys/{provider}/test` | Check a key with a one-line call (the typed key, or the one in use) |
 | `PUT` | `/settings/models` | Model of each role (`rag`, `planner`, `direct`) as `provider:model`; empty = default |
-| `PUT` | `/settings/fallback` | Order of providers for the quota fallback |
+| `PUT` | `/settings/fallback` | Order of the backup providers, and the model each answers with when it does not offer the same one |
 | `GET` | `/settings/usage` | Requests and tokens per day and model, and the last quota state announced by the provider |
 
-When a provider has used up its **daily** quota, the question goes to the next provider in the fallback order that has a key, with the same model when it offers it; `/chat` then returns a `notice`. Evaluation runs never switch provider. API keys are only ever accepted, never returned: responses carry a masked hint (`gsk_…a1B2`). Settings changes apply to the next question, without a restart.
+When a provider cannot answer — **daily** quota used up, per-minute limit (after the SDK's own retries), outage or timeout, conversation over its model's window — the question goes to the next provider in the fallback order that has a key, with the same model when it offers it, else the model chosen for it in Settings; Ollama comes last, with the model prepared for local mode. The provider gets the same conversation (OStudy sends the history with every question); for a smaller window the oldest exchanges are left out, the instructions and the last question are kept. A provider that stops while writing is replaced and the answer is written again from the start. `/chat` then returns a `notice` that says which provider answered and why. A failing model is set aside for a while (until the announced time for a daily quota, a few minutes otherwise). The thinking level (low / medium / high) can be chosen per role. Several keys or accounts at one provider are not supported: Groq and OpenRouter forbid them to go past their limits. Each provider's card in Settings says what its free offer is and, for Google Gemini and Mistral, how they may use the data sent on a free plan. Evaluation runs never switch provider. API keys are only ever accepted, never returned: responses carry a masked hint (`gsk_…a1B2`). Settings changes apply to the next question, without a restart.
 
 Every route declares a Pydantic response model; the interactive schema is at `http://localhost:8000/docs`. Errors return `{"detail": "..."}` without internal details: `422` invalid input, `413` file too large, `429` LLM rate limit, `503` Drive not authorized or Qdrant/LLM provider unreachable, `500` with an error id to find in the server log.
 
