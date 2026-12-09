@@ -29,6 +29,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 
+from src import workspace
 from src import config
 from src.ingestion import file_registry
 from src.ingestion.file_registry import MAIN_SOURCE
@@ -49,6 +50,15 @@ MAX_LOCAL_FILES = 2000
 _DRIVE_FOLDER_ID = re.compile(r"(?:folders/|[?&]id=)([A-Za-z0-9_-]{10,})")
 
 
+class ComputerOwnerOnly(PermissionError):
+    """The folders of this computer are read by its owner's account only (the first one, src/workspace.py)."""
+
+
+def _computer_owner_only() -> None:
+    if not workspace.is_local():
+        raise ComputerOwnerOnly("Only the account of this computer's owner can add its folders.")
+
+
 class SourceError(ValueError):
     """A source that cannot be added or read: the message is shown as it is."""
 
@@ -67,7 +77,8 @@ class Source:
 
 
 def main_source() -> Optional[Source]:
-    if not config.GOOGLE_DRIVE_FOLDER_ID:
+    """The Drive folder of .env: the computer's account only (src/workspace.py)."""
+    if not config.GOOGLE_DRIVE_FOLDER_ID or not workspace.is_local():
         return None
     return Source(MAIN_SOURCE, DRIVE, "Google Drive", config.GOOGLE_DRIVE_FOLDER_ID, main=True)
 
@@ -162,6 +173,7 @@ def _document_format(name: str) -> Optional[str]:
 
 
 def add_local_folder(path: str, name: Optional[str] = None) -> Source:
+    _computer_owner_only()
     folder = Path(os.path.expandvars(os.path.expanduser((path or "").strip().strip('"')))).resolve()
     if not str(path or "").strip() or not folder.is_dir():
         raise SourceError("This folder does not exist on this computer.")
@@ -218,6 +230,38 @@ def local_file(source: Source, path: str) -> Path:
     return full
 
 
+# ─── Imports of another account ──────────────────────────
+# The computer's account sends its imports to its Drive folder (.env). Another
+# account has none: its files are kept in its own folder, data/users/<id>/imports,
+# read like a folder of this computer (src/workspace.py).
+
+IMPORTS_NAME = "Imported files"
+
+
+def imports_source() -> Source:
+    folder = workspace.folder() / "imports"
+    folder.mkdir(parents=True, exist_ok=True)
+    existing = next((s for s in all_sources() if s.kind == LOCAL and Path(s.location) == folder), None)
+    return existing or _save(LOCAL, IMPORTS_NAME, str(folder))
+
+
+def store_import(file_bytes: bytes, file_name: str) -> dict:
+    """Writes an imported file in the account's folder; its meta as a sync would list it."""
+    source = imports_source()
+    base = Path(source.location)
+    clean = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", Path(file_name).name).strip(" .") or "document"
+    stem, suffix = Path(clean).stem, Path(clean).suffix
+    target, n = base / clean, 2
+    while target.exists():
+        target, n = base / f"{stem} ({n}){suffix}", n + 1
+    target.write_bytes(file_bytes)
+    stat = target.stat()
+    relative = target.relative_to(base).as_posix()
+    return {"id": local_id(source.id, relative), "name": target.name, "path": f"{source.name}/{relative}",
+            "format": _document_format(target.name) or suffix.lower().strip("."),
+            "modifiedTime": f"{int(stat.st_mtime)}-{stat.st_size}", "mimeType": None, "source_id": source.id}
+
+
 # ─── Reading ─────────────────────────────────────────────
 
 def list_files(source: Source) -> list[dict]:
@@ -252,6 +296,7 @@ def browse(path: Optional[str] = None) -> dict:
     The folders inside a folder of this computer, to choose one: from the home
     folder by default. Only folder names are given, never file contents.
     """
+    _computer_owner_only()
     folder = Path(os.path.expanduser(path or "~")).resolve()
     if not folder.is_dir():
         raise SourceError("This folder does not exist on this computer.")
@@ -310,6 +355,7 @@ def pick_folder() -> Optional[str]:
     runs on, in front of the other windows. The chosen folder, or None if
     the window was closed. One window at a time.
     """
+    _computer_owner_only()
     if os.name != "nt" and not os.environ.get("DISPLAY") and sys.platform != "darwin":
         raise NoFolderDialog("no screen")
     try:

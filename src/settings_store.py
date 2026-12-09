@@ -25,6 +25,7 @@ from typing import Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from src import workspace
 from src.config import SECRET_KEY_FILE, SETTINGS_DB
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,8 @@ def mask(secret: str) -> str:
 
 # ─── Cles API ────────────────────────────────────────────
 
-def set_api_key(provider: str, api_key: str, owner_id: str = LOCAL_OWNER) -> None:
+def set_api_key(provider: str, api_key: str, owner_id: Optional[str] = None) -> None:
+    owner_id = owner_id or workspace.current()
     token = _cipher().encrypt(api_key.encode("utf-8"))
     with closing(_connect()) as conn, conn:
         conn.execute("""INSERT INTO api_keys (owner_id, provider, ciphertext) VALUES (?, ?, ?)
@@ -83,8 +85,9 @@ def set_api_key(provider: str, api_key: str, owner_id: str = LOCAL_OWNER) -> Non
                      (owner_id, provider, token))
 
 
-def get_api_key(provider: str, owner_id: str = LOCAL_OWNER) -> Optional[str]:
+def get_api_key(provider: str, owner_id: Optional[str] = None) -> Optional[str]:
     """Cle en clair, pour l'appel au fournisseur uniquement ; None si absente ou illisible."""
+    owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn:
         row = conn.execute("SELECT ciphertext FROM api_keys WHERE owner_id = ? AND provider = ?",
                            (owner_id, provider)).fetchone()
@@ -98,7 +101,8 @@ def get_api_key(provider: str, owner_id: str = LOCAL_OWNER) -> Optional[str]:
         return None
 
 
-def delete_api_key(provider: str, owner_id: str = LOCAL_OWNER) -> bool:
+def delete_api_key(provider: str, owner_id: Optional[str] = None) -> bool:
+    owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn, conn:
         return conn.execute("DELETE FROM api_keys WHERE owner_id = ? AND provider = ?",
                             (owner_id, provider)).rowcount > 0
@@ -106,15 +110,17 @@ def delete_api_key(provider: str, owner_id: str = LOCAL_OWNER) -> bool:
 
 # ─── Preferences ─────────────────────────────────────────
 
-def get_preference(name: str, owner_id: str = LOCAL_OWNER):
+def get_preference(name: str, owner_id: Optional[str] = None):
+    owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn:
         row = conn.execute("SELECT value FROM preferences WHERE owner_id = ? AND name = ?",
                            (owner_id, name)).fetchone()
     return json.loads(row[0]) if row else None
 
 
-def set_preference(name: str, value, owner_id: str = LOCAL_OWNER) -> None:
+def set_preference(name: str, value, owner_id: Optional[str] = None) -> None:
     """value = None supprime la preference (retour a la valeur du .env)."""
+    owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn, conn:
         if value is None:
             conn.execute("DELETE FROM preferences WHERE owner_id = ? AND name = ?", (owner_id, name))

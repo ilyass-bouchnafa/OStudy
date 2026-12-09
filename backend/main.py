@@ -28,7 +28,7 @@ from pathlib import Path
 
 import openai
 from googleapiclient.errors import HttpError
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -37,6 +37,8 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
+from backend.accounts_routes import bind_account, current_user
+from backend.accounts_routes import router as accounts_router
 from backend.settings_routes import router as settings_router
 from backend.skills_routes import router as skills_router
 from backend.schemas import (
@@ -83,7 +85,7 @@ from backend.schemas import (
     ThreadSummary,
     Transcription,
 )
-from src import logging_setup
+from src import logging_setup, workspace
 from src.config import (FFMPEG_DIR, LOG_FORMAT, LOG_LEVEL, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS,
                         SUPPORTED_MIME_TYPES)
 
@@ -172,16 +174,21 @@ def _preload_models() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # No data without an account: a route that forgot the session fails instead of reading another's
+    workspace.set_strict(True)
     start_auto_sync(interval_seconds=1800)
     if PRELOAD_MODELS:
         # Thread : le serveur repond (/health) pendant le chargement
         threading.Thread(target=_preload_models, name="preload-models", daemon=True).start()
     yield
     stop_auto_sync()
+    workspace.set_strict(False)
 
 
 
-app = FastAPI(title="OStudy API", version="2.0.0", lifespan=lifespan)
+# Every route goes through bind_account: a session, and the workspace of its account (src/workspace.py)
+app = FastAPI(title="OStudy API", version="2.0.0", lifespan=lifespan, dependencies=[Depends(bind_account)])
+app.include_router(accounts_router)
 app.include_router(settings_router)
 app.include_router(skills_router)
 
@@ -270,9 +277,13 @@ app.add_middleware(
 # ─── Routes ──────────────────────────────────────────────
 
 @app.get("/health", response_model=Health)
-def health():
+def health(request: Request):
+    """Public (the interface's "offline" notice); the account's state only with a session."""
+    if current_user(request) is None:
+        return {"status": "ok"}
     return {
         "status": "ok",
+        "signed_in": True,
         "sync": get_auto_sync_status(),
         "indexed_files": file_registry.count_indexed(),
         "drive": drive_auth.drive_status(),
@@ -534,6 +545,8 @@ def add_local_source(req: LocalSourceRequest):
     """Un dossier de l'ordinateur ou tourne le serveur, lu sur place (rien n'est copie)."""
     try:
         source = sources.add_local_folder(req.path, req.name)
+    except sources.ComputerOwnerOnly as e:
+        raise HTTPException(403, detail=str(e)) from e
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
     start_background_sync()
@@ -603,6 +616,8 @@ def browse_folders(path: str | None = None):
     """Les sous-dossiers d'un dossier de l'ordinateur du serveur (le dossier personnel par defaut)."""
     try:
         return sources.browse(path)
+    except sources.ComputerOwnerOnly as e:
+        raise HTTPException(403, detail=str(e)) from e
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
 
@@ -635,6 +650,8 @@ def pick_local_folder():
         return {"available": True, "path": sources.pick_folder()}
     except sources.NoFolderDialog:
         return {"available": False, "path": None}
+    except sources.ComputerOwnerOnly as e:
+        raise HTTPException(403, detail=str(e)) from e
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
 

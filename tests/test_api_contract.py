@@ -151,7 +151,8 @@ def test_every_route_declares_a_response_model():
         # une route binaire (PDF de la visionneuse) declare son type de contenu
         return route.response_model is not None or "content" in route.responses.get(200, {})
 
-    routes = [r for r in main.app.routes if isinstance(r, APIRoute)]
+    # Hidden routes are the browser's redirects to and from Google's sign-in page, not JSON
+    routes = [r for r in main.app.routes if isinstance(r, APIRoute) and r.include_in_schema]
     assert routes and all(declared(r) for r in routes), [r.path for r in routes if not declared(r)]
 
 

@@ -89,6 +89,19 @@ class Settings(BaseSettings):
     # enregistrees illisibles (il suffit de les ressaisir).
     settings_db: Optional[str] = None
     secret_key_file: Optional[str] = None
+    # Accounts and sessions (src/accounts.py); empty = data/accounts.db
+    accounts_db: Optional[str] = None
+    # Days a sign-in lasts without being used
+    session_days: int = Field(30, ge=1, le=365)
+    # Session cookie only over HTTPS: true once deployed behind HTTPS
+    cookie_secure: bool = False
+    # "Continue with Google": an OAuth client of type "Web application" in the
+    # same Google Cloud project as Drive, with the redirect URI
+    # <API address>/auth/google/callback. Empty = the button is not shown.
+    google_oauth_client_id: Optional[str] = None
+    google_oauth_client_secret: Optional[SecretStr] = None
+    # Where the interface is, for the return from Google's page
+    frontend_url: str = "http://localhost:3000"
     # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
     ffmpeg_dir: Optional[str] = None
 
@@ -234,6 +247,7 @@ class Settings(BaseSettings):
                      "cerebras_api_key", "sambanova_api_key", "gemini_api_key", "mistral_api_key",
                      "github_models_token",
                      "google_drive_folder_id", "conversations_db", "settings_db", "secret_key_file", "ffmpeg_dir",
+                     "accounts_db", "google_oauth_client_id", "google_oauth_client_secret",
                      "planner_llm", "direct_llm",
                      mode="before")
     @classmethod
@@ -300,6 +314,12 @@ OCR_MAX_PAGES = settings.ocr_max_pages
 CONVERSATIONS_DB = Path(settings.conversations_db) if settings.conversations_db else ROOT_DIR / "data" / "conversations.db"
 SETTINGS_DB = Path(settings.settings_db) if settings.settings_db else ROOT_DIR / "data" / "settings.db"
 SECRET_KEY_FILE = Path(settings.secret_key_file) if settings.secret_key_file else ROOT_DIR / "data" / "secret.key"
+ACCOUNTS_DB = Path(settings.accounts_db) if settings.accounts_db else ROOT_DIR / "data" / "accounts.db"
+SESSION_DAYS = settings.session_days
+COOKIE_SECURE = settings.cookie_secure
+GOOGLE_OAUTH_CLIENT_ID = settings.google_oauth_client_id
+GOOGLE_OAUTH_CLIENT_SECRET = _secret(settings.google_oauth_client_secret)
+FRONTEND_URL = settings.frontend_url.rstrip("/")
 FFMPEG_DIR = settings.ffmpeg_dir
 
 MAX_UPLOAD_MB = settings.max_upload_mb

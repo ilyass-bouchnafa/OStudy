@@ -24,7 +24,8 @@ import uuid
 from collections import OrderedDict
 from typing import Optional
 
-from src.ingestion import file_registry, ocr, sync_manager
+from src import workspace
+from src.ingestion import file_registry, ocr, sources, sync_manager
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ _jobs: "OrderedDict[str, dict]" = OrderedDict()
 _lock = threading.Lock()
 _queue: "queue.Queue[str]" = queue.Queue()
 _worker: Optional[threading.Thread] = None
-_hashes_completed = False
+_hashes_completed: set = set()     # workspaces whose old files got their fingerprint
 
 
 class QueueFull(RuntimeError):
@@ -63,14 +64,18 @@ def _complete_hashes() -> None:
     Fichiers indexes avant l'empreinte du contenu : empreinte calculee depuis
     le cache local, une fois, pour qu'un doublon de ces fichiers soit reconnu.
     """
-    global _hashes_completed
-    if _hashes_completed:
+    if workspace.current() in _hashes_completed:
         return
     for f in file_registry.missing_hashes():
         path = sync_manager.cache_path(f["drive_id"], f["modified_time"])
         if path is not None and path.exists():
             file_registry.set_hash(f["drive_id"], hashlib.sha256(path.read_bytes()).hexdigest())
-    _hashes_completed = True
+    _hashes_completed.add(workspace.current())
+
+
+def _mine(job: dict) -> bool:
+    """An import of the account served now (src/workspace.py)."""
+    return job.get("workspace", workspace.LOCAL) == workspace.current()
 
 
 def _trim() -> None:
@@ -91,12 +96,13 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
     content_hash = hashlib.sha256(file_bytes).hexdigest()
     _complete_hashes()
     job = {"job_id": uuid.uuid4().hex, "file_name": file_name, "status": UPLOADING, "drive_id": None,
-           "chunks": 0, "duplicate_of": None, "error": None, "hash": content_hash, "created": time.time()}
+           "chunks": 0, "duplicate_of": None, "error": None, "hash": content_hash, "created": time.time(),
+           "workspace": workspace.current()}
 
     # Controle et reservation sous verrou : deux envois simultanes du meme
     # contenu ne passent pas tous les deux
     with _lock:
-        pending = [j for j in _jobs.values() if j["status"] in _PENDING]
+        pending = [j for j in _jobs.values() if j["status"] in _PENDING and _mine(j)]
         same = next((j for j in pending if j["hash"] == content_hash), None)
         existing = None if same else file_registry.find_by_hash(content_hash)
         if same or existing:
@@ -108,6 +114,16 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
         if len(pending) >= MAX_PENDING:
             raise QueueFull(f"{MAX_PENDING} files are already waiting to be indexed")
         _jobs[job["job_id"]] = job
+
+    if not workspace.is_local():
+        # Another account: kept in its own folder, read from there (no Drive folder of .env)
+        try:
+            meta = sources.store_import(file_bytes, file_name)
+        except Exception:
+            with _lock:
+                _jobs.pop(job["job_id"], None)
+            raise
+        return _queue_job(job, meta, None)
 
     try:
         uploaded = upload_file_to_drive(file_bytes, file_name, file_extension)
@@ -124,22 +140,26 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
             "source_id": file_registry.MAIN_SOURCE}
     # Sans cache local, le contenu reste en memoire jusqu'a l'indexation
     cached = sync_manager.store_in_cache(meta["id"], meta["modifiedTime"], file_bytes)
+    return _queue_job(job, meta, None if cached else file_bytes)
+
+
+def _queue_job(job: dict, meta: dict, data: Optional[bytes]) -> dict:
     with _lock:
-        job.update(status=QUEUED, drive_id=meta["id"], meta=meta, data=None if cached else file_bytes)
+        job.update(status=QUEUED, drive_id=meta["id"], meta=meta, data=data)
         reply = _public(job)        # before the worker can take it: the caller is told "queued"
     _queue.put(job["job_id"])
     _ensure_worker()
-    logger.info("Import queued: %s (%s)", file_name, meta["id"])
+    logger.info("Import queued: %s (%s)", job["file_name"], meta["id"])
     return reply
 
 
 def _index(job: dict) -> None:
     meta = job["meta"]
-    with sync_manager._sync_lock:       # attend la fin d'un sync en cours
+    with sync_manager.lock():           # attend la fin d'un sync en cours (de cet espace)
         with _lock:
             job["status"] = INDEXING
         try:
-            data = job.get("data") or sync_manager.download_cached(meta)   # le cache, sinon Drive
+            data = job.get("data") or sources.read_bytes(meta)   # le disque ou le cache, sinon Drive
             n_chunks = len(sync_manager.ingest_drive_file(meta, data))
             status, error = (INDEXED if n_chunks else EMPTY), None
         except Exception as e:
@@ -158,7 +178,8 @@ def _run() -> None:
             with _lock:
                 job = _jobs.get(job_id)
             if job is not None:
-                _index(job)
+                with workspace.using(job.get("workspace", workspace.LOCAL)):
+                    _index(job)
         except Exception:
             logger.exception("Import worker error")
         finally:
@@ -176,13 +197,14 @@ def _ensure_worker() -> None:
 def list_jobs() -> list[dict]:
     """Imports recents, du plus recent au plus ancien."""
     with _lock:
-        return [_public(j) for j in reversed(_jobs.values())]
+        return [_public(j) for j in reversed(_jobs.values()) if _mine(j)]
 
 
 def pending_ids() -> set:
     """Fichiers deja sur Drive mais pas encore indexes par la file : le sync les saute."""
     with _lock:
-        return {j["drive_id"] for j in _jobs.values() if j["status"] in (QUEUED, INDEXING) and j["drive_id"]}
+        return {j["drive_id"] for j in _jobs.values()
+                if j["status"] in (QUEUED, INDEXING) and j["drive_id"] and _mine(j)}
 
 
 def pending_files() -> list[dict]:
@@ -191,7 +213,7 @@ def pending_files() -> list[dict]:
         return [{"drive_id": j["drive_id"], "name": j["meta"]["name"], "path": j["meta"]["path"],
                  "format": j["meta"]["format"], "status": j["status"], "n_chunks": 0, "last_error": None,
                  "ocr": _ocr(j)}
-                for j in _jobs.values() if j["status"] in (QUEUED, INDEXING)]
+                for j in _jobs.values() if j["status"] in (QUEUED, INDEXING) and _mine(j)]
 
 
 def wait_idle(timeout: float = 10) -> bool:
@@ -207,7 +229,6 @@ def wait_idle(timeout: float = 10) -> bool:
 
 def reset() -> None:
     """Oublie les imports (tests)."""
-    global _hashes_completed
     with _lock:
         _jobs.clear()
-    _hashes_completed = False
+    _hashes_completed.clear()

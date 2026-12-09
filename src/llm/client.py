@@ -35,7 +35,7 @@ import httpx
 import openai
 from openai import AsyncOpenAI, OpenAI
 
-from src import config, settings_store, usage_store
+from src import config, settings_store, usage_store, workspace
 from src.llm import local_mode
 from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref, same_model
 
@@ -136,10 +136,15 @@ _warned: set = set()
 
 
 def get_client(provider: str, asynchronous: bool = True):
+    """One client per key: two accounts with their own keys never share a client."""
+    try:
+        api_key = _api_key(provider)
+    except ProviderNotConfigured:
+        api_key = None          # _make_client says it (a test's fake client needs no key)
     with _lock:
-        key = (provider, asynchronous)
+        key = (provider, asynchronous, api_key)
         if key not in _clients:
-            _clients[key] = _make_client(provider, asynchronous)
+            _clients[key] = _make_client(provider, asynchronous, api_key)
         return _clients[key]
 
 
@@ -324,24 +329,45 @@ def _pause_s(error: Exception) -> float:
         return _DEFAULT_PAUSE_S
 
 
+# A quota belongs to a key: the keys of .env (and of the local account) share
+# _exhausted / _paused; an account's own key has its own books.
+_other_books: dict[str, tuple[dict, dict]] = {}
+
+
+def _holder(provider: str) -> str:
+    if workspace.is_local() or key_source(provider) != "settings":
+        return workspace.LOCAL
+    return workspace.current()
+
+
+def _books(ref: ModelRef) -> tuple[dict, dict]:
+    """(exhausted, paused) for the key that serves this model now."""
+    holder = _holder(ref.provider)
+    if holder == workspace.LOCAL:
+        return _exhausted, _paused
+    return _other_books.setdefault(holder, ({}, {}))
+
+
 def _available(ref: ModelRef) -> bool:
+    exhausted, paused_book = _books(ref)
     now = time.time()
-    until = _exhausted.get(ref)
+    until = exhausted.get(ref)
     if until is not None and until > now:
         return False
-    _exhausted.pop(ref, None)
-    paused = _paused.get(ref)
+    exhausted.pop(ref, None)
+    paused = paused_book.get(ref)
     if paused is not None and paused[0] > now:
         return False
-    _paused.pop(ref, None)
+    paused_book.pop(ref, None)
     return True
 
 
 def _skip_reason(ref: ModelRef) -> Optional[str]:
     """Why a model is skipped for now (it failed on an earlier question)."""
-    if ref in _exhausted:
+    exhausted, paused_book = _books(ref)
+    if ref in exhausted:
         return "daily"
-    paused = _paused.get(ref)
+    paused = paused_book.get(ref)
     return paused[1] if paused else None
 
 
@@ -399,7 +425,7 @@ def quota_status(role: str = "rag") -> dict:
     left today when the provider says it in its headers (Groq).
     """
     primary = model_for(role)
-    until = _exhausted.get(primary)
+    until = _books(primary)[0].get(primary)
     exhausted = until is not None and until > time.time()
     backup = next((c for c in _candidates(role, primary)
                    if c != primary and (c.provider != "ollama" or _ollama_running())), None) if exhausted else None
@@ -487,15 +513,16 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
     """
     reason = failure_reason(error)
     now = time.time()
+    exhausted, paused_book = _books(ref)
     if reason == "daily":
-        _exhausted[ref] = now + _pause_s(error)
+        exhausted[ref] = now + _pause_s(error)
         logger.warning("daily quota used up for %s; trying the next provider", ref)
     elif reason == "rate":
         announced = _pause_s(error) if _announced(error) else RATE_PAUSE_S
-        _paused[ref] = (now + min(announced, RATE_PAUSE_MAX_S), reason)
+        paused_book[ref] = (now + min(announced, RATE_PAUSE_MAX_S), reason)
         logger.warning("rate limit of %s; trying the next provider", ref)
     elif reason == "unavailable":
-        _paused[ref] = (now + UNAVAILABLE_PAUSE_S, reason)
+        paused_book[ref] = (now + UNAVAILABLE_PAUSE_S, reason)
         logger.warning("%s did not answer (%s); trying the next provider", ref, type(error).__name__)
     elif reason == "too_long":
         logger.warning("the conversation is too long for %s; trying the next provider", ref)

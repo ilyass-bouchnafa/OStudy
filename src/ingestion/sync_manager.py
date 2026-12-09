@@ -38,6 +38,7 @@ from src.retrieval.qdrant_store import (
     delete_stale_chunks,
 )
 
+from src import workspace
 from src.config import DRIVE_CACHE_DIR
 
 logger = logging.getLogger(__name__)
@@ -63,7 +64,7 @@ def cache_path(drive_id: str, modified_time: str) -> Optional[Path]:
     if not DRIVE_CACHE_DIR:
         return None
     version = re.sub(r"[^0-9A-Za-z]", "", modified_time or "")
-    return Path(DRIVE_CACHE_DIR) / f"{drive_id}_{version}.bin"
+    return Path(workspace.place(DRIVE_CACHE_DIR)) / f"{drive_id}_{version}.bin"
 
 
 def store_in_cache(drive_id: str, modified_time: str, data: bytes) -> bool:
@@ -136,9 +137,40 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
 # Un seul sync a la fois : l'auto-sync, /sync et /upload partagent l'index.
 # Deux syncs concurrents reindexaient et supprimaient les memes fichiers en
 # parallele.
+# Each account (src/workspace.py) has its own: two accounts sync at the same time,
+# each in its own collection. _sync_lock is the local workspace's.
 _sync_lock = threading.Lock()
-_last_sync_result = None
-_last_sync_time = None
+
+
+class _SyncState:
+    """What a workspace's syncs share: the lock, the last result, the progress, the sources being removed."""
+
+    def __init__(self, lock: threading.Lock):
+        self.lock = lock
+        self.last_result = None
+        self.last_time = None
+        self.progress: dict = {}       # source_id -> {state, total, done, errors, up_to_date, error, files}
+        self.running = False
+        self.finished_at: Optional[float] = None
+        self.removing: set = set()
+
+
+_states: dict = {}
+_states_lock = threading.Lock()
+
+
+def lock() -> threading.Lock:
+    """The sync lock of the current workspace (an import waits for its sync)."""
+    return _state().lock
+
+
+def _state() -> _SyncState:
+    ws = workspace.current()
+    with _states_lock:
+        state = _states.get(ws)
+        if state is None or (ws == workspace.LOCAL and state.lock is not _sync_lock):
+            state = _states[ws] = _SyncState(_sync_lock if ws == workspace.LOCAL else threading.Lock())
+        return state
 
 
 def smart_sync(force_all: bool = False) -> dict:
@@ -151,13 +183,14 @@ def smart_sync(force_all: bool = False) -> dict:
     Non bloquant : si un sync tourne deja, retourne immediatement avec
     already_running=True.
     """
-    if not _sync_lock.acquire(blocking=False):
+    lock = _state().lock
+    if not lock.acquire(blocking=False):
         logger.info("Sync deja en cours, demande ignoree")
         return {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": True}
     try:
         stats = _run_sync(force_all)
     finally:
-        _sync_lock.release()
+        lock.release()
 
     _record_result(stats)
     return stats
@@ -172,7 +205,8 @@ def start_background_sync(force_all: bool = False) -> bool:
     Le verrou est pris ICI, avant de creer le thread : deux appels
     simultanes ne peuvent pas lancer deux syncs.
     """
-    if not _sync_lock.acquire(blocking=False):
+    lock = _state().lock
+    if not lock.acquire(blocking=False):
         return False
 
     def _target():
@@ -183,16 +217,17 @@ def start_background_sync(force_all: bool = False) -> bool:
             _record_result({"new": 0, "updated": 0, "skipped": 0, "deleted": 0,
                             "errors": [str(e)], "already_running": False})
         finally:
-            _sync_lock.release()
+            lock.release()
 
-    threading.Thread(target=_target, daemon=True, name="drive-sync").start()
+    # The thread works in the workspace of the account that asked
+    threading.Thread(target=workspace.bound(_target), daemon=True, name="drive-sync").start()
     return True
 
 
 def _record_result(stats: dict) -> None:
-    global _last_sync_result, _last_sync_time
-    _last_sync_result = stats
-    _last_sync_time = datetime.now().strftime("%H:%M:%S")
+    state = _state()
+    state.last_result = stats
+    state.last_time = datetime.now().strftime("%H:%M:%S")
 
 
 def _run_sync(force_all: bool) -> dict:
@@ -342,32 +377,30 @@ def _sync_source(source, listed: list, work: list, stats: dict) -> None:
 SHOW_FINISHED_S = 8
 MAX_WAITING_SHOWN = 50       # a first sync of a big folder: the next ones only
 MAX_FINISHED_SHOWN = 100     # the last ones done
-_progress: dict = {}         # source_id -> {state, total, done, errors, up_to_date, error, files: {id: entry}}
-_progress_lock = threading.Lock()
-_progress_running = False
-_progress_finished_at: Optional[float] = None
+_progress_lock = threading.Lock()   # the progress of every workspace (_SyncState.progress)
 _FINISHED = {"indexed", "empty", "unchanged", "error"}
 _order = itertools.count(1)  # order in which the files were done (the clock can give two the same time)
 
 
 def _progress_start() -> None:
-    global _progress_running
+    state = _state()
     with _progress_lock:
-        _progress.clear()
-        _progress_running = True
+        state.progress.clear()
+        state.running = True
 
 
 def _progress_end() -> None:
-    global _progress_running, _progress_finished_at
+    state = _state()
     with _progress_lock:
-        _progress_running = False
-        _progress_finished_at = time.time()
+        state.running = False
+        state.finished_at = time.time()
 
 
 def _source_progress(source_id: str, files: Optional[list] = None, **fields) -> None:
+    sync = _state()
     with _progress_lock:
-        entry = _progress.setdefault(source_id, {"state": "listing", "total": 0, "done": 0, "errors": 0,
-                                                 "up_to_date": 0, "error": None, "files": {}})
+        entry = sync.progress.setdefault(source_id, {"state": "listing", "total": 0, "done": 0, "errors": 0,
+                                                "up_to_date": 0, "error": None, "files": {}})
         entry.update(fields)
         for f, state in files or []:
             entry["files"][f["id"]] = {"id": f["id"], "name": f["name"], "path": f["path"], "state": state,
@@ -375,8 +408,9 @@ def _source_progress(source_id: str, files: Optional[list] = None, **fields) -> 
 
 
 def _file_progress(source_id: str, file_id: str, state: str, error: Optional[str] = None) -> None:
+    sync = _state()
     with _progress_lock:
-        entry = _progress.get(source_id)
+        entry = sync.progress.get(source_id)
         if entry is None or file_id not in entry["files"]:
             return
         f = entry["files"][file_id]
@@ -392,12 +426,13 @@ def progress() -> dict:
     (and a few seconds after); files: the one being read (with its OCR page), the next ones waiting,
     then the last ones done, most recent first. {} otherwise.
     """
+    state = _state()
     with _progress_lock:
-        if not _progress_running and (_progress_finished_at is None
-                                      or time.time() - _progress_finished_at >= SHOW_FINISHED_S):
+        if not state.running and (state.finished_at is None
+                                  or time.time() - state.finished_at >= SHOW_FINISHED_S):
             return {}
         result = {}
-        for source_id, entry in _progress.items():
+        for source_id, entry in state.progress.items():
             files = list(entry["files"].values())
             reading = [f for f in files if f["state"] == "reading"]
             waiting = [f for f in files if f["state"] == "waiting"]
@@ -415,19 +450,20 @@ def progress() -> dict:
 
 # Sources removed while a sync runs: the sync stops reading them, and their
 # files leave the index when it ends (it holds the lock)
-_removing: set = set()
-_removing_lock = threading.Lock()
+_removing_lock = threading.Lock()   # _SyncState.removing of every workspace
 
 
 def removing_sources() -> set:
+    state = _state()
     with _removing_lock:
-        return set(_removing)
+        return set(state.removing)
 
 
 def _purge_removed() -> None:
     """With the sync lock held: the files of the sources removed meanwhile leave the index."""
+    state = _state()
     with _removing_lock:
-        pending = list(_removing)
+        pending = list(state.removing)
     for source_id in pending:
         try:
             sources.purge(source_id)
@@ -435,7 +471,7 @@ def _purge_removed() -> None:
             logger.error(f"Retrait de la source {source_id} : {e}")
             continue
         with _removing_lock:
-            _removing.discard(source_id)
+            state.removing.discard(source_id)
 
 
 def remove_source(source_id: str) -> dict:
@@ -446,17 +482,18 @@ def remove_source(source_id: str) -> dict:
     {"files": removed now, "later": True if removed at the end of the sync}
     """
     sources.detach(source_id)
+    state = _state()
     with _removing_lock:
-        _removing.add(source_id)
-    if not _sync_lock.acquire(blocking=False):
+        state.removing.add(source_id)
+    if not state.lock.acquire(blocking=False):
         return {"files": 0, "later": True}
     try:
         n = sources.purge(source_id)
         with _removing_lock:
-            _removing.discard(source_id)
+            state.removing.discard(source_id)
         return {"files": n, "later": False}
     finally:
-        _sync_lock.release()
+        state.lock.release()
 
 
 class SyncInProgress(RuntimeError):
@@ -469,7 +506,8 @@ def exclude_file(drive_id: str) -> bool:
     suivants. Le fichier reste sur Drive. Refuse pendant un sync.
     False si le fichier est inconnu du registre.
     """
-    if not _sync_lock.acquire(blocking=False):
+    lock = _state().lock
+    if not lock.acquire(blocking=False):
         raise SyncInProgress("synchronisation en cours")
     try:
         if not file_registry.exclude(drive_id):
@@ -477,7 +515,7 @@ def exclude_file(drive_id: str) -> bool:
         delete_chunks_by_drive_id(drive_id)
         return True
     finally:
-        _sync_lock.release()
+        lock.release()
 
 
 def restore_file(drive_id: str) -> bool:
@@ -511,10 +549,12 @@ def start_auto_sync(interval_seconds: int = 1800):
             time.sleep(interval_seconds)
             if not _auto_sync_running:
                 break
-            try:
-                smart_sync()  # enregistre lui-meme dernier resultat et heure
-            except Exception as e:
-                logger.error(f"Erreur auto-sync: {e}")
+            for ws in workspace.known():       # every account's sources, each in its workspace
+                try:
+                    with workspace.using(ws):
+                        smart_sync()  # enregistre lui-meme dernier resultat et heure
+                except Exception as e:
+                    logger.error(f"Erreur auto-sync ({ws}): {e}")
 
     _auto_sync_thread = threading.Thread(target=_sync_loop, daemon=True)
     _auto_sync_thread.start()
@@ -528,11 +568,12 @@ def stop_auto_sync():
 
 
 def get_auto_sync_status() -> dict:
+    state = _state()
     return {
         "running": _auto_sync_running,
-        "syncing": _sync_lock.locked(),
-        "last_result": _last_sync_result,
-        "last_time": _last_sync_time,
+        "syncing": state.lock.locked(),
+        "last_result": state.last_result,
+        "last_time": state.last_time,
         # Scanned pages being read (a sync or an import): the slowest step, shown page by page
         "ocr": ocr.progress(),
     }

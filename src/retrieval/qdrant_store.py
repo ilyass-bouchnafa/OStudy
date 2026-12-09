@@ -46,6 +46,7 @@ from qdrant_client.models import (
     QueryRequest,
 )
 
+from src import workspace
 from src.config import (
     EMBEDDING_MODEL,
     QDRANT_URL,
@@ -64,8 +65,29 @@ SPARSE_VECTOR_NAME = "bm25"
 
 _client: Optional[QdrantClient] = None
 # Collection verifiee (format + index de payload) dans ce process : evite
-# deux appels reseau a chaque index_chunks / scroll.
+# deux appels reseau a chaque index_chunks / scroll. _collection_ready : celle
+# de l'espace "local" ; _ready_others : celles des autres comptes.
 _collection_ready = False
+_ready_others: set = set()
+
+
+def _collection() -> str:
+    """The collection of the current workspace (src/workspace.py): one per account."""
+    return QDRANT_COLLECTION if workspace.is_local() else f"{QDRANT_COLLECTION}__{workspace.current()}"
+
+
+def _is_ready(name: str) -> bool:
+    return _collection_ready if name == QDRANT_COLLECTION else name in _ready_others
+
+
+def _set_ready(name: str, ready: bool) -> None:
+    global _collection_ready
+    if name == QDRANT_COLLECTION:
+        _collection_ready = ready
+    elif ready:
+        _ready_others.add(name)
+    else:
+        _ready_others.discard(name)
 
 
 def get_client() -> QdrantClient:
@@ -89,29 +111,29 @@ def ensure_collection():
       - vecteurs denses d'une autre dimension que le modele d'embedding
         configure (EMBEDDING_MODEL change sans reindexation).
     """
-    global _collection_ready
-    if _collection_ready:
+    name = _collection()
+    if _is_ready(name):
         return
     client = get_client()
-    if client.collection_exists(QDRANT_COLLECTION):
-        info = client.get_collection(QDRANT_COLLECTION)
+    if client.collection_exists(name):
+        info = client.get_collection(name)
         params = (info.config.params.sparse_vectors or {}).get(SPARSE_VECTOR_NAME)
         if params is None or params.modifier != Modifier.IDF:
             raise RuntimeError(
-                f"La collection Qdrant '{QDRANT_COLLECTION}' utilise l'ancien format BM25 "
+                f"La collection Qdrant '{name}' utilise l'ancien format BM25 "
                 "(sans Modifier.IDF). Reindexer : python -m src.ingestion.reindex"
             )
         stored_dim = info.config.params.vectors[DENSE_VECTOR_NAME].size
         if stored_dim != embedding_dimension():
             raise RuntimeError(
-                f"La collection Qdrant '{QDRANT_COLLECTION}' contient des vecteurs de dimension {stored_dim}, "
+                f"La collection Qdrant '{name}' contient des vecteurs de dimension {stored_dim}, "
                 f"mais le modele {EMBEDDING_MODEL} produit {embedding_dimension()} dimensions. "
                 "Reindexer (python -m src.ingestion.reindex) ou utiliser une autre collection (QDRANT_COLLECTION)."
             )
         indexed_fields = set(info.payload_schema or {})
     else:
         client.create_collection(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=name,
             vectors_config={
                 DENSE_VECTOR_NAME: VectorParams(size=embedding_dimension(), distance=Distance.COSINE),
             },
@@ -119,7 +141,7 @@ def ensure_collection():
                 SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
             },
         )
-        logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' creee")
+        logger.info(f"qdrant: collection '{name}' creee")
         indexed_fields = set()
 
     # Index de payload : les suppressions filtrees par drive_id / chunk_uid
@@ -131,27 +153,27 @@ def ensure_collection():
         if field not in indexed_fields:
             try:
                 client.create_payload_index(
-                    QDRANT_COLLECTION, field_name=field, field_schema=PayloadSchemaType.KEYWORD, wait=False
+                    name, field_name=field, field_schema=PayloadSchemaType.KEYWORD, wait=False
                 )
             except Exception as e:
                 logger.warning(f"qdrant: index de payload '{field}' non cree ({e})")
-    _collection_ready = True
+    _set_ready(name, True)
 
 
 def drop_collection():
     """Supprime la collection (utilise par la reindexation complete)."""
-    global _collection_ready
-    get_client().delete_collection(QDRANT_COLLECTION)
-    _collection_ready = False
-    logger.info(f"qdrant: collection '{QDRANT_COLLECTION}' supprimee")
+    name = _collection()
+    get_client().delete_collection(name)
+    _set_ready(name, False)
+    logger.info(f"qdrant: collection '{name}' supprimee")
 
 
 def count_points() -> int:
     """Nombre exact de chunks indexes (0 si la collection n'existe pas)."""
     client = get_client()
-    if not client.collection_exists(QDRANT_COLLECTION):
+    if not client.collection_exists(_collection()):
         return 0
-    return client.count(QDRANT_COLLECTION, exact=True).count
+    return client.count(_collection(), exact=True).count
 
 
 def scan_file_states() -> dict:
@@ -160,11 +182,12 @@ def scan_file_states() -> dict:
     depuis les payloads, SANS le texte des chunks. Sert uniquement a
     reconstruire le registre de fichiers quand il est vide.
     """
+    ensure_collection()
     client = get_client()
     fields = ["drive_id", "source", "drive_path", "file_format", "drive_modified_time", "source_id"]
     files, offset = {}, None
     while True:
-        records, offset = client.scroll(QDRANT_COLLECTION, limit=1024, offset=offset, with_payload=fields)
+        records, offset = client.scroll(_collection(), limit=1024, offset=offset, with_payload=fields)
         for record in records:
             p = record.payload
             entry = files.setdefault(p["drive_id"], {
@@ -219,7 +242,7 @@ def index_chunks(chunks: List[dict]):
         ))
 
     if points:
-        client.upsert(collection_name=QDRANT_COLLECTION, points=points)
+        client.upsert(collection_name=_collection(), points=points)
     logger.info(f"qdrant: {len(points)} chunks indexes")
 
 
@@ -267,7 +290,7 @@ def hybrid_search(query: str, k: int = 30, use_sparse: bool = True,
             filter=scope,
         ))
 
-    responses = client.query_batch_points(collection_name=QDRANT_COLLECTION, requests=requests)
+    responses = client.query_batch_points(collection_name=_collection(), requests=requests)
     ranked_lists = [[_point_to_chunk(p) for p in response.points] for response in responses]
     return reciprocal_rank_fusion(ranked_lists, k=QDRANT_RRF_K, top_n=k)
 
@@ -296,7 +319,7 @@ def get_all_chunks() -> List[dict]:
     next_offset = None
     while True:
         records, next_offset = client.scroll(
-            collection_name=QDRANT_COLLECTION,
+            collection_name=_collection(),
             limit=256,
             offset=next_offset,
             with_payload=True,
@@ -321,7 +344,7 @@ def get_file_chunks(drive_ids: Collection[str]) -> List[dict]:
     scope = Filter(must=[FieldCondition(key="drive_id", match=MatchAny(any=sorted(drive_ids)))])
     chunks, offset = [], None
     while True:
-        records, offset = client.scroll(QDRANT_COLLECTION, scroll_filter=scope, limit=256, offset=offset,
+        records, offset = client.scroll(_collection(), scroll_filter=scope, limit=256, offset=offset,
                                         with_payload=True)
         for record in records:
             payload = dict(record.payload)
@@ -339,9 +362,10 @@ def delete_chunks_by_drive_id(drive_id: str):
     nom de fichier -> corrige la collision quand deux fichiers Drive
     differents partagent le meme nom).
     """
+    ensure_collection()
     client = get_client()
     client.delete(
-        collection_name=QDRANT_COLLECTION,
+        collection_name=_collection(),
         points_selector=Filter(
             must=[FieldCondition(key="drive_id", match=MatchValue(value=drive_id))]
         ),
@@ -359,8 +383,9 @@ def delete_stale_chunks(drive_id: str, keep_uids: List[str]):
     if not keep_uids:
         delete_chunks_by_drive_id(drive_id)
         return
+    ensure_collection()
     get_client().delete(
-        collection_name=QDRANT_COLLECTION,
+        collection_name=_collection(),
         points_selector=Filter(
             must=[FieldCondition(key="drive_id", match=MatchValue(value=drive_id))],
             must_not=[FieldCondition(key="chunk_uid", match=MatchAny(any=list(keep_uids)))],

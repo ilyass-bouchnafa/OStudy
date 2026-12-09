@@ -22,6 +22,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 from src import config
 from src.ingestion import gdrive_loader
+from src import workspace
 from src.ingestion.gdrive_loader import (AUTH_COMMAND, CREDENTIALS_FILE, LEGACY_TOKEN_FILE, SCOPES, TOKEN_FILE,
                                          save_token)
 
@@ -75,6 +76,7 @@ _connect_thread: Optional[threading.Thread] = None
 _connect_error: Optional[str] = None
 _connect_another = False                 # the page waiting is for another account than the main one
 _connected_email: Optional[str] = None   # the last other account connected
+_connect_workspace: Optional[str] = None  # whose consent page it is (one at a time on this machine)
 
 
 def start_connect(another: bool = False) -> bool:
@@ -83,25 +85,34 @@ def start_connect(another: bool = False) -> bool:
     this machine); False if one is already waiting for the student.
     another: connect another Google account (Google asks which one).
     """
-    global _connect_thread, _connect_error, _connect_another, _connected_email
+    global _connect_thread, _connect_error, _connect_another, _connected_email, _connect_workspace
     with _connect_lock:
         if _connect_thread is not None and _connect_thread.is_alive():
             return False
         _connect_error, _connect_another, _connected_email = None, another, None
-        _connect_thread = threading.Thread(target=_connect, args=(another,), name="drive-connect", daemon=True)
+        _connect_workspace = workspace.current()
+        # The token is saved in the workspace of the account that asked
+        _connect_thread = threading.Thread(target=workspace.bound(_connect), args=(another,), name="drive-connect",
+                                           daemon=True)
         _connect_thread.start()
         return True
 
 
+def _mine() -> bool:
+    """The last consent page was asked by the account served now."""
+    return _connect_workspace == workspace.current()
+
+
 def _connecting(another: bool) -> bool:
-    return _connect_thread is not None and _connect_thread.is_alive() and _connect_another == another
+    return (_connect_thread is not None and _connect_thread.is_alive() and _connect_another == another
+            and _mine())
 
 
 def accounts_connect_status() -> dict:
     """The page for another account: waiting, its result (address connected, or why it did not finish)."""
     if _connecting(True):
         return {"connecting": True, "connected": None, "error": None}
-    if not _connect_another:
+    if not _connect_another or not _mine():
         return {"connecting": False, "connected": None, "error": None}
     return {"connecting": False, "connected": _connected_email, "error": _connect_error}
 
@@ -119,7 +130,7 @@ def _connect(another: bool = False) -> None:
 
 
 def _main_error() -> Optional[str]:
-    return None if _connect_another else _connect_error
+    return None if _connect_another or not _mine() else _connect_error
 
 
 def drive_status() -> dict:
@@ -129,9 +140,11 @@ def drive_status() -> dict:
     """
     if _connecting(False):
         return {"state": "connecting", "message": "Waiting for you on Google's page."}
-    if not config.GOOGLE_DRIVE_FOLDER_ID:
+    # The Drive folder of .env belongs to the computer's account; another account adds its folders in Sources
+    if workspace.is_local() and not config.GOOGLE_DRIVE_FOLDER_ID:
         return {"state": "not_configured", "message": "No Drive folder is set (GOOGLE_DRIVE_FOLDER_ID)."}
-    if not os.path.exists(TOKEN_FILE):
+    token = gdrive_loader.token_file()
+    if not os.path.exists(token):
         if not os.path.exists(CREDENTIALS_FILE):
             return {"state": "not_configured", "message": f"No OAuth client: {CREDENTIALS_FILE} is missing."}
         return {"state": "not_authorized", "message": _main_error() or "Google Drive was never authorized."}
@@ -139,7 +152,7 @@ def drive_status() -> dict:
     if problem:
         return {"state": "not_authorized", "message": _main_error() or problem}
     try:
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE)
+        creds = Credentials.from_authorized_user_file(token)
     except (ValueError, OSError):
         return {"state": "not_authorized", "message": "The Google Drive token cannot be read."}
     if not creds.has_scopes(SCOPES):

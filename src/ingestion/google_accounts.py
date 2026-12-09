@@ -22,17 +22,19 @@ from typing import Optional
 
 from google.oauth2.credentials import Credentials
 
+from src import workspace
 from src.ingestion import gdrive_loader
 from src.ingestion.gdrive_loader import MAIN_ACCOUNT, SCOPES
 
 logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
-_main_email_tried = False
+_main_email_tried: set = set()     # workspaces whose main address was asked to Drive
 
 
 def _path() -> Path:
-    return Path(gdrive_loader.TOKENS_DIR) / "accounts.json"
+    """The Google accounts of the current workspace (src/workspace.py)."""
+    return Path(workspace.place(gdrive_loader.TOKENS_DIR)) / "accounts.json"
 
 
 def _read() -> dict:
@@ -80,10 +82,9 @@ def state(account: str) -> dict:
 
 def _ensure_main_email() -> None:
     """The main account was connected before accounts had addresses: asked to Drive once."""
-    global _main_email_tried
-    if _main_email_tried or _read().get(MAIN_ACCOUNT, {}).get("email"):
+    if workspace.current() in _main_email_tried or _read().get(MAIN_ACCOUNT, {}).get("email"):
         return
-    _main_email_tried = True
+    _main_email_tried.add(workspace.current())
     if state(MAIN_ACCOUNT)["state"] != "connected":
         return
     try:

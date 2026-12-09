@@ -35,6 +35,7 @@ from contextlib import contextmanager
 from langchain.schema import HumanMessage, AIMessage, BaseMessage
 
 from src.config import CONVERSATIONS_DB
+from src import workspace
 
 # Surchargeable (CONVERSATIONS_DB) : l'evaluation et les tests utilisent leur
 # propre base pour ne jamais polluer ni lire les conversations reelles.
@@ -48,11 +49,20 @@ DB_PATH = CONVERSATIONS_DB
 MAX_TURNS_IN_CONTEXT = 3
 
 
+# Database files whose tables were created or migrated by this process
+_ready: set = set()
+
+
 @contextmanager
 def _connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    """The conversations of the current workspace (src/workspace.py); tables made on first use."""
+    path = workspace.place(DB_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
     try:
+        if str(path) not in _ready:
+            _ready.add(str(path))
+            _create(conn)
         yield conn
     finally:
         conn.close()
@@ -80,58 +90,63 @@ _LEGACY_DIRECT_PREFIX = "direct:"
 
 def init_db():
     """Cree la table, ou migre une base existante (idempotent). A appeler au demarrage."""
-    with _connect() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                thread_id TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('human', 'ai')),
-                content TEXT NOT NULL,
-                created_at REAL NOT NULL
-            )
-        """)
-        existing = {row[1] for row in conn.execute("PRAGMA table_info(messages)")}
-        for column, definition in _ADDED_COLUMNS.items():
-            if column not in existing:
-                conn.execute(f"ALTER TABLE messages ADD COLUMN {column} {definition}")
-        # Les ids sont globaux et croissants : une fois fusionnes, les messages
-        # RAG et Direct d'une conversation restent dans l'ordre chronologique.
-        conn.execute(
-            "UPDATE messages SET thread_id = substr(thread_id, ?), mode = 'direct' WHERE thread_id LIKE ?",
-            (len(_LEGACY_DIRECT_PREFIX) + 1, _LEGACY_DIRECT_PREFIX + "%"),
+    _ready.discard(str(workspace.place(DB_PATH)))
+    with _connect():
+        pass
+
+
+def _create(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            thread_id TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('human', 'ai')),
+            content TEXT NOT NULL,
+            created_at REAL NOT NULL
         )
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_thread_id ON messages(thread_id)")
-        # Perimetre choisi pour une conversation (src/retrieval/scope.py) ;
-        # pas de ligne = tous les documents
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS thread_scopes (
-                thread_id TEXT PRIMARY KEY,
-                items_json TEXT NOT NULL,
-                updated_at REAL NOT NULL
-            )
-        """)
-        # Avis sur une reponse (pouce haut / bas, commentaire). La question, la
-        # reponse et ses sources sont copiees : un avis negatif reste une
-        # question candidate au jeu de test meme si la question est ensuite
-        # modifiee (ce qui supprime la reponse) ou la conversation effacee.
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS feedback (
-                message_id INTEGER PRIMARY KEY,
-                thread_id TEXT NOT NULL,
-                rating INTEGER NOT NULL CHECK(rating IN (-1, 1)),
-                comment TEXT,
-                question TEXT,
-                answer TEXT NOT NULL,
-                mode TEXT NOT NULL,
-                refused INTEGER NOT NULL DEFAULT 0,
-                sources_json TEXT,
-                scope_json TEXT,
-                history_json TEXT,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            )
-        """)
-        conn.commit()
+    """)
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(messages)")}
+    for column, definition in _ADDED_COLUMNS.items():
+        if column not in existing:
+            conn.execute(f"ALTER TABLE messages ADD COLUMN {column} {definition}")
+    # Les ids sont globaux et croissants : une fois fusionnes, les messages
+    # RAG et Direct d'une conversation restent dans l'ordre chronologique.
+    conn.execute(
+        "UPDATE messages SET thread_id = substr(thread_id, ?), mode = 'direct' WHERE thread_id LIKE ?",
+        (len(_LEGACY_DIRECT_PREFIX) + 1, _LEGACY_DIRECT_PREFIX + "%"),
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_thread_id ON messages(thread_id)")
+    # Perimetre choisi pour une conversation (src/retrieval/scope.py) ;
+    # pas de ligne = tous les documents
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS thread_scopes (
+            thread_id TEXT PRIMARY KEY,
+            items_json TEXT NOT NULL,
+            updated_at REAL NOT NULL
+        )
+    """)
+    # Avis sur une reponse (pouce haut / bas, commentaire). La question, la
+    # reponse et ses sources sont copiees : un avis negatif reste une
+    # question candidate au jeu de test meme si la question est ensuite
+    # modifiee (ce qui supprime la reponse) ou la conversation effacee.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS feedback (
+            message_id INTEGER PRIMARY KEY,
+            thread_id TEXT NOT NULL,
+            rating INTEGER NOT NULL CHECK(rating IN (-1, 1)),
+            comment TEXT,
+            question TEXT,
+            answer TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            refused INTEGER NOT NULL DEFAULT 0,
+            sources_json TEXT,
+            scope_json TEXT,
+            history_json TEXT,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        )
+    """)
+    conn.commit()
 
 
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",

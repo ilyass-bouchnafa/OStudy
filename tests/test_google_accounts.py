@@ -42,7 +42,7 @@ def google(tmp_path, monkeypatch):
     monkeypatch.setattr(gdrive_loader, "TOKEN_FILE", str(main_token))
     monkeypatch.setattr(auth, "TOKEN_FILE", str(main_token))
     monkeypatch.setattr(auth, "CREDENTIALS_FILE", str(secret))
-    monkeypatch.setattr(google_accounts, "_main_email_tried", False)
+    monkeypatch.setattr(google_accounts, "_main_email_tried", set())
     state = {"who": "perso@gmail.com", "main": "ecole@univ.ma", "flow": None}
     monkeypatch.setattr(gdrive_loader, "account_email",
                         lambda account=None, creds=None: state["who"] if creds is not None else state["main"])

@@ -17,6 +17,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
+from src import workspace
 from src import settings_store
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,8 @@ def _connect() -> sqlite3.Connection:
 
 
 def record(provider: str, model: str, role: str, usage: dict, headers=None, fallback: bool = False,
-           owner_id: str = settings_store.LOCAL_OWNER) -> None:
+           owner_id: Optional[str] = None) -> None:
+    owner_id = owner_id or workspace.current()
     try:
         limits = {k: headers[k] for k in _RATE_HEADERS if headers is not None and headers.get(k) is not None}
         with closing(_connect()) as conn, conn:
@@ -63,8 +65,9 @@ def record(provider: str, model: str, role: str, usage: dict, headers=None, fall
         logger.exception("LLM usage could not be recorded")
 
 
-def daily_usage(days: int = 7, owner_id: str = settings_store.LOCAL_OWNER) -> list[dict]:
+def daily_usage(days: int = 7, owner_id: Optional[str] = None) -> list[dict]:
     """Totaux par jour, fournisseur et modele (roles additionnes), du plus recent au plus ancien."""
+    owner_id = owner_id or workspace.current()
     since = (date.today() - timedelta(days=days - 1)).isoformat()
     with closing(_connect()) as conn:
         rows = conn.execute("""SELECT day, provider, model, SUM(requests), SUM(input_tokens), SUM(output_tokens),
@@ -83,8 +86,9 @@ def _int(value: Optional[str]) -> Optional[int]:
         return None
 
 
-def rate_limits(owner_id: str = settings_store.LOCAL_OWNER) -> list[dict]:
+def rate_limits(owner_id: Optional[str] = None) -> list[dict]:
     """Dernier etat connu des quotas, par modele (seulement chez les fournisseurs qui l'annoncent)."""
+    owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn:
         rows = conn.execute("SELECT provider, model, headers, observed_at FROM rate_limits WHERE owner_id = ? "
                             "ORDER BY provider, model", (owner_id,)).fetchall()

@@ -19,6 +19,7 @@ import logging
 import threading
 from typing import Callable, Optional
 
+from src import workspace
 from src.config import OCR_MIN_CONFIDENCE
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,9 @@ def progress(file_name: Optional[str] = None) -> Optional[dict]:
     current = _progress
     if current is None or (file_name is not None and current["file"] != file_name):
         return None
-    return dict(current)
+    if current.get("workspace", workspace.LOCAL) != workspace.current():
+        return None     # another account's file: not even its name is shown
+    return {k: v for k, v in current.items() if k != "workspace"}
 
 
 def _load():
@@ -82,7 +85,7 @@ def read_pages(pdf_bytes: bytes, page_numbers: list[int], file_name: Optional[st
         except Exception as e:      # a PDF pypdf tolerates but PDFium does not open: no OCR, the file stays readable
             logger.warning(f"OCR: document not opened ({type(e).__name__}: {e})")
             return {}
-        _progress = {"file": file_name, "page": 0, "pages": len(page_numbers)}
+        _progress = {"file": file_name, "page": 0, "pages": len(page_numbers), "workspace": workspace.current()}
         try:
             for done, number in enumerate(page_numbers):
                 _progress = {**_progress, "page": done + 1}

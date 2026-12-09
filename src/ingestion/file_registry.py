@@ -35,6 +35,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from src import workspace
 from src.config import QDRANT_COLLECTION
 
 # Un registre par collection Qdrant : les experiences de la phase 3 indexent
@@ -52,8 +53,9 @@ MAIN_SOURCE = "drive"
 
 @contextmanager
 def _connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    path = workspace.place(DB_PATH)     # the registry of the current workspace (src/workspace.py)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
     try:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS files (

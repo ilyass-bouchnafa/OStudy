@@ -11,6 +11,7 @@ import time
 from contextlib import contextmanager
 from typing import Optional
 
+from src import workspace
 from src.config import ROOT_DIR
 
 DB_PATH = ROOT_DIR / "data" / "digests.db"
@@ -18,8 +19,9 @@ DB_PATH = ROOT_DIR / "data" / "digests.db"
 
 @contextmanager
 def _connect():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH))
+    path = workspace.place(DB_PATH)     # the notes of the current workspace (src/workspace.py)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS digests (key TEXT PRIMARY KEY, notes TEXT NOT NULL, created REAL NOT NULL)")
         yield conn

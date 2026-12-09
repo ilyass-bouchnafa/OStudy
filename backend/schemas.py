@@ -575,10 +575,12 @@ class LlmQuota(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"]
-    sync: SyncStatus
-    indexed_files: int
-    drive: DriveStatus
-    llm: LlmQuota
+    # The rest only with a session: the state of the account's own workspace
+    sync: Optional[SyncStatus] = None
+    indexed_files: Optional[int] = None
+    drive: Optional[DriveStatus] = None
+    llm: Optional[LlmQuota] = None
+    signed_in: bool = False
 
 
 # ─── Audio ───────────────────────────────────────────────
@@ -792,3 +794,34 @@ class DocumentView(BaseModel):
     markdown: bool = False
     truncated: bool = False
     omitted_images: int = 0
+
+
+# ─── Accounts ────────────────────────────────────────────
+
+class RegisterRequest(BaseModel):
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=200)
+    name: Optional[str] = Field(None, max_length=80)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=200)
+
+
+class AccountView(BaseModel):
+    email: str
+    name: Optional[str] = None
+    password: bool              # signs in with a password
+    google: bool                # signs in with Google
+    computer_owner: bool        # the first account: the computer's folders, the Drive folder of .env
+
+
+class AuthMethods(BaseModel):
+    password: bool
+    google: bool                # "Continue with Google" is set up on this server
+    first: bool                 # no account yet: the page opens on "Create account"
+
+
+class SignedOut(BaseModel):
+    signed_out: bool

@@ -25,8 +25,8 @@ from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from typing import Optional
 
+from src import workspace
 from src import settings_store
-from src.settings_store import LOCAL_OWNER
 
 INPUT_MODES = ("topic", "text")       # what is typed after the tag: a topic to search, or a text to work on
 # (built-in "compare" takes "notions": "trigger vs procedure")
@@ -127,8 +127,9 @@ def _inactive_builtins(owner_id: str) -> set:
     return {s.id for s in BUILTINS if (s.id in removed if s.default_active else s.id not in added)}
 
 
-def list_skills(owner_id: str = LOCAL_OWNER) -> list[dict]:
+def list_skills(owner_id: Optional[str] = None) -> list[dict]:
     """Built-in skills, then the user's own (oldest first), each with "active"."""
+    owner_id = owner_id or workspace.current()
     inactive = _inactive_builtins(owner_id)
     with closing(_connect()) as conn:
         rows = conn.execute("SELECT id, name, handle, description, instructions, input_mode, length, active "
@@ -137,7 +138,8 @@ def list_skills(owner_id: str = LOCAL_OWNER) -> list[dict]:
             + [skill.to_dict(active) for skill, active in map(_row_to_skill, rows)])
 
 
-def get_skill(skill_id: str, owner_id: str = LOCAL_OWNER) -> Optional[Skill]:
+def get_skill(skill_id: str, owner_id: Optional[str] = None) -> Optional[Skill]:
+    owner_id = owner_id or workspace.current()
     if skill_id in _BUILTIN_BY_ID:
         return _BUILTIN_BY_ID[skill_id]
     with closing(_connect()) as conn:
@@ -186,7 +188,8 @@ def _check_handle(conn, handle: str, owner_id: str, skill_id: Optional[str]) -> 
 
 
 def create_skill(name: str, description: str, instructions: str, input_mode: str = "topic", length: str = "medium",
-                 owner_id: str = LOCAL_OWNER) -> dict:
+                 owner_id: Optional[str] = None) -> dict:
+    owner_id = owner_id or workspace.current()
     fields = check_draft(name, description, instructions, input_mode, length)
     handle, now = handle_of(fields["name"]), time.time()
     skill_id = f"my-{uuid.uuid4().hex[:8]}"
@@ -206,8 +209,9 @@ def _own(skill_id: str, action: str) -> None:
 
 
 def update_skill(skill_id: str, name: str, description: str, instructions: str, input_mode: str = "topic",
-                 length: str = "medium", owner_id: str = LOCAL_OWNER) -> Optional[dict]:
+                 length: str = "medium", owner_id: Optional[str] = None) -> Optional[dict]:
     """None if the skill is not the user's."""
+    owner_id = owner_id or workspace.current()
     _own(skill_id, "edited")
     fields = check_draft(name, description, instructions, input_mode, length)
     handle = handle_of(fields["name"])
@@ -221,14 +225,16 @@ def update_skill(skill_id: str, name: str, description: str, instructions: str, 
     return _with_state(skill_id, owner_id) if updated else None
 
 
-def delete_skill(skill_id: str, owner_id: str = LOCAL_OWNER) -> bool:
+def delete_skill(skill_id: str, owner_id: Optional[str] = None) -> bool:
+    owner_id = owner_id or workspace.current()
     _own(skill_id, "deleted")
     with closing(_connect()) as conn, conn:
         return conn.execute("DELETE FROM skills WHERE owner_id = ? AND id = ?", (owner_id, skill_id)).rowcount > 0
 
 
-def set_active(skill_id: str, active: bool, owner_id: str = LOCAL_OWNER) -> Optional[dict]:
+def set_active(skill_id: str, active: bool, owner_id: Optional[str] = None) -> Optional[dict]:
     """In the "@" list (active) or only in the library (available). None if unknown."""
+    owner_id = owner_id or workspace.current()
     if skill_id in _BUILTIN_BY_ID:
         default_on = _BUILTIN_BY_ID[skill_id].default_active
         name = _INACTIVE_PREFERENCE if default_on else _ENABLED_PREFERENCE

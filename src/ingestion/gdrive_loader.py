@@ -32,6 +32,8 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaIoBaseDownload
 
+from src import workspace
+
 logger = logging.getLogger(__name__)
 
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -80,9 +82,17 @@ TOKENS_DIR = ROOT_DIR / "credentials"
 
 
 def token_file(account: Optional[str] = None) -> str:
+    """The token of a Google account of the current workspace (another account's: data/users/<id>/)."""
     if account in (None, MAIN_ACCOUNT):
-        return TOKEN_FILE
-    return str(Path(TOKENS_DIR) / f"token_{account}.json")
+        return workspace.place(TOKEN_FILE)
+    return str(Path(workspace.place(TOKENS_DIR)) / f"token_{account}.json")
+
+
+def _cache_key(account: Optional[str]):
+    """None: the main account of the local workspace (_creds); else (workspace, account) in _other_creds."""
+    if account in (None, MAIN_ACCOUNT) and workspace.is_local():
+        return None
+    return workspace.current(), account or MAIN_ACCOUNT
 
 
 def account_kwargs(account: Optional[str]) -> dict:
@@ -104,18 +114,19 @@ def get_drive_service(account: Optional[str] = None):
     between threads, as googleapiclient services are not thread-safe.
     """
     global _creds, _auth_problem
-    if account not in (None, MAIN_ACCOUNT):
+    key = _cache_key(account)
+    if key is not None:
         path = token_file(account)
         with _creds_lock:
-            creds = _other_creds.get(account)
+            creds = _other_creds.get(key)
             if creds is None or not creds.valid:
                 try:
                     creds = _load_credentials(creds, path=path)
                 except DriveAuthRequired as e:
-                    _other_problems[account] = (str(e), _mtime(path))
+                    _other_problems[key] = (str(e), _mtime(path))
                     raise
-                _other_creds[account] = creds
-                _other_problems.pop(account, None)
+                _other_creds[key] = creds
+                _other_problems.pop(key, None)
         return build("drive", "v3", credentials=creds, cache_discovery=False)
     with _creds_lock:
         if _creds is None or not _creds.valid:
@@ -132,7 +143,7 @@ def get_drive_service(account: Optional[str] = None):
 # Last refusal of the token (revoked, expired), with the token file's date at
 # that moment: a new token written since then makes it obsolete.
 _auth_problem = None
-# The same for the other accounts: {account: credentials}, {account: (reason, token date)}
+# The same for the other accounts: {(workspace, account): credentials}, {(workspace, account): (reason, token date)}
 _other_creds: dict = {}
 _other_problems: dict = {}
 
@@ -145,13 +156,14 @@ def _mtime(path: str):
 
 
 def token_mtime():
-    return _mtime(TOKEN_FILE)
+    return _mtime(token_file())
 
 
 def auth_problem(account: Optional[str] = None):
     """Why Drive refused the current token file, if it did (None: no known problem)."""
-    if account not in (None, MAIN_ACCOUNT):
-        problem = _other_problems.get(account)
+    key = _cache_key(account)
+    if key is not None:
+        problem = _other_problems.get(key)
         return problem[0] if problem and problem[1] == _mtime(token_file(account)) else None
     problem = _auth_problem
     return problem[0] if problem and problem[1] == token_mtime() else None
@@ -160,17 +172,18 @@ def auth_problem(account: Optional[str] = None):
 def forget_credentials(account: Optional[str] = None) -> None:
     """A new token was saved (or an account removed): the next Drive call reads it."""
     global _creds, _auth_problem
+    key = _cache_key(account)
     with _creds_lock:
-        if account in (None, MAIN_ACCOUNT):
+        if key is None:
             _creds, _auth_problem = None, None
         else:
-            _other_creds.pop(account, None)
-            _other_problems.pop(account, None)
+            _other_creds.pop(key, None)
+            _other_problems.pop(key, None)
 
 
 def save_token(creds: Credentials, path: str = None) -> None:
     """Ecrit le token en JSON, lisible par le seul proprietaire (POSIX), de facon atomique."""
-    path = path or TOKEN_FILE
+    path = path or token_file()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -192,7 +205,7 @@ def _load_credentials(creds=None, path: Optional[str] = None):
     invisible pour l'utilisateur). A la place : DriveAuthRequired, dont le
     message indique la commande a lancer ; le sync l'affiche dans ses erreurs.
     """
-    path = path or TOKEN_FILE
+    path = path or token_file()
     if creds is None:
         if not os.path.exists(path):
             legacy = (" (the old token.pickle format is no longer read)"

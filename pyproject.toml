@@ -9,6 +9,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
 xfail_strict = true
+markers = ["real_sessions: the test signs in through the session cookie (no stand-in account)"]
 
 [tool.ruff]
 target-version = "py311"

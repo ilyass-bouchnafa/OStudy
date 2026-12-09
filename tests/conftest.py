@@ -7,10 +7,53 @@ from types import SimpleNamespace
 # Avant tout import de src.* : llm_chain cree (et migre) la base des
 # conversations a l'import ; les tests ne doivent jamais toucher la vraie.
 os.environ["CONVERSATIONS_DB"] = os.path.join(tempfile.mkdtemp(prefix="ostudy_tests_"), "conversations.db")
+os.environ["ACCOUNTS_DB"] = os.path.join(tempfile.mkdtemp(prefix="ostudy_tests_"), "accounts.db")
 
 import pytest  # noqa: E402
 
 from src.ingestion import file_registry  # noqa: E402
+
+
+# The account API tests run as (the computer's owner: workspace "local")
+COMPUTER_OWNER = {"id": "test-owner", "email": "student@example.com", "name": None, "workspace": "local",
+                  "password": True, "google": False, "computer_owner": True, "created_at": 0}
+
+
+@pytest.fixture(autouse=True)
+def isolated_accounts(tmp_path, monkeypatch):
+    """Accounts, sessions and other accounts' folders in tmp_path; sync states forgotten."""
+    from src import accounts, workspace
+    from src.ingestion import sync_manager
+    monkeypatch.setattr(accounts, "DB_PATH", tmp_path / "accounts.db")
+    monkeypatch.setattr(workspace, "USERS_DIR", tmp_path / "users")
+    accounts.reset_caches()
+    sync_manager._states.clear()
+    yield
+    workspace.set_strict(False)
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_computer_owner(request):
+    """
+    API tests call the routes as the computer's owner, without a session.
+    Tests of sign-in and isolation mark themselves `real_sessions` and go through the cookie.
+    """
+    import sys
+    main = sys.modules.get("backend.main")
+    if main is None or request.node.get_closest_marker("real_sessions"):
+        yield
+        return
+    from fastapi import Request
+    from backend import accounts_routes
+    from src import workspace
+
+    async def as_owner(req: Request):
+        req.state.user = COMPUTER_OWNER
+        workspace.bind(workspace.LOCAL)
+
+    main.app.dependency_overrides[accounts_routes.bind_account] = as_owner
+    yield
+    main.app.dependency_overrides.pop(accounts_routes.bind_account, None)
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +77,7 @@ def isolated_google_accounts(tmp_path, monkeypatch):
     """The tokens and addresses of the other Google accounts: never the real credentials/ folder."""
     from src.ingestion import gdrive_loader, google_accounts
     monkeypatch.setattr(gdrive_loader, "TOKENS_DIR", tmp_path / "tokens")
-    monkeypatch.setattr(google_accounts, "_main_email_tried", True)
+    monkeypatch.setattr(google_accounts, "_main_email_tried", {"local"})
 
 
 @pytest.fixture(autouse=True)
