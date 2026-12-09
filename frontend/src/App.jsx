@@ -624,6 +624,7 @@ export default function App() {
               syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
               onImport={addFiles}
               onSync={handleSync}
+              onAddSource={() => setSettingsOpen("sources")}
               drive={PREVIEW?.drive || system.drive}
               onConnectDrive={PREVIEW ? () => {} : handleConnectDrive}
               syncOcr={PREVIEW?.ocr || (backendSync.syncing ? backendSync.ocr : null)}
@@ -655,7 +656,8 @@ export default function App() {
         )}
       </aside>
 
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} focus={settingsOpen === "sources" ? "sources" : null}
+                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }} />}
       {skillsOpen && (
         <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
                      onClose={() => setSkillsOpen(false)} />

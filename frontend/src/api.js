@@ -91,6 +91,12 @@ export const api = {
 
   // Opens Google's consent page in the browser of the server's machine; progress: health().drive
   connectDrive: () => fetch(`${BASE}/drive/connect`, { method: "POST" }).then(handle),
+  // Sources: the main Drive folder (.env), added Drive folders, folders of this computer
+  getSources: () => fetch(`${BASE}/sources`).then(handle),
+  addDriveSource: (link, name) => sendJson("POST", "/sources/drive", { link, name: name || null }),
+  addLocalSource: (path, name) => sendJson("POST", "/sources/local", { path, name: name || null }),
+  browseFolders: (path) => fetch(`${BASE}/sources/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).then(handle),
+  removeSource: (id) => fetch(`${BASE}/sources/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
 
   clearMemory: (threadId) =>
     fetch(`${BASE}/clear`, {

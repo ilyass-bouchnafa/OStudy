@@ -3,7 +3,8 @@ import {
   ChevronDown, ChevronRight, FileText, FileWarning, Folder, FolderPlus, FolderSync, GraduationCap, Loader2, MessageSquarePlus,
   OctagonAlert, Plus, RotateCcw, Search, SearchX, Trash2, Upload,
 } from "lucide-react";
-import { buildTree, countFiles } from "../scopeTree";
+import { buildTree, countFiles, sourceKind } from "../scopeTree";
+import { SOURCE_ICON } from "./SourcesSection";
 import { ACCEPTED_EXTENSIONS } from "../imports";
 import ExamSettings from "./ExamSettings";
 import { DriveDisconnected, EmptyState, OcrProgress } from "./States";
@@ -16,7 +17,7 @@ const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" ·
 // start a conversation limited to it.
 export default function DocumentsPanel({
   files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore, onMarkExam,
-  onExamCourse, suggestExamCourse, onAsk, drive = null, onConnectDrive, syncOcr = null,
+  onExamCourse, suggestExamCourse, onAsk, drive = null, onConnectDrive, syncOcr = null, onAddSource,
 }) {
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -123,6 +124,7 @@ export default function DocumentsPanel({
 
   const folderRow = (node) => {
     const open = !closed.has(node.path);
+    const FolderIcon = (node.source && SOURCE_ICON[sourceKind(node.source)]) || Folder;
     const count = countFiles(node);
     const flip = () => setClosed(c => { const n = new Set(c); if (open) n.add(node.path); else n.delete(node.path); return n; });
     return (
@@ -130,7 +132,7 @@ export default function DocumentsPanel({
         <div className="list-row">
           <button className="file-item doc-folder-name" onClick={flip} aria-expanded={open} title={node.path}>
             {open ? <ChevronDown size={12} className="file-icon" /> : <ChevronRight size={12} className="file-icon" />}
-            <Folder size={12} className="file-icon" />
+            <FolderIcon size={12} className="file-icon" />
             <span className="file-name">{node.name}</span>
             <span className="doc-folder-count">{count}</span>
           </button>
@@ -173,8 +175,14 @@ export default function DocumentsPanel({
               </button>
               <button className="doc-menu-item" role="menuitem" disabled={syncing} onClick={() => { onSync(); setMenuOpen(false); }}>
                 <FolderSync size={14} />
-                <span>{syncing ? "Syncing Google Drive…" : "Sync Google Drive"}<small>Index new and changed files</small></span>
+                <span>{syncing ? "Syncing…" : "Sync"}<small>Index new and changed files of every source</small></span>
               </button>
+              {onAddSource && (
+                <button className="doc-menu-item" role="menuitem" onClick={() => { onAddSource(); setMenuOpen(false); }}>
+                  <FolderPlus size={14} />
+                  <span>Add a folder<small>Google Drive or this computer</small></span>
+                </button>
+              )}
               <p className="doc-menu-note">Imported files are added to your indexed Google Drive folder.</p>
             </div>
           )}

@@ -8,6 +8,10 @@ const CHOOSABLE = new Set(["indexed", "empty", "error", "queued", "indexing"]);
 export const keyOf = (item) => `${item.type}:${item.id}`;
 
 // keep: which files enter the tree (by default those a conversation can search)
+// Sources: "drive" is the main Drive folder; an added one is "<kind>-<id>" (kind: drive | local)
+export const addedSource = (f) => Boolean(f.source_id) && f.source_id !== "drive";
+export const sourceKind = (sourceId) => (sourceId || "").split("-")[0];
+
 export function buildTree(files, keep = (f) => CHOOSABLE.has(f.status)) {
   const root = { name: "", path: "", folders: new Map(), files: [] };
   for (const f of files) {
@@ -18,6 +22,8 @@ export function buildTree(files, keep = (f) => CHOOSABLE.has(f.status)) {
       const path = parts.slice(0, i + 1).join("/");
       if (!node.folders.has(parts[i])) node.folders.set(parts[i], { name: parts[i], path, folders: new Map(), files: [] });
       node = node.folders.get(parts[i]);
+      // The top folder of an added source (its files' paths start with its name)
+      if (i === 0 && addedSource(f)) node.source = f.source_id;
     }
     node.files.push(f);
   }

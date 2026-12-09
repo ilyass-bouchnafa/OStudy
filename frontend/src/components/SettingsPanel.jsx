@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Loader2, Lock, X } from "lucide-react";
 import { api } from "../api";
+import SourcesSection from "./SourcesSection";
 
 // Settings: API key per provider, model per role, fallback order, and the
 // measured settings shown read-only. Keys are typed here and sent to the
@@ -276,8 +277,9 @@ function UsageSection({ providers }) {
   );
 }
 
-export default function SettingsPanel({ onClose }) {
+export default function SettingsPanel({ onClose, onSourcesChanged, focus = null }) {
   const [settings, setSettings] = useState(null);
+  const sourcesRef = React.useRef(null);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
@@ -290,6 +292,10 @@ export default function SettingsPanel({ onClose }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // Opened from the "+" of Documents: straight to the sources
+  useEffect(() => {
+    if (focus === "sources" && settings) sourcesRef.current?.scrollIntoView({ block: "start" });
+  }, [focus, settings]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -309,6 +315,11 @@ export default function SettingsPanel({ onClose }) {
           {!settings && !error && <p className="st-note"><Loader2 size={13} className="st-spin" /> Loading…</p>}
           {settings && (
             <>
+              <section ref={sourcesRef}>
+                <h3>Sources</h3>
+                <SourcesSection onChanged={onSourcesChanged} />
+              </section>
+
               <section>
                 <h3>Providers</h3>
                 <p className="st-note">Keys are stored encrypted on this computer and are never shown again.</p>
