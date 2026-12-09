@@ -40,7 +40,7 @@ test("OCR progress says the page and fills its bar", () => {
 test("the usage gauge only shows what the provider announced", () => {
   show(<UsageGauge llm={{ requests_limit: 1000, requests_left: 0, requests_reset_at: inMinutes(432) }} />);
   expect(container.textContent).toContain("1,000 / 1,000");
-  expect(container.textContent).toMatch(/Resets in 7 h 1[12] min/);
+  expect(container.textContent).toMatch(/resets in 7 h 1[12] min/);
   show(<UsageGauge llm={{ requests_limit: null, requests_left: null }} />);
   expect(container.textContent).toBe("");
 });

@@ -183,7 +183,7 @@ export default function DocumentsPanel({
                data-testid="library-file-input" />
       </div>
 
-      <DriveDisconnected drive={drive} onConnect={onConnectDrive} />
+      <DriveDisconnected drive={drive} onConnect={onConnectDrive} compact />
       {syncOcr && (
         // A sync reading a scanned file: it joins the list once read
         <div className="doc-ocr" role="status">
@@ -243,8 +243,12 @@ export default function DocumentsPanel({
       <style>{`
         .doc-menu-wrap { position: relative; margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
         .sidebar-section-header .nav-count + .doc-menu-wrap { margin-left: 6px; }
-        .sidebar-section .os-drive { margin: 4px 10px 8px; }
-        .doc-ocr { display: grid; gap: 4px; margin: 2px 10px 8px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
+        /* What is added above the list keeps its height: the list scrolls instead */
+        .sidebar-section--grow { overflow-y: auto; }
+        .sidebar-section--grow > :not(.file-list) { flex-shrink: 0; }
+        .sidebar-section--grow > .file-list { flex: 1 1 auto; min-height: 112px; }
+        .sidebar-section .os-drive { margin: 4px 0 8px; }
+        .doc-ocr { display: grid; gap: 4px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
         .doc-ocr-file { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .file-ocr { padding: 0 10px 6px 28px; }
         .doc-add {
