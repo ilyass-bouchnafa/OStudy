@@ -36,6 +36,7 @@ import openai
 from openai import AsyncOpenAI, OpenAI
 
 from src import config, settings_store, usage_store
+from src.llm import local_mode
 from src.llm.providers import PROVIDERS, ModelRef, equivalent_model, parse_model_ref
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,12 @@ def stored_model(role: str) -> Optional[ModelRef]:
 
 
 def model_for(role: str) -> ModelRef:
-    """Interface, sinon .env ; planner et direct suivent le modele de reponse par defaut."""
+    """Interface, sinon .env ; planner et direct suivent le modele de reponse par defaut.
+    Mode local (src/llm/local_mode.py) : le modele Ollama prepare repond pour chaque role de l'interface."""
+    if role in USER_ROLES:
+        local = local_mode.served_model()
+        if local:
+            return ModelRef("ollama", local)
     ref = stored_model(role) or getattr(config, ROLES[role])
     return ref if ref is not None else model_for("rag")
 
@@ -222,6 +228,8 @@ def _available(ref: ModelRef) -> bool:
 
 def _candidates(role, ref: ModelRef) -> list[ModelRef]:
     """Le modele du role, puis un modele par fournisseur de repli qui a une cle."""
+    if local_mode.enabled():
+        return [ref]          # local mode: nothing is ever sent to another provider
     candidates = [ref] if _available(ref) else []
     if _fallback_enabled and role in USER_ROLES:
         for provider in fallback_order():
@@ -314,7 +322,20 @@ def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], t
 
 def _finish(role, ref: ModelRef, primary: ModelRef, raw) -> Completion:
     response = raw.parse()
-    return _completion(role, ref, primary, response.choices[0].message.content or "", response, raw.headers)
+    content = without_thinking(response.choices[0].message.content or "")
+    return _completion(role, ref, primary, content, response, raw.headers)
+
+
+_THINKING = re.compile(r"^\s*<think>.*?(?:</think>\s*|$)", re.DOTALL)
+
+
+def without_thinking(text: str) -> str:
+    """
+    Some local models (qwen3) write their reasoning first, between <think> and
+    </think>, in the answer itself: never shown nor kept. While it is being
+    written (no </think> yet), nothing is left.
+    """
+    return _THINKING.sub("", text, count=1) if text.lstrip().startswith("<think>") else text
 
 
 def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers) -> Completion:
@@ -381,13 +402,16 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
                 piece = chunk.choices[0].delta.content if chunk.choices else None
                 if piece:
                     text += piece
-                    on_text(text)
+                    shown = without_thinking(text)
+                    if shown:
+                        on_text(shown)
         except Exception as e:
             if text:
                 raise
             _on_failure(ref, primary, e, last=i == len(candidates) - 1)
             continue
-        return _completion(role_or_ref, ref, primary, text, SimpleNamespace(usage=usage), raw.headers)
+        return _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
+                           raw.headers)
     raise AssertionError("unreachable")
 
 

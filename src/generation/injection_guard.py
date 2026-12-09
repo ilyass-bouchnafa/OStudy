@@ -63,6 +63,9 @@ def injection_score(text: str) -> Optional[float]:
     None si l'appel echoue (les motifs s'appliquent quand meme). Fenetre du
     modele : 512 tokens, au-dessus des chunks (CHUNK_SIZE = 1 000 caracteres).
     """
+    from src.llm import local_mode
+    if local_mode.enabled() and llm.model_for("guard").provider != "ollama":
+        return None          # local mode: no passage is sent to a cloud classifier (the patterns still apply)
     try:
         # Les 429 (15 000 tokens/min chez Groq) sont rejoues par le SDK apres le
         # delai indique : une ingestion longue ralentit, elle n'echoue pas.

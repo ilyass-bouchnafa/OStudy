@@ -632,6 +632,53 @@ class AdvancedSetting(BaseModel):
     note: str
 
 
+class OllamaModel(BaseModel):
+    model: str
+    size_gb: float
+
+
+class RecommendedModel(OllamaModel):
+    note: str
+
+
+class OllamaState(BaseModel):
+    running: bool
+    version: Optional[str] = None
+    models: list[OllamaModel] = Field(description="Installed in Ollama")
+
+
+class ModelDownload(BaseModel):
+    model: str
+    status: str
+    completed: int = 0
+    total: int = 0
+    error: Optional[str] = None
+    done: bool = False
+
+
+class LocalModeView(BaseModel):
+    """Local mode: every answer written by an Ollama model on this computer, no other provider called."""
+    enabled: bool
+    model: Optional[str] = Field(default=None, description="The Ollama model chosen")
+    served: Optional[str] = Field(default=None, description="The model made from it with the right context")
+    context_tokens: int
+    ollama: OllamaState
+    recommended: list[RecommendedModel]
+    pull: Optional[ModelDownload] = None
+
+
+OllamaModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class LocalModeRequest(BaseModel):
+    enabled: bool
+    model: Optional[OllamaModelName] = Field(default=None, description="Needed to turn it on")
+
+
+class ModelDownloadRequest(BaseModel):
+    model: OllamaModelName
+
+
 class SettingsView(BaseModel):
     providers: list[ProviderStatus]
     roles: list[RoleModel]

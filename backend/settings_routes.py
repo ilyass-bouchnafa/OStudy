@@ -17,6 +17,9 @@ from backend.schemas import (
     FallbackRequest,
     KeyTestRequest,
     KeyTestResult,
+    LocalModeRequest,
+    LocalModeView,
+    ModelDownloadRequest,
     ProviderName,
     ProviderStatus,
     RoleModel,
@@ -25,7 +28,7 @@ from backend.schemas import (
     UsageView,
 )
 from src import config, settings_store, usage_store
-from src.llm import client
+from src.llm import client, local_mode
 from src.llm.providers import PROVIDERS, parse_model_ref
 
 logger = logging.getLogger("ostudy.api")
@@ -129,3 +132,41 @@ def save_fallback(body: FallbackRequest):
 @router.get("/usage", response_model=UsageView)
 def get_usage(days: int = Query(7, ge=1, le=90)):
     return UsageView(days=usage_store.daily_usage(days), rate_limits=usage_store.rate_limits())
+
+
+# ─── Local mode ──────────────────────────────────────────
+# Toutes les reponses ecrites par un modele Ollama de cet ordinateur, aucun
+# autre fournisseur appele (src/llm/local_mode.py).
+
+@router.get("/local", response_model=LocalModeView)
+def get_local_mode():
+    return local_mode.view()
+
+
+@router.put("/local", response_model=LocalModeView, responses={409: {"description": "Ollama or the model is missing"}})
+def set_local_mode(body: LocalModeRequest):
+    """
+    En un clic : verifie Ollama et le modele, prepare le modele avec un contexte
+    suffisant, puis toutes les reponses sont locales. 409 : ce qui manque.
+    """
+    try:
+        if body.enabled:
+            if not body.model:
+                raise local_mode.LocalModeError("Choose a model first.")
+            local_mode.enable(body.model)
+        else:
+            local_mode.disable()
+    except local_mode.LocalModeError as e:
+        raise HTTPException(409, detail=str(e)) from e
+    return local_mode.view()
+
+
+@router.post("/local/pull", response_model=LocalModeView, status_code=202,
+             responses={409: {"description": "Ollama is not running"}})
+def download_local_model(body: ModelDownloadRequest):
+    """Telecharge un modele avec Ollama en arriere-plan ; progression dans GET /settings/local (pull)."""
+    try:
+        local_mode.start_pull(body.model)
+    except local_mode.LocalModeError as e:
+        raise HTTPException(409, detail=str(e)) from e
+    return local_mode.view()
