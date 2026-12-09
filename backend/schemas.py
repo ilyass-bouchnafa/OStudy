@@ -409,6 +409,28 @@ class CourseSuggestion(BaseModel):
     suggestion: Optional[CourseRef] = Field(description="The folder whose words are closest to the exam's, if clear")
 
 
+class SourceFileProgress(BaseModel):
+    id: str
+    name: str
+    path: str
+    state: Literal["waiting", "reading", "indexed", "empty", "unchanged", "error"]
+    error: Optional[str] = None
+    ocr: Optional[OcrProgress] = Field(default=None, description="Scanned pages of the file being read")
+
+
+class SourceProgress(BaseModel):
+    """The running sync for one source (and a few seconds after it ends)."""
+    state: Literal["listing", "waiting", "reading", "done", "error"]
+    total: int = Field(description="Files to read in this sync (new or changed)")
+    done: int
+    errors: int
+    up_to_date: int = Field(description="Files left as they are")
+    error: Optional[str] = Field(default=None, description="The source could not be read")
+    files: list[SourceFileProgress] = Field(description="Being read, then the next ones waiting, then the last "
+                                                        "ones done (most recent first)")
+    more_waiting: int = Field(default=0, description="Files waiting that are not in the list")
+
+
 class SourceInfo(BaseModel):
     """A folder documents are read from: the main Drive folder (.env), an added Drive folder, a folder of this PC."""
     id: str
@@ -417,6 +439,7 @@ class SourceInfo(BaseModel):
     location: str = Field(description="Drive folder id, or the folder's path on the server's computer")
     main: bool = Field(default=False, description="The Drive folder set in .env: cannot be removed from the app")
     files: int = Field(default=0, description="Indexed files")
+    progress: Optional[SourceProgress] = Field(default=None, description="While a sync runs: what it is doing")
 
 
 class DriveSourceRequest(BaseModel):

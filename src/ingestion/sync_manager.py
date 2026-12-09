@@ -15,6 +15,7 @@ Corrige deux points lies a la migration Qdrant + collision de noms :
 """
 
 import hashlib
+import itertools
 import logging
 import re
 import threading
@@ -195,60 +196,91 @@ def _record_result(stats: dict) -> None:
 
 
 def _run_sync(force_all: bool) -> dict:
-    """Every source in turn (src/ingestion/sources.py): a source that cannot be read does not stop the others."""
+    """
+    Every source (src/ingestion/sources.py): all are listed first, so the
+    work of the whole sync is known (and shown) before the first file is
+    read; then each source is read in turn. A source that cannot be read
+    does not stop the others.
+    """
     logger.info("Demarrage de la synchronisation intelligente...")
     stats = {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": False}
+    _progress_start()
     try:
-        _reconcile_registry()
-    except Exception as e:
-        logger.error(f"Echec avant synchronisation (Qdrant): {e}")
-        stats["errors"].append(str(e))
-        return stats
-
-    claimed: set = set()     # a file in two sources (a Drive folder inside another) is read once
-    for source in sources.all_sources():
         try:
-            listed = [f for f in sources.list_files(source) if f["id"] not in claimed]
-            logger.info(f"{source.name}: {len(listed)} fichiers trouves")
+            _reconcile_registry()
         except Exception as e:
-            logger.error(f"Echec du listing de {source.name}: {e}")
-            stats["errors"].append(str(e) if source.main else f"{source.name}: {e}")
-            continue
-        claimed |= {f["id"] for f in listed}
-        _sync_source(source, listed, force_all, stats)
+            logger.error(f"Echec avant synchronisation (Qdrant): {e}")
+            stats["errors"].append(str(e))
+            return stats
 
-    _purge_removed()
-    logger.info(f"Sync termine: {stats}")
-    return stats
+        all_sources = [s for s in sources.all_sources() if s.id not in removing_sources()]
+        for source in all_sources:
+            _source_progress(source.id, state="listing")
+        planned = []
+        claimed: set = set()     # a file in two sources (a Drive folder inside another) is read once
+        for source in all_sources:
+            try:
+                listed = [f for f in sources.list_files(source) if f["id"] not in claimed]
+                logger.info(f"{source.name}: {len(listed)} fichiers trouves")
+            except Exception as e:
+                logger.error(f"Echec du listing de {source.name}: {e}")
+                message = str(e) if source.main else f"{source.name}: {e}"
+                stats["errors"].append(message)
+                _source_progress(source.id, state="error", error=str(e))
+                continue
+            claimed |= {f["id"] for f in listed}
+            work, skipped = _plan(listed, force_all)
+            stats["skipped"] += skipped
+            _source_progress(source.id, state="waiting", total=len(work), up_to_date=skipped,
+                             files=[(f, "waiting") for f, _ in work])
+            planned.append((source, listed, work))
+
+        for source, listed, work in planned:
+            _sync_source(source, listed, work, stats)
+
+        _purge_removed()
+        logger.info(f"Sync termine: {stats}")
+        return stats
+    finally:
+        _progress_end()
 
 
-def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
+def _plan(listed: list, force_all: bool) -> tuple:
+    """([(file, unchanged)] to read, number of files left as they are)."""
     # Fichiers a ne pas retraiter s'ils n'ont pas change (indexes ou vides) ;
     # les fichiers en erreur n'y figurent pas et sont donc retentes.
     up_to_date = file_registry.sync_state()
-    known = file_registry.known_ids(source.id)
     excluded = file_registry.excluded_ids()
     from src.ingestion import import_queue
     importing = import_queue.pending_ids()   # envoyes depuis l'interface, indexes par la file d'import
     # PDF lus avant les regles de lecture actuelles (OCR des pages sans texte)
     older_rules = file_registry.read_with_older_rules(EXTRACTION_VERSION, PDF_FORMATS)
-
+    work, skipped = [], 0
     for file in listed:
+        drive_id = file["id"]
+        if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
+            skipped += 1
+            continue
+        stored_timestamp = up_to_date.get(drive_id)
+        unchanged = bool(stored_timestamp) and stored_timestamp == file.get("modifiedTime", "") and not force_all
+        if unchanged and drive_id not in older_rules:
+            skipped += 1
+            continue
+        work.append((file, unchanged))
+    return work, skipped
+
+
+def _sync_source(source, listed: list, work: list, stats: dict) -> None:
+    known = file_registry.known_ids(source.id)
+    if work:
+        _source_progress(source.id, state="reading")
+    for file, unchanged in work:
         if source.id in removing_sources():          # removed by the user during this sync
             logger.info(f"{source.name} retiree pendant le sync : arret de sa lecture")
             return
         drive_id = file["id"]
-        drive_mod_time = file.get("modifiedTime", "")
-        if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
-            stats["skipped"] += 1
-            continue
-
-        stored_timestamp = up_to_date.get(drive_id)
-        unchanged = stored_timestamp and stored_timestamp == drive_mod_time and not force_all
-        if unchanged and drive_id not in older_rules:
-            stats["skipped"] += 1
-            continue
         action = "updated" if drive_id in file_registry.known_ids() else "new"
+        _file_progress(source.id, drive_id, "reading")
 
         try:
             file_bytes = sources.read_bytes(file)
@@ -260,6 +292,7 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
                 if not any(page.get("ocr") for page in pages):
                     file_registry.set_extraction_version(drive_id, EXTRACTION_VERSION)
                     stats["skipped"] += 1
+                    _file_progress(source.id, drive_id, "unchanged")
                     continue
             chunk_uids = ingest_drive_file(file, file_bytes, pages=pages)
 
@@ -269,6 +302,7 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
                 delete_stale_chunks(drive_id, keep_uids=chunk_uids)
 
             stats[action] += 1
+            _file_progress(source.id, drive_id, "indexed" if chunk_uids else "empty")
             logger.info(f"{file['name']} indexe ({len(chunk_uids)} chunks)")
 
         except Exception as e:
@@ -276,6 +310,7 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
             logger.error(error_msg)
             stats["errors"].append(error_msg)
             file_registry.record_error(file, str(e))
+            _file_progress(source.id, drive_id, "error", error=str(e))
 
     if source.id in removing_sources():
         return
@@ -290,11 +325,92 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
                f"Listing Drive vide : suppression de {len(removed)} fichiers indexes annulee par securite")
         logger.error(msg)
         stats["errors"].append(msg)
-    else:
-        for drive_id in removed:
-            delete_chunks_by_drive_id(drive_id)
-            file_registry.remove(drive_id)
-            stats["deleted"] += 1
+        _source_progress(source.id, state="error", error=msg)
+        return
+    for drive_id in removed:
+        delete_chunks_by_drive_id(drive_id)
+        file_registry.remove(drive_id)
+        stats["deleted"] += 1
+    _source_progress(source.id, state="done")
+
+
+# ─── Progress of the running sync, per source and per file ──
+# Read by GET /sources every second while a sync runs: the files waiting, the
+# one being read (with its OCR page), the ones done. Kept a few seconds after
+# the end, so the bar is seen full before it goes.
+
+SHOW_FINISHED_S = 8
+MAX_WAITING_SHOWN = 50       # a first sync of a big folder: the next ones only
+MAX_FINISHED_SHOWN = 100     # the last ones done
+_progress: dict = {}         # source_id -> {state, total, done, errors, up_to_date, error, files: {id: entry}}
+_progress_lock = threading.Lock()
+_progress_running = False
+_progress_finished_at: Optional[float] = None
+_FINISHED = {"indexed", "empty", "unchanged", "error"}
+_order = itertools.count(1)  # order in which the files were done (the clock can give two the same time)
+
+
+def _progress_start() -> None:
+    global _progress_running
+    with _progress_lock:
+        _progress.clear()
+        _progress_running = True
+
+
+def _progress_end() -> None:
+    global _progress_running, _progress_finished_at
+    with _progress_lock:
+        _progress_running = False
+        _progress_finished_at = time.time()
+
+
+def _source_progress(source_id: str, files: Optional[list] = None, **fields) -> None:
+    with _progress_lock:
+        entry = _progress.setdefault(source_id, {"state": "listing", "total": 0, "done": 0, "errors": 0,
+                                                 "up_to_date": 0, "error": None, "files": {}})
+        entry.update(fields)
+        for f, state in files or []:
+            entry["files"][f["id"]] = {"id": f["id"], "name": f["name"], "path": f["path"], "state": state,
+                                       "error": None, "at": 0}
+
+
+def _file_progress(source_id: str, file_id: str, state: str, error: Optional[str] = None) -> None:
+    with _progress_lock:
+        entry = _progress.get(source_id)
+        if entry is None or file_id not in entry["files"]:
+            return
+        f = entry["files"][file_id]
+        f.update(state=state, error=error, at=next(_order))
+        if state in _FINISHED:
+            entry["done"] += 1
+            entry["errors"] += state == "error"
+
+
+def progress() -> dict:
+    """
+    {source_id: {state, total, done, errors, up_to_date, error, files, more_waiting}} while a sync runs
+    (and a few seconds after); files: the one being read (with its OCR page), the next ones waiting,
+    then the last ones done, most recent first. {} otherwise.
+    """
+    with _progress_lock:
+        if not _progress_running and (_progress_finished_at is None
+                                      or time.time() - _progress_finished_at >= SHOW_FINISHED_S):
+            return {}
+        result = {}
+        for source_id, entry in _progress.items():
+            files = list(entry["files"].values())
+            reading = [f for f in files if f["state"] == "reading"]
+            waiting = [f for f in files if f["state"] == "waiting"]
+            finished = sorted((f for f in files if f["state"] in _FINISHED), key=lambda f: f["at"], reverse=True)
+            shown = reading + waiting[:MAX_WAITING_SHOWN] + finished[:MAX_FINISHED_SHOWN]
+            result[source_id] = {**{k: v for k, v in entry.items() if k != "files"},
+                                 "files": [{k: v for k, v in f.items() if k != "at"} for f in shown],
+                                 "more_waiting": max(0, len(waiting) - MAX_WAITING_SHOWN)}
+    for entry in result.values():
+        for f in entry["files"]:
+            if f["state"] == "reading":
+                f["ocr"] = ocr.progress(f["name"])
+    return result
 
 
 # Sources removed while a sync runs: the sync stops reading them, and their

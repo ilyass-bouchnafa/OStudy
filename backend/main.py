@@ -453,14 +453,15 @@ def sync_drive():
 # Les dossiers lus en plus du dossier Drive principal (src/ingestion/sources.py).
 # Un ajout lance un sync en arriere-plan : les fichiers arrivent dans /files.
 
-def _source_view(source: sources.Source, counts: dict) -> dict:
-    return {**source.to_dict(), "files": counts.get(source.id, 0)}
+def _source_view(source: sources.Source, counts: dict, progress: dict | None = None) -> dict:
+    return {**source.to_dict(), "files": counts.get(source.id, 0), "progress": (progress or {}).get(source.id)}
 
 
 @app.get("/sources", response_model=list[SourceInfo])
 def list_sources():
-    counts = file_registry.source_counts()
-    return [_source_view(s, counts) for s in sources.all_sources()]
+    """Les sources, et pendant un sync ce qu'il fait pour chacune (fichier en cours, en attente, faits)."""
+    counts, progress = file_registry.source_counts(), sync_manager.progress()
+    return [_source_view(s, counts, progress) for s in sources.all_sources()]
 
 
 @app.post("/sources/drive", response_model=SourceInfo, status_code=201,

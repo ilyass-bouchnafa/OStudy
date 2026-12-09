@@ -309,3 +309,77 @@ def test_the_files_of_a_source_being_removed_are_hidden_at_once(api, courses, mo
     added = api.post("/sources/local", json={"path": str(courses)}).json()
     monkeypatch.setattr(sync_manager, "removing_sources", lambda: {added["id"]})
     assert api.get("/files").json() == []
+
+
+# ─── Progress ────────────────────────────────────────────
+
+def test_the_progress_shows_the_file_being_read_the_next_ones_and_the_ones_done(index, courses, monkeypatch):
+    (courses / "zz.txt").write_text("Un troisieme document.", encoding="utf-8")
+    source = sources.add_local_folder(str(courses))
+    index["drive"] = [_drive_file("d1")]
+    reading, go_on = threading.Event(), threading.Event()
+    extract = sync_manager.extract_text_from_bytes
+
+    def slow(file_bytes, name, fmt):
+        if name == "zz.txt":
+            reading.set()
+            go_on.wait(5)
+        return extract(file_bytes, name, fmt)
+
+    monkeypatch.setattr(sync_manager, "extract_text_from_bytes", slow)
+    running = threading.Thread(target=sync_manager.smart_sync)
+    running.start()
+    try:
+        assert reading.wait(5)
+        now = sync_manager.progress()
+    finally:
+        go_on.set()
+        running.join(5)
+
+    assert now["drive"]["state"] == "done" and now["drive"]["done"] == 1       # the main folder was read first
+    pc = now[source.id]
+    assert (pc["state"], pc["total"], pc["done"]) == ("reading", 3, 1)
+    assert [(f["name"], f["state"]) for f in pc["files"]] == [
+        ("zz.txt", "reading"), ("tcp.txt", "waiting"), ("notes.md", "indexed")]  # being read, next, done
+
+    done = sync_manager.progress()[source.id]
+    assert (done["state"], done["done"], done["errors"]) == ("done", 3, 0)
+    assert [f["name"] for f in done["files"]] == ["tcp.txt", "zz.txt", "notes.md"]   # most recent first
+    monkeypatch.setattr(sync_manager, "SHOW_FINISHED_S", 0)
+    assert sync_manager.progress() == {}                                           # gone after the end
+
+
+def test_the_progress_says_what_failed(index, courses, monkeypatch):
+    source = sources.add_local_folder(str(courses))
+    extract = sync_manager.extract_text_from_bytes
+
+    def broken(file_bytes, name, fmt):
+        if name == "notes.md":
+            raise ValueError("fichier abime")
+        return extract(file_bytes, name, fmt)
+
+    monkeypatch.setattr(sync_manager, "extract_text_from_bytes", broken)
+    sync_manager.smart_sync()
+    pc = sync_manager.progress()[source.id]
+    assert (pc["done"], pc["errors"]) == (2, 1)
+    assert {f["name"]: (f["state"], f["error"]) for f in pc["files"]}["notes.md"] == ("error", "fichier abime")
+
+    sync_manager.smart_sync()                                   # the failed file only is read again
+    again = sync_manager.progress()[source.id]
+    assert (again["total"], again["up_to_date"]) == (1, 1)
+
+
+def test_a_source_that_cannot_be_listed_says_so(index, courses):
+    source = sources.add_local_folder(str(courses))
+    with file_registry._connect() as conn:
+        conn.execute("UPDATE sources SET location = ? WHERE id = ?", (str(courses) + "-gone", source.id))
+    sync_manager.smart_sync()
+    pc = sync_manager.progress()[source.id]
+    assert pc["state"] == "error" and "no longer on this computer" in pc["error"]
+
+
+def test_api_gives_the_progress_of_each_source(api, courses):
+    added = api.post("/sources/local", json={"path": str(courses)}).json()      # synced at once in these tests
+    listed = {s["id"]: s for s in api.get("/sources").json()}
+    assert listed[added["id"]]["progress"]["state"] == "done"
+    assert listed[added["id"]]["progress"]["total"] == 2
