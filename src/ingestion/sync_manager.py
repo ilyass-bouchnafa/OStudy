@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from src.ingestion import file_registry
+from src.ingestion import file_registry, ocr
 from src.ingestion.gdrive_loader import list_files_recursive, download_file
 from src.ingestion.file_router import EXTRACTION_VERSION, PDF_FORMATS, extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
@@ -350,4 +350,6 @@ def get_auto_sync_status() -> dict:
         "syncing": _sync_lock.locked(),
         "last_result": _last_sync_result,
         "last_time": _last_sync_time,
+        # Scanned pages being read (a sync or an import): the slowest step, shown page by page
+        "ocr": ocr.progress(),
     }

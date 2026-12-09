@@ -83,12 +83,42 @@ def get_drive_service():
     itself is cheap to build (static discovery document) and is NOT shared
     between threads, as googleapiclient services are not thread-safe.
     """
-    global _creds
+    global _creds, _auth_problem
     with _creds_lock:
         if _creds is None or not _creds.valid:
-            _creds = _load_credentials(_creds)
+            try:
+                _creds = _load_credentials(_creds)
+            except DriveAuthRequired as e:
+                _auth_problem = (str(e), token_mtime())
+                raise
+            _auth_problem = None
         creds = _creds
     return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+# Last refusal of the token (revoked, expired), with the token file's date at
+# that moment: a new token written since then makes it obsolete.
+_auth_problem = None
+
+
+def token_mtime():
+    try:
+        return os.path.getmtime(TOKEN_FILE)
+    except OSError:
+        return None
+
+
+def auth_problem():
+    """Why Drive refused the current token file, if it did (None: no known problem)."""
+    problem = _auth_problem
+    return problem[0] if problem and problem[1] == token_mtime() else None
+
+
+def forget_credentials() -> None:
+    """A new token was saved: the next Drive call reads it."""
+    global _creds, _auth_problem
+    with _creds_lock:
+        _creds, _auth_problem = None, None
 
 
 def save_token(creds: Credentials, path: str = None) -> None:

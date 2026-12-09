@@ -24,7 +24,7 @@ import uuid
 from collections import OrderedDict
 from typing import Optional
 
-from src.ingestion import file_registry, sync_manager
+from src.ingestion import file_registry, ocr, sync_manager
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,12 @@ class QueueFull(RuntimeError):
 
 
 def _public(job: dict) -> dict:
-    return {k: job.get(k) for k in _PUBLIC}
+    return {**{k: job.get(k) for k in _PUBLIC}, "ocr": _ocr(job)}
+
+
+def _ocr(job: dict):
+    """Pages read by OCR so far, while this file is being indexed."""
+    return ocr.progress(job["meta"]["name"]) if job["status"] == INDEXING and job.get("meta") else None
 
 
 def _complete_hashes() -> None:
@@ -182,7 +187,8 @@ def pending_files() -> list[dict]:
     """Imports en cours au format de GET /files, pour qu'ils apparaissent dans DOCUMENTS."""
     with _lock:
         return [{"drive_id": j["drive_id"], "name": j["meta"]["name"], "path": j["meta"]["path"],
-                 "format": j["meta"]["format"], "status": j["status"], "n_chunks": 0, "last_error": None}
+                 "format": j["meta"]["format"], "status": j["status"], "n_chunks": 0, "last_error": None,
+                 "ocr": _ocr(j)}
                 for j in _jobs.values() if j["status"] in (QUEUED, INDEXING)]
 
 

@@ -95,3 +95,29 @@ def test_the_ocr_mark_follows_the_passage_to_the_cited_source(fake_ocr):
     _, id_to_chunk = build_context_with_ids(chunks)
     _, sources = resolve_citations("Une séquence génère des numéros [C1].", id_to_chunk)
     assert sources[0]["ocr"] is True and sources[0]["page"] == 1
+
+
+def test_the_page_being_read_is_known_while_ocr_runs_and_cleared_after(fake_ocr, monkeypatch):
+    seen = []
+
+    def engine(image):
+        seen.append(ocr.progress("Cours Final.pdf"))
+        assert ocr.progress("Another.pdf") is None
+        return SCAN
+
+    monkeypatch.setattr(ocr, "_engine", engine)
+    _extract(_pdf([TEXT_PAGE, None, None, None]))
+    assert [(p["page"], p["pages"]) for p in seen] == [(1, 3), (2, 3), (3, 3)]
+    assert seen[0]["file"] == "Cours Final.pdf"
+    assert ocr.progress() is None
+
+
+def test_ocr_progress_reaches_the_sync_status_and_the_pending_import(monkeypatch):
+    from src.ingestion import import_queue, sync_manager
+    monkeypatch.setattr(ocr, "_progress", {"file": "Scan.pdf", "page": 23, "pages": 37})
+    assert sync_manager.get_auto_sync_status()["ocr"] == {"file": "Scan.pdf", "page": 23, "pages": 37}
+    job = {"job_id": "j", "file_name": "Scan.pdf", "status": import_queue.INDEXING, "drive_id": "d",
+           "meta": {"name": "Scan.pdf", "path": "Scan.pdf", "format": "pdf"}}
+    monkeypatch.setitem(import_queue._jobs, "j", job)
+    assert import_queue.list_jobs()[0]["ocr"]["page"] == 23
+    assert import_queue.pending_files()[0]["ocr"]["pages"] == 37

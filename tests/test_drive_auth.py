@@ -81,7 +81,8 @@ class FakeFlow:
     def __init__(self, creds):
         self.creds = creds
 
-    def run_local_server(self, port):
+    def run_local_server(self, port, **options):
+        self.options = options
         return self.creds
 
 
@@ -109,3 +110,70 @@ def test_auth_command_refuses_a_partial_consent(auth_paths, monkeypatch):
     monkeypatch.setattr(auth.InstalledAppFlow, "from_client_secrets_file", lambda path, scopes: FakeFlow(creds))
     assert auth.main() == 1
     assert not auth_paths.exists()
+
+
+# ─── State shown by the app, and "Reconnect Google Drive" ─
+
+@pytest.fixture
+def drive_paths(auth_paths, monkeypatch):
+    monkeypatch.setattr(auth.config, "GOOGLE_DRIVE_FOLDER_ID", "folder")
+    monkeypatch.setattr(gdrive_loader, "_auth_problem", None)
+    monkeypatch.setattr(auth, "_connect_error", None)
+    monkeypatch.setattr(auth, "_connect_thread", None)
+    return auth_paths
+
+
+def test_drive_state_needs_a_folder_a_client_and_a_token(drive_paths, monkeypatch, tmp_path):
+    assert auth.drive_status()["state"] == "not_authorized"            # client secret, no token yet
+    gdrive_loader.save_token(_creds())
+    assert auth.drive_status() == {"state": "connected", "message": None}
+    gdrive_loader.save_token(_creds(scopes=["https://www.googleapis.com/auth/drive"]))
+    assert auth.drive_status()["state"] == "not_authorized"            # old permissions
+    monkeypatch.setattr(auth.config, "GOOGLE_DRIVE_FOLDER_ID", None)
+    assert auth.drive_status()["state"] == "not_configured"
+
+
+def test_a_token_google_refused_stays_disconnected_until_a_new_one_is_saved(drive_paths, monkeypatch):
+    gdrive_loader.save_token(_creds(expired=True))
+    monkeypatch.setattr(gdrive_loader, "_creds", None)
+
+    def revoked(self, request):
+        raise RefreshError("invalid_grant")
+
+    monkeypatch.setattr(Credentials, "refresh", revoked)
+    with pytest.raises(DriveAuthRequired):
+        gdrive_loader.get_drive_service()
+    assert auth.drive_status()["state"] == "not_authorized"
+    assert "revoked" in auth.drive_status()["message"]
+    monkeypatch.setattr(gdrive_loader, "token_mtime", lambda: -1.0)   # a new token was written since
+    assert auth.drive_status()["state"] == "connected"
+
+
+def test_reconnecting_from_the_app_saves_the_token_and_reports_a_partial_consent(drive_paths, monkeypatch):
+    creds = _creds()
+    creds._granted_scopes = SCOPES
+    flow = FakeFlow(creds)
+    monkeypatch.setattr(auth.InstalledAppFlow, "from_client_secrets_file", lambda path, scopes: flow)
+    assert auth.start_connect()
+    auth._connect_thread.join(5)
+    assert auth.drive_status()["state"] == "connected" and drive_paths.exists()
+    assert flow.options["timeout_seconds"] == auth.CONNECT_TIMEOUT_S
+
+    drive_paths.unlink()
+    creds._granted_scopes = [SCOPES[1]]
+    auth.start_connect()
+    auth._connect_thread.join(5)
+    status = auth.drive_status()
+    assert status["state"] == "not_authorized" and "keep every box checked" in status["message"]
+
+
+def test_health_says_the_drive_state_and_the_app_can_start_the_consent(drive_paths, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import backend.main as main
+    client = TestClient(main.app)
+    assert client.get("/health").json()["drive"]["state"] == "not_authorized"
+    monkeypatch.setattr(auth, "start_connect", lambda: True)
+    assert client.post("/drive/connect").json() == {"started": True}
+    monkeypatch.setattr(auth, "CREDENTIALS_FILE", str(drive_paths.parent / "missing.json"))
+    assert client.post("/drive/connect").status_code == 503

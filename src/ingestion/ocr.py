@@ -28,6 +28,16 @@ UNCLIP_RATIO = 1.3
 
 _engine: Optional[Callable] = None
 _lock = threading.Lock()   # sync and imports run in threads: one OCR at a time
+# File being read by OCR and how far ("page 23 of 37"), shown while it lasts
+_progress: Optional[dict] = None
+
+
+def progress(file_name: Optional[str] = None) -> Optional[dict]:
+    """{"file", "page" (pages read), "pages" (pages to read)} of the OCR running now, for this file if given."""
+    current = _progress
+    if current is None or (file_name is not None and current["file"] != file_name):
+        return None
+    return dict(current)
 
 
 def _load():
@@ -55,7 +65,7 @@ def _read_lines(image) -> list[tuple[str, float]]:
     return _engine(image)
 
 
-def read_pages(pdf_bytes: bytes, page_numbers: list[int]) -> dict[int, str]:
+def read_pages(pdf_bytes: bytes, page_numbers: list[int], file_name: Optional[str] = None) -> dict[int, str]:
     """
     Text read on these pages (numbered from 1), one line per detected line.
     A page that fails or where nothing is read is left out; never raises for
@@ -64,6 +74,7 @@ def read_pages(pdf_bytes: bytes, page_numbers: list[int]) -> dict[int, str]:
     if not page_numbers:
         return {}
     import pypdfium2 as pdfium
+    global _progress
     texts = {}
     with _lock:
         try:
@@ -71,8 +82,10 @@ def read_pages(pdf_bytes: bytes, page_numbers: list[int]) -> dict[int, str]:
         except Exception as e:      # a PDF pypdf tolerates but PDFium does not open: no OCR, the file stays readable
             logger.warning(f"OCR: document not opened ({type(e).__name__}: {e})")
             return {}
+        _progress = {"file": file_name, "page": 0, "pages": len(page_numbers)}
         try:
-            for number in page_numbers:
+            for done, number in enumerate(page_numbers):
+                _progress = {**_progress, "page": done + 1}
                 try:
                     image = pdf[number - 1].render(scale=RENDER_SCALE).to_pil().convert("RGB")
                     lines = [text.strip() for text, score in _read_lines(image)
@@ -83,6 +96,7 @@ def read_pages(pdf_bytes: bytes, page_numbers: list[int]) -> dict[int, str]:
                 if lines:
                     texts[number] = "\n".join(lines)
         finally:
+            _progress = None
             pdf.close()
     logger.info(f"OCR: {len(texts)}/{len(page_numbers)} page(s) read")
     return texts

@@ -141,3 +141,42 @@ def test_a_usage_write_failure_never_breaks_the_answer(fake_llm, keys, monkeypat
 
     monkeypatch.setattr(usage_store, "_connect", broken)
     assert _chat().content == "ok"
+
+
+# ─── Daily limit shown in the app (/health) ──────────────
+
+def test_health_says_how_many_requests_are_left_today(fake_llm, keys):
+    fake_llm.headers = {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "998",
+                        "x-ratelimit-reset-requests": "7h12m"}
+    _chat()
+    llm_status = TestClient(main.app).get("/health").json()["llm"]
+    assert llm_status["model"] == "groq:openai/gpt-oss-20b" and not llm_status["exhausted"]
+    assert (llm_status["requests_limit"], llm_status["requests_left"]) == (1000, 998)
+    assert llm_status["requests_reset_at"] is not None
+
+
+def test_a_used_up_model_says_when_it_is_back_and_who_answers_meanwhile(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD)).reply("ok")
+    _chat()
+    status = llm.quota_status()
+    assert status["exhausted"] and status["backup"] == "OpenRouter (openai/gpt-oss-20b)"
+    back = llm.datetime.fromisoformat(status["back_at"]).timestamp() - llm.time.time()
+    assert 425 < back <= 432.5                       # "try again in 7m12.5s"
+
+
+def test_a_used_up_model_without_another_key_has_no_backup(fake_llm, keys, monkeypatch):
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", None)
+    monkeypatch.setitem(llm._exhausted, ModelRef("groq", "openai/gpt-oss-20b"), llm.time.time() + 600)
+    monkeypatch.setattr(llm, "_ollama_running", lambda: False)    # no key needed, but not running
+    assert llm.quota_status()["exhausted"] and llm.quota_status()["backup"] is None
+    monkeypatch.setattr(llm, "_ollama_running", lambda: True)
+    assert llm.quota_status()["backup"].startswith("Ollama")
+
+
+def test_requests_seen_before_the_reset_time_are_full_again_after_it(fake_llm, keys, monkeypatch):
+    fake_llm.headers = {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "0",
+                        "x-ratelimit-reset-requests": "0.001s"}
+    _chat()
+    llm.time.sleep(1.1)
+    status = llm.quota_status()
+    assert status["requests_left"] == 1000 and status["requests_reset_at"] is None

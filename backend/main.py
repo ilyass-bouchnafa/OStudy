@@ -45,6 +45,7 @@ from backend.schemas import (
     DeleteMessagesRequest,
     DeleteMessagesResponse,
     DocumentView,
+    DriveConnect,
     Feedback,
     FeedbackRequest,
     ImportJob,
@@ -80,6 +81,7 @@ from src.generation.llm_direct import ask_direct
 from src.export_docx import markdown_to_docx
 from src.generation.study import StudyError, full_plan, make_study, read_piece
 from src import skills as skill_library
+from src.ingestion import auth as drive_auth
 from src.ingestion import file_registry, import_queue
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
@@ -92,6 +94,7 @@ from src.ingestion.sync_manager import (
     start_background_sync,
     stop_auto_sync,
 )
+from src.llm import client as llm_client
 from src.llm.client import ProviderNotConfigured, QuotaExhausted
 from src.llm.providers import PROVIDERS, parse_model_ref
 from src.retrieval.embedder import get_embedder
@@ -225,7 +228,21 @@ def health():
         "status": "ok",
         "sync": get_auto_sync_status(),
         "indexed_files": file_registry.count_indexed(),
+        "drive": drive_auth.drive_status(),
+        "llm": llm_client.quota_status(),
     }
+
+
+@app.post("/drive/connect", response_model=DriveConnect, status_code=202, responses={503: {"model": ErrorResponse}})
+def drive_connect():
+    """
+    "Reconnect Google Drive" : la page de consentement de Google s'ouvre dans le
+    navigateur de cette machine (meme autorisation que la commande
+    `python -m src.ingestion.auth`) ; l'etat se lit ensuite dans /health (drive).
+    """
+    if not os.path.exists(drive_auth.CREDENTIALS_FILE):
+        raise HTTPException(503, detail=f"No OAuth client: save it as {drive_auth.CREDENTIALS_FILE} first.")
+    return {"started": drive_auth.start_connect()}
 
 
 @app.post("/chat", response_model=ChatResponse)

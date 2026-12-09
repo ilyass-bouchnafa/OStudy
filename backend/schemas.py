@@ -365,6 +365,12 @@ class CourseRef(BaseModel):
     name: str
 
 
+class OcrProgress(BaseModel):
+    file: Optional[str] = None
+    page: int = Field(description="Page being read, counted among the pages to read")
+    pages: int = Field(description="Pages without text to read")
+
+
 class FileEntry(BaseModel):
     drive_id: str
     name: str
@@ -379,6 +385,7 @@ class FileEntry(BaseModel):
                                                                      "or the one the user chose")
     exam_for_auto: bool = Field(default=False, description="exam_for is the folder it is filed in (not chosen)")
     exam_folder: Optional[str] = Field(default=None, description="An exam's own folder: its course unless chosen")
+    ocr: Optional[OcrProgress] = Field(default=None, description="Being indexed: scanned pages read so far")
 
 
 class ExamMark(BaseModel):
@@ -415,6 +422,7 @@ class ImportJob(BaseModel):
     chunks: int = 0
     duplicate_of: Optional[str] = Field(default=None, description="Path of the document with the same content")
     error: Optional[str] = None
+    ocr: Optional[OcrProgress] = Field(default=None, description="Being indexed: scanned pages read so far")
 
 
 class SyncResult(BaseModel):
@@ -431,6 +439,7 @@ class SyncStatus(BaseModel):
     syncing: bool = Field(description="A sync is running now")
     last_result: Optional[SyncResult] = None
     last_time: Optional[str] = None
+    ocr: Optional[OcrProgress] = Field(default=None, description="Scanned pages being read now")
 
 
 class SyncStarted(BaseModel):
@@ -438,10 +447,34 @@ class SyncStarted(BaseModel):
     already_running: bool
 
 
+class DriveStatus(BaseModel):
+    """Read without any network call: the token on disk and the last refusal from Google."""
+    state: Literal["connected", "not_authorized", "not_configured", "connecting"]
+    message: Optional[str] = None
+
+
+class DriveConnect(BaseModel):
+    started: bool = Field(description="False: a Google consent page is already waiting")
+
+
+class LlmQuota(BaseModel):
+    """Daily limit of the answer model (requests: only from providers that say it, e.g. Groq)."""
+    model: str
+    provider: str
+    exhausted: bool = Field(description="Its daily quota is used up (a 429 of the daily quota)")
+    back_at: Optional[str] = Field(default=None, description="When it can answer again (ISO time)")
+    backup: Optional[str] = Field(default=None, description="Provider and model answering meanwhile; None: none")
+    requests_limit: Optional[int] = None
+    requests_left: Optional[int] = None
+    requests_reset_at: Optional[str] = None
+
+
 class Health(BaseModel):
     status: Literal["ok"]
     sync: SyncStatus
     indexed_files: int
+    drive: DriveStatus
+    llm: LlmQuota
 
 
 # ─── Audio ───────────────────────────────────────────────

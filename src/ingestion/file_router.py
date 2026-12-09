@@ -35,7 +35,7 @@ def _ocr_blank_pages(file_bytes: bytes, texts: dict[int, str], file_name: str) -
         logger.warning(f"{file_name}: {len(blank)} pages without text, only the first {OCR_MAX_PAGES} are read by OCR")
         blank = blank[:OCR_MAX_PAGES]
     logger.info(f"{file_name}: {len(blank)} page(s) without text, read by OCR")
-    read = ocr.read_pages(file_bytes, blank)
+    read = ocr.read_pages(file_bytes, blank, file_name=file_name)
     return {number: text for number, text in read.items() if len(text) > len(texts[number])}
 
 

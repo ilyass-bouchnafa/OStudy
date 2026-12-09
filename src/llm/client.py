@@ -27,9 +27,11 @@ import re
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Callable, Optional, Union
 
+import httpx
 import openai
 from openai import AsyncOpenAI, OpenAI
 
@@ -228,6 +230,70 @@ def _candidates(role, ref: ModelRef) -> list[ModelRef]:
                 if _available(other):
                     candidates.append(other)
     return candidates or [ref]
+
+
+_DURATION = re.compile(r"^(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?$")
+
+
+def _seconds(duration: Optional[str]) -> Optional[float]:
+    """"7h12m3.5s", "2m59.56s", "0.4s" (provider headers) -> seconds."""
+    match = _DURATION.match((duration or "").strip())
+    if not duration or not match or not any(match.groups()):
+        return None
+    h, m, sec = match.groups()
+    return int(h or 0) * 3600 + int(m or 0) * 60 + float(sec or 0)
+
+
+_ollama_seen: tuple = (0.0, False)   # (when, running)
+_OLLAMA_CHECK_S = 60
+
+
+def _ollama_running() -> bool:
+    """
+    Ollama needs no key, so it is always a backup on paper: it is announced
+    only if it answers (asked at most once a minute, only when a quota is used up).
+    """
+    global _ollama_seen
+    when, running = _ollama_seen
+    if time.time() - when > _OLLAMA_CHECK_S:
+        try:
+            httpx.get(f"{_base_url('ollama').rstrip('/')}/models", timeout=0.5).raise_for_status()
+            running = True
+        except Exception:
+            running = False
+        _ollama_seen = (time.time(), running)
+    return running
+
+
+def quota_status(role: str = "rag") -> dict:
+    """
+    Daily limit of the answer model, for the app: used up (a 429 of the daily
+    quota) and until when, the provider that answers instead, and the requests
+    left today when the provider says it in its headers (Groq).
+    """
+    primary = model_for(role)
+    until = _exhausted.get(primary)
+    exhausted = until is not None and until > time.time()
+    backup = next((c for c in _candidates(role, primary)
+                   if c != primary and (c.provider != "ollama" or _ollama_running())), None) if exhausted else None
+    status = {
+        "model": str(primary), "provider": PROVIDERS[primary.provider].label, "exhausted": exhausted,
+        "back_at": datetime.fromtimestamp(until, timezone.utc).isoformat() if exhausted else None,
+        "backup": f"{PROVIDERS[backup.provider].label} ({backup.model})" if backup else None,
+        "requests_limit": None, "requests_left": None, "requests_reset_at": None,
+    }
+    seen = next((r for r in usage_store.rate_limits()
+                 if r["provider"] == primary.provider and r["model"] == primary.model), None)
+    if seen and seen["limit_requests"]:
+        wait = _seconds(seen["reset_requests"])
+        observed = datetime.fromisoformat(seen["observed_at"])
+        reset_at = observed + timedelta(seconds=wait) if wait is not None else None
+        # Seen before its reset time: what was left then; after it, the whole quota again
+        refilled = reset_at is not None and reset_at <= datetime.now(timezone.utc)
+        status.update(requests_limit=seen["limit_requests"],
+                      requests_left=seen["limit_requests"] if refilled else seen["remaining_requests"],
+                      requests_reset_at=None if refilled or reset_at is None else reset_at.isoformat())
+    return status
 
 
 # ─── Appels ──────────────────────────────────────────────
