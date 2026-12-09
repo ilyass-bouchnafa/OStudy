@@ -410,7 +410,7 @@ export default function SettingsPanel({ onClose, onSourcesChanged, focus = null 
         .st-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
         .st-input--block { width: 100%; margin-top: 6px; }
         .st-btn {
-          display: inline-flex; align-items: center; justify-content: center; min-width: 56px;
+          display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 56px;
           border: 1px solid var(--border-hi); border-radius: 8px; padding: 7px 12px;
           background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
         }

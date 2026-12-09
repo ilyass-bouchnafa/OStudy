@@ -6,7 +6,7 @@ import { api } from "../api";
 jest.mock("../api", () => ({
   api: {
     getSources: jest.fn(), addDriveSource: jest.fn(), addLocalSource: jest.fn(), browseFolders: jest.fn(), removeSource: jest.fn(),
-    pickFolder: jest.fn(),
+    pickFolder: jest.fn(), getAccounts: jest.fn(), connectAccount: jest.fn(), removeAccount: jest.fn(), getDriveFolders: jest.fn(),
   },
 }));
 
@@ -17,8 +17,14 @@ const PC = { id: "local-1", kind: "local", name: "Cours S2", location: "C:\Users
 
 let container;
 let root;
+const ACCOUNTS = {
+  accounts: [{ id: "main", email: "ecole@univ.ma", main: true, state: "connected", message: null, sources: ["Google Drive"] }],
+  connecting: false, connected: null, error: null,
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  api.getAccounts.mockResolvedValue(ACCOUNTS);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -35,7 +41,7 @@ const show = async (props = {}) => { await act(async () => root.render(<SourcesS
 test("the sources are listed; the main Drive folder cannot be removed", async () => {
   api.getSources.mockResolvedValue([MAIN, PC]);
   await show();
-  const rows = [...container.querySelectorAll(".src-row")];
+  const rows = [...container.querySelectorAll(".src-sources .src-row")];
   expect(rows.map(r => r.querySelector(".src-name").textContent)).toEqual(["Google Drive", "Cours S2"]);
   expect(rows[0].textContent).toContain("32 files");
   expect(rows[0].querySelector("button")).toBeNull();
@@ -53,7 +59,7 @@ test("a source is removed after a confirmation", async () => {
   await click(button("Remove"));
   expect(api.removeSource).toHaveBeenCalledWith("local-1");
   expect(onChanged).toHaveBeenCalled();
-  expect(container.querySelectorAll(".src-row")).toHaveLength(1);
+  expect(container.querySelectorAll(".src-sources .src-row")).toHaveLength(1);
   expect(container.textContent).toContain("Cours S2 removed. Its passages leave the index when the current sync ends.");
 });
 
@@ -106,15 +112,16 @@ test("without a folder window (Docker), the folder is chosen in the app's browse
 
 test("a Drive link that is refused says why", async () => {
   api.getSources.mockResolvedValue([MAIN]);
+  api.getDriveFolders.mockResolvedValue({ folders: [] });
   api.addDriveSource.mockRejectedValue(new Error("This link opens a file, not a folder."));
   await show();
   await click(button("Drive folder"));
-  const input = container.querySelector("input");
+  const input = container.querySelector(".drv-link input");
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
   await act(async () => { setter.call(input, "https://drive.google.com/file/d/xyz"); input.dispatchEvent(new Event("input", { bubbles: true })); });
-  await act(async () => container.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => container.querySelector(".drv-link").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   await flush();
-  expect(api.addDriveSource).toHaveBeenCalledWith("https://drive.google.com/file/d/xyz");
+  expect(api.addDriveSource).toHaveBeenCalledWith("https://drive.google.com/file/d/xyz", null, "main");
   expect(container.textContent).toContain("This link opens a file, not a folder.");
 });
 
@@ -130,7 +137,7 @@ const RUNNING = {
 test("a source being indexed shows its bar, and its files on demand", async () => {
   api.getSources.mockResolvedValue([MAIN, { ...PC, progress: RUNNING }]);
   await show();
-  const row = container.querySelectorAll(".src-row")[1];
+  const row = container.querySelectorAll(".src-sources .src-row")[1];
   expect(row.textContent).toContain("Indexing · 1 / 3");
   expect(row.querySelector("[role=progressbar] .os-meter-fill").style.width).toBe("33%");
   expect(row.querySelector(".src-files")).toBeNull();
@@ -149,7 +156,7 @@ test("the bar is full at the end, a failure is said", async () => {
       { id: "b", name: "Scan.pdf", path: "Cours S2/Scan.pdf", state: "error", error: "damaged file" }] },
   }]);
   await show();
-  const row = container.querySelectorAll(".src-row")[1];
+  const row = container.querySelectorAll(".src-sources .src-row")[1];
   expect(row.textContent).toContain("Done · 3 read, 1 failed");
   expect(row.querySelector(".os-meter-fill").style.width).toBe("100%");
   await click(button("Details"));
@@ -161,7 +168,7 @@ test("a source that cannot be read says why, without a bar", async () => {
     ...PC, progress: { ...RUNNING, state: "error", error: "The folder is no longer on this computer.", files: [] },
   }]);
   await show();
-  const row = container.querySelectorAll(".src-row")[1];
+  const row = container.querySelectorAll(".src-sources .src-row")[1];
   expect(row.querySelector(".src-progress--error").textContent).toContain("no longer on this computer");
   expect(row.querySelector("[role=progressbar]")).toBeNull();
 });
@@ -178,4 +185,79 @@ test("the sources are read every second while a sync runs", async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+// ─── Google accounts ─────────────────────────────────────
+
+const TWO = {
+  ...ACCOUNTS,
+  accounts: [...ACCOUNTS.accounts,
+    { id: "acc-1", email: "perso@gmail.com", main: false, state: "connected", message: null, sources: [] }],
+};
+
+test("a Drive folder is chosen in the folders of the account picked", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.getAccounts.mockResolvedValue(TWO);
+  api.getDriveFolders.mockImplementation(async (account, parent) => ({
+    folders: parent === "root" ? [{ id: "f-cours", name: `Cours de ${account}` }] : parent === "shared"
+      ? [{ id: "f-groupe", name: "Groupe projet" }] : [{ id: "f-s8", name: "S8" }],
+  }));
+  api.addDriveSource.mockResolvedValue({ id: "drive-x", name: "S8" });
+  await show();
+  await click(button("Drive folder"));
+  expect(api.getDriveFolders).toHaveBeenLastCalledWith("main", "root");
+  expect(button("Add this folder").disabled).toBe(true);                    // a place, not a folder
+
+  await click([...container.querySelectorAll(".drv-chip")][1]);               // the personal account
+  expect(api.getDriveFolders).toHaveBeenLastCalledWith("acc-1", "root");
+  await click([...container.querySelectorAll(".src-folders button")][0]);
+  expect(api.getDriveFolders).toHaveBeenLastCalledWith("acc-1", "f-cours");
+  expect(container.querySelector(".drv-trail").textContent).toBe("My DriveCours de acc-1");
+  await click([...container.querySelectorAll(".src-folders button")][0]);
+  await click(button("Add this folder"));
+  expect(api.addDriveSource).toHaveBeenCalledWith("f-s8", null, "acc-1");
+  expect(container.textContent).toContain("S8 added");
+
+  await click(button("Drive folder"));
+  await click([...container.querySelectorAll(".drv-place")][1]);
+  expect(api.getDriveFolders).toHaveBeenLastCalledWith("main", "shared");
+  expect(container.textContent).toContain("Groupe projet");
+});
+
+test("another Google account is connected from the settings", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.getAccounts.mockResolvedValueOnce(ACCOUNTS).mockResolvedValueOnce({ ...ACCOUNTS, connecting: true })
+    .mockResolvedValue({ ...TWO, connected: "perso@gmail.com" });
+  api.connectAccount.mockResolvedValue({ started: true });
+  await show();
+  expect(container.querySelector(".drv-block").textContent).toContain("ecole@univ.ma");
+  await click(button("Connect another Google account"));
+  expect(api.connectAccount).toHaveBeenCalled();
+  expect(container.textContent).toContain("Choose the account on Google's page");
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1100)); });
+  expect(container.textContent).toContain("perso@gmail.com is connected");
+});
+
+test("an account is removed after a confirmation, the main one cannot be", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.getAccounts.mockResolvedValueOnce(TWO).mockResolvedValue(ACCOUNTS);
+  api.removeAccount.mockResolvedValue(null);
+  await show();
+  const rows = [...container.querySelectorAll(".drv-block .src-row")];
+  expect(rows[0].querySelector("button")).toBeNull();
+  await click(button("Remove perso@gmail.com"));
+  await click(button("Remove"));
+  expect(api.removeAccount).toHaveBeenCalledWith("acc-1");
+  expect(container.textContent).toContain("perso@gmail.com removed from OStudy.");
+  expect(container.querySelectorAll(".drv-block .src-row")).toHaveLength(1);
+});
+
+test("an account to reconnect says so", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.getAccounts.mockResolvedValue({ ...ACCOUNTS, accounts: [{ ...TWO.accounts[1], state: "not_authorized", message: "Revoked." }] });
+  api.connectAccount.mockResolvedValue({ started: true });
+  await show();
+  expect(container.querySelector(".drv-warn").textContent).toContain("Revoked.");
+  await click(button("Reconnect"));
+  expect(api.connectAccount).toHaveBeenCalled();
 });

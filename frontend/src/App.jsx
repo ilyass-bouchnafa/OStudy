@@ -158,9 +158,12 @@ export default function App() {
   useEffect(() => {
     if (shouldOnboard({ filesLoaded, files })) setOnboarding(true);
   }, [filesLoaded, files]);
-  // localhost:3000/#welcome opens it again, whatever the library holds
+  // localhost:3000/#welcome opens it again, whatever the library holds; #sources opens the settings at the sources
   useEffect(() => {
-    const open = () => { if (window.location.hash === "#welcome") setOnboarding(true); };
+    const open = () => {
+      if (window.location.hash === "#welcome") setOnboarding(true);
+      if (window.location.hash === "#sources") setSettingsOpen("sources");
+    };
     open();
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);

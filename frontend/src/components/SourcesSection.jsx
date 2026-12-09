@@ -3,6 +3,7 @@ import {
   ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Clock, Cloud, FileWarning, Folder, HardDrive, Loader2, Plus, X,
 } from "lucide-react";
 import { api } from "../api";
+import { AddDriveFolder, GoogleAccounts } from "./DriveSources";
 
 // Where the documents come from: the main Google Drive folder (set in the
 // server's .env), Drive folders added here (a link pasted), and folders of
@@ -110,7 +111,8 @@ function SourceRow({ source, onRemoved }) {
         <span className="src-name">{source.name}</span>
         <span className="src-where" title={source.location}>
           {source.main ? "Main folder, set in the server's .env"
-            : source.kind === "drive" ? "Google Drive folder" : source.location}
+            : source.kind === "drive" ? `Google Drive folder${source.account_email ? ` · ${source.account_email}` : ""}`
+              : source.location}
           {" · "}{source.files} {source.files === 1 ? "file" : "files"}
         </span>
         {source.progress && <SourceProgress progress={source.progress} />}
@@ -130,42 +132,6 @@ function SourceRow({ source, onRemoved }) {
         <button className="st-btn" onClick={() => setConfirm(true)} title={`Remove ${source.name}`}>Remove</button>
       ))}
     </li>
-  );
-}
-
-function AddDriveFolder({ onAdded }) {
-  const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  const add = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const source = await api.addDriveSource(link.trim());
-      setLink("");
-      onAdded(source);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="st-card" onSubmit={add}>
-      <div className="st-card-head"><span className="st-card-title"><Cloud size={14} /> A Google Drive folder</span></div>
-      <p className="st-note">Open the folder in Drive and copy its address. It is read with the connected Google account.</p>
-      <div className="st-row">
-        <input className="st-input" value={link} onChange={(e) => setLink(e.target.value)} spellCheck={false}
-               placeholder="https://drive.google.com/drive/folders/…" aria-label="Drive folder address" />
-        <button className="st-btn st-btn--primary" type="submit" disabled={busy || !link.trim()}>
-          {busy ? <Loader2 size={13} className="st-spin" /> : "Add"}
-        </button>
-      </div>
-      {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
-    </form>
   );
 }
 
@@ -234,6 +200,7 @@ function AddPcFolder({ onAdded }) {
 
 export default function SourcesSection({ onChanged }) {
   const [sources, setSources] = useState(null);
+  const [accounts, setAccounts] = useState(null);   // { accounts, connecting, connected, error }
   const [adding, setAdding] = useState(null);       // "drive" | "local"
   const [done, setDone] = useState(null);          // what was just added or removed
   const [picking, setPicking] = useState(false);    // the system's folder window is open
@@ -241,7 +208,9 @@ export default function SourcesSection({ onChanged }) {
 
   const load = useCallback(async () => {
     try {
-      setSources(await api.getSources());
+      const [list, google] = await Promise.all([api.getSources(), api.getAccounts().catch(() => null)]);
+      setSources(list);
+      setAccounts(google);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -249,8 +218,8 @@ export default function SourcesSection({ onChanged }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-  // Live while a sync runs (its progress), slower otherwise (a sync started elsewhere shows up)
-  const syncing = Boolean(sources?.some(s => s.progress));
+  // Live while a sync runs (its progress) or Google's page waits, slower otherwise (a sync started elsewhere shows up)
+  const syncing = Boolean(sources?.some(s => s.progress)) || Boolean(accounts?.connecting);
   useEffect(() => {
     const t = setInterval(load, syncing ? POLL_SYNCING_MS : POLL_IDLE_MS);
     return () => clearInterval(t);
@@ -286,7 +255,7 @@ export default function SourcesSection({ onChanged }) {
       <p className="st-note">The folders your documents are read from. Each sync reads them all.</p>
       {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
       {sources && (
-        <ul className="src-list">
+        <ul className="src-list src-sources" aria-label="Sources">
           {sources.length === 0 && <li className="src-empty">No source yet: add a folder below.</li>}
           {sources.map(s => <SourceRow key={s.id} source={s} onRemoved={changed} />)}
         </ul>
@@ -297,7 +266,7 @@ export default function SourcesSection({ onChanged }) {
           <Loader2 size={13} className="st-spin" /> Choose a folder in the window that opened (it may be behind the browser).
         </p>
       )}
-      {adding === "drive" && <AddDriveFolder onAdded={added} />}
+      {adding === "drive" && accounts && <AddDriveFolder accounts={accounts.accounts} onAdded={added} />}
       {adding === "local" && <AddPcFolder onAdded={added} />}
       <div className="st-row">
         <button className={`st-btn${adding === "drive" ? " src-on" : ""}`} onClick={() => setAdding(a => (a === "drive" ? null : "drive"))}>
@@ -307,6 +276,7 @@ export default function SourcesSection({ onChanged }) {
           {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} Folder of this computer
         </button>
       </div>
+      {accounts && <GoogleAccounts status={accounts} onChanged={(message) => { if (message) setDone(message); load(); }} />}
       <style>{`
         .src-list { list-style: none; margin-bottom: 8px; }
         .src-row {
@@ -321,7 +291,6 @@ export default function SourcesSection({ onChanged }) {
         .src-actions { display: flex; align-items: center; gap: 2px; }
         .src-empty { font-size: 12px; color: var(--text-3); padding: 6px 2px; }
         .st-card-title { display: inline-flex; align-items: center; gap: 6px; }
-        .st-btn > svg:first-child:not(:only-child) { margin-right: 4px; }
         .src-on { border-color: var(--accent); color: var(--accent-2); }
         .src-path { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; min-width: 0; }
         .src-path code {

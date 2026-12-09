@@ -93,7 +93,13 @@ export const api = {
   connectDrive: () => fetch(`${BASE}/drive/connect`, { method: "POST" }).then(handle),
   // Sources: the main Drive folder (.env), added Drive folders, folders of this computer
   getSources: () => fetch(`${BASE}/sources`).then(handle),
-  addDriveSource: (link, name) => sendJson("POST", "/sources/drive", { link, name: name || null }),
+  addDriveSource: (link, name, account) => sendJson("POST", "/sources/drive", { link, name: name || null, account: account || null }),
+  // Google accounts: each Drive folder is read with its own
+  getAccounts: () => fetch(`${BASE}/accounts`).then(handle),
+  connectAccount: () => fetch(`${BASE}/accounts/connect`, { method: "POST" }).then(handle),
+  removeAccount: (id) => fetch(`${BASE}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  getDriveFolders: (account, parent) =>
+    fetch(`${BASE}/accounts/${encodeURIComponent(account)}/folders?parent=${encodeURIComponent(parent || "root")}`).then(handle),
   addLocalSource: (path, name) => sendJson("POST", "/sources/local", { path, name: name || null }),
   pickFolder: () => fetch(`${BASE}/sources/pick-folder`, { method: "POST" }).then(handle),
   browseFolders: (path) => fetch(`${BASE}/sources/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).then(handle),
