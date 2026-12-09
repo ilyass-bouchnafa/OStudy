@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Info, OctagonAlert } from "lucide-react";
+import { AlertTriangle, Info, OctagonAlert, Unlink } from "lucide-react";
 
 // An empty place says what is missing and gives the next step: a teal icon,
 // a short title, one sentence, then the actions. "dashed" frames it as a
@@ -46,5 +46,89 @@ export function AnswerSkeleton() {
         <span className="os-sk os-sk--chip" />
       </div>
     </div>
+  );
+}
+
+// "7 h 12 min", "12 min", "less than a minute" until this moment (ISO time)
+export function timeUntil(iso, now = Date.now()) {
+  const minutes = Math.ceil((new Date(iso).getTime() - now) / 60000);
+  if (!(minutes > 0)) return "less than a minute";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+}
+
+// Scanned pages being read: the slowest step of indexing, shown page by page
+export function OcrProgress({ ocr, className = "" }) {
+  if (!ocr || !ocr.pages) return null;
+  return (
+    <div className={`os-ocr ${className}`}>
+      <span className="os-ocr-text">Reading with OCR · page {ocr.page} of {ocr.pages}</span>
+      <span className="os-meter" role="progressbar" aria-label="Scanned pages read" aria-valuemin={0}
+            aria-valuemax={ocr.pages} aria-valuenow={ocr.page}>
+        <span className="os-meter-fill" style={{ width: `${Math.round((100 * ocr.page) / ocr.pages)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+// Requests of the day, when the provider announces them (Groq)
+export function UsageGauge({ llm }) {
+  if (!llm?.requests_limit || llm.requests_left == null) return null;
+  const used = llm.requests_limit - llm.requests_left;
+  const resetAt = llm.requests_reset_at || llm.back_at;
+  return (
+    <div className="os-gauge">
+      <div className="os-gauge-head">
+        <span>Requests today</span>
+        <span className="os-gauge-count">{used.toLocaleString("en")} / {llm.requests_limit.toLocaleString("en")}</span>
+      </div>
+      <span className="os-meter os-meter--warning" role="meter" aria-label="Requests used today" aria-valuemin={0}
+            aria-valuemax={llm.requests_limit} aria-valuenow={used}>
+        <span className="os-meter-fill" style={{ width: `${Math.min(100, Math.round((100 * used) / llm.requests_limit))}%` }} />
+      </span>
+      {resetAt && <span className="os-gauge-foot">Resets in {timeUntil(resetAt)}</span>}
+    </div>
+  );
+}
+
+// The answer model used up its daily quota: who answers meanwhile, and when it is back
+export function DailyLimit({ llm, onOpenSettings }) {
+  if (!llm?.exhausted) return null;
+  const back = llm.back_at ? ` It can answer again in ${timeUntil(llm.back_at)}.` : "";
+  const settings = onOpenSettings && (
+    <button className="os-notice-link" onClick={onOpenSettings}>{llm.backup ? "See usage in Settings" : "Add a key in Settings"}</button>
+  );
+  return llm.backup ? (
+    <Notice tone="warning" title="Main model limit reached for today" className="os-daily" action={settings}>
+      Answers now come from a backup model, {llm.backup}. Quality may vary slightly.{back}
+      <UsageGauge llm={llm} />
+    </Notice>
+  ) : (
+    <Notice tone="danger" title="Daily limit reached" className="os-daily" action={settings}>
+      {llm.provider} has used up today's quota and no other provider has a key.{back}
+      <UsageGauge llm={llm} />
+    </Notice>
+  );
+}
+
+// Google refused the Drive token, or it was never given: the documents stay searchable
+export function DriveDisconnected({ drive, onConnect }) {
+  if (!drive || !["not_authorized", "connecting"].includes(drive.state)) return null;
+  if (drive.state === "connecting") {
+    return (
+      <Notice title="Finish on Google's page" className="os-drive">
+        A Google page opened in your browser: allow access, then come back here. If no page opened, run{" "}
+        <code>python -m src.ingestion.auth</code> in the project folder.
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="danger" icon={Unlink} title="Google Drive is disconnected" className="os-drive"
+            action={<button className="os-btn os-btn--primary os-btn--sm" onClick={onConnect}>Reconnect Google Drive</button>}>
+      <span title={drive.message || undefined}>
+        Your documents are still searchable, but new files won't be added until you reconnect.
+      </span>
+    </Notice>
   );
 }

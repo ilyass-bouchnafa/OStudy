@@ -56,7 +56,7 @@ export function describe(item) {
     case "waiting": return "Waiting…";
     case "uploading": return "Uploading to Drive…";
     case "queued": return "Waiting to be indexed…";
-    case "indexing": return "Indexing…";
+    case "indexing": return item.ocr ? `Reading with OCR · page ${item.ocr.page} of ${item.ocr.pages}` : "Indexing…";
     case "indexed": return `Indexed · ${item.chunks} passage${item.chunks > 1 ? "s" : ""}`;
     case "empty": return "No text found (scanned PDF?): not searchable";
     case "duplicate": return `Already in your documents${item.duplicateOf ? `: ${item.duplicateOf}` : ""}`;

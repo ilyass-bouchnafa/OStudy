@@ -16,7 +16,7 @@ import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
 import { BrandLink } from "./components/Brand";
-import { EmptyState, Notice } from "./components/States";
+import { DailyLimit, EmptyState, Notice } from "./components/States";
 import Onboarding, { shouldOnboard } from "./components/Onboarding";
 import { useTheme } from "./theme";
 
@@ -44,6 +44,18 @@ function useCursorGlow() {
   }, []);
 }
 
+// Development only (removed from the production build): localhost:3000/?preview=states
+// shows the system states that are rare to meet for real, with sample values
+const PREVIEW_STATES = process.env.NODE_ENV === "development"
+  && new URLSearchParams(window.location.search).get("preview") === "states";
+const inMinutes = (m) => new Date(Date.now() + m * 60000).toISOString();
+const PREVIEW = PREVIEW_STATES ? {
+  drive: { state: "not_authorized", message: "Google refused to refresh the Drive token (revoked or expired)." },
+  llm: { model: "groq:openai/gpt-oss-20b", provider: "Groq", exhausted: true, back_at: inMinutes(432),
+         backup: "OpenRouter (openai/gpt-oss-20b)", requests_limit: 1000, requests_left: 0, requests_reset_at: inMinutes(432) },
+  ocr: { file: "Oracle course — scanned.pdf", page: 23, pages: 37 },
+} : null;
+
 export default function App() {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
@@ -57,6 +69,7 @@ export default function App() {
   const [online, setOnline]           = useState(true);
   // Sync state reported by the backend (its own auto-sync thread is the only scheduler)
   const [backendSync, setBackendSync] = useState({ syncing: false, last_time: null });
+  const [system, setSystem]           = useState({ drive: null, llm: null });   // Drive link, daily limit
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > NARROW);
   const [threadId, setThreadId]       = useState(() => crypto.randomUUID());
   const [pastThreads, setPastThreads] = useState([]);
@@ -111,21 +124,24 @@ export default function App() {
     }
   }, []);
 
-  // ── Online check + backend sync state ─────────────────────────────────────
-  useEffect(() => {
-    const check = async () => {
-      try {
-        const health = await api.health();
-        setBackendSync(health.sync || {});
-        setOnline(true);
-      } catch {
-        setOnline(false);
-      }
-    };
-    check();
-    const t = setInterval(check, 15000);
-    return () => clearInterval(t);
+  // ── Online check + backend sync state, Drive link, daily limit ────────────
+  const checkHealth = useCallback(async () => {
+    try {
+      const health = await api.health();
+      setBackendSync(health.sync || {});
+      setSystem({ drive: health.drive || null, llm: health.llm || null });
+      setOnline(true);
+    } catch {
+      setOnline(false);
+    }
   }, []);
+  // Every 15 s; every 2 s while something moves (a sync, scanned pages, Google's consent page)
+  const watching = Boolean(backendSync.syncing) || system.drive?.state === "connecting";
+  useEffect(() => {
+    checkHealth();
+    const t = setInterval(checkHealth, watching ? 2000 : 15000);
+    return () => clearInterval(t);
+  }, [checkHealth, watching]);
 
   // ── Files ─────────────────────────────────────────────────────────────────
   const loadFiles = useCallback(async () => {
@@ -169,6 +185,7 @@ export default function App() {
       await api.sync();
       let status = await api.syncStatus();
       while (status.syncing) {
+        setBackendSync(status);              // scanned pages read so far
         await new Promise(resolve => setTimeout(resolve, 2000));
         status = await api.syncStatus();
       }
@@ -180,8 +197,28 @@ export default function App() {
       setSyncError(e.message || "The sync failed.");
       setSyncStatus("error");
       setTimeout(() => setSyncStatus("idle"), 4000);
+    } finally {
+      checkHealth();      // a refused Drive token shows at once
     }
-  }, [syncStatus, backendSync.syncing, loadFiles]);
+  }, [syncStatus, backendSync.syncing, loadFiles, checkHealth]);
+
+  // "Reconnect Google Drive": Google's page opens in the browser, the state is read from /health
+  const handleConnectDrive = useCallback(async () => {
+    try {
+      await api.connectDrive();
+    } catch (e) {
+      setSyncError(e.message);
+    }
+    checkHealth();
+  }, [checkHealth]);
+
+  // Drive just connected from the app: its folder is read at once
+  const driveWas = useRef(null);
+  useEffect(() => {
+    const state = system.drive?.state;
+    if (driveWas.current === "connecting" && state === "connected") handleSync();
+    driveWas.current = state;
+  }, [system.drive?.state, handleSync]);
 
   // ── Send message ──────────────────────────────────────────────────────────
   // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode.
@@ -246,8 +283,9 @@ export default function App() {
       loadingRef.current = false;
       setLoading(false);
       setStage(null);
+      checkHealth();     // this answer may have used up the day's quota
     }
-  }, [mode, threadId]);
+  }, [mode, threadId, checkHealth]);
 
   const handleStop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -586,6 +624,9 @@ export default function App() {
               syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
               onImport={addFiles}
               onSync={handleSync}
+              drive={PREVIEW?.drive || system.drive}
+              onConnectDrive={PREVIEW ? () => {} : handleConnectDrive}
+              syncOcr={PREVIEW?.ocr || (backendSync.syncing ? backendSync.ocr : null)}
               onAsk={(term) => handleSend(term)}
               onOpen={handleOpenFile}
               onChatAbout={handleChatAbout}
@@ -677,6 +718,7 @@ export default function App() {
                 Your question stays in the box: send it once the server is back. Is the backend running?
               </Notice>
             )}
+            {online && <DailyLimit llm={PREVIEW?.llm || system.llm} onOpenSettings={() => setSettingsOpen(true)} />}
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
             <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
             <InputBar
@@ -1053,6 +1095,7 @@ export default function App() {
       {onboarding && (
         <Onboarding files={files} imports={imports.items} syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
                     syncError={syncError} onSync={handleSync} onImport={addFiles} onRefresh={loadFiles}
+                    drive={system.drive} onConnectDrive={handleConnectDrive}
                     onAsk={(question) => handleSend(question)}
                     onDone={() => { setOnboarding(false); if (window.location.hash === "#welcome") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} />
       )}

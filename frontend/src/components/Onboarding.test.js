@@ -85,3 +85,26 @@ test("the last step asks a first question drawn from the courses", () => {
   expect(p.onAsk).toHaveBeenCalledWith(expect.stringContaining("Cours TP PLSQL"));
   expect(localStorage.getItem(ONBOARDED_KEY)).toBe("1");
 });
+
+test("Drive never authorized: Google's page first, then the reading step once connected", () => {
+  const p = props({ drive: { state: "not_authorized", message: "Google Drive was never authorized." },
+                    onConnectDrive: jest.fn() });
+  act(() => root.render(<Onboarding {...p} />));
+  expect(button("Google Drive").textContent).toContain("Connect your Google account");
+  act(() => button("Google Drive").click());
+  expect(p.onConnectDrive).toHaveBeenCalled();
+  expect(p.onSync).not.toHaveBeenCalled();
+  act(() => root.render(<Onboarding {...p} drive={{ state: "connecting" }} />));
+  expect(container.textContent).toContain("Finish on Google's page");
+  expect(container.textContent).toContain("Step 1 of 3");
+  act(() => root.render(<Onboarding {...p} drive={{ state: "connected" }} />));
+  expect(container.textContent).toContain("Step 2 of 3");
+});
+
+test("a file read by OCR says its page", () => {
+  const p = props({ files: [{ drive_id: "d1", name: "Scan.pdf", status: "indexing", ocr: { page: 3, pages: 12 } }] });
+  act(() => root.render(<Onboarding {...p} />));
+  act(() => button("Upload files").click());
+  act(() => button("Google Drive").click());
+  expect(container.querySelector(".ob-file--indexing").textContent).toContain("OCR · page 3 of 12");
+});

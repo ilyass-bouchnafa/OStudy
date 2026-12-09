@@ -52,13 +52,17 @@ export function useImports(onChange) {
       let jobs;
       try { jobs = await api.getImports(); } catch { return; }
       const byId = new Map(jobs.map(j => [j.job_id, j]));
-      const moved = (i) => { const job = i.jobId && byId.get(i.jobId); return job && job.status !== i.status ? job : null; };
+      // A new status, or one more scanned page read
+      const moved = (i) => {
+        const job = i.jobId && byId.get(i.jobId);
+        return job && (job.status !== i.status || job.ocr?.page !== i.ocr?.page) ? job : null;
+      };
       const current = itemsRef.current;
       if (!current.some(moved)) return;
       const finished = current.some(i => { const job = moved(i); return job && !ACTIVE.has(job.status); });
       setItems(prev => prev.map(i => {
         const job = moved(i);
-        return job ? { ...i, status: job.status, chunks: job.chunks || 0, error: job.error } : i;
+        return job ? { ...i, status: job.status, chunks: job.chunks || 0, error: job.error, ocr: job.ocr || null } : i;
       }));
       if (finished) onChangeRef.current?.();     // the document list shows the new statuses
     }, POLL_MS);

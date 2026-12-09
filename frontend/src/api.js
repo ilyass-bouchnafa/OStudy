@@ -89,6 +89,9 @@ export const api = {
   sync: () => fetch(`${BASE}/sync`, { method: "POST" }).then(handle),
   syncStatus: () => fetch(`${BASE}/sync/status`).then(handle),
 
+  // Opens Google's consent page in the browser of the server's machine; progress: health().drive
+  connectDrive: () => fetch(`${BASE}/drive/connect`, { method: "POST" }).then(handle),
+
   clearMemory: (threadId) =>
     fetch(`${BASE}/clear`, {
       method: "POST",

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FileText, FolderSync, Loader2, Upload } from "lucide-react";
 import { BrandLink } from "./Brand";
-import { Notice } from "./States";
+import { DriveDisconnected, Notice } from "./States";
 import { suggestionsFrom } from "./ChatWindow";
 import { ACCEPTED_EXTENSIONS, ACTIVE } from "../imports";
 
@@ -33,7 +33,8 @@ const STATUS_LABEL = { indexed: "Read", empty: "No text", error: "Error", duplic
 
 // First launch: where the courses are, reading them (real progress), then the
 // first questions. Every step runs the app's own flows: sync, import, files.
-export default function Onboarding({ files, imports, syncing, syncError, onSync, onImport, onRefresh, onAsk, onDone }) {
+export default function Onboarding({ files, imports, syncing, syncError, onSync, onImport, onRefresh, onAsk, onDone,
+                                     drive = null, onConnectDrive }) {
   const [step, setStep] = useState(0);
   const inputRef = useRef(null);
   const rootRef = useRef(null);
@@ -61,7 +62,22 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
     markOnboarded();
     onDone();
   };
+  // Drive never authorized, or refused: Google's page first; the app syncs once it is connected
+  const needsAuth = drive?.state === "not_authorized" && Boolean(onConnectDrive);
+  const noDrive = drive?.state === "not_configured";
+  const [waitingDrive, setWaitingDrive] = useState(false);
+  useEffect(() => {
+    if (waitingDrive && drive?.state === "connected") {
+      setWaitingDrive(false);
+      setStep(1);
+    }
+  }, [waitingDrive, drive?.state]);
   const startSync = () => {
+    if (needsAuth) {
+      setWaitingDrive(true);
+      onConnectDrive();
+      return;
+    }
     onSync();
     setStep(1);
   };
@@ -76,8 +92,8 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
 
   // The rows of the reading step: the files read so far, then the imports still on their way
   const rows = [
-    ...imports.filter(i => i.status !== "indexed").map(i => ({ key: i.key, name: i.name, status: i.status })),
-    ...files.filter(f => f.status !== "excluded").map(f => ({ key: f.drive_id, name: f.name, status: f.status })),
+    ...imports.filter(i => i.status !== "indexed").map(i => ({ key: i.key, name: i.name, status: i.status, ocr: i.ocr })),
+    ...files.filter(f => f.status !== "excluded").map(f => ({ key: f.drive_id, name: f.name, status: f.status, ocr: f.ocr })),
   ].slice(0, 8);
 
   return (
@@ -100,11 +116,13 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
             <h1 id="ob-title" tabIndex={-1}>Where are your courses?</h1>
             <p className="ob-lead">OStudy only answers from the documents you give it, and cites the page each answer comes from.</p>
             <div className="ob-picks">
-              <button className="ob-pick" onClick={startSync} disabled={syncing}>
+              <button className="ob-pick" onClick={startSync} disabled={syncing || noDrive || drive?.state === "connecting"}>
                 <span className="ob-pick-icon"><FolderSync /></span>
                 <span className="ob-pick-text">
                   <strong>Google Drive</strong>
-                  <span>Sync the Drive folder set up for OStudy</span>
+                  <span>{noDrive ? "Not set up on this server yet"
+                    : needsAuth ? "Connect your Google account, then read the folder"
+                    : "Sync the Drive folder set up for OStudy"}</span>
                 </span>
               </button>
               <button className="ob-pick" onClick={() => inputRef.current?.click()}>
@@ -117,6 +135,10 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
             </div>
             <input ref={inputRef} type="file" multiple accept={ACCEPTED_EXTENSIONS.join(",")} hidden onChange={pick}
                    data-testid="ob-file-input" />
+            {drive?.state === "connecting" && <DriveDisconnected drive={drive} />}
+            {waitingDrive && drive?.state === "not_authorized" && drive.message && (
+              <Notice tone="danger" title="Google Drive is not connected">{drive.message}</Notice>
+            )}
             {syncError && (
               <Notice tone="danger" title="Google Drive could not be synced">{syncError}</Notice>
             )}
@@ -138,7 +160,9 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
                     {ACTIVE.has(r.status)
                       ? <Loader2 className="ob-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
                     <span className="ob-file-name">{r.name}</span>
-                    <span className="ob-file-status">{STATUS_LABEL[r.status] || r.status}</span>
+                    <span className="ob-file-status">
+                      {r.status === "indexing" && r.ocr ? `OCR · page ${r.ocr.page} of ${r.ocr.pages}` : STATUS_LABEL[r.status] || r.status}
+                    </span>
                   </li>
                 ))}
               </ul>

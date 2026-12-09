@@ -6,7 +6,7 @@ import {
 import { buildTree, countFiles } from "../scopeTree";
 import { ACCEPTED_EXTENSIONS } from "../imports";
 import ExamSettings from "./ExamSettings";
-import { EmptyState } from "./States";
+import { DriveDisconnected, EmptyState, OcrProgress } from "./States";
 
 const PENDING = new Set(["queued", "indexing"]);
 const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" · ");
@@ -16,7 +16,7 @@ const FORMATS = ACCEPTED_EXTENSIONS.map(e => e.slice(1).toUpperCase()).join(" ·
 // start a conversation limited to it.
 export default function DocumentsPanel({
   files, uploading = [], syncing = false, onImport, onSync, onOpen, onChatAbout, onExclude, onRestore, onMarkExam,
-  onExamCourse, suggestExamCourse, onAsk,
+  onExamCourse, suggestExamCourse, onAsk, drive = null, onConnectDrive, syncOcr = null,
 }) {
   const [filter, setFilter] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,6 +76,7 @@ export default function DocumentsPanel({
         <span className="file-name">{f.name}</span>
         <Loader2 size={12} className="file-spinner" aria-label="Indexing" />
       </div>
+      <OcrProgress ocr={f.ocr} className="file-ocr" />
     </div>
   ) : (
     <div key={f.drive_id} className={`list-row list-row--${f.status}`}>
@@ -182,6 +183,15 @@ export default function DocumentsPanel({
                data-testid="library-file-input" />
       </div>
 
+      <DriveDisconnected drive={drive} onConnect={onConnectDrive} />
+      {syncOcr && (
+        // A sync reading a scanned file: it joins the list once read
+        <div className="doc-ocr" role="status">
+          <span className="doc-ocr-file" title={syncOcr.file}>{syncOcr.file}</span>
+          <OcrProgress ocr={syncOcr} />
+        </div>
+      )}
+
       {files.length > 6 && (
         <label className="file-search">
           <Search size={12} />
@@ -233,6 +243,10 @@ export default function DocumentsPanel({
       <style>{`
         .doc-menu-wrap { position: relative; margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; }
         .sidebar-section-header .nav-count + .doc-menu-wrap { margin-left: 6px; }
+        .sidebar-section .os-drive { margin: 4px 10px 8px; }
+        .doc-ocr { display: grid; gap: 4px; margin: 2px 10px 8px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface); }
+        .doc-ocr-file { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .file-ocr { padding: 0 10px 6px 28px; }
         .doc-add {
           width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
           border-radius: 6px; border: 1px solid var(--border); background: none; color: var(--text-2); cursor: pointer;

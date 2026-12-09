@@ -36,6 +36,12 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
               {!ACTIVE.has(item.status) && (
                 <button className="it-icon" onClick={() => onDismiss(item.key)} title="Dismiss"><X size={12} /></button>
               )}
+              {item.status === "indexing" && item.ocr && (
+                <span className="os-meter it-meter" role="progressbar" aria-label={`${item.name}: scanned pages read`}
+                      aria-valuemin={0} aria-valuemax={item.ocr.pages} aria-valuenow={item.ocr.page}>
+                  <span className="os-meter-fill" style={{ width: `${Math.round((100 * item.ocr.page) / item.ocr.pages)}%` }} />
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -55,7 +61,8 @@ export default function ImportTray({ items, onDismiss, onClearFinished }) {
         .it-icon { display: inline-flex; border: none; background: none; color: var(--text-3); cursor: pointer; padding: 2px; border-radius: 4px; }
         .it-icon:hover { color: var(--text); background: var(--surface-2); }
         .it-list { list-style: none; margin: 0; padding: 0 0 4px; max-height: 180px; overflow-y: auto; }
-        .it-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 12.5px; }
+        .it-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 3px 10px; font-size: 12.5px; }
+        .it-meter { flex-basis: 100%; margin-left: 21px; }
         .it-state { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
         .it-row--indexed .it-state { color: var(--green); }
         .it-row--duplicate .it-state, .it-row--empty .it-state { color: var(--amber); }
