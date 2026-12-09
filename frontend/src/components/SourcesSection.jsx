@@ -4,7 +4,8 @@ import { api } from "../api";
 
 // Where the documents come from: the main Google Drive folder (set in the
 // server's .env), Drive folders added here (a link pasted), and folders of
-// this computer (chosen in a folder browser, read where they are). Adding a
+// this computer (chosen in the system's folder window, read where they are;
+// the app's own folder browser when no window can open, e.g. in Docker). Adding a
 // source starts a sync; removing one takes its passages out of the index.
 
 export const SOURCE_ICON = { drive: Cloud, local: HardDrive };
@@ -19,8 +20,10 @@ function SourceRow({ source, onRemoved }) {
     setBusy(true);
     setError(null);
     try {
-      await api.removeSource(source.id);
-      onRemoved();
+      const removed = await api.removeSource(source.id);
+      onRemoved(removed.later
+        ? `${source.name} removed. Its passages leave the index when the current sync ends.`
+        : `${source.name} removed from the index.`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -158,7 +161,8 @@ function AddPcFolder({ onAdded }) {
 export default function SourcesSection({ onChanged }) {
   const [sources, setSources] = useState(null);
   const [adding, setAdding] = useState(null);       // "drive" | "local"
-  const [added, setAdded] = useState(null);         // name of the source just added
+  const [done, setDone] = useState(null);          // what was just added or removed
+  const [picking, setPicking] = useState(false);    // the system's folder window is open
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
@@ -172,11 +176,29 @@ export default function SourcesSection({ onChanged }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const changed = (source) => {
+  const changed = (message) => {
     setAdding(null);
-    setAdded(source ? source.name : null);
+    setDone(message);
     load();
     onChanged?.();
+  };
+  const added = (source) => changed(`${source.name} added. Its documents are being indexed; they appear in Documents when ready.`);
+
+  // The system's "choose a folder" window, opened by the server on this computer
+  const chooseLocal = async () => {
+    setAdding(null);
+    setDone(null);
+    setError(null);
+    setPicking(true);
+    try {
+      const picked = await api.pickFolder();
+      if (!picked.available) setAdding("local");          // no window possible: the app's folder browser
+      else if (picked.path) added(await api.addLocalSource(picked.path));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPicking(false);
+    }
   };
 
   return (
@@ -186,22 +208,23 @@ export default function SourcesSection({ onChanged }) {
       {sources && (
         <ul className="src-list">
           {sources.length === 0 && <li className="src-empty">No source yet: add a folder below.</li>}
-          {sources.map(s => <SourceRow key={s.id} source={s} onRemoved={() => changed(null)} />)}
+          {sources.map(s => <SourceRow key={s.id} source={s} onRemoved={changed} />)}
         </ul>
       )}
-      {added && (
-        <p className="st-result st-result--ok" role="status">
-          <Check size={12} /> {added} added. Its documents are being indexed; they appear in Documents when ready.
+      {done && <p className="st-result st-result--ok" role="status"><Check size={12} /> {done}</p>}
+      {picking && (
+        <p className="st-note" role="status">
+          <Loader2 size={13} className="st-spin" /> Choose a folder in the window that opened (it may be behind the browser).
         </p>
       )}
-      {adding === "drive" && <AddDriveFolder onAdded={changed} />}
-      {adding === "local" && <AddPcFolder onAdded={changed} />}
+      {adding === "drive" && <AddDriveFolder onAdded={added} />}
+      {adding === "local" && <AddPcFolder onAdded={added} />}
       <div className="st-row">
         <button className={`st-btn${adding === "drive" ? " src-on" : ""}`} onClick={() => setAdding(a => (a === "drive" ? null : "drive"))}>
           <Plus size={13} /> Drive folder
         </button>
-        <button className={`st-btn${adding === "local" ? " src-on" : ""}`} onClick={() => setAdding(a => (a === "local" ? null : "local"))}>
-          <Plus size={13} /> Folder of this computer
+        <button className={`st-btn${adding === "local" ? " src-on" : ""}`} onClick={chooseLocal} disabled={picking}>
+          {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} Folder of this computer
         </button>
       </div>
       <style>{`

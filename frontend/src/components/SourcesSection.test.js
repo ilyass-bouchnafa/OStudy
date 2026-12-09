@@ -6,6 +6,7 @@ import { api } from "../api";
 jest.mock("../api", () => ({
   api: {
     getSources: jest.fn(), addDriveSource: jest.fn(), addLocalSource: jest.fn(), browseFolders: jest.fn(), removeSource: jest.fn(),
+    pickFolder: jest.fn(),
   },
 }));
 
@@ -43,7 +44,7 @@ test("the sources are listed; the main Drive folder cannot be removed", async ()
 
 test("a source is removed after a confirmation", async () => {
   api.getSources.mockResolvedValueOnce([MAIN, PC]).mockResolvedValue([MAIN]);
-  api.removeSource.mockResolvedValue({ id: "local-1", files: 2 });
+  api.removeSource.mockResolvedValue({ id: "local-1", files: 0, later: true });
   const onChanged = jest.fn();
   await show({ onChanged });
   await click(button("Remove Cours S2"));
@@ -53,10 +54,38 @@ test("a source is removed after a confirmation", async () => {
   expect(api.removeSource).toHaveBeenCalledWith("local-1");
   expect(onChanged).toHaveBeenCalled();
   expect(container.querySelectorAll(".src-row")).toHaveLength(1);
+  expect(container.textContent).toContain("Cours S2 removed. Its passages leave the index when the current sync ends.");
 });
 
-test("a folder of this computer is chosen in a folder browser", async () => {
+test("a folder of this computer is chosen in the system's folder window", async () => {
   api.getSources.mockResolvedValue([MAIN]);
+  let choose;
+  api.pickFolder.mockReturnValue(new Promise(resolve => { choose = resolve; }));
+  api.addLocalSource.mockResolvedValue(PC);
+  const onChanged = jest.fn();
+  await show({ onChanged });
+  await click(button("Folder of this computer"));
+  expect(container.textContent).toContain("Choose a folder in the window that opened");
+  await act(async () => choose({ available: true, path: "C:\\Users\\me\\Cours S2" }));
+  await flush();
+  expect(api.addLocalSource).toHaveBeenCalledWith("C:\\Users\\me\\Cours S2");
+  expect(onChanged).toHaveBeenCalled();
+  expect(container.textContent).toContain("Cours S2 added");
+  expect(api.browseFolders).not.toHaveBeenCalled();
+});
+
+test("closing the folder window adds nothing", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.pickFolder.mockResolvedValue({ available: true, path: null });
+  await show();
+  await click(button("Folder of this computer"));
+  expect(api.addLocalSource).not.toHaveBeenCalled();
+  expect(container.querySelector(".src-folders")).toBeNull();
+});
+
+test("without a folder window (Docker), the folder is chosen in the app's browser", async () => {
+  api.getSources.mockResolvedValue([MAIN]);
+  api.pickFolder.mockResolvedValue({ available: false, path: null });
   api.browseFolders.mockImplementation(async (path) => (path
     ? { path, parent: "C:\Users\me", folders: [], documents: 3 }
     : { path: "C:\Users\me", parent: "C:\Users", folders: [{ name: "Cours S2", path: "C:\Users\me\Cours S2" }], documents: 0 }));

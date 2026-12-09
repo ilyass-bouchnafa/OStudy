@@ -95,6 +95,7 @@ export const api = {
   getSources: () => fetch(`${BASE}/sources`).then(handle),
   addDriveSource: (link, name) => sendJson("POST", "/sources/drive", { link, name: name || null }),
   addLocalSource: (path, name) => sendJson("POST", "/sources/local", { path, name: name || null }),
+  pickFolder: () => fetch(`${BASE}/sources/pick-folder`, { method: "POST" }).then(handle),
   browseFolders: (path) => fetch(`${BASE}/sources/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).then(handle),
   removeSource: (id) => fetch(`${BASE}/sources/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
 
