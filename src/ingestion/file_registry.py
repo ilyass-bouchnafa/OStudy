@@ -46,6 +46,10 @@ DB_PATH = Path(__file__).parent.parent.parent / "data" / _REGISTRY_NAME
 INDEXED, EMPTY, ERROR, EXCLUDED = "indexed", "empty", "error", "excluded"
 
 
+# Source of the files indexed from the Drive folder set in .env (src/ingestion/sources.py)
+MAIN_SOURCE = "drive"
+
+
 @contextmanager
 def _connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -74,6 +78,10 @@ def _connect():
         # Les fichiers deja indexes avant cette colonne ont ete lus en version 1.
         if "extraction_version" not in columns:
             conn.execute("ALTER TABLE files ADD COLUMN extraction_version INTEGER NOT NULL DEFAULT 1")
+        # Source of each file (src/ingestion/sources.py); the files indexed before
+        # there were several sources all come from the main Drive folder
+        if "source_id" not in columns:
+            conn.execute(f"ALTER TABLE files ADD COLUMN source_id TEXT NOT NULL DEFAULT '{MAIN_SOURCE}'")
         # Table a part : la contrainte CHECK de la table files ne connait pas ce statut
         conn.execute("""
             CREATE TABLE IF NOT EXISTS excluded_files (
@@ -84,6 +92,13 @@ def _connect():
                 excluded_at REAL NOT NULL
             )
         """)
+        if "source_id" not in {row[1] for row in conn.execute("PRAGMA table_info(excluded_files)")}:
+            conn.execute(f"ALTER TABLE excluded_files ADD COLUMN source_id TEXT NOT NULL DEFAULT '{MAIN_SOURCE}'")
+        # Folders indexed besides the main Drive folder: other Drive folders, folders of this computer.
+        # Kept with the registry (one base per collection): a test collection has its own sources.
+        conn.execute("""CREATE TABLE IF NOT EXISTS sources (
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL UNIQUE, location TEXT NOT NULL,
+            created_at REAL NOT NULL)""")
         # Marque de l'utilisateur : 1 = examen, 0 = pas un examen (le nom se trompe)
         conn.execute("CREATE TABLE IF NOT EXISTS exam_marks (drive_id TEXT PRIMARY KEY, exam INTEGER NOT NULL)")
         # Le cours d'un examen, choisi par l'utilisateur : kind "folder" (target = chemin), "file"
@@ -107,10 +122,10 @@ def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None, e
         conn.execute(
             """
             INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at,
-                               content_hash, extraction_version)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               content_hash, extraction_version, source_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(drive_id) DO UPDATE SET
-                name=excluded.name, path=excluded.path, format=excluded.format,
+                name=excluded.name, path=excluded.path, format=excluded.format, source_id=excluded.source_id,
                 modified_time=excluded.modified_time, status=excluded.status,
                 n_chunks=excluded.n_chunks, last_error=excluded.last_error,
                 updated_at=excluded.updated_at,
@@ -118,7 +133,8 @@ def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None, e
                 extraction_version=excluded.extraction_version
             """,
             (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
-             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time(), content_hash, extraction_version),
+             file_meta.get("modifiedTime", ""), status, n_chunks, None, time.time(), content_hash, extraction_version,
+             file_meta.get("source_id") or MAIN_SOURCE),
         )
 
 
@@ -131,13 +147,14 @@ def record_error(file_meta: dict, error: str) -> None:
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at)
-            VALUES (?, ?, ?, ?, ?, 'error', 0, ?, ?)
+            INSERT INTO files (drive_id, name, path, format, modified_time, status, n_chunks, last_error, updated_at,
+                               source_id)
+            VALUES (?, ?, ?, ?, ?, 'error', 0, ?, ?, ?)
             ON CONFLICT(drive_id) DO UPDATE SET
                 status='error', last_error=excluded.last_error, updated_at=excluded.updated_at
             """,
             (file_meta["id"], file_meta["name"], file_meta["path"], file_meta["format"],
-             file_meta.get("modifiedTime", ""), error, time.time()),
+             file_meta.get("modifiedTime", ""), error, time.time(), file_meta.get("source_id") or MAIN_SOURCE),
         )
 
 
@@ -180,10 +197,11 @@ def set_extraction_version(drive_id: str, version: int) -> None:
 def exclude(drive_id: str) -> bool:
     """Le fichier sort du registre et n'est plus synchronise. False s'il etait inconnu."""
     with _connect() as conn:
-        row = conn.execute("SELECT name, path, format FROM files WHERE drive_id = ?", (drive_id,)).fetchone()
+        row = conn.execute("SELECT name, path, format, source_id FROM files WHERE drive_id = ?", (drive_id,)).fetchone()
         if row is None:
             return False
-        conn.execute("INSERT OR REPLACE INTO excluded_files VALUES (?, ?, ?, ?, ?)", (drive_id, *row, time.time()))
+        conn.execute("INSERT OR REPLACE INTO excluded_files (drive_id, name, path, format, excluded_at, source_id) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (drive_id, *row[:3], time.time(), row[3]))
         conn.execute("DELETE FROM files WHERE drive_id = ?", (drive_id,))
     return True
 
@@ -199,10 +217,27 @@ def excluded_ids() -> set:
         return {row[0] for row in conn.execute("SELECT drive_id FROM excluded_files")}
 
 
-def known_ids() -> set:
-    """Tous les fichiers connus, quel que soit leur statut (detection des suppressions)."""
+def known_ids(source_id: Optional[str] = None) -> set:
+    """Tous les fichiers connus (d'une source si donnee), quel que soit leur statut (detection des suppressions)."""
     with _connect() as conn:
-        return {row[0] for row in conn.execute("SELECT drive_id FROM files")}
+        if source_id is None:
+            return {row[0] for row in conn.execute("SELECT drive_id FROM files")}
+        return {row[0] for row in conn.execute("SELECT drive_id FROM files WHERE source_id = ?", (source_id,))}
+
+
+def forget_source(source_id: str) -> List[str]:
+    """A source is removed: its files leave the registry (and its exclusions). Returns their ids."""
+    with _connect() as conn:
+        ids = [row[0] for row in conn.execute("SELECT drive_id FROM files WHERE source_id = ?", (source_id,))]
+        conn.execute("DELETE FROM files WHERE source_id = ?", (source_id,))
+        conn.execute("DELETE FROM excluded_files WHERE source_id = ?", (source_id,))
+    return ids
+
+
+def source_counts() -> Dict[str, int]:
+    """{source_id: indexed files}"""
+    with _connect() as conn:
+        return dict(conn.execute("SELECT source_id, COUNT(*) FROM files WHERE status = 'indexed' GROUP BY source_id"))
 
 
 def list_files() -> List[dict]:
@@ -210,15 +245,16 @@ def list_files() -> List[dict]:
     exam : ancien examen (marque de l'utilisateur, sinon son nom) ; exam_marked : la marque (None = d'apres le nom)."""
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT drive_id, name, path, format, status, n_chunks, last_error FROM files ORDER BY path"
+            "SELECT drive_id, name, path, format, status, n_chunks, last_error, source_id FROM files ORDER BY path"
         ).fetchall()
-        excluded = conn.execute("SELECT drive_id, name, path, format FROM excluded_files ORDER BY path").fetchall()
+        excluded = conn.execute("SELECT drive_id, name, path, format, source_id FROM excluded_files ORDER BY path"
+                                ).fetchall()
         marks = _exam_marks(conn)
         links = _exam_courses(conn)
-    keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error")
+    keys = ("drive_id", "name", "path", "format", "status", "n_chunks", "last_error", "source_id")
     files = ([dict(zip(keys, row, strict=True)) for row in rows]
-             + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None}
-                for d, n, p, f in excluded])
+             + [{"drive_id": d, "name": n, "path": p, "format": f, "status": EXCLUDED, "n_chunks": 0, "last_error": None,
+                 "source_id": src} for d, n, p, f, src in excluded])
     names = {f["drive_id"]: f["name"] for f in files}
     for f in files:
         f["exam_marked"] = marks.get(f["drive_id"])
@@ -318,9 +354,9 @@ def exam_ids(among: Optional[set] = None) -> set:
 def get_file(drive_id: str) -> Optional[dict]:
     """Un fichier du registre (hors exclus), pour le servir a la visionneuse ; None s'il est inconnu."""
     with _connect() as conn:
-        row = conn.execute("SELECT drive_id, name, path, format, modified_time, status FROM files WHERE drive_id = ?",
-                           (drive_id,)).fetchone()
-    keys = ("drive_id", "name", "path", "format", "modified_time", "status")
+        row = conn.execute("SELECT drive_id, name, path, format, modified_time, status, source_id FROM files "
+                           "WHERE drive_id = ?", (drive_id,)).fetchone()
+    keys = ("drive_id", "name", "path", "format", "modified_time", "status", "source_id")
     return dict(zip(keys, row, strict=True)) if row else None
 
 

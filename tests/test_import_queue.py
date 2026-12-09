@@ -11,7 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main as main
-from src.ingestion import drive_uploader, file_registry, import_queue, sync_manager
+from src import config
+from src.ingestion import drive_uploader, file_registry, gdrive_loader, import_queue, sync_manager
 
 
 @pytest.fixture
@@ -140,7 +141,8 @@ def test_sync_skips_files_the_import_queue_will_index(monkeypatch, drive):
     import_queue.submit(b"aaa", "a.pdf", ".pdf")
     listing = [{"id": "id1", "name": "a.pdf", "mimeType": "application/pdf", "path": "a.pdf", "format": "pdf",
                 "modifiedTime": "2026-12-03T10:00:00.000Z"}]
-    monkeypatch.setattr(sync_manager, "list_files_recursive", lambda folder: listing)
+    monkeypatch.setattr(gdrive_loader, "list_files_recursive", lambda folder: listing)
+    monkeypatch.setattr(config, "GOOGLE_DRIVE_FOLDER_ID", "main-folder")
     monkeypatch.setattr(sync_manager, "count_points", lambda: 0)
     stats = sync_manager._run_sync(force_all=False)
     assert (stats["new"], stats["skipped"]) == (0, 1)

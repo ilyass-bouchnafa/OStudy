@@ -63,7 +63,12 @@ from backend.schemas import (
     ExamCourse,
     ExamMark,
     ExportRequest,
+    DriveSourceRequest,
     FileAction,
+    FolderBrowse,
+    LocalSourceRequest,
+    SourceInfo,
+    SourceRemoved,
     FileEntry,
     Health,
     HistoryMessage,
@@ -82,15 +87,15 @@ from src.export_docx import markdown_to_docx
 from src.generation.study import StudyError, full_plan, make_study, read_piece
 from src import skills as skill_library
 from src.ingestion import auth as drive_auth
-from src.ingestion import file_registry, import_queue
+from src.ingestion import file_registry, import_queue, sources
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
-    download_cached,
     exclude_file,
     get_auto_sync_status,
     restore_file,
     start_auto_sync,
+    remove_source,
     start_background_sync,
     stop_auto_sync,
 )
@@ -442,6 +447,70 @@ def sync_drive():
     return SyncStarted(started=started, already_running=not started)
 
 
+# ─── Sources ─────────────────────────────────────────────
+# Les dossiers lus en plus du dossier Drive principal (src/ingestion/sources.py).
+# Un ajout lance un sync en arriere-plan : les fichiers arrivent dans /files.
+
+def _source_view(source: sources.Source, counts: dict) -> dict:
+    return {**source.to_dict(), "files": counts.get(source.id, 0)}
+
+
+@app.get("/sources", response_model=list[SourceInfo])
+def list_sources():
+    counts = file_registry.source_counts()
+    return [_source_view(s, counts) for s in sources.all_sources()]
+
+
+@app.post("/sources/drive", response_model=SourceInfo, status_code=201,
+          responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+def add_drive_source(req: DriveSourceRequest):
+    """Un dossier Google Drive (lien ou identifiant), lu avec le compte connecte."""
+    try:
+        source = sources.add_drive_folder(req.link, req.name)
+    except sources.SourceError as e:
+        raise HTTPException(400, detail=str(e)) from e
+    except Exception as e:
+        raise _http_error("add a Drive folder", e) from e
+    start_background_sync()
+    return _source_view(source, {})
+
+
+@app.post("/sources/local", response_model=SourceInfo, status_code=201, responses={400: {"model": ErrorResponse}})
+def add_local_source(req: LocalSourceRequest):
+    """Un dossier de l'ordinateur ou tourne le serveur, lu sur place (rien n'est copie)."""
+    try:
+        source = sources.add_local_folder(req.path, req.name)
+    except sources.SourceError as e:
+        raise HTTPException(400, detail=str(e)) from e
+    start_background_sync()
+    return _source_view(source, {})
+
+
+@app.get("/sources/browse", response_model=FolderBrowse, responses={400: {"model": ErrorResponse}})
+def browse_folders(path: str | None = None):
+    """Les sous-dossiers d'un dossier de l'ordinateur du serveur (le dossier personnel par defaut)."""
+    try:
+        return sources.browse(path)
+    except sources.SourceError as e:
+        raise HTTPException(400, detail=str(e)) from e
+
+
+@app.delete("/sources/{source_id}", response_model=SourceRemoved,
+            responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
+def delete_source(source_id: str):
+    """Retire une source ajoutee et ses passages de l'index (le dossier lui-meme n'est pas touche)."""
+    source = sources.get_source(source_id)
+    if source is None:
+        raise HTTPException(404, detail="Unknown source.")
+    try:
+        removed = remove_source(source_id)
+    except SyncInProgress as e:
+        raise HTTPException(409, detail="A sync is running, try again when it is done") from e
+    except sources.SourceError as e:
+        raise HTTPException(400, detail=str(e)) from e
+    return {"id": source_id, "files": removed}
+
+
 @app.get("/sync/status", response_model=SyncStatus)
 def sync_status():
     return get_auto_sync_status()
@@ -600,8 +669,10 @@ def _registered_file(drive_id: str) -> dict:
 
 
 def _file_bytes(drive_id: str, meta: dict) -> bytes:
-    return download_cached({"id": drive_id, "name": meta["name"], "mimeType": _MIME_OF_FORMAT[meta["format"]],
-                            "modifiedTime": meta["modified_time"]})
+    """From the disk for a folder of this computer, else from Drive through the cache."""
+    return sources.read_bytes({"id": drive_id, "name": meta["name"], "path": meta["path"],
+                               "mimeType": _MIME_OF_FORMAT[meta["format"]], "modifiedTime": meta["modified_time"],
+                               "source_id": meta.get("source_id")})
 
 
 @app.get("/files/{drive_id}/view", response_model=DocumentView,

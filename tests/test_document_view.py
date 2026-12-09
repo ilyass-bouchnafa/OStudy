@@ -10,6 +10,7 @@ from pptx import Presentation
 from pptx.util import Inches
 
 import backend.main as main
+from src.ingestion import sync_manager
 from src.document_view import (
     MAX_IMAGE_BYTES,
     build_view,
@@ -193,7 +194,7 @@ def test_view_route_returns_each_format(api, monkeypatch):
     _register("t1", "notes.txt", "txt")
     _register("d1", "Cours.pdf", "pdf")
     calls = []
-    monkeypatch.setattr(main, "download_cached", lambda meta: calls.append(meta["id"]) or files[meta["id"]])
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: calls.append(meta["id"]) or files[meta["id"]])
 
     slides = api.get("/files/p1/view").json()
     assert slides["kind"] == "slides" and slides["name"] == "Threads.pptx" and len(slides["slides"]) == 2
@@ -207,12 +208,12 @@ def test_view_route_returns_each_format(api, monkeypatch):
 
 
 def test_view_route_refuses_unknown_files(api, monkeypatch):
-    monkeypatch.setattr(main, "download_cached", lambda meta: pytest.fail("must not download"))
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: pytest.fail("must not download"))
     assert api.get("/files/nope/view").status_code == 404
 
 
 def test_a_broken_file_gives_a_generic_error(api, monkeypatch):
     _register("x1", "casse.docx", "docx")
-    monkeypatch.setattr(main, "download_cached", lambda meta: b"not a zip")
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: b"not a zip")
     response = api.get("/files/x1/view")
     assert response.status_code == 500 and response.json()["detail"].startswith("Opening the file failed")

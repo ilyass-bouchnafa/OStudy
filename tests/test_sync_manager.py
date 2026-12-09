@@ -8,7 +8,8 @@ import threading
 
 import pytest
 
-from src.ingestion import file_registry, sync_manager
+from src import config
+from src.ingestion import file_registry, gdrive_loader, sync_manager
 
 
 def _drive_file(id_, modified="t1"):
@@ -36,7 +37,8 @@ def fake(monkeypatch):
             return []  # PDF scanne : aucun texte
         return [{"text": f"Contenu du cours {drive_id}.", "page": 1, "source": name, "total_pages": 1}]
 
-    monkeypatch.setattr(sync_manager, "list_files_recursive", lambda folder: list(state["drive"]))
+    monkeypatch.setattr(gdrive_loader, "list_files_recursive", lambda folder: [dict(f) for f in state["drive"]])
+    monkeypatch.setattr(config, "GOOGLE_DRIVE_FOLDER_ID", "main-folder")
     monkeypatch.setattr(sync_manager, "download_file", download)
     monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", "")  # pas de cache disque dans ces tests
     monkeypatch.setattr(sync_manager, "extract_text_from_bytes", extract)
@@ -154,7 +156,7 @@ def test_concurrent_sync_is_refused(fake, monkeypatch):
         release.wait(5)
         return []
 
-    monkeypatch.setattr(sync_manager, "list_files_recursive", slow_listing)
+    monkeypatch.setattr(gdrive_loader, "list_files_recursive", slow_listing)
     first = threading.Thread(target=sync_manager.smart_sync)
     first.start()
     started.wait(5)

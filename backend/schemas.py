@@ -379,6 +379,7 @@ class FileEntry(BaseModel):
     status: FileStatus
     n_chunks: int
     last_error: Optional[str] = None
+    source_id: Optional[str] = Field(default=None, description="The source the file comes from (GET /sources)")
     exam: bool = Field(default=False, description="A past exam (marked by the user, else from its name or folder)")
     exam_marked: Optional[bool] = Field(default=None, description="The user's mark; None: from the name")
     exam_for: Optional[CourseRef] = Field(default=None, description="An exam's course: the folder it is filed in, "
@@ -406,6 +407,45 @@ class ExamCourse(BaseModel):
 
 class CourseSuggestion(BaseModel):
     suggestion: Optional[CourseRef] = Field(description="The folder whose words are closest to the exam's, if clear")
+
+
+class SourceInfo(BaseModel):
+    """A folder documents are read from: the main Drive folder (.env), an added Drive folder, a folder of this PC."""
+    id: str
+    kind: Literal["drive", "local"]
+    name: str = Field(description="Also the first folder of its files' paths (except the main Drive folder)")
+    location: str = Field(description="Drive folder id, or the folder's path on the server's computer")
+    main: bool = Field(default=False, description="The Drive folder set in .env: cannot be removed from the app")
+    files: int = Field(default=0, description="Indexed files")
+
+
+class DriveSourceRequest(BaseModel):
+    link: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] = Field(
+        description="The folder's Drive address, or its id")
+    name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = None
+
+
+class LocalSourceRequest(BaseModel):
+    path: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = None
+
+
+class FolderEntry(BaseModel):
+    name: str
+    path: str
+
+
+class FolderBrowse(BaseModel):
+    """The folders inside a folder of the server's computer, to choose a source."""
+    path: str
+    parent: Optional[str] = None
+    folders: list[FolderEntry]
+    documents: int = Field(description="Documents OStudy can read directly in this folder")
+
+
+class SourceRemoved(BaseModel):
+    id: str
+    files: int = Field(description="Files removed from the index")
 
 
 class FileAction(BaseModel):

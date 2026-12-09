@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main as main
+from src.ingestion import sync_manager
 from src.generation.citation_guard import EXCERPT_CHARS, resolve_citations
 from src.ingestion import file_registry
 from tests.conftest import make_chunk
@@ -24,19 +25,19 @@ def _register(drive_id, name, fmt):
 def test_a_known_pdf_is_served_inline_from_the_cache(api, monkeypatch):
     _register("d1", "Cours réseaux.pdf", "pdf")
     asked = []
-    monkeypatch.setattr(main, "download_cached", lambda meta: asked.append(meta) or PDF)
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: asked.append(meta) or PDF)
     response = api.get("/files/d1/content")
     assert response.status_code == 200 and response.content == PDF
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == "inline; filename*=UTF-8''Cours%20r%C3%A9seaux.pdf"
-    assert asked == [{"id": "d1", "name": "Cours réseaux.pdf", "mimeType": "application/pdf",
-                      "modifiedTime": "2026-11-30T20:51:57.000Z"}]
+    assert asked == [{"id": "d1", "name": "Cours réseaux.pdf", "path": "S1/Cours réseaux.pdf",
+                      "mimeType": "application/pdf", "modifiedTime": "2026-11-30T20:51:57.000Z", "source_id": "drive"}]
 
 
 def test_a_google_document_is_served_as_its_pdf_export(api, monkeypatch):
     _register("g1", "Notes", "gdoc")
     asked = []
-    monkeypatch.setattr(main, "download_cached", lambda meta: asked.append(meta) or PDF)
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: asked.append(meta) or PDF)
     response = api.get("/files/g1/content")
     assert response.status_code == 200 and asked[0]["mimeType"] == "application/vnd.google-apps.document"
     assert "Notes.pdf" in response.headers["content-disposition"]
@@ -49,7 +50,7 @@ def test_a_google_document_is_served_as_its_pdf_export(api, monkeypatch):
 ])
 def test_only_registered_pdfs_are_served(api, monkeypatch, drive_id, status):
     _register("w1", "TD.docx", "docx")
-    monkeypatch.setattr(main, "download_cached", lambda meta: pytest.fail("must not download"))
+    monkeypatch.setattr(sync_manager, "download_cached", lambda meta: pytest.fail("must not download"))
     assert api.get(f"/files/{drive_id}/content").status_code == status
 
 
@@ -61,7 +62,7 @@ def test_drive_errors_are_reported_without_details(api, monkeypatch):
     def unauthorized(meta):
         raise DriveAuthRequired("Google Drive is not authorized. Run: python -m src.ingestion.auth")
 
-    monkeypatch.setattr(main, "download_cached", unauthorized)
+    monkeypatch.setattr(sync_manager, "download_cached", unauthorized)
     response = api.get("/files/d1/content")
     assert response.status_code == 503 and "python -m src.ingestion.auth" in response.json()["detail"]
 

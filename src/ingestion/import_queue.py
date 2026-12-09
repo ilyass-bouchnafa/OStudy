@@ -120,7 +120,8 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
     # du dossier Drive, donc son chemin Drive est son nom
     meta = {"id": uploaded["id"], "name": uploaded["name"], "path": uploaded["name"],
             "format": file_extension.lower().strip("."), "modifiedTime": uploaded.get("modifiedTime", ""),
-            "mimeType": EXTENSION_TO_MIME.get(file_extension.lower(), "application/octet-stream")}
+            "mimeType": EXTENSION_TO_MIME.get(file_extension.lower(), "application/octet-stream"),
+            "source_id": file_registry.MAIN_SOURCE}
     # Sans cache local, le contenu reste en memoire jusqu'a l'indexation
     cached = sync_manager.store_in_cache(meta["id"], meta["modifiedTime"], file_bytes)
     with _lock:

@@ -88,6 +88,7 @@ Same 82-question test set (dataset sha `ecbc9c1cefa5`), full pipeline with the L
 - **Background auto-sync** every 30 minutes; manual sync runs in the background (`202`, progress on `/sync/status`)
 - **Upload from the UI** — the file is pushed to Drive and indexed immediately
 - **Exclude / restore a document** from the UI — removed from the index and skipped by future syncs (it stays on Drive)
+- **Several sources** (⚙️ Settings → Sources) — besides the Drive folder set in `.env`: other Google Drive folders (a link pasted) and folders of this computer (chosen in a folder browser, read in place, changes detected by date and size). Each source is synced on its own: a source that cannot be read keeps its files and does not stop the others. Removing a source removes its passages, never the folder. In Docker, a folder of the host is only visible if it is mounted as a volume (`-v "C:/Cours:/data/cours"`, then add `/data/cours`)
 - Formats: PDF, DOCX, TXT, Markdown, PPTX, Google Docs and Google Slides (exported to PDF, for real page numbers); Drive shortcuts are followed
 
 ### 🔍 Hybrid Retrieval

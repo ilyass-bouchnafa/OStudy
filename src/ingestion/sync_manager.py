@@ -23,8 +23,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from src.ingestion import file_registry, ocr
-from src.ingestion.gdrive_loader import list_files_recursive, download_file
+from src.ingestion import file_registry, ocr, sources
+from src.ingestion.gdrive_loader import download_file
 from src.ingestion.file_router import EXTRACTION_VERSION, PDF_FORMATS, extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
 from src.generation.injection_guard import score_chunks
@@ -37,7 +37,7 @@ from src.retrieval.qdrant_store import (
     delete_stale_chunks,
 )
 
-from src.config import DRIVE_CACHE_DIR, GOOGLE_DRIVE_FOLDER_ID
+from src.config import DRIVE_CACHE_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +121,8 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
         page["drive_path"] = file_meta["path"]
         page["file_format"] = file_meta["format"]
         page["drive_modified_time"] = file_meta.get("modifiedTime", "")
+        if file_meta.get("source_id") not in (None, file_registry.MAIN_SOURCE):
+            page["source_id"] = file_meta["source_id"]
 
     chunks = chunk_pages(pages)
     score_chunks(chunks)  # score anti-injection, stocke avec le chunk
@@ -193,30 +195,44 @@ def _record_result(stats: dict) -> None:
 
 
 def _run_sync(force_all: bool) -> dict:
+    """Every source in turn (src/ingestion/sources.py): a source that cannot be read does not stop the others."""
     logger.info("Demarrage de la synchronisation intelligente...")
-
     stats = {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": False}
-
     try:
         _reconcile_registry()
-        drive_files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)
-        logger.info(f"{len(drive_files)} fichiers trouves sur Drive")
     except Exception as e:
-        logger.error(f"Echec avant synchronisation (Qdrant ou listing Drive): {e}")
+        logger.error(f"Echec avant synchronisation (Qdrant): {e}")
         stats["errors"].append(str(e))
         return stats
 
+    claimed: set = set()     # a file in two sources (a Drive folder inside another) is read once
+    for source in sources.all_sources():
+        try:
+            listed = [f for f in sources.list_files(source) if f["id"] not in claimed]
+            logger.info(f"{source.name}: {len(listed)} fichiers trouves")
+        except Exception as e:
+            logger.error(f"Echec du listing de {source.name}: {e}")
+            stats["errors"].append(str(e) if source.main else f"{source.name}: {e}")
+            continue
+        claimed |= {f["id"] for f in listed}
+        _sync_source(source, listed, force_all, stats)
+
+    logger.info(f"Sync termine: {stats}")
+    return stats
+
+
+def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
     # Fichiers a ne pas retraiter s'ils n'ont pas change (indexes ou vides) ;
     # les fichiers en erreur n'y figurent pas et sont donc retentes.
     up_to_date = file_registry.sync_state()
-    known = file_registry.known_ids()
+    known = file_registry.known_ids(source.id)
     excluded = file_registry.excluded_ids()
     from src.ingestion import import_queue
     importing = import_queue.pending_ids()   # envoyes depuis l'interface, indexes par la file d'import
     # PDF lus avant les regles de lecture actuelles (OCR des pages sans texte)
     older_rules = file_registry.read_with_older_rules(EXTRACTION_VERSION, PDF_FORMATS)
 
-    for file in drive_files:
+    for file in listed:
         drive_id = file["id"]
         drive_mod_time = file.get("modifiedTime", "")
         if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
@@ -228,10 +244,10 @@ def _run_sync(force_all: bool) -> dict:
         if unchanged and drive_id not in older_rules:
             stats["skipped"] += 1
             continue
-        action = "updated" if drive_id in known else "new"
+        action = "updated" if drive_id in file_registry.known_ids() else "new"
 
         try:
-            file_bytes = download_cached(file)
+            file_bytes = sources.read_bytes(file)
             pages = None
             if unchanged:
                 # Same file, read again with the current rules: re-indexed only
@@ -257,13 +273,15 @@ def _run_sync(force_all: bool) -> dict:
             stats["errors"].append(error_msg)
             file_registry.record_error(file, str(e))
 
-    # Fichiers supprimes (ou sortis du dossier) sur Drive : on les retire de
-    # l'index, sinon ils restent cites indefiniment. Garde-fou : un listing
-    # vide alors que l'index ne l'est pas ressemble plus a une erreur de
-    # configuration (mauvais dossier, droits) qu'a un Drive vide.
-    removed = known - {f["id"] for f in drive_files}
-    if removed and not drive_files:
-        msg = f"Listing Drive vide : suppression de {len(removed)} fichiers indexes annulee par securite"
+    # Fichiers supprimes (ou sortis du dossier) : on les retire de l'index,
+    # sinon ils restent cites indefiniment. Garde-fou : un listing vide alors
+    # que la source avait des fichiers ressemble plus a une erreur
+    # (mauvais dossier, droits, disque debranche) qu'a un dossier vide.
+    removed = known - {f["id"] for f in listed}
+    if removed and not listed:
+        msg = (f"{source.name}: listing vide, suppression de {len(removed)} fichiers indexes annulee par securite"
+               if not source.main else
+               f"Listing Drive vide : suppression de {len(removed)} fichiers indexes annulee par securite")
         logger.error(msg)
         stats["errors"].append(msg)
     else:
@@ -272,8 +290,15 @@ def _run_sync(force_all: bool) -> dict:
             file_registry.remove(drive_id)
             stats["deleted"] += 1
 
-    logger.info(f"Sync termine: {stats}")
-    return stats
+
+def remove_source(source_id: str) -> int:
+    """Removes an added source and its passages; refused during a sync (it could index them again meanwhile)."""
+    if not _sync_lock.acquire(blocking=False):
+        raise SyncInProgress("synchronisation en cours")
+    try:
+        return sources.remove_source(source_id)
+    finally:
+        _sync_lock.release()
 
 
 class SyncInProgress(RuntimeError):

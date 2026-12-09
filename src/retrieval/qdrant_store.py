@@ -156,12 +156,12 @@ def count_points() -> int:
 
 def scan_file_states() -> dict:
     """
-    {drive_id: {name, path, format, modifiedTime, n_chunks}} reconstruit
+    {drive_id: {name, path, format, modifiedTime, source_id, n_chunks}} reconstruit
     depuis les payloads, SANS le texte des chunks. Sert uniquement a
     reconstruire le registre de fichiers quand il est vide.
     """
     client = get_client()
-    fields = ["drive_id", "source", "drive_path", "file_format", "drive_modified_time"]
+    fields = ["drive_id", "source", "drive_path", "file_format", "drive_modified_time", "source_id"]
     files, offset = {}, None
     while True:
         records, offset = client.scroll(QDRANT_COLLECTION, limit=1024, offset=offset, with_payload=fields)
@@ -170,7 +170,7 @@ def scan_file_states() -> dict:
             entry = files.setdefault(p["drive_id"], {
                 "id": p["drive_id"], "name": p["source"], "path": p.get("drive_path", p["source"]),
                 "format": p.get("file_format", "?"), "modifiedTime": p.get("drive_modified_time", ""),
-                "n_chunks": 0,
+                "source_id": p.get("source_id"), "n_chunks": 0,
             })
             entry["n_chunks"] += 1
         if offset is None:

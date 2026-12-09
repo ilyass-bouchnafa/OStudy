@@ -229,6 +229,8 @@ def chunk_pages(pages: List[dict]) -> List[dict]:
                     "drive_modified_time": page.get("drive_modified_time", ""),
                     # Read by OCR from a page without text: no text layer to highlight
                     **({"ocr": True} if page.get("ocr") else {}),
+                    # An added source (src/ingestion/sources.py); none: the main Drive folder
+                    **({"source_id": page["source_id"]} if page.get("source_id") else {}),
                 },
             })
 
