@@ -117,3 +117,65 @@ test("a Drive link that is refused says why", async () => {
   expect(api.addDriveSource).toHaveBeenCalledWith("https://drive.google.com/file/d/xyz");
   expect(container.textContent).toContain("This link opens a file, not a folder.");
 });
+
+const RUNNING = {
+  state: "reading", total: 3, done: 1, errors: 0, up_to_date: 5, error: null, more_waiting: 0,
+  files: [
+    { id: "b", name: "Scan.pdf", path: "Cours S2/Scan.pdf", state: "reading", error: null, ocr: { file: "Scan.pdf", page: 3, pages: 37 } },
+    { id: "c", name: "TD.pdf", path: "Cours S2/TD.pdf", state: "waiting", error: null },
+    { id: "a", name: "tcp.txt", path: "Cours S2/tcp.txt", state: "indexed", error: null },
+  ],
+};
+
+test("a source being indexed shows its bar, and its files on demand", async () => {
+  api.getSources.mockResolvedValue([MAIN, { ...PC, progress: RUNNING }]);
+  await show();
+  const row = container.querySelectorAll(".src-row")[1];
+  expect(row.textContent).toContain("Indexing · 1 / 3");
+  expect(row.querySelector("[role=progressbar] .os-meter-fill").style.width).toBe("33%");
+  expect(row.querySelector(".src-files")).toBeNull();
+
+  await click(button("Details"));
+  const files = [...row.querySelectorAll(".src-file")];
+  expect(files.map(f => f.className.split("--")[1])).toEqual(["reading", "waiting", "indexed"]);
+  expect(files[0].textContent).toContain("OCR · page 3 / 37");
+  expect(files[0].querySelector("svg").getAttribute("class")).toContain("st-spin");
+});
+
+test("the bar is full at the end, a failure is said", async () => {
+  api.getSources.mockResolvedValue([MAIN, {
+    ...PC,
+    progress: { ...RUNNING, state: "done", done: 3, errors: 1, files: [
+      { id: "b", name: "Scan.pdf", path: "Cours S2/Scan.pdf", state: "error", error: "damaged file" }] },
+  }]);
+  await show();
+  const row = container.querySelectorAll(".src-row")[1];
+  expect(row.textContent).toContain("Done · 3 read, 1 failed");
+  expect(row.querySelector(".os-meter-fill").style.width).toBe("100%");
+  await click(button("Details"));
+  expect(row.querySelector(".src-file--error").textContent).toContain("damaged file");
+});
+
+test("a source that cannot be read says why, without a bar", async () => {
+  api.getSources.mockResolvedValue([MAIN, {
+    ...PC, progress: { ...RUNNING, state: "error", error: "The folder is no longer on this computer.", files: [] },
+  }]);
+  await show();
+  const row = container.querySelectorAll(".src-row")[1];
+  expect(row.querySelector(".src-progress--error").textContent).toContain("no longer on this computer");
+  expect(row.querySelector("[role=progressbar]")).toBeNull();
+});
+
+test("the sources are read every second while a sync runs", async () => {
+  jest.useFakeTimers();
+  try {
+    api.getSources.mockResolvedValue([MAIN, { ...PC, progress: RUNNING }]);
+    await act(async () => root.render(<SourcesSection />));
+    await act(async () => { await Promise.resolve(); });
+    const before = api.getSources.mock.calls.length;
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(api.getSources.mock.calls.length - before).toBeGreaterThanOrEqual(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});

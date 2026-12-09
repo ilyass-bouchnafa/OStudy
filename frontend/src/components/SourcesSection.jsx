@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUp, Check, CircleAlert, Cloud, Folder, HardDrive, Loader2, Plus, X } from "lucide-react";
+import {
+  ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Clock, Cloud, FileWarning, Folder, HardDrive, Loader2, Plus, X,
+} from "lucide-react";
 import { api } from "../api";
 
 // Where the documents come from: the main Google Drive folder (set in the
@@ -9,6 +11,77 @@ import { api } from "../api";
 // source starts a sync; removing one takes its passages out of the index.
 
 export const SOURCE_ICON = { drive: Cloud, local: HardDrive };
+
+// While a sync runs: GET /sources every second, else every few seconds while the settings are open
+const POLL_SYNCING_MS = 1000;
+const POLL_IDLE_MS = 4000;
+
+const FILE_STATE = {
+  reading: { icon: Loader2, label: "Reading", spin: true },
+  waiting: { icon: Clock, label: "Waiting" },
+  indexed: { icon: Check, label: "Indexed" },
+  unchanged: { icon: Check, label: "Unchanged" },
+  empty: { icon: FileWarning, label: "No text found" },
+  error: { icon: X, label: "Failed" },
+};
+
+function progressLine(p) {
+  if (p.state === "listing") return "Looking for documents…";
+  if (p.state === "error") return p.error;
+  if (p.state === "waiting") return p.total ? `${p.total} to read · waiting for the other sources` : "Up to date";
+  if (p.state === "done") {
+    if (!p.total) return "Up to date";
+    return `Done · ${p.done} read${p.errors ? `, ${p.errors} failed` : ""}`;
+  }
+  return `Indexing · ${p.done} / ${p.total}${p.errors ? ` · ${p.errors} failed` : ""}`;
+}
+
+// The sync of one source: a bar, and on demand the files (being read, waiting, done)
+export function SourceProgress({ progress }) {
+  const [open, setOpen] = useState(false);
+  const p = progress;
+  const pct = p.state === "done" || (p.state === "waiting" && !p.total) ? 100
+    : p.total ? Math.round((100 * p.done) / p.total) : 0;
+  const busy = p.state === "listing" || p.state === "reading";
+  return (
+    <div className={`src-progress src-progress--${p.state}`}>
+      <div className="src-progress-head">
+        {busy && <Loader2 size={12} className="st-spin" aria-hidden="true" />}
+        {p.state === "done" && <Check size={12} aria-hidden="true" />}
+        {p.state === "error" && <CircleAlert size={12} aria-hidden="true" />}
+        <span className="src-progress-text">{progressLine(p)}</span>
+        {p.files.length > 0 && (
+          <button className="src-more" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />} Details
+          </button>
+        )}
+      </div>
+      {p.state !== "error" && (
+        <span className="os-meter" role="progressbar" aria-label="Documents read" aria-valuemin={0}
+              aria-valuemax={p.total} aria-valuenow={p.done}>
+          <span className="os-meter-fill" style={{ width: `${pct}%` }} />
+        </span>
+      )}
+      {open && (
+        <ul className="src-files" aria-label="Files of this sync">
+          {p.files.map(f => {
+            const st = FILE_STATE[f.state] || FILE_STATE.waiting;
+            const Icon = st.icon;
+            return (
+              <li key={f.id} className={`src-file src-file--${f.state}`} title={f.error || `${st.label} · ${f.path}`}>
+                <Icon size={12} className={st.spin ? "st-spin" : undefined} aria-label={st.label} />
+                <span className="src-file-name">{f.name}</span>
+                {f.ocr?.pages ? <span className="src-file-note">OCR · page {f.ocr.page} / {f.ocr.pages}</span> : null}
+                {f.state === "error" && <span className="src-file-note">{f.error}</span>}
+              </li>
+            );
+          })}
+          {p.more_waiting > 0 && <li className="src-file src-file--waiting src-file-more">+ {p.more_waiting} more waiting</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function SourceRow({ source, onRemoved }) {
   const [confirm, setConfirm] = useState(false);
@@ -40,6 +113,7 @@ function SourceRow({ source, onRemoved }) {
             : source.kind === "drive" ? "Google Drive folder" : source.location}
           {" · "}{source.files} {source.files === 1 ? "file" : "files"}
         </span>
+        {source.progress && <SourceProgress progress={source.progress} />}
         {confirm && !busy && (
           <span className="src-confirm">Its passages leave the index. The folder itself is not touched.</span>
         )}
@@ -175,6 +249,12 @@ export default function SourcesSection({ onChanged }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  // Live while a sync runs (its progress), slower otherwise (a sync started elsewhere shows up)
+  const syncing = Boolean(sources?.some(s => s.progress));
+  useEffect(() => {
+    const t = setInterval(load, syncing ? POLL_SYNCING_MS : POLL_IDLE_MS);
+    return () => clearInterval(t);
+  }, [load, syncing]);
 
   const changed = (message) => {
     setAdding(null);
@@ -260,6 +340,36 @@ export default function SourcesSection({ onChanged }) {
         .src-folders button:hover { background: var(--surface-2); color: var(--accent-2); }
         .src-folders svg { color: var(--text-3); flex-shrink: 0; }
         .src-count { font-size: 12px; color: var(--text-2); margin-right: auto; }
+        .src-progress { display: grid; gap: 5px; margin-top: 6px; }
+        .src-progress-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); min-width: 0; }
+        .src-progress-head > svg { flex-shrink: 0; color: var(--teal-strong); }
+        .src-progress--done .src-progress-head > svg { color: var(--success); }
+        .src-progress--error .src-progress-head { color: var(--danger); }
+        .src-progress--error .src-progress-head > svg { color: var(--danger); }
+        .src-progress-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .src-more {
+          display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+          border: none; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 600;
+          color: var(--teal-strong); cursor: pointer;
+        }
+        .src-files {
+          list-style: none; max-height: 220px; overflow-y: auto; margin-top: 2px;
+          border: 1px solid var(--border); border-radius: 8px; padding: 4px;
+        }
+        .src-file { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 6px; border-radius: 6px; min-width: 0; }
+        .src-file > svg { flex-shrink: 0; }
+        .src-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .src-file-note { margin-left: auto; flex-shrink: 0; color: var(--text-3); font-size: 11px; max-width: 45%;
+                         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .src-file--reading { background: var(--surface-2); font-weight: 600; }
+        .src-file--reading > svg { color: var(--teal-strong); }
+        .src-file--waiting { color: var(--text-3); }
+        .src-file--indexed, .src-file--unchanged, .src-file--empty, .src-file--error { animation: srcDone var(--dur-3) var(--ease-out); }
+        .src-file--indexed > svg, .src-file--unchanged > svg { color: var(--success); }
+        .src-file--empty > svg { color: var(--warning); }
+        .src-file--error > svg, .src-file--error .src-file-note { color: var(--danger); }
+        .src-file-more { font-style: italic; }
+        @keyframes srcDone { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
       `}</style>
     </>
   );
