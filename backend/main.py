@@ -66,6 +66,7 @@ from backend.schemas import (
     DriveSourceRequest,
     FileAction,
     FolderBrowse,
+    FolderPicked,
     LocalSourceRequest,
     SourceInfo,
     SourceRemoved,
@@ -87,7 +88,7 @@ from src.export_docx import markdown_to_docx
 from src.generation.study import StudyError, full_plan, make_study, read_piece
 from src import skills as skill_library
 from src.ingestion import auth as drive_auth
-from src.ingestion import file_registry, import_queue, sources
+from src.ingestion import file_registry, import_queue, sources, sync_manager
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
@@ -433,7 +434,8 @@ def _fallback_notice(usage: dict):
 @app.get("/files", response_model=list[FileEntry])
 def get_files():
     """Fichiers connus : imports en cours (queued / indexing), puis le registre : indexed / empty (aucun texte) / error (+ last_error) / excluded."""
-    return import_queue.pending_files() + file_registry.list_files()
+    removing = sync_manager.removing_sources()      # removed during a sync, purged when it ends
+    return import_queue.pending_files() + [f for f in file_registry.list_files() if f.get("source_id") not in removing]
 
 
 @app.post("/sync", response_model=SyncStarted, status_code=202)
@@ -496,19 +498,35 @@ def browse_folders(path: str | None = None):
 
 
 @app.delete("/sources/{source_id}", response_model=SourceRemoved,
-            responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
+            responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
 def delete_source(source_id: str):
-    """Retire une source ajoutee et ses passages de l'index (le dossier lui-meme n'est pas touche)."""
-    source = sources.get_source(source_id)
-    if source is None:
+    """
+    Retire une source ajoutee et ses passages de l'index (le dossier lui-meme
+    n'est pas touche). Pendant un sync : retiree de la liste tout de suite,
+    ses passages a la fin du sync (later).
+    """
+    if sources.get_source(source_id) is None:
         raise HTTPException(404, detail="Unknown source.")
     try:
         removed = remove_source(source_id)
-    except SyncInProgress as e:
-        raise HTTPException(409, detail="A sync is running, try again when it is done") from e
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
-    return {"id": source_id, "files": removed}
+    return {"id": source_id, **removed}
+
+
+@app.post("/sources/pick-folder", response_model=FolderPicked, responses={400: {"model": ErrorResponse}})
+def pick_local_folder():
+    """
+    Ouvre la fenetre "Choisir un dossier" du systeme sur l'ordinateur du
+    serveur et attend le choix. available False : pas de fenetre possible
+    (Docker, serveur distant), l'interface propose son navigateur de dossiers.
+    """
+    try:
+        return {"available": True, "path": sources.pick_folder()}
+    except sources.NoFolderDialog:
+        return {"available": False, "path": None}
+    except sources.SourceError as e:
+        raise HTTPException(400, detail=str(e)) from e
 
 
 @app.get("/sync/status", response_model=SyncStatus)

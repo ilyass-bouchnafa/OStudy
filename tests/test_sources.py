@@ -3,6 +3,8 @@ Sources: the main Drive folder, added Drive folders and folders of this PC,
 synced together; the files of a PC folder are read where they are.
 """
 
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -182,16 +184,42 @@ def test_removing_a_source_removes_its_passages_not_its_folder(index, courses):
     sync_manager.smart_sync()
     local_ids = {f["drive_id"] for f in file_registry.list_files() if f["source_id"] == source.id}
 
-    assert sync_manager.remove_source(source.id) == 2
+    assert sync_manager.remove_source(source.id) == {"files": 2, "later": False}
     assert set(index["deleted"]) == local_ids
     assert [f["drive_id"] for f in file_registry.list_files()] == ["d1"]
     assert (courses / "notes.md").exists() and sources.get_source(source.id) is None
 
 
+def test_a_source_removed_during_its_indexing_stops_and_leaves_the_index_after_the_sync(index, courses, monkeypatch):
+    source = sources.add_local_folder(str(courses))
+    reading, go_on = threading.Event(), threading.Event()
+    extract = sync_manager.extract_text_from_bytes
+
+    def slow(file_bytes, name, fmt):
+        reading.set()
+        go_on.wait(5)
+        return extract(file_bytes, name, fmt)
+
+    monkeypatch.setattr(sync_manager, "extract_text_from_bytes", slow)
+    running = threading.Thread(target=sync_manager.smart_sync)
+    running.start()
+    assert reading.wait(5)                                   # the first file of the folder is being read
+
+    assert sync_manager.remove_source(source.id) == {"files": 0, "later": True}
+    assert sources.get_source(source.id) is None             # gone from the list at once
+    assert source.id in sync_manager.removing_sources()
+    go_on.set()
+    running.join(5)
+
+    assert len(index["texts"]) == 1                          # the second file was never read
+    assert file_registry.list_files() == [] and len(index["deleted"]) == 1
+    assert sync_manager.removing_sources() == set()
+
+
 def test_the_main_drive_folder_cannot_be_removed(monkeypatch):
     monkeypatch.setattr(config, "GOOGLE_DRIVE_FOLDER_ID", "main-folder")
     with pytest.raises(sources.SourceError, match=".env"):
-        sources.remove_source("drive")
+        sync_manager.remove_source("drive")
 
 
 def test_a_file_path_cannot_leave_its_folder(courses):
@@ -240,7 +268,7 @@ def test_api_adds_lists_and_removes_a_pc_folder(api, courses):
     assert {f["source_id"] for f in files} == {added.json()["id"]}
 
     removed = api.delete(f"/sources/{added.json()['id']}")
-    assert removed.json() == {"id": added.json()["id"], "files": 2}
+    assert removed.json() == {"id": added.json()["id"], "files": 2, "later": False}
     assert api.get("/files").json() == []
 
 
@@ -263,3 +291,21 @@ def test_api_browses_the_folders_of_the_computer(api, courses):
     assert [f["name"] for f in seen["folders"]] == ["Reseaux"]          # hidden folders left out
     assert seen["documents"] == 1 and seen["parent"] == str(courses.parent)
     assert api.get("/sources/browse", params={"path": str(courses / "nope")}).status_code == 400
+
+
+def test_api_opens_the_folder_window_and_falls_back_without_one(api, monkeypatch, courses):
+    monkeypatch.setattr(sources, "pick_folder", lambda: str(courses))
+    assert api.post("/sources/pick-folder").json() == {"available": True, "path": str(courses)}
+    monkeypatch.setattr(sources, "pick_folder", lambda: None)            # window closed
+    assert api.post("/sources/pick-folder").json() == {"available": True, "path": None}
+
+    def no_window():
+        raise sources.NoFolderDialog("no screen")
+    monkeypatch.setattr(sources, "pick_folder", no_window)
+    assert api.post("/sources/pick-folder").json() == {"available": False, "path": None}
+
+
+def test_the_files_of_a_source_being_removed_are_hidden_at_once(api, courses, monkeypatch):
+    added = api.post("/sources/local", json={"path": str(courses)}).json()
+    monkeypatch.setattr(sync_manager, "removing_sources", lambda: {added["id"]})
+    assert api.get("/files").json() == []

@@ -445,7 +445,14 @@ class FolderBrowse(BaseModel):
 
 class SourceRemoved(BaseModel):
     id: str
-    files: int = Field(description="Files removed from the index")
+    files: int = Field(description="Files removed from the index now")
+    later: bool = Field(default=False, description="A sync is running: its files leave the index when it ends")
+
+
+class FolderPicked(BaseModel):
+    """The system's "choose a folder" window, opened on the server's computer."""
+    available: bool = Field(description="False: no window can be opened there (Docker, remote server)")
+    path: Optional[str] = Field(default=None, description="The chosen folder; None if the window was closed")
 
 
 class FileAction(BaseModel):

@@ -217,6 +217,7 @@ def _run_sync(force_all: bool) -> dict:
         claimed |= {f["id"] for f in listed}
         _sync_source(source, listed, force_all, stats)
 
+    _purge_removed()
     logger.info(f"Sync termine: {stats}")
     return stats
 
@@ -233,6 +234,9 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
     older_rules = file_registry.read_with_older_rules(EXTRACTION_VERSION, PDF_FORMATS)
 
     for file in listed:
+        if source.id in removing_sources():          # removed by the user during this sync
+            logger.info(f"{source.name} retiree pendant le sync : arret de sa lecture")
+            return
         drive_id = file["id"]
         drive_mod_time = file.get("modifiedTime", "")
         if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
@@ -273,6 +277,8 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
             stats["errors"].append(error_msg)
             file_registry.record_error(file, str(e))
 
+    if source.id in removing_sources():
+        return
     # Fichiers supprimes (ou sortis du dossier) : on les retire de l'index,
     # sinon ils restent cites indefiniment. Garde-fou : un listing vide alors
     # que la source avait des fichiers ressemble plus a une erreur
@@ -291,12 +297,48 @@ def _sync_source(source, listed: list, force_all: bool, stats: dict) -> None:
             stats["deleted"] += 1
 
 
-def remove_source(source_id: str) -> int:
-    """Removes an added source and its passages; refused during a sync (it could index them again meanwhile)."""
+# Sources removed while a sync runs: the sync stops reading them, and their
+# files leave the index when it ends (it holds the lock)
+_removing: set = set()
+_removing_lock = threading.Lock()
+
+
+def removing_sources() -> set:
+    with _removing_lock:
+        return set(_removing)
+
+
+def _purge_removed() -> None:
+    """With the sync lock held: the files of the sources removed meanwhile leave the index."""
+    with _removing_lock:
+        pending = list(_removing)
+    for source_id in pending:
+        try:
+            sources.purge(source_id)
+        except Exception as e:
+            logger.error(f"Retrait de la source {source_id} : {e}")
+            continue
+        with _removing_lock:
+            _removing.discard(source_id)
+
+
+def remove_source(source_id: str) -> dict:
+    """
+    Removes an added source. Without a sync, its files leave the index at
+    once; during a sync, the source leaves the list at once, the sync stops
+    reading it before its next file and removes its files when it ends.
+    {"files": removed now, "later": True if removed at the end of the sync}
+    """
+    sources.detach(source_id)
+    with _removing_lock:
+        _removing.add(source_id)
     if not _sync_lock.acquire(blocking=False):
-        raise SyncInProgress("synchronisation en cours")
+        return {"files": 0, "later": True}
     try:
-        return sources.remove_source(source_id)
+        n = sources.purge(source_id)
+        with _removing_lock:
+            _removing.discard(source_id)
+        return {"files": n, "later": False}
     finally:
         _sync_lock.release()
 

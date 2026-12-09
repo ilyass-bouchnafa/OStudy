@@ -21,6 +21,8 @@ import hashlib
 import logging
 import os
 import re
+import sys
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -252,22 +254,72 @@ def browse(path: Optional[str] = None) -> dict:
             "folders": [{"name": c.name, "path": str(c)} for c in children][:500], "documents": documents}
 
 
-def remove_source(source_id: str) -> int:
+def detach(source_id: str) -> Source:
     """
-    Removes an added source: its passages leave the index, its files the
-    registry (the folder itself is not touched). The caller holds the sync
-    lock. Returns the number of files removed.
+    First step of a removal: the source leaves the list (no sync reads it
+    again). Its files and passages are removed by purge().
     """
-    from src.retrieval.qdrant_store import delete_chunks_by_drive_id
     source = get_source(source_id)
     if source is None:
         raise SourceError("Unknown source.")
     if source.main:
         raise SourceError("The main Drive folder is set in the server's .env (GOOGLE_DRIVE_FOLDER_ID).")
+    with file_registry._connect() as conn:
+        conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+    logger.info(f"Source removed: {source.name}")
+    return source
+
+
+def purge(source_id: str) -> int:
+    """
+    Second step: the files of a removed source leave the registry and their
+    passages the index (the folder itself is not touched). The caller holds
+    the sync lock. Returns the number of files removed.
+    """
+    from src.retrieval.qdrant_store import delete_chunks_by_drive_id
     ids = file_registry.forget_source(source_id)
     for file_id in ids:
         delete_chunks_by_drive_id(file_id)
-    with file_registry._connect() as conn:
-        conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
-    logger.info(f"Source removed: {source.name} ({len(ids)} files)")
+    logger.info(f"Source {source_id}: {len(ids)} files removed from the index")
     return len(ids)
+
+
+# ─── Choosing a folder of this computer ──────────────────
+
+class NoFolderDialog(RuntimeError):
+    """No window can be opened where the server runs (Docker, remote server): the app's folder browser is used."""
+
+
+_dialog_lock = threading.Lock()
+
+
+def pick_folder() -> Optional[str]:
+    """
+    Opens the system's "choose a folder" window on the computer the server
+    runs on, in front of the other windows. The chosen folder, or None if
+    the window was closed. One window at a time.
+    """
+    if os.name != "nt" and not os.environ.get("DISPLAY") and sys.platform != "darwin":
+        raise NoFolderDialog("no screen")
+    try:
+        import tkinter
+        from tkinter import filedialog
+    except ImportError as e:
+        raise NoFolderDialog("tkinter is not installed") from e
+    if not _dialog_lock.acquire(blocking=False):
+        raise SourceError("A folder window is already open: look behind the other windows.")
+    try:
+        try:
+            root = tkinter.Tk()
+        except tkinter.TclError as e:
+            raise NoFolderDialog(str(e)) from e
+        try:
+            root.withdraw()
+            root.attributes("-topmost", True)
+            chosen = filedialog.askdirectory(parent=root, title="Choose a folder of documents for OStudy",
+                                             initialdir=str(Path.home()), mustexist=True)
+        finally:
+            root.destroy()
+        return str(Path(chosen).resolve()) if chosen else None
+    finally:
+        _dialog_lock.release()
