@@ -1,0 +1,94 @@
+/* OStudy — the sign-in page (maquette SignIn). Tokens only (dark values in app-tokens.css). */
+
+.si-page {
+  min-height: 100vh; display: flex; flex-wrap: wrap;
+  font-family: var(--font-sans); color: var(--ink); background: var(--canvas);
+}
+
+/* The dark panel: the logo and what OStudy does */
+.si-hero {
+  flex: 1 1 520px; min-height: 420px; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-12);
+  padding: var(--space-12); color: var(--on-hero); background: var(--hero);
+}
+.si-hero-glow {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(50% 45% at 70% 25%, var(--hero-glow-1), transparent 70%),
+              radial-gradient(40% 40% at 15% 90%, var(--hero-glow-2), transparent 70%);
+}
+.si-hero-body { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+.si-logo { width: min(420px, 90%); height: auto; }
+.si-tagline {
+  margin: 0; max-width: 34ch; font: 500 22px/32px var(--font-sans); letter-spacing: -0.015em; color: var(--on-hero);
+}
+.si-points {
+  margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px;
+  font: 400 15px/22px var(--font-sans); color: var(--on-hero-2);
+}
+.si-points li { display: flex; align-items: center; gap: 10px; }
+.si-points li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 2px; background: var(--hero-dot); }
+
+/* The form */
+.si-main {
+  flex: 1 1 480px; position: relative; display: flex; align-items: center; justify-content: center;
+  padding: var(--space-12) var(--space-6); background: var(--aura), var(--canvas);
+}
+.si-lang {
+  position: absolute; inset-block-start: var(--space-5); inset-inline-end: var(--space-5);
+  display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--canvas); color: var(--ink-2);
+}
+.si-lang:focus-within { border-color: var(--teal); }
+.si-lang select { border: 0; background: transparent; color: var(--ink); font: 500 13px/1 var(--font-sans); cursor: pointer; }
+.si-lang select:focus { outline: none; }
+
+.si-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px; }
+.si-tabs {
+  display: flex; padding: 4px; border-radius: var(--radius-md);
+  background: var(--canvas-tint); border: 1px solid var(--hairline);
+}
+.si-tab {
+  flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; cursor: pointer;
+  font: 500 14px/1 var(--font-sans); color: var(--ink-2);
+  transition: background-color var(--dur-3) var(--ease-out), color var(--dur-3) var(--ease-out);
+}
+.si-tab[aria-selected="true"] { background: var(--canvas); color: var(--ink); box-shadow: var(--shadow-xs); }
+.si-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.si-title { margin: 8px 0 6px; font: 600 32px/38px var(--font-sans); letter-spacing: -0.028em; color: var(--ink); }
+.si-title:focus { outline: none; }
+.si-sub { margin: 0; font: 400 15px/24px var(--font-sans); color: var(--ink-2); }
+
+.si-google { height: 48px; font-size: 15px; gap: 10px; text-decoration: none; justify-content: center; }
+.si-or { display: flex; align-items: center; gap: 12px; font: 400 12px/16px var(--font-sans); color: var(--ink-3); }
+.si-or span { flex: 1; height: 1px; background: var(--hairline); }
+
+.si-form { display: flex; flex-direction: column; gap: 12px; }
+.si-label { display: flex; flex-direction: column; gap: 6px; font: 600 13px/18px var(--font-sans); color: var(--ink); }
+.si-field {
+  width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px;
+  border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--canvas);
+  font: 400 15px/22px var(--font-sans); color: var(--ink); outline: none;
+  transition: border-color var(--dur-3) var(--ease-out), box-shadow var(--dur-3) var(--ease-out);
+}
+.si-field::placeholder { color: var(--ink-3); }
+.si-field:focus { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal-glow), 0 10px 32px -4px var(--teal-glow); }
+.si-field[aria-invalid="true"] { border-color: var(--danger); }
+.si-password { position: relative; display: block; }
+.si-password .si-field { padding-inline-end: 44px; }
+.si-eye {
+  position: absolute; inset-block: 0; inset-inline-end: 4px; width: 40px; display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--ink-3); cursor: pointer; border-radius: var(--radius-sm);
+}
+.si-eye:hover { color: var(--ink); }
+.si-eye:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.si-hint { font: 400 12px/16px var(--font-sans); color: var(--ink-3); }
+.si-submit { height: 48px; font-size: 15px; justify-content: center; margin-top: 4px; }
+.si-submit:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+@media (max-width: 720px) {
+  .si-hero { min-height: auto; padding: var(--space-8) var(--space-6); gap: var(--space-6); }
+  .si-hero-body { gap: var(--space-4); }
+  .si-points { display: none; }
+  .si-main { padding-block-start: var(--space-16); }
+}

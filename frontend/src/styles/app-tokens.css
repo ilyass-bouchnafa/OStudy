@@ -34,6 +34,14 @@
   --branch-4: #0e5e66;
   --branch-5: #5b6b7f;
   --branch-6: #8a6a2a;
+  /* The dark panel of the sign-in page (the same in both themes) */
+  --hero: linear-gradient(135deg, #1b2f4a 0%, #101c2e 48%, #0e5e66 140%);
+  --hero-glow-1: rgba(14, 140, 149, 0.32);
+  --hero-glow-2: rgba(29, 74, 124, 0.35);
+  --on-hero: #ffffff;
+  --on-hero-2: #c9d4de;
+  --on-hero-3: #9fb0c2;
+  --hero-dot: #2fb3bc;
 }
 
 [data-theme="dark"] {

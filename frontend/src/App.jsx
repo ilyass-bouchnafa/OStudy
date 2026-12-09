@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Languages, MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
+import { Languages, LogOut, MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
@@ -19,7 +19,7 @@ import SyncBadge from "./components/SyncBadge";
 import ExportMenu, { conversationMarkdown } from "./components/ExportMenu";
 import { BrandLink } from "./components/Brand";
 import { DailyLimit, EmptyState, Notice } from "./components/States";
-import Onboarding, { shouldOnboard } from "./components/Onboarding";
+import Onboarding, { onboardedKey, shouldOnboard } from "./components/Onboarding";
 import { useTheme } from "./theme";
 import { LANGUAGES, formatTime, useI18n } from "./i18n";
 
@@ -59,7 +59,7 @@ const PREVIEW = PREVIEW_STATES ? {
   ocr: { file: "Oracle course — scanned.pdf", page: 23, pages: 37 },
 } : null;
 
-export default function App() {
+export default function App({ account = null, onSignOut }) {
   const { t, lang, setLang } = useI18n();
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
@@ -162,8 +162,8 @@ export default function App() {
 
   // First launch with an empty library: the onboarding (once opened, it stays until finished or skipped)
   useEffect(() => {
-    if (shouldOnboard({ filesLoaded, files })) setOnboarding(true);
-  }, [filesLoaded, files]);
+    if (shouldOnboard({ filesLoaded, files, key: onboardedKey(account) })) setOnboarding(true);
+  }, [filesLoaded, files, account]);
   // localhost:3000/#welcome opens it again, whatever the library holds; #sources opens the settings at the sources;
   // #settings/<part> is the full settings page (the browser's Back closes it)
   useEffect(() => {
@@ -691,6 +691,14 @@ export default function App() {
                   {LANGUAGES.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
                 </select>
               </label>
+              {account && (
+                <div className="account-row">
+                  <span className="account-email" dir="ltr" title={account.email}>{account.email}</span>
+                  <button className="account-out" onClick={onSignOut} title={t("Sign out")} aria-label={t("Sign out")}>
+                    <LogOut size={13} className="flip-rtl" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -874,6 +882,17 @@ export default function App() {
         }
         .sidebar-icon-btn--bottom { margin-top: auto; margin-bottom: 12px; }
         .sidebar-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+        .account-row {
+          flex: 1 1 100%; display: flex; align-items: center; gap: 6px; min-width: 0;
+          font-size: 12px; color: var(--text-3);
+        }
+        .account-email { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .account-out {
+          flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm);
+          background: transparent; color: var(--text-3); cursor: pointer;
+        }
+        .account-out:hover { background: var(--canvas-tint); color: var(--text); }
+        .account-out:focus-visible { outline: none; box-shadow: var(--focus-ring); }
         .lang-switch {
           flex: 1 1 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
           border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--canvas-tint); color: var(--text-2);
@@ -1157,7 +1176,7 @@ export default function App() {
       {onboarding && (
         <Onboarding files={files} imports={imports.items} syncing={syncStatus === "syncing" || Boolean(backendSync.syncing)}
                     syncError={syncError} onSync={handleSync} onImport={addFiles} onRefresh={loadFiles}
-                    drive={system.drive} onConnectDrive={handleConnectDrive}
+                    drive={system.drive} onConnectDrive={handleConnectDrive} storageKey={onboardedKey(account)}
                     onAsk={(question) => handleSend(question)}
                     onDone={() => { setOnboarding(false); if (window.location.hash === "#welcome") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} />
       )}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, Clock, Cloud, FileWarning, Folder, HardDrive, Loader2, Plus, X,
 } from "lucide-react";
+import { canAddComputerFolders, useAccount } from "../account";
 import { api } from "../api";
 import { AddDriveFolder, GoogleAccounts } from "./DriveSources";
 import { rich, t, useT } from "../i18n";
@@ -206,6 +207,7 @@ export default function SourcesSection({ onChanged }) {
   const t = useT();
   const [sources, setSources] = useState(null);
   const [accounts, setAccounts] = useState(null);   // { accounts, connecting, connected, error }
+  const account = useAccount();
   const [adding, setAdding] = useState(null);       // "drive" | "local"
   const [done, setDone] = useState(null);          // what was just added or removed
   const [picking, setPicking] = useState(false);    // the system's folder window is open
@@ -277,9 +279,11 @@ export default function SourcesSection({ onChanged }) {
         <button className={`st-btn${adding === "drive" ? " src-on" : ""}`} onClick={() => setAdding(a => (a === "drive" ? null : "drive"))}>
           <Plus size={13} /> {t("Drive folder")}
         </button>
-        <button className={`st-btn${adding === "local" ? " src-on" : ""}`} onClick={chooseLocal} disabled={picking}>
-          {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} {t("Folder of this computer")}
-        </button>
+        {canAddComputerFolders(account) && (
+          <button className={`st-btn${adding === "local" ? " src-on" : ""}`} onClick={chooseLocal} disabled={picking}>
+            {picking ? <Loader2 size={13} className="st-spin" /> : <Plus size={13} />} {t("Folder of this computer")}
+          </button>
+        )}
       </div>
       {accounts && <GoogleAccounts status={accounts} onChanged={(message) => { if (message) setDone(message); load(); }} />}
       <style>{`

@@ -2,12 +2,22 @@ import { t } from "./i18n";
 
 const BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
 
+// Every call carries the session cookie (HttpOnly: never read here)
+const call = (url, options = {}) => fetch(url, { credentials: "include", ...options });
+
+// The session ended (signed out elsewhere, expired): the app goes back to the sign-in page
+export const SIGNED_OUT_EVENT = "ostudy:signed-out";
+
 const handle = async (res) => {
+  if (res.status === 401 && !(res.url || "").includes("/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     // Validation errors (422) list each invalid field
     const detail = Array.isArray(err.detail) ? err.detail.map(d => d.msg).join("; ") : err.detail;
-    throw new Error(detail || t("Request failed"));
+    const error = new Error(detail || t("Request failed"));
+    error.code = err.code;
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 };
@@ -19,17 +29,25 @@ const handleFile = async (res) => {
 };
 
 const sendJson = (method, path, body) =>
-  fetch(`${BASE}${path}`, {
+  call(`${BASE}${path}`, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).then(handle);
 
 export const api = {
-  health: () => fetch(`${BASE}/health`).then(handle),
+  // Accounts (backend/accounts_routes.py)
+  authMethods: () => call(`${BASE}/auth/methods`).then(handle),
+  me: () => call(`${BASE}/auth/me`).then(handle),
+  register: (body) => sendJson("POST", "/auth/register", body),
+  login: (body) => sendJson("POST", "/auth/login", body),
+  logout: () => sendJson("POST", "/auth/logout", {}),
+  googleSignInUrl: () => `${BASE}/auth/google/start`,
+
+  health: () => call(`${BASE}/health`).then(handle),
 
   chat: (payload) =>
-    fetch(`${BASE}/chat`, {
+    call(`${BASE}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -38,7 +56,7 @@ export const api = {
   // The same answer read as it is written: onEvent gets each stage and the text so far.
   // Resolves with the final answer; aborting the signal stops it (nothing is saved).
   chatStream: async (payload, onEvent, signal) => {
-    const res = await fetch(`${BASE}/chat/stream`, {
+    const res = await call(`${BASE}/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -63,52 +81,52 @@ export const api = {
     }
   },
 
-  getFiles: () => fetch(`${BASE}/files`).then(handle),
+  getFiles: () => call(`${BASE}/files`).then(handle),
 
   // Content of a DOCX, PPTX, TXT or MD file for the built-in viewer
-  getFileView: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}/view`).then(handle),
+  getFileView: (driveId) => call(`${BASE}/files/${encodeURIComponent(driveId)}/view`).then(handle),
 
   transcribe: (audioBlob) => {
     const form = new FormData();
     form.append("audio", audioBlob, "recording.webm");
-    return fetch(`${BASE}/transcribe`, { method: "POST", body: form }).then(handle);
+    return call(`${BASE}/transcribe`, { method: "POST", body: form }).then(handle);
   },
 
   // One file per request; the server indexes it in the background (state: getImports)
   upload: (file) => {
     const form = new FormData();
     form.append("file", file);
-    return fetch(`${BASE}/upload`, { method: "POST", body: form }).then(handle);
+    return call(`${BASE}/upload`, { method: "POST", body: form }).then(handle);
   },
 
-  getImports: () => fetch(`${BASE}/imports`).then(handle),
+  getImports: () => call(`${BASE}/imports`).then(handle),
 
   // Documents a conversation searches (items empty: all documents)
-  getScope: (threadId) => fetch(`${BASE}/threads/${encodeURIComponent(threadId)}/scope`).then(handle),
+  getScope: (threadId) => call(`${BASE}/threads/${encodeURIComponent(threadId)}/scope`).then(handle),
   setScope: (threadId, items) => sendJson("PUT", `/threads/${encodeURIComponent(threadId)}/scope`, { items }),
 
   // Starts a background sync (202); progress is read from syncStatus()
-  sync: () => fetch(`${BASE}/sync`, { method: "POST" }).then(handle),
-  syncStatus: () => fetch(`${BASE}/sync/status`).then(handle),
+  sync: () => call(`${BASE}/sync`, { method: "POST" }).then(handle),
+  syncStatus: () => call(`${BASE}/sync/status`).then(handle),
 
   // Opens Google's consent page in the browser of the server's machine; progress: health().drive
-  connectDrive: () => fetch(`${BASE}/drive/connect`, { method: "POST" }).then(handle),
+  connectDrive: () => call(`${BASE}/drive/connect`, { method: "POST" }).then(handle),
   // Sources: the main Drive folder (.env), added Drive folders, folders of this computer
-  getSources: () => fetch(`${BASE}/sources`).then(handle),
+  getSources: () => call(`${BASE}/sources`).then(handle),
   addDriveSource: (link, name, account) => sendJson("POST", "/sources/drive", { link, name: name || null, account: account || null }),
   // Google accounts: each Drive folder is read with its own
-  getAccounts: () => fetch(`${BASE}/accounts`).then(handle),
-  connectAccount: () => fetch(`${BASE}/accounts/connect`, { method: "POST" }).then(handle),
-  removeAccount: (id) => fetch(`${BASE}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  getAccounts: () => call(`${BASE}/accounts`).then(handle),
+  connectAccount: () => call(`${BASE}/accounts/connect`, { method: "POST" }).then(handle),
+  removeAccount: (id) => call(`${BASE}/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
   getDriveFolders: (account, parent) =>
-    fetch(`${BASE}/accounts/${encodeURIComponent(account)}/folders?parent=${encodeURIComponent(parent || "root")}`).then(handle),
+    call(`${BASE}/accounts/${encodeURIComponent(account)}/folders?parent=${encodeURIComponent(parent || "root")}`).then(handle),
   addLocalSource: (path, name) => sendJson("POST", "/sources/local", { path, name: name || null }),
-  pickFolder: () => fetch(`${BASE}/sources/pick-folder`, { method: "POST" }).then(handle),
-  browseFolders: (path) => fetch(`${BASE}/sources/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).then(handle),
-  removeSource: (id) => fetch(`${BASE}/sources/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  pickFolder: () => call(`${BASE}/sources/pick-folder`, { method: "POST" }).then(handle),
+  browseFolders: (path) => call(`${BASE}/sources/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).then(handle),
+  removeSource: (id) => call(`${BASE}/sources/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
 
   clearMemory: (threadId) =>
-    fetch(`${BASE}/clear`, {
+    call(`${BASE}/clear`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ thread_id: threadId }),
@@ -116,7 +134,7 @@ export const api = {
 
   // Deletes a question and its answer (ids from /chat or /history)
   deleteMessages: (threadId, ids) =>
-    fetch(`${BASE}/messages/delete`, {
+    call(`${BASE}/messages/delete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ thread_id: threadId, ids }),
@@ -129,15 +147,15 @@ export const api = {
   studyRead: (payload) => sendJson("POST", "/study/read", payload),
 
   // A result as a Word document: { title, content (Markdown), sources }
-  exportDocx: (payload) => fetch(`${BASE}/export/docx`, {
+  exportDocx: (payload) => call(`${BASE}/export/docx`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   }).then(handleFile),
 
   // Skills library: built-in ones can only be (de)activated; the user's own are edited and deleted
-  getSkills: () => fetch(`${BASE}/skills`).then(handle),
+  getSkills: () => call(`${BASE}/skills`).then(handle),
   createSkill: (draft) => sendJson("POST", "/skills", draft),
   updateSkill: (id, draft) => sendJson("PUT", `/skills/${encodeURIComponent(id)}`, draft),
-  deleteSkill: (id) => fetch(`${BASE}/skills/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  deleteSkill: (id) => call(`${BASE}/skills/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
   setSkillActive: (id, active) => sendJson("PUT", `/skills/${encodeURIComponent(id)}/active`, { active }),
   // Runs a draft in this conversation without saving anything
   trySkill: (draft, threadId, topic) => sendJson("POST", "/skills/try", { ...draft, thread_id: threadId, topic: topic || null }),
@@ -147,31 +165,31 @@ export const api = {
     sendJson("PUT", `/messages/${messageId}/feedback`, { thread_id: threadId, rating, comment: comment || null }),
 
   // Removes a file from the index and from later syncs (it stays in Drive)
-  excludeFile: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
+  excludeFile: (driveId) => call(`${BASE}/files/${encodeURIComponent(driveId)}`, { method: "DELETE" }).then(handle),
   // A past exam (true), not one (false), or from its name (null): used by Exam questions
   markExam: (driveId, exam) => sendJson("PUT", `/files/${encodeURIComponent(driveId)}/exam`, { exam }),
   // course: { type: "auto" | "folder" | "file" | "none", id }
   setExamCourse: (driveId, course) => sendJson("PUT", `/files/${encodeURIComponent(driveId)}/exam-course`, course),
-  suggestExamCourse: (driveId) => fetch(`${BASE}/files/${encodeURIComponent(driveId)}/exam-course/suggestion`).then(handle),
+  suggestExamCourse: (driveId) => call(`${BASE}/files/${encodeURIComponent(driveId)}/exam-course/suggestion`).then(handle),
   restoreFile: (driveId) =>
-    fetch(`${BASE}/files/${encodeURIComponent(driveId)}/restore`, { method: "POST" }).then(handle),
+    call(`${BASE}/files/${encodeURIComponent(driveId)}/restore`, { method: "POST" }).then(handle),
 
   // Settings: API keys are sent, never received back (only a masked hint)
-  getSettings: () => fetch(`${BASE}/settings`).then(handle),
+  getSettings: () => call(`${BASE}/settings`).then(handle),
   // Local mode: every answer by an Ollama model on this computer
-  getLocalMode: () => fetch(`${BASE}/settings/local`).then(handle),
+  getLocalMode: () => call(`${BASE}/settings/local`).then(handle),
   setLocalMode: (enabled, model) => sendJson("PUT", "/settings/local", { enabled, model: model || null }),
   pullLocalModel: (model) => sendJson("POST", "/settings/local/pull", { model }),
   saveKey: (provider, apiKey) => sendJson("PUT", `/settings/keys/${provider}`, { api_key: apiKey }),
-  deleteKey: (provider) => fetch(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
+  deleteKey: (provider) => call(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
   // apiKey omitted: tests the saved key
   testKey: (provider, apiKey) => sendJson("POST", `/settings/keys/${provider}/test`, apiKey ? { api_key: apiKey } : {}),
   saveModels: (models, reasoning = {}) => sendJson("PUT", "/settings/models", { models, reasoning }),
   saveFallback: (order, models) => sendJson("PUT", "/settings/fallback", { order, models }),
-  getUsage: (days = 7) => fetch(`${BASE}/settings/usage?days=${days}`).then(handle),
+  getUsage: (days = 7) => call(`${BASE}/settings/usage?days=${days}`).then(handle),
 
-  getThreads: () => fetch(`${BASE}/threads`).then(handle),
-  getHistory: (threadId) => fetch(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),
+  getThreads: () => call(`${BASE}/threads`).then(handle),
+  getHistory: (threadId) => call(`${BASE}/history/${encodeURIComponent(threadId)}`).then(handle),
 };
 
 // The file as PDF, for the built-in viewer

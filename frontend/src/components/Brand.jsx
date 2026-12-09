@@ -31,3 +31,8 @@ export function TutorAvatar({ className = "" }) {
     </span>
   );
 }
+
+// The wide logo, أستاذي over OStudy, light version: on the dark panel of the sign-in page
+export function BrandWide({ className = "", style }) {
+  return <img className={className} style={style} src={`${BRAND}/ostudy-logo-large-blanc.svg`} alt="OStudy" />;
+}

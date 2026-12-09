@@ -6,9 +6,10 @@ import "./styles/app-tokens.css";
 import "./styles/states.css";
 import "./styles/onboarding.css";
 import "./styles/settings.css";
+import "./styles/signin.css";
 import "./index.css";
-import App from "./App";
+import AccountGate from "./components/AccountGate";
 import { I18nProvider } from "./i18n";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<React.StrictMode><I18nProvider><App /></I18nProvider></React.StrictMode>);
+root.render(<React.StrictMode><I18nProvider><AccountGate /></I18nProvider></React.StrictMode>);

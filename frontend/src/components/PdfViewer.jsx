@@ -33,7 +33,7 @@ export default function PdfViewer({ source, onClose }) {
     setError(null);
     (async () => {
       try {
-        const res = await fetch(fileContentUrl(source.drive_id));
+        const res = await fetch(fileContentUrl(source.drive_id), { credentials: "include" });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.detail || t("The file could not be opened ({status}).", { status: res.status }));

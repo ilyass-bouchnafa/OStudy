@@ -10,20 +10,24 @@ export const ONBOARDED_KEY = "ostudy-onboarded";
 const STEPS = () => [t("Language"), t("Your courses"), t("Reading"), t("Ready")];
 const REFRESH_MS = 2000;
 
+// Kept per account: the computer's owner keeps the key of before accounts, another account has its own
+export const onboardedKey = (account) =>
+  (!account || account.computer_owner ? ONBOARDED_KEY : `${ONBOARDED_KEY}:${account.email}`);
+
 // Shown at the first launch, when the library is empty (once the list of files
 // is known), and never again once finished or skipped
-export function shouldOnboard({ filesLoaded, files, storage = window.localStorage }) {
+export function shouldOnboard({ filesLoaded, files, storage = window.localStorage, key = ONBOARDED_KEY }) {
   if (!filesLoaded || files.length > 0) return false;
   try {
-    return !storage.getItem(ONBOARDED_KEY);
+    return !storage.getItem(key);
   } catch {
     return false;
   }
 }
 
-export function markOnboarded(storage = window.localStorage) {
+export function markOnboarded(storage = window.localStorage, key = ONBOARDED_KEY) {
   try {
-    storage.setItem(ONBOARDED_KEY, "1");
+    storage.setItem(key, "1");
   } catch {
     /* private browsing: shown again next time */
   }
@@ -36,7 +40,7 @@ const STATUS_LABEL = () => ({ indexed: t("Read"), empty: t("No text"), error: t(
 // them (real progress), then the first questions. Every step runs the app's own
 // flows: language, sync, import, files.
 export default function Onboarding({ files, imports, syncing, syncError, onSync, onImport, onRefresh, onAsk, onDone,
-                                     drive = null, onConnectDrive }) {
+                                     drive = null, onConnectDrive, storageKey = ONBOARDED_KEY }) {
   const { t, lang, setLang } = useI18n();
   const [step, setStep] = useState(0);
   const inputRef = useRef(null);
@@ -62,7 +66,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
   }, [step, busy, onRefresh]);
 
   const finish = () => {
-    markOnboarded();
+    markOnboarded(window.localStorage, storageKey);
     onDone();
   };
   // Drive never authorized, or refused: Google's page first; the app syncs once it is connected
