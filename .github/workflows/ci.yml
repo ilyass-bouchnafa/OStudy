@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: System libraries (OpenCV, Whisper)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 ffmpeg
+      - name: Dependencies (torch for the CPU only)
+        run: |
+          pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: pytest -q -p no:warnings
+
+  retrieval-gate:
+    name: Retrieval gate (Recall@10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: System libraries (OpenCV)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
+      - name: Dependencies (torch for the CPU only)
+        run: |
+          pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Embedding and reranking models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('src/config.py') }}
+      - name: Search a small public corpus; fail if Recall@10 drops by more than 5 points
+        run: python -m evaluation.gate
+
+  frontend:
+    name: Frontend (tests + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: No hard-coded colour outside the style files
+        run: |
+          if grep -rnE "#[0-9a-fA-F]{3,8}\b|rgba?\(|\bwhite\b|\bblack\b" src --include=*.jsx --include=*.js \
+               | grep -v "src/styles/" | grep -v "\.test\.js" | grep -v "white-space"; then
+            echo "Use a design token (src/styles/) instead of these colours."; exit 1
+          fi
+      - name: Tests
+        run: npx react-scripts test --watchAll=false
+        env:
+          CI: true
+      - name: Build
+        run: npm run build
+        env:
+          CI: false

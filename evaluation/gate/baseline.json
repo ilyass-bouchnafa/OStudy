@@ -1,0 +1,16 @@
+{
+  "retrieval": {
+    "recall@1": 0.9118,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "mrr": 0.9559
+  },
+  "retrieval_reranked": {
+    "recall@1": 0.9706,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "mrr": 0.9853
+  },
+  "n_questions": 34,
+  "missed_after_rerank": []
+}

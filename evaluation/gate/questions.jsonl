@@ -1,0 +1,34 @@
+{"id": "g01", "question": "Que partagent les fils d'exécution d'un même programme ?", "relevant": [["Systemes_exploitation.pdf", 1]]}
+{"id": "g02", "question": "Pourquoi un long calcul fait-il attendre tout le monde avec le premier arrivé premier servi ?", "relevant": [["Systemes_exploitation.pdf", 2]]}
+{"id": "g03", "question": "Comment éviter qu'un processus de faible priorité n'obtienne jamais le processeur ?", "relevant": [["Systemes_exploitation.pdf", 2]]}
+{"id": "g04", "question": "Deux threads incrémentent le même compteur et une mise à jour disparaît : comment s'appelle ce problème ?", "relevant": [["Systemes_exploitation.pdf", 3]]}
+{"id": "g05", "question": "Quelles sont les quatre conditions nécessaires à un blocage mutuel ?", "relevant": [["Systemes_exploitation.pdf", 4]]}
+{"id": "g06", "question": "À quoi sert le TLB ?", "relevant": [["Systemes_exploitation.pdf", 5]]}
+{"id": "g07", "question": "What happens when processes spend more time loading pages than computing?", "relevant": [["Systemes_exploitation.pdf", 5]]}
+{"id": "g08", "question": "Combien de couches regroupe le modèle utilisé sur Internet ?", "relevant": [["Reseaux.pdf", 1]]}
+{"id": "g09", "question": "Combien d'hôtes peut-on adresser avec un masque /24 ?", "relevant": [["Reseaux.pdf", 2]]}
+{"id": "g10", "question": "Quel protocole trouve l'adresse physique d'une machine du réseau local ?", "relevant": [["Reseaux.pdf", 2]]}
+{"id": "g11", "question": "Comment s'établit une connexion fiable au niveau transport ?", "relevant": [["Reseaux.pdf", 3]]}
+{"id": "g12", "question": "Why is UDP preferred for voice calls and online games?", "relevant": [["Reseaux.pdf", 3]]}
+{"id": "g13", "question": "Quel protocole de routage calcule les plus courts chemins avec Dijkstra ?", "relevant": [["Reseaux.pdf", 4]]}
+{"id": "g14", "question": "Dans quel ordre un résolveur interroge-t-il les serveurs de noms ?", "relevant": [["Reseaux.pdf", 5]]}
+{"id": "g15", "question": "Qu'est-ce qui garantit qu'une ligne d'une table référence une ligne existante d'une autre table ?", "relevant": [["Bases_de_donnees.pdf", 1]]}
+{"id": "g16", "question": "Quelle forme normale interdit les dépendances transitives ?", "relevant": [["Bases_de_donnees.pdf", 2]]}
+{"id": "g17", "question": "Que signifie le D de ACID ?", "relevant": [["Bases_de_donnees.pdf", 3]]}
+{"id": "g18", "question": "Comment obtenir des exécutions concurrentes sérialisables ?", "relevant": [["Bases_de_donnees.pdf", 3]]}
+{"id": "g19", "question": "Pourquoi un index haché est-il inutile pour une requête BETWEEN ?", "relevant": [["Bases_de_donnees.pdf", 4]]}
+{"id": "g20", "question": "Quelle différence entre WHERE et HAVING ?", "relevant": [["Bases_de_donnees.pdf", 5]]}
+{"id": "g21", "question": "Comment rendre plus contrastée une image terne ?", "relevant": [["Traitement_images.pdf", 1]]}
+{"id": "g22", "question": "Quel filtre enlève le bruit poivre et sel sans rendre les bords flous ?", "relevant": [["Traitement_images.pdf", 3]]}
+{"id": "g23", "question": "Pourquoi le lissage par moyenne dégrade-t-il les contours ?", "relevant": [["Traitement_images.pdf", 2]]}
+{"id": "g24", "question": "Quelles étapes suit le détecteur de Canny ?", "relevant": [["Traitement_images.pdf", 4]]}
+{"id": "g25", "question": "Comment combler les petites fissures d'un objet binaire ?", "relevant": [["Traitement_images.pdf", 5]]}
+{"id": "g26", "question": "Mon modèle a une erreur d'entraînement presque nulle mais se trompe beaucoup sur le test : pourquoi ?", "relevant": [["Apprentissage_automatique.pdf", 2]]}
+{"id": "g27", "question": "Quelle pénalité met certains poids exactement à zéro ?", "relevant": [["Apprentissage_automatique.pdf", 3]]}
+{"id": "g28", "question": "What goes wrong if the learning rate is too large?", "relevant": [["Apprentissage_automatique.pdf", 4]]}
+{"id": "g29", "question": "Pourquoi l'exactitude est-elle trompeuse quand une classe est rare ?", "relevant": [["Apprentissage_automatique.pdf", 5]]}
+{"id": "g30", "question": "Comment passe-t-on d'une expression régulière à un automate déterministe ?", "relevant": [["Compilation.pdf", 2]]}
+{"id": "g31", "question": "Pourquoi la récursivité à gauche gêne-t-elle l'analyse descendante ?", "relevant": [["Compilation.pdf", 3]]}
+{"id": "g32", "question": "Quels outils produisent des analyseurs LALR ?", "relevant": [["Compilation.pdf", 4]]}
+{"id": "g33", "question": "Comment sortir d'une boucle un calcul qui ne change jamais ?", "relevant": [["Compilation.pdf", 5]]}
+{"id": "g34", "question": "Quelle phase du compilateur vérifie les types ?", "relevant": [["Compilation.pdf", 1]]}
