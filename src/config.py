@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     # Charge l'embedder et le reranker au demarrage du serveur, en arriere-plan :
     # la premiere question n'attend plus leur chargement.
     preload_models: bool = True
+    # Server logs: level, and "json" (one object per line) for Docker or a log collector
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    log_format: Literal["text", "json"] = "text"
 
     # ─── Choix de l'utilisateur ──────────────────────────
     # Modele de reponse (mode RAG) : fournisseur + nom chez ce fournisseur.
@@ -303,6 +306,8 @@ MAX_UPLOAD_MB = settings.max_upload_mb
 MAX_AUDIO_MB = settings.max_audio_mb
 MAX_MESSAGE_CHARS = settings.max_message_chars
 PRELOAD_MODELS = settings.preload_models
+LOG_LEVEL = settings.log_level
+LOG_FORMAT = settings.log_format
 
 CHUNK_SIZE = settings.chunk_size
 CHUNK_OVERLAP = settings.chunk_overlap

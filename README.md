@@ -460,6 +460,8 @@ cd frontend && npm install && npm start                       # UI on :3000
 
 Click **+ → Sync Google Drive** in DOCUMENTS, or call `curl -X POST http://localhost:8000/sync`, to index your Drive folder.
 
+**Logs.** One line per request (method, path, status, duration; the requests the interface polls every second only when they fail) and one per question asked to the documents: outcome (answered, refused by the gate or by the model), time of each step, number of candidates and passages, best reranking score, sources, citations that matched no excerpt, model. Every line carries the request id, also sent back in the `X-Request-ID` header (the caller's own id is kept when it sends one). Questions, passages and answers are never logged. `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT=json` (one object per line, for Docker or a log collector) in `.env`.
+
 ### 4. Tests
 
 ```bash

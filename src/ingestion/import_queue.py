@@ -126,10 +126,11 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
     cached = sync_manager.store_in_cache(meta["id"], meta["modifiedTime"], file_bytes)
     with _lock:
         job.update(status=QUEUED, drive_id=meta["id"], meta=meta, data=None if cached else file_bytes)
+        reply = _public(job)        # before the worker can take it: the caller is told "queued"
     _queue.put(job["job_id"])
     _ensure_worker()
-    logger.info(f"Import queued: {file_name} ({meta['id']})")
-    return _public(job)
+    logger.info("Import queued: %s (%s)", file_name, meta["id"])
+    return reply
 
 
 def _index(job: dict) -> None:

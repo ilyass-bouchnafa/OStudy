@@ -89,6 +89,12 @@ def _reference(meta: dict) -> str:
     return f"[{meta['source']}, {unit} {meta['page']}]"
 
 
+def count_invalid_citations(answer: str, id_to_chunk: Dict[str, dict]) -> int:
+    """[Cx] of the model that match no excerpt it was given (removed from the answer, counted in the logs)."""
+    return sum(1 for match in _CITATION_RE.finditer(answer)
+               for cid in re.split(r"[,;]", match.group(1)) if cid.strip() not in id_to_chunk)
+
+
 def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, List[dict]]:
     """
     Post-traite la reponse du LLM :

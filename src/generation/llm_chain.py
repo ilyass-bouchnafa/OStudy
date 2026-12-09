@@ -30,7 +30,8 @@ from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.retrieval.scope import ResolvedScope
 from src.retrieval.second_chance import SecondChance, reformulate
-from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, detect_dominant_language, resolve_citations,
+from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, count_invalid_citations,
+                                           detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
@@ -95,6 +96,7 @@ class Generation:
     usage: Optional[dict]
     unsourced: bool = False        # reponse (pas un refus) sans aucune citation valide
     refused: bool = False          # refus (NO_ANSWER ou tous les extraits ecartes)
+    invalid_citations: int = 0     # [Cx] sans extrait correspondant, retires de la reponse
 
 
 # A fast provider writes a whole answer in under a second: one preview per
@@ -175,7 +177,30 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         # sur les 15 reponses du volet v2 ; une relance couterait un appel
         # LLM pour rien. L'utilisateur est averti (badge dans l'UI).
         unsourced=not cited_sources,
+        invalid_citations=count_invalid_citations(content, id_to_chunk),
     )
+
+
+def _log_answer(outcome: str, timings: dict, *, candidates: int, passages: list,
+                generation: Optional[Generation] = None, second_chance: Optional[SecondChance] = None) -> None:
+    """
+    One line per question asked to the documents: what happened, the time of
+    each step, the best reranking score (against the refusal threshold), and
+    for an answer its sources and the citations that matched no excerpt.
+    Never the question, the passages or the answer.
+    """
+    best = max((c.get("rerank_score", float("-inf")) for c in passages), default=None)
+    fields = {
+        "outcome": outcome, "candidates": candidates, "passages": len(passages),
+        "best_rerank": round(best, 3) if best is not None else None,
+        "second_chance": None if second_chance is None else bool(getattr(second_chance, "used", False)),
+        "sources": len(generation.sources) if generation else 0,
+        "invalid_citations": generation.invalid_citations if generation else 0,
+        "unsourced": bool(generation and generation.unsourced),
+        "model": (generation.usage or {}).get("model") if generation else None,
+        "timings_ms": dict(timings),
+    }
+    logger.info("rag %s: " + " ".join(f"{k}=%s" for k in list(fields)[1:]), *fields.values(), extra=fields)
 
 
 def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
@@ -372,6 +397,8 @@ async def ask_async(
             "scope": scope_summary,
             "suggestions": [],
         }
+        timings["total_ms"] = _elapsed_ms(start)
+        _log_answer("empty index" if not scoped else "refused (scope)", timings, candidates=0, passages=[])
         if with_trace:
             result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [], "raw_answer": None,
                                "timings_ms": timings, "usage": None, "second_chance": None}
@@ -425,8 +452,10 @@ async def ask_async(
             "scope": scope_summary,
             "suggestions": suggestions,
         }
+        timings["total_ms"] = _elapsed_ms(start)
+        _log_answer("refused (gate)", timings, candidates=len(candidates), passages=final_chunks,
+                    second_chance=attempt)
         if with_trace:
-            timings["total_ms"] = _elapsed_ms(start)
             result["trace"] = {"plan": plan.to_dict(), "candidates": [_chunk_ref(c) for c in candidates],
                                "final_chunks": [_chunk_ref(c) for c in final_chunks], "raw_answer": None,
                                "context_ids": [], "timings_ms": timings, "usage": None,
@@ -465,8 +494,10 @@ async def ask_async(
         # Model that answered: the API says when a backup provider answered in place of the chosen one
         "usage": generation.usage,
     }
+    timings["total_ms"] = _elapsed_ms(start)
+    _log_answer("refused (model)" if generation.refused else "answered", timings, candidates=len(candidates),
+                passages=final_chunks, generation=generation, second_chance=attempt)
     if with_trace:
-        timings["total_ms"] = _elapsed_ms(start)
         result["trace"] = {
             "plan": plan.to_dict(),
             "candidates": [_chunk_ref(c) for c in candidates],

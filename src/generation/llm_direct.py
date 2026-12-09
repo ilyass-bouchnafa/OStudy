@@ -65,5 +65,7 @@ async def ask_direct(question: str, thread_id: str, on_event: Optional[Callable[
     message_ids = [append_message(thread_id, "human", question, mode="direct"),
                    append_message(thread_id, "ai", answer, mode="direct")]
 
-    logger.info(f"Direct mode: reponse generee pour '{question[:60]}'")
+    # Neither the question nor the answer is logged: only what helps to follow the service
+    logger.info("direct answer: model=%s question_chars=%d answer_chars=%d", (usage or {}).get("model"),
+                len(question), len(answer))
     return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids, "usage": usage}

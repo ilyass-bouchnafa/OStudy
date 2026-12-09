@@ -20,6 +20,7 @@ import logging
 import os
 import sys
 import threading
+import time
 import uuid
 from urllib.parse import quote
 from contextlib import asynccontextmanager
@@ -82,7 +83,11 @@ from backend.schemas import (
     ThreadSummary,
     Transcription,
 )
-from src.config import FFMPEG_DIR, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS, SUPPORTED_MIME_TYPES
+from src import logging_setup
+from src.config import (FFMPEG_DIR, LOG_FORMAT, LOG_LEVEL, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS,
+                        SUPPORTED_MIME_TYPES)
+
+logging_setup.configure(LOG_LEVEL, LOG_FORMAT)
 from src.document_view import build_view
 from src.generation.conversation_store import (append_message, delete_messages, get_messages, get_scope, list_threads, set_feedback,
                                                   set_scope)
@@ -219,14 +224,46 @@ def _read_limited(upload: UploadFile, limit: int) -> bytes:
     return data
 
 
-# Ajoute APRES le limiteur de taille : le dernier middleware ajoute est le plus
-# externe, et une reponse 413 doit elle aussi porter les en-tetes CORS.
+# Asked every second or so by the interface: logged only when they fail (or at DEBUG)
+_POLLED = ("/health", "/files", "/sources", "/sync/status", "/accounts", "/settings/local", "/imports")
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """
+    Each request gets an id (the caller's X-Request-ID, or a new one): every
+    log line written while serving it carries it, and so does the response.
+    One line per request: method, path, status, duration.
+    """
+    rid = logging_setup.new_request_id(request.headers.get("x-request-id"))
+    token = logging_setup.request_id.set(rid)
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - start) * 1000)
+        response.headers["X-Request-ID"] = rid
+        quiet = request.url.path.startswith(_POLLED) and response.status_code < 400
+        logger.log(logging.DEBUG if quiet else logging.INFO, "%s %s %d %d ms", request.method, request.url.path,
+                   response.status_code, duration_ms,
+                   extra={"method": request.method, "path": request.url.path, "status": response.status_code,
+                          "duration_ms": duration_ms})
+        return response
+    except Exception:
+        logger.exception("%s %s failed", request.method, request.url.path)
+        raise
+    finally:
+        logging_setup.request_id.reset(token)
+
+
+# Ajoute APRES les autres : le dernier middleware ajoute est le plus externe,
+# et une reponse 413 doit elle aussi porter les en-tetes CORS.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 
