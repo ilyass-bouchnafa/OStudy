@@ -35,22 +35,36 @@ class AuthorizationRefused(RuntimeError):
     """The consent page came back without every permission the app needs."""
 
 
-def authorize(timeout_seconds: Optional[int] = None) -> Credentials:
+def authorize(timeout_seconds: Optional[int] = None, another: bool = False) -> Credentials:
     """
     Google's consent page in the browser of this machine, then the token saved.
     Consent is granular: a permission unchecked there would make the sync fail
     later, so it is refused here.
+    another: Google asks which account; its token goes to that account (the
+    main one or one already connected if the address matches, else a new one).
     """
     flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
+    options = {"prompt": "select_account consent"} if another else {}
     creds = flow.run_local_server(port=0, timeout_seconds=timeout_seconds,
-                                  success_message="Google Drive is connected to OStudy. You can close this tab.")
+                                  success_message="Google Drive is connected to OStudy. You can close this tab.",
+                                  **options)
     granted = set(getattr(creds, "granted_scopes", None) or creds.scopes or [])
     missing = [scope for scope in SCOPES if scope not in granted]
     if missing:
         raise AuthorizationRefused("Permission not granted: " + ", ".join(missing) +
                                    ". Try again and keep every box checked.")
-    save_token(creds)
-    gdrive_loader.forget_credentials()
+    if not another:
+        save_token(creds)
+        gdrive_loader.forget_credentials()
+        return creds
+    from src.ingestion import google_accounts
+    address = gdrive_loader.account_email(creds=creds)
+    account = google_accounts.place(address)
+    save_token(creds, gdrive_loader.token_file(account))
+    gdrive_loader.forget_credentials(account)
+    google_accounts.remember(account, address)
+    global _connected_email
+    _connected_email = address
     return creds
 
 
@@ -59,27 +73,43 @@ def authorize(timeout_seconds: Optional[int] = None) -> Credentials:
 _connect_lock = threading.Lock()
 _connect_thread: Optional[threading.Thread] = None
 _connect_error: Optional[str] = None
+_connect_another = False                 # the page waiting is for another account than the main one
+_connected_email: Optional[str] = None   # the last other account connected
 
 
-def start_connect() -> bool:
+def start_connect(another: bool = False) -> bool:
     """
     Starts the consent flow in the background (the page opens in the browser of
     this machine); False if one is already waiting for the student.
+    another: connect another Google account (Google asks which one).
     """
-    global _connect_thread, _connect_error
+    global _connect_thread, _connect_error, _connect_another, _connected_email
     with _connect_lock:
         if _connect_thread is not None and _connect_thread.is_alive():
             return False
-        _connect_error = None
-        _connect_thread = threading.Thread(target=_connect, name="drive-connect", daemon=True)
+        _connect_error, _connect_another, _connected_email = None, another, None
+        _connect_thread = threading.Thread(target=_connect, args=(another,), name="drive-connect", daemon=True)
         _connect_thread.start()
         return True
 
 
-def _connect() -> None:
+def _connecting(another: bool) -> bool:
+    return _connect_thread is not None and _connect_thread.is_alive() and _connect_another == another
+
+
+def accounts_connect_status() -> dict:
+    """The page for another account: waiting, its result (address connected, or why it did not finish)."""
+    if _connecting(True):
+        return {"connecting": True, "connected": None, "error": None}
+    if not _connect_another:
+        return {"connecting": False, "connected": None, "error": None}
+    return {"connecting": False, "connected": _connected_email, "error": _connect_error}
+
+
+def _connect(another: bool = False) -> None:
     global _connect_error
     try:
-        authorize(timeout_seconds=CONNECT_TIMEOUT_S)
+        authorize(timeout_seconds=CONNECT_TIMEOUT_S, another=another)
         logger.info("Google Drive authorized from the app")
     except AuthorizationRefused as e:
         _connect_error = str(e)
@@ -88,22 +118,26 @@ def _connect() -> None:
         _connect_error = f"The authorization did not finish. If no Google page opened, run: {AUTH_COMMAND}"
 
 
+def _main_error() -> Optional[str]:
+    return None if _connect_another else _connect_error
+
+
 def drive_status() -> dict:
     """
     State of the Drive link for /health, without any network call: the token
     on disk, the last refusal from Google, a consent page waiting for the student.
     """
-    if _connect_thread is not None and _connect_thread.is_alive():
+    if _connecting(False):
         return {"state": "connecting", "message": "Waiting for you on Google's page."}
     if not config.GOOGLE_DRIVE_FOLDER_ID:
         return {"state": "not_configured", "message": "No Drive folder is set (GOOGLE_DRIVE_FOLDER_ID)."}
     if not os.path.exists(TOKEN_FILE):
         if not os.path.exists(CREDENTIALS_FILE):
             return {"state": "not_configured", "message": f"No OAuth client: {CREDENTIALS_FILE} is missing."}
-        return {"state": "not_authorized", "message": _connect_error or "Google Drive was never authorized."}
+        return {"state": "not_authorized", "message": _main_error() or "Google Drive was never authorized."}
     problem = gdrive_loader.auth_problem()
     if problem:
-        return {"state": "not_authorized", "message": _connect_error or problem}
+        return {"state": "not_authorized", "message": _main_error() or problem}
     try:
         creds = Credentials.from_authorized_user_file(TOKEN_FILE)
     except (ValueError, OSError):

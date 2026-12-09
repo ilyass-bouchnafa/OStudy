@@ -438,6 +438,8 @@ class SourceInfo(BaseModel):
     name: str = Field(description="Also the first folder of its files' paths (except the main Drive folder)")
     location: str = Field(description="Drive folder id, or the folder's path on the server's computer")
     main: bool = Field(default=False, description="The Drive folder set in .env: cannot be removed from the app")
+    account: str = Field(default="main", description="The Google account a Drive folder is read with")
+    account_email: Optional[str] = None
     files: int = Field(default=0, description="Indexed files")
     progress: Optional[SourceProgress] = Field(default=None, description="While a sync runs: what it is doing")
 
@@ -445,12 +447,43 @@ class SourceInfo(BaseModel):
 class DriveSourceRequest(BaseModel):
     link: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] = Field(
         description="The folder's Drive address, or its id")
+    account: Optional[Annotated[str, StringConstraints(max_length=40)]] = Field(
+        default=None, description="The Google account to read it with (GET /accounts); the main one by default")
     name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = None
 
 
 class LocalSourceRequest(BaseModel):
     path: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = None
+
+
+class GoogleAccount(BaseModel):
+    id: str
+    email: Optional[str] = None
+    main: bool = Field(description="The account of the Drive folder set in .env")
+    state: Literal["connected", "not_authorized"]
+    message: Optional[str] = None
+    sources: list[str] = Field(default_factory=list, description="Names of the Drive folders read with it")
+
+
+class GoogleAccounts(BaseModel):
+    accounts: list[GoogleAccount]
+    connecting: bool = Field(description="Google's page for another account waits for the student")
+    connected: Optional[str] = Field(default=None, description="Address of the account just connected")
+    error: Optional[str] = Field(default=None, description="Why the last connection did not finish")
+
+
+class AccountRemoved(BaseModel):
+    id: str
+
+
+class DriveFolder(BaseModel):
+    id: str
+    name: str
+
+
+class DriveFolders(BaseModel):
+    folders: list[DriveFolder]
 
 
 class FolderEntry(BaseModel):

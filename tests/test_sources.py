@@ -142,7 +142,7 @@ def test_drive_and_pc_folders_are_synced_together(index, courses):
 
 def test_an_added_drive_folder_has_its_paths_under_its_name(index, monkeypatch):
     with file_registry._connect() as conn:
-        conn.execute("INSERT INTO sources VALUES ('drive-x', 'drive', 'Big Data', 'folder-x', 1)")
+        conn.execute("INSERT INTO sources (id, kind, name, location, created_at) VALUES ('drive-x', 'drive', 'Big Data', 'folder-x', 1)")
     listings = {"main-folder": [], "folder-x": [_drive_file("x1", path="TP/x1.pdf")]}
     monkeypatch.setattr(gdrive_loader, "list_files_recursive", lambda folder: [dict(f) for f in listings[folder]])
     sync_manager.smart_sync()

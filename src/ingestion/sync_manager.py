@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.ingestion import file_registry, ocr, sources
-from src.ingestion.gdrive_loader import download_file
+from src.ingestion.gdrive_loader import account_kwargs, download_file
 from src.ingestion.file_router import EXTRACTION_VERSION, PDF_FORMATS, extract_text_from_bytes
 from src.ingestion.chunker import chunk_pages
 from src.generation.injection_guard import score_chunks
@@ -53,7 +53,7 @@ def download_cached(file: dict) -> bytes:
     path = cache_path(file["id"], file.get("modifiedTime", ""))
     if path is not None and path.exists():
         return path.read_bytes()
-    data = download_file(file["id"], file["name"], file["mimeType"])
+    data = download_file(file["id"], file["name"], file["mimeType"], **account_kwargs(file.get("account")))
     store_in_cache(file["id"], file.get("modifiedTime", ""), data)
     return data
 

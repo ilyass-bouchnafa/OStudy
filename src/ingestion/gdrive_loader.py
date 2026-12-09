@@ -17,8 +17,10 @@ Notes for contributors:
 import io
 import logging
 import os
+import re
 import threading
 from pathlib import Path
+from typing import Optional
 
 # Used to send HTTP requests when refreshing expired OAuth tokens
 from google.auth.exceptions import RefreshError
@@ -70,20 +72,51 @@ LEGACY_TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.pickle")
 
 AUTH_COMMAND = "python -m src.ingestion.auth"
 
+# Several Google accounts (a school one, a personal one): the main account is
+# the one of TOKEN_FILE (the Drive folder of .env); every other account
+# connected from the app has its own token in TOKENS_DIR (src/ingestion/google_accounts.py).
+MAIN_ACCOUNT = "main"
+TOKENS_DIR = ROOT_DIR / "credentials"
+
+
+def token_file(account: Optional[str] = None) -> str:
+    if account in (None, MAIN_ACCOUNT):
+        return TOKEN_FILE
+    return str(Path(TOKENS_DIR) / f"token_{account}.json")
+
+
+def account_kwargs(account: Optional[str]) -> dict:
+    """{"account": ...} for another account than the main one, else nothing."""
+    return {} if account in (None, MAIN_ACCOUNT) else {"account": account}
+
 
 class DriveAuthRequired(RuntimeError):
     """Pas de token Google utilisable : l'utilisateur doit lancer AUTH_COMMAND une fois."""
 
 
-def get_drive_service():
+def get_drive_service(account: Optional[str] = None):
     """
-    Return a Google Drive API service object built on cached credentials.
+    Return a Google Drive API service object built on cached credentials
+    (of the main account, or of another account connected from the app).
 
     The credentials are loaded/refreshed once and reused; the service object
     itself is cheap to build (static discovery document) and is NOT shared
     between threads, as googleapiclient services are not thread-safe.
     """
     global _creds, _auth_problem
+    if account not in (None, MAIN_ACCOUNT):
+        path = token_file(account)
+        with _creds_lock:
+            creds = _other_creds.get(account)
+            if creds is None or not creds.valid:
+                try:
+                    creds = _load_credentials(creds, path=path)
+                except DriveAuthRequired as e:
+                    _other_problems[account] = (str(e), _mtime(path))
+                    raise
+                _other_creds[account] = creds
+                _other_problems.pop(account, None)
+        return build("drive", "v3", credentials=creds, cache_discovery=False)
     with _creds_lock:
         if _creds is None or not _creds.valid:
             try:
@@ -99,26 +132,40 @@ def get_drive_service():
 # Last refusal of the token (revoked, expired), with the token file's date at
 # that moment: a new token written since then makes it obsolete.
 _auth_problem = None
+# The same for the other accounts: {account: credentials}, {account: (reason, token date)}
+_other_creds: dict = {}
+_other_problems: dict = {}
 
 
-def token_mtime():
+def _mtime(path: str):
     try:
-        return os.path.getmtime(TOKEN_FILE)
+        return os.path.getmtime(path)
     except OSError:
         return None
 
 
-def auth_problem():
+def token_mtime():
+    return _mtime(TOKEN_FILE)
+
+
+def auth_problem(account: Optional[str] = None):
     """Why Drive refused the current token file, if it did (None: no known problem)."""
+    if account not in (None, MAIN_ACCOUNT):
+        problem = _other_problems.get(account)
+        return problem[0] if problem and problem[1] == _mtime(token_file(account)) else None
     problem = _auth_problem
     return problem[0] if problem and problem[1] == token_mtime() else None
 
 
-def forget_credentials() -> None:
-    """A new token was saved: the next Drive call reads it."""
+def forget_credentials(account: Optional[str] = None) -> None:
+    """A new token was saved (or an account removed): the next Drive call reads it."""
     global _creds, _auth_problem
     with _creds_lock:
-        _creds, _auth_problem = None, None
+        if account in (None, MAIN_ACCOUNT):
+            _creds, _auth_problem = None, None
+        else:
+            _other_creds.pop(account, None)
+            _other_problems.pop(account, None)
 
 
 def save_token(creds: Credentials, path: str = None) -> None:
@@ -136,7 +183,7 @@ def _auth_required(reason: str) -> DriveAuthRequired:
     return DriveAuthRequired(f"{reason} Authorize Google Drive once with: {AUTH_COMMAND}")
 
 
-def _load_credentials(creds=None):
+def _load_credentials(creds=None, path: Optional[str] = None):
     """
     Charge le token JSON, le rafraichit s'il a expire et le reenregistre.
 
@@ -145,11 +192,13 @@ def _load_credentials(creds=None):
     invisible pour l'utilisateur). A la place : DriveAuthRequired, dont le
     message indique la commande a lancer ; le sync l'affiche dans ses erreurs.
     """
+    path = path or TOKEN_FILE
     if creds is None:
-        if not os.path.exists(TOKEN_FILE):
-            legacy = " (the old token.pickle format is no longer read)" if os.path.exists(LEGACY_TOKEN_FILE) else ""
+        if not os.path.exists(path):
+            legacy = (" (the old token.pickle format is no longer read)"
+                      if path == TOKEN_FILE and os.path.exists(LEGACY_TOKEN_FILE) else "")
             raise _auth_required(f"No Google Drive token{legacy}.")
-        creds = Credentials.from_authorized_user_file(TOKEN_FILE)
+        creds = Credentials.from_authorized_user_file(path)
 
     # Un token obtenu avec d'autres scopes (l'ancien `drive` complet) est
     # refuse : il faut un nouveau consentement avec les scopes reduits.
@@ -164,11 +213,11 @@ def _load_credentials(creds=None):
         creds.refresh(Request())
     except RefreshError as e:  # revoque ou expire cote Google ; une erreur reseau, elle, remonte telle quelle
         raise _auth_required("Google refused to refresh the Drive token (revoked or expired).") from e
-    save_token(creds)
+    save_token(creds, path)
     return creds
 
 
-def list_files_recursive(folder_id: str) -> list[dict]:
+def list_files_recursive(folder_id: str, account: Optional[str] = None) -> list[dict]:
     """
     Recursively list all supported files inside a Google Drive folder
     and its subfolders.
@@ -203,7 +252,7 @@ def list_files_recursive(folder_id: str) -> list[dict]:
     """
 
     # One service for the whole walk (not one per sub-folder)
-    service = get_drive_service()
+    service = get_drive_service(account)
 
     all_files: list[dict] = []
     _walk_folder(service, folder_id, "", all_files, visited={folder_id})
@@ -225,6 +274,8 @@ def _list_children(service, folder_id: str) -> list[dict]:
             orderBy="name",
             pageSize=1000,
             pageToken=page_token,
+            supportsAllDrives=True,           # a folder shared from a shared drive
+            includeItemsFromAllDrives=True,
         ).execute()
         items.extend(response.get("files", []))
         page_token = response.get("nextPageToken")
@@ -303,7 +354,7 @@ def _walk_folder(service, folder_id: str, path: str, all_files: list[dict], visi
             )
 
 
-def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
+def download_file(file_id: str, file_name: str, mime_type: str, account: Optional[str] = None) -> bytes:
     """
     Download a file from Google Drive directly into memory using BytesIO.
 
@@ -330,9 +381,8 @@ def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
         The binary content of the downloaded file.
     """
 
-    # Initialize the authenticated Google Drive API service
-    # This service allows access to file download endpoints
-    service = get_drive_service()
+    # Initialize the authenticated Google Drive API service (of the account the file is read with)
+    service = get_drive_service(account)
 
     # Log the current file being downloaded (helps when running sync)
     logger.info(f"Downloading file: {file_name}")
@@ -385,3 +435,44 @@ def download_file(file_id: str, file_name: str, mime_type: str) -> bytes:
 
     # Return the full binary content of the file
     return buffer.read()
+
+
+# ─── Choosing a folder in the app ────────────────────────
+
+_FOLDER_ID = re.compile(r"[A-Za-z0-9_-]{5,}")
+MAX_FOLDERS_LISTED = 1000
+
+
+def list_folders(parent: str = "root", account: Optional[str] = None) -> list[dict]:
+    """
+    The folders of an account, to choose one: "root" (My Drive), "shared"
+    (shared with me) or the folders inside a folder id. [{id, name}], by name.
+    """
+    if parent == "root":
+        where = "'root' in parents"
+    elif parent == "shared":
+        where = "sharedWithMe"
+    elif _FOLDER_ID.fullmatch(parent or ""):
+        where = f"'{parent}' in parents"
+    else:
+        raise ValueError("Unknown Drive folder.")
+    service = get_drive_service(account)
+    folders, page_token = [], None
+    while len(folders) < MAX_FOLDERS_LISTED:
+        response = service.files().list(
+            q=f"{where} and mimeType='{FOLDER_MIME}' and trashed=false",
+            fields="nextPageToken, files(id, name)", orderBy="name", pageSize=200, pageToken=page_token,
+            supportsAllDrives=True, includeItemsFromAllDrives=True,
+        ).execute()
+        folders.extend({"id": f["id"], "name": f["name"]} for f in response.get("files", []))
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            break
+    return folders[:MAX_FOLDERS_LISTED]
+
+
+def account_email(account: Optional[str] = None, creds: Optional[Credentials] = None) -> Optional[str]:
+    """The address of a connected account (one call to Drive)."""
+    service = (build("drive", "v3", credentials=creds, cache_discovery=False) if creds is not None
+               else get_drive_service(account))
+    return service.about().get(fields="user(emailAddress)").execute().get("user", {}).get("emailAddress")

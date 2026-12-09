@@ -32,6 +32,7 @@ from typing import Optional
 from src import config
 from src.ingestion import file_registry
 from src.ingestion.file_registry import MAIN_SOURCE
+from src.ingestion.gdrive_loader import MAIN_ACCOUNT, account_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ class Source:
     name: str
     location: str      # Drive folder id, or absolute path of the folder
     main: bool = False
+    account: str = MAIN_ACCOUNT   # the Google account a Drive folder is read with
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -73,9 +75,10 @@ def main_source() -> Optional[Source]:
 def all_sources() -> list[Source]:
     """The main Drive folder first, then the added ones in the order they were added."""
     with file_registry._connect() as conn:
-        rows = conn.execute("SELECT id, kind, name, location FROM sources ORDER BY created_at").fetchall()
+        rows = conn.execute("SELECT id, kind, name, location, account FROM sources ORDER BY created_at").fetchall()
     main = main_source()
-    return ([main] if main else []) + [Source(*row) for row in rows]
+    return ([main] if main else []) + [Source(i, kind, name, location, account=account)
+                                       for i, kind, name, location, account in rows]
 
 
 def get_source(source_id: str) -> Optional[Source]:
@@ -95,11 +98,11 @@ def _unique_name(name: str) -> str:
     return candidate
 
 
-def _save(kind: str, name: str, location: str) -> Source:
-    source = Source(f"{kind}-{uuid.uuid4().hex[:10]}", kind, _unique_name(name), location)
+def _save(kind: str, name: str, location: str, account: str = MAIN_ACCOUNT) -> Source:
+    source = Source(f"{kind}-{uuid.uuid4().hex[:10]}", kind, _unique_name(name), location, account=account)
     with file_registry._connect() as conn:
-        conn.execute("INSERT INTO sources (id, kind, name, location, created_at) VALUES (?, ?, ?, ?, ?)",
-                     (source.id, source.kind, source.name, source.location, time.time()))
+        conn.execute("INSERT INTO sources (id, kind, name, location, created_at, account) VALUES (?, ?, ?, ?, ?, ?)",
+                     (source.id, source.kind, source.name, source.location, time.time(), source.account))
     logger.info(f"Source added: {source.name} ({source.kind})")
     return source
 
@@ -117,26 +120,32 @@ def drive_folder_id(link_or_id: str) -> str:
     raise SourceError("This is not a Google Drive folder link: open the folder in Drive and copy its address.")
 
 
-def add_drive_folder(link_or_id: str, name: Optional[str] = None) -> Source:
+def add_drive_folder(link_or_id: str, name: Optional[str] = None, account: Optional[str] = None) -> Source:
+    """A Drive folder (its link or its id), read with one of the connected Google accounts."""
     from googleapiclient.errors import HttpError
 
+    from src.ingestion import google_accounts
     from src.ingestion.gdrive_loader import FOLDER_MIME, get_drive_service
+    account = account or MAIN_ACCOUNT
+    if not google_accounts.exists(account):
+        raise SourceError("This Google account is not connected to OStudy.")
     folder_id = drive_folder_id(link_or_id)
     if any(s.kind == DRIVE and s.location == folder_id for s in all_sources()):
         raise SourceError("This Drive folder is already one of your sources.")
     try:
-        folder = get_drive_service().files().get(fileId=folder_id, fields="id, name, mimeType, trashed",
+        folder = get_drive_service(account).files().get(fileId=folder_id, fields="id, name, mimeType, trashed",
                                                  supportsAllDrives=True).execute()
     except HttpError as e:
         if getattr(e, "status_code", None) in (403, 404) or e.resp.status in (403, 404):
-            raise SourceError("Google Drive does not show this folder to your account: check the link, "
-                              "or ask its owner to share it with you.") from e
+            who = google_accounts.email(account) or "this account"
+            raise SourceError(f"Google Drive does not show this folder to {who}: check the link, choose the "
+                              "account that owns it, or ask its owner to share it with you.") from e
         raise
     if folder.get("mimeType") != FOLDER_MIME:
         raise SourceError("This link opens a file, not a folder.")
     if folder.get("trashed"):
         raise SourceError("This folder is in the Drive trash.")
-    return _save(DRIVE, name or folder["name"], folder_id)
+    return _save(DRIVE, name or folder["name"], folder_id, account)
 
 
 # ─── Folders of this computer ────────────────────────────
@@ -216,7 +225,7 @@ def list_files(source: Source) -> list[dict]:
     if source.kind == LOCAL:
         return _list_local(source)
     from src.ingestion.gdrive_loader import list_files_recursive
-    files = list_files_recursive(source.location)
+    files = list_files_recursive(source.location, **account_kwargs(source.account))
     for f in files:
         f["source_id"] = source.id
         if not source.main:
@@ -233,6 +242,8 @@ def read_bytes(meta: dict) -> bytes:
     if source is not None and source.kind == LOCAL:
         return local_file(source, meta["path"]).read_bytes()
     from src.ingestion.sync_manager import download_cached
+    if source is not None:
+        meta = {**meta, **account_kwargs(source.account)}
     return download_cached(meta)
 
 

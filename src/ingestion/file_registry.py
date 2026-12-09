@@ -99,6 +99,9 @@ def _connect():
         conn.execute("""CREATE TABLE IF NOT EXISTS sources (
             id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL UNIQUE, location TEXT NOT NULL,
             created_at REAL NOT NULL)""")
+        # The Google account a Drive folder is read with (src/ingestion/google_accounts.py)
+        if "account" not in {row[1] for row in conn.execute("PRAGMA table_info(sources)")}:
+            conn.execute("ALTER TABLE sources ADD COLUMN account TEXT NOT NULL DEFAULT 'main'")
         # Marque de l'utilisateur : 1 = examen, 0 = pas un examen (le nom se trompe)
         conn.execute("CREATE TABLE IF NOT EXISTS exam_marks (drive_id TEXT PRIMARY KEY, exam INTEGER NOT NULL)")
         # Le cours d'un examen, choisi par l'utilisateur : kind "folder" (target = chemin), "file"

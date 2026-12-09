@@ -36,7 +36,8 @@ class FakeFiles:
         self.children, self.by_id = children, by_id
         self.list_calls, self.export_calls, self.media_calls = 0, [], []
 
-    def list(self, q, fields, orderBy, pageSize, pageToken=None):
+    def list(self, q, fields, orderBy, pageSize, pageToken=None, **options):
+        assert options == {"supportsAllDrives": True, "includeItemsFromAllDrives": True}   # shared drives too
         self.list_calls += 1
         items = self.children.get(q.split("'")[1], [])
         start = int(pageToken or 0)
@@ -88,7 +89,7 @@ def drive(monkeypatch):
     by_id = {"b": _file("b", "b.pdf"), "ROOT": root, "e": _file("e", "e.pdf")}
     files = FakeFiles(children, by_id)
     builds = []
-    monkeypatch.setattr(gdrive_loader, "get_drive_service", lambda: builds.append(1) or FakeService(files))
+    monkeypatch.setattr(gdrive_loader, "get_drive_service", lambda account=None: builds.append(1) or FakeService(files))
     files.builds = builds
     return files
 

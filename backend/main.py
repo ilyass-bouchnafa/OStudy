@@ -26,6 +26,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import openai
+from googleapiclient.errors import HttpError
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
@@ -67,6 +68,9 @@ from backend.schemas import (
     FileAction,
     FolderBrowse,
     FolderPicked,
+    GoogleAccounts,
+    AccountRemoved,
+    DriveFolders,
     LocalSourceRequest,
     SourceInfo,
     SourceRemoved,
@@ -88,7 +92,7 @@ from src.export_docx import markdown_to_docx
 from src.generation.study import StudyError, full_plan, make_study, read_piece
 from src import skills as skill_library
 from src.ingestion import auth as drive_auth
-from src.ingestion import file_registry, import_queue, sources, sync_manager
+from src.ingestion import file_registry, gdrive_loader, google_accounts, import_queue, sources, sync_manager
 from src.ingestion.gdrive_loader import DriveAuthRequired
 from src.ingestion.sync_manager import (
     SyncInProgress,
@@ -454,7 +458,8 @@ def sync_drive():
 # Un ajout lance un sync en arriere-plan : les fichiers arrivent dans /files.
 
 def _source_view(source: sources.Source, counts: dict, progress: dict | None = None) -> dict:
-    return {**source.to_dict(), "files": counts.get(source.id, 0), "progress": (progress or {}).get(source.id)}
+    return {**source.to_dict(), "files": counts.get(source.id, 0), "progress": (progress or {}).get(source.id),
+            "account_email": google_accounts.email(source.account) if source.kind == sources.DRIVE else None}
 
 
 @app.get("/sources", response_model=list[SourceInfo])
@@ -469,7 +474,7 @@ def list_sources():
 def add_drive_source(req: DriveSourceRequest):
     """Un dossier Google Drive (lien ou identifiant), lu avec le compte connecte."""
     try:
-        source = sources.add_drive_folder(req.link, req.name)
+        source = sources.add_drive_folder(req.link, req.name, req.account)
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
     except Exception as e:
@@ -487,6 +492,64 @@ def add_local_source(req: LocalSourceRequest):
         raise HTTPException(400, detail=str(e)) from e
     start_background_sync()
     return _source_view(source, {})
+
+
+# ─── Google accounts ─────────────────────────────────────
+# Plusieurs comptes Google (ecole, personnel) : chaque dossier Drive est lu avec
+# le sien. Le compte principal est celui du dossier du .env (token.json).
+
+@app.get("/accounts", response_model=GoogleAccounts)
+def list_google_accounts():
+    used: dict = {}
+    for source in sources.all_sources():
+        if source.kind == sources.DRIVE:
+            used.setdefault(source.account, []).append(source.name)
+    accounts = [{**a, "sources": used.get(a["id"], [])} for a in google_accounts.all_accounts()]
+    return {"accounts": accounts, **drive_auth.accounts_connect_status()}
+
+
+@app.post("/accounts/connect", response_model=DriveConnect, status_code=202, responses={503: {"model": ErrorResponse}})
+def connect_google_account():
+    """
+    "Connecter un autre compte Google" : la page de Google s'ouvre dans le
+    navigateur de cette machine et demande quel compte ; suivi par GET /accounts.
+    """
+    if not os.path.exists(drive_auth.CREDENTIALS_FILE):
+        raise HTTPException(503, detail=f"No OAuth client: save it as {drive_auth.CREDENTIALS_FILE} first.")
+    return {"started": drive_auth.start_connect(another=True)}
+
+
+@app.delete("/accounts/{account}", response_model=AccountRemoved,
+            responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
+def remove_google_account(account: str):
+    """Retire un compte (son jeton est efface) ; refuse tant que des dossiers Drive sont lus avec lui."""
+    if account == "main":
+        raise HTTPException(400, detail="The main account is the one of the Drive folder set in .env.")
+    if not any(a["id"] == account for a in google_accounts.all_accounts()):
+        raise HTTPException(404, detail="Unknown account.")
+    used = [s.name for s in sources.all_sources() if s.kind == sources.DRIVE and s.account == account]
+    if used:
+        raise HTTPException(409, detail="Remove its Drive folders first: " + ", ".join(used) + ".")
+    google_accounts.remove(account)
+    return {"id": account}
+
+
+@app.get("/accounts/{account}/folders", response_model=DriveFolders,
+         responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+def list_drive_folders(account: str, parent: str = "root"):
+    """Les dossiers d'un compte pour en choisir un : root (Mon Drive), shared (partages avec moi) ou un id."""
+    if not google_accounts.exists(account):
+        raise HTTPException(404, detail="Unknown account.")
+    try:
+        return {"folders": gdrive_loader.list_folders(parent, account)}
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e)) from e
+    except HttpError as e:
+        if e.resp.status in (403, 404):
+            raise HTTPException(400, detail="This folder cannot be opened with this account.") from e
+        raise _http_error("list Drive folders", e) from e
+    except Exception as e:
+        raise _http_error("list Drive folders", e) from e
 
 
 @app.get("/sources/browse", response_model=FolderBrowse, responses={400: {"model": ErrorResponse}})

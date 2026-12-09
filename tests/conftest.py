@@ -30,6 +30,14 @@ def isolated_settings(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_google_accounts(tmp_path, monkeypatch):
+    """The tokens and addresses of the other Google accounts: never the real credentials/ folder."""
+    from src.ingestion import gdrive_loader, google_accounts
+    monkeypatch.setattr(gdrive_loader, "TOKENS_DIR", tmp_path / "tokens")
+    monkeypatch.setattr(google_accounts, "_main_email_tried", True)
+
+
+@pytest.fixture(autouse=True)
 def isolated_file_registry(tmp_path, monkeypatch):
     """Aucun test n'ecrit dans le vrai registre data/file_registry.db."""
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
