@@ -205,3 +205,10 @@ test("Compare asks for the notions, even with documents chosen", () => {
   pressEnter(textarea);
   expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "compare" }), "HDFS vs MapReduce");
 });
+
+test("in local mode the hint says the answers are written on this computer", () => {
+  render({ local: true });
+  expect(container.querySelector(".inputbar-local").textContent).toBe("on this computer");
+  render({ local: false });
+  expect(container.querySelector(".inputbar-local")).toBeNull();
+});

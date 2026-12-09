@@ -156,6 +156,10 @@ export const api = {
 
   // Settings: API keys are sent, never received back (only a masked hint)
   getSettings: () => fetch(`${BASE}/settings`).then(handle),
+  // Local mode: every answer by an Ollama model on this computer
+  getLocalMode: () => fetch(`${BASE}/settings/local`).then(handle),
+  setLocalMode: (enabled, model) => sendJson("PUT", "/settings/local", { enabled, model: model || null }),
+  pullLocalModel: (model) => sendJson("POST", "/settings/local/pull", { model }),
   saveKey: (provider, apiKey) => sendJson("PUT", `/settings/keys/${provider}`, { api_key: apiKey }),
   deleteKey: (provider) => fetch(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
   // apiKey omitted: tests the saved key

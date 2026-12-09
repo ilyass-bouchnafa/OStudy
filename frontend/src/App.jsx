@@ -660,7 +660,8 @@ export default function App() {
       </aside>
 
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} focus={settingsOpen === "sources" ? "sources" : null}
-                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }} />}
+                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }}
+                                      onModelChanged={checkHealth} />}
       {skillsOpen && (
         <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
                      onClose={() => setSkillsOpen(false)} />
@@ -739,6 +740,7 @@ export default function App() {
               disabled={Boolean(loading) || !online}
               onStop={loading && loading !== "study" ? handleStop : null}
               fileCount={indexedCount}
+              local={system.llm?.provider === "ollama"}
             />
           </div>
         </div>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Loader2, Lock, X } from "lucide-react";
 import { api } from "../api";
 import SourcesSection from "./SourcesSection";
+import LocalModeSection from "./LocalModeSection";
 
 // Settings: API key per provider, model per role, fallback order, and the
 // measured settings shown read-only. Keys are typed here and sent to the
@@ -277,7 +278,7 @@ function UsageSection({ providers }) {
   );
 }
 
-export default function SettingsPanel({ onClose, onSourcesChanged, focus = null }) {
+export default function SettingsPanel({ onClose, onSourcesChanged, onModelChanged, focus = null }) {
   const [settings, setSettings] = useState(null);
   const sourcesRef = React.useRef(null);
   const [error, setError] = useState(null);
@@ -321,6 +322,11 @@ export default function SettingsPanel({ onClose, onSourcesChanged, focus = null 
               </section>
 
               <section>
+                <h3>Local mode</h3>
+                <LocalModeSection onChanged={() => { load(); onModelChanged?.(); }} />
+              </section>
+
+              <section>
                 <h3>Providers</h3>
                 <p className="st-note">Keys are stored encrypted on this computer and are never shown again.</p>
                 {settings.providers.map(p => <ProviderCard key={p.name} provider={p} onChanged={load} />)}
@@ -328,6 +334,9 @@ export default function SettingsPanel({ onClose, onSourcesChanged, focus = null 
 
               <section>
                 <h3>Models</h3>
+                {settings.roles.some(r => r.model.startsWith("ollama:ostudy-")) && (
+                  <p className="st-note">Local mode is on: the models below answer again when it is turned off.</p>
+                )}
                 <RoleModels key={settings.roles.map(r => r.model).join("|")} settings={settings} onChanged={load} />
               </section>
 

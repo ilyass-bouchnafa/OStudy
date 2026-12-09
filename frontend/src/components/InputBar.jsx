@@ -39,7 +39,8 @@ function SkillOptions({ skills, isActive, onPick, onHover, role }) {
 // conversation's scope; study tools; the mode; clearing it. Adding to the
 // library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
 export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
-                                   skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount }) {
+                                   skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount,
+                                   local = false }) {
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
@@ -301,11 +302,13 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
 
       <p className="os-composer-hint inputbar-hint">
         {mode === "rag" ? `Answers from ${fileCount} document${fileCount > 1 ? "s" : ""}, with the page cited` : "Direct mode: no documents, no sources"}
+        {local && <>{" · "}<span className="inputbar-local" title="Local mode: answers written on this computer">on this computer</span></>}
         {" · "}Enter to send, Shift+Enter for a new line
       </p>
 
       <style>{`
         .inputbar-shell { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+        .inputbar-local { color: var(--teal-strong); font-weight: 600; }
         .upload-msg { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; }
         .upload-msg--ok  { background: var(--success-soft);  border: 1px solid var(--success-line);  color: var(--green); }
         .upload-msg--err { background: var(--danger-soft);  border: 1px solid var(--danger-line);  color: var(--red); }
