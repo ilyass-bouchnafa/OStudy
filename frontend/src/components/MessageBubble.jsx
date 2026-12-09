@@ -439,6 +439,11 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
           // Another provider answered (the chosen one used up its daily quota)
           <Notice tone="warning" title="Answered by a backup model" className="msg-notice">{message.notice}</Notice>
         )}
+        {!isUser && message.truncated && !message.streaming && (
+          <Notice tone="warning" title="Answer cut short" className="msg-notice">
+            It reached the length limit. Ask for the rest, or for a shorter answer.
+          </Notice>
+        )}
 
         {/* Copy, export, rating: once the answer is complete */}
         <div className="msg-meta" hidden={message.streaming}>

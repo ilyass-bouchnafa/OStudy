@@ -19,6 +19,22 @@ export function exportMarkdown(title, content, sources) {
   return `# ${title}\n\n${content.trim()}\n` + (lines.length ? `\n## Sources\n\n${lines.map(l => `- ${l}`).join("\n")}\n` : "");
 }
 
+// A whole conversation: each question as a heading, its answer, then the pages
+// that answer cited. Errors and an answer still being written are left out.
+export function conversationMarkdown(messages = []) {
+  const parts = [];
+  for (const m of messages) {
+    if (m.error || m.streaming || !m.content?.trim()) continue;
+    if (m.role === "user") {
+      parts.push(`## ${m.content.trim().replace(/\s+/g, " ")}`);
+      continue;
+    }
+    const lines = sourceLines(m.sources);
+    parts.push(m.content.trim() + (lines.length ? `\n\n*Sources: ${lines.join(" · ")}*` : ""));
+  }
+  return parts.join("\n\n");
+}
+
 // A printable page: the browser's "Save as PDF" makes the PDF. The renderer
 // to HTML is loaded only when asked (it would add ~27 kB to every page load).
 export async function printableHtml(title, content, sources) {
@@ -38,7 +54,8 @@ export async function printableHtml(title, content, sources) {
 }
 
 // Export of one result: Word (made by the backend), PDF (printed by the browser), Markdown
-export default function ExportMenu({ title, content, sources = [] }) {
+export default function ExportMenu({ title, content, sources = [], buttonClassName = "copy-btn", below = false,
+                                     label = "Export: Word, PDF or Markdown", iconSize = 12 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -78,12 +95,12 @@ export default function ExportMenu({ title, content, sources = [] }) {
 
   return (
     <span className="export" ref={ref}>
-      <button className={`copy-btn${open ? " copy-btn--on" : ""}`} onClick={() => { setOpen(v => !v); setError(null); }}
-              title="Export: Word, PDF or Markdown" aria-expanded={open}>
-        {busy ? <Loader2 size={12} className="export-spin" /> : <Download size={12} />}
+      <button className={`${buttonClassName}${open ? " copy-btn--on" : ""}`} onClick={() => { setOpen(v => !v); setError(null); }}
+              title={label} aria-label={label} aria-expanded={open}>
+        {busy ? <Loader2 size={iconSize} className="export-spin" /> : <Download size={iconSize} />}
       </button>
       {open && (
-        <div className="export-menu" role="menu">
+        <div className={`export-menu${below ? " export-menu--below" : ""}`} role="menu">
           <button role="menuitem" onClick={word} disabled={busy}><FileText size={13} /> Word (.docx)</button>
           <button role="menuitem" onClick={pdf}><Printer size={13} /> PDF (print)</button>
           <button role="menuitem" onClick={markdown}><FileDown size={13} /> Markdown (.md)</button>
@@ -98,6 +115,7 @@ export default function ExportMenu({ title, content, sources = [] }) {
           background: var(--surface); border: 1px solid var(--border-hi); border-radius: 9px; padding: 4px;
           box-shadow: 0 8px 24px var(--shadow-tint); display: flex; flex-direction: column;
         }
+        .export-menu--below { bottom: auto; top: calc(100% + 6px); }
         .export-menu button {
           display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: none; background: none; border-radius: 6px;
           font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer; text-align: left;

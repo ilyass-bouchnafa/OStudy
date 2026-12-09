@@ -15,6 +15,7 @@ import SettingsPanel from "./components/SettingsPanel";
 import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
+import ExportMenu, { conversationMarkdown } from "./components/ExportMenu";
 import { BrandLink } from "./components/Brand";
 import { DailyLimit, EmptyState, Notice } from "./components/States";
 import Onboarding, { shouldOnboard } from "./components/Onboarding";
@@ -264,6 +265,7 @@ export default function App() {
         refused: Boolean(result.refused),
         unsourced: Boolean(result.unsourced),
         notice: result.notice || null,   // another provider answered (daily quota used up)
+        truncated: Boolean(result.truncated),
         scope: result.scope || null,     // documents searched (none: all documents)
         suggestions: result.suggestions || [],   // refused but close: the closest passages
         mode: result.mode || sendMode,
@@ -688,6 +690,10 @@ export default function App() {
             <span className="topbar-title">{messages.length ? currentTitle : "New conversation"}</span>
           </div>
           <div className="topbar-right">
+            {messages.length > 0 && !loading && (
+              <ExportMenu title={currentTitle} content={conversationMarkdown(messages)} below
+                          buttonClassName="os-btn os-btn--icon topbar-export" label="Export this conversation" iconSize={16} />
+            )}
             <SyncBadge
               status={syncStatus === "idle" && backendSync.syncing ? "syncing" : syncStatus}
               lastSync={backendSync.last_time}
@@ -1056,6 +1062,8 @@ export default function App() {
           50% { opacity:0.5; }
         }
         .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+        .topbar-export { width: 32px; height: 32px; min-height: 0; }
+        .topbar-export:hover { color: var(--teal-strong); background: var(--surface-2); }
 
         .scroll-area {
           flex: 1;

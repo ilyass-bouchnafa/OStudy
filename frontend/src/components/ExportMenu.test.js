@@ -1,6 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import ExportMenu, { exportMarkdown, printableHtml } from "./ExportMenu";
+import ExportMenu, { conversationMarkdown, exportMarkdown, printableHtml } from "./ExportMenu";
 import { api } from "../api";
 
 jest.mock("../api", () => ({ api: { exportDocx: jest.fn() } }));
@@ -82,4 +82,17 @@ test("PDF: a printable page with the text and the sources", async () => {
   await act(() => new Promise(r => setTimeout(r, 400)));
   expect(page.document.write.mock.calls[0][0]).toContain("Revision sheet · Oracle/PLSQL");
   expect(page.print).toHaveBeenCalled();
+});
+
+test("a whole conversation: each question as a heading, its answer and the pages it cited", () => {
+  const messages = [
+    { role: "user", content: "Le filtre\nmédian ?" },
+    { role: "assistant", content: "Il est non linéaire [1].\n", sources: [{ file: "TI.pdf", page: 12, format: "pdf" }] },
+    { role: "user", content: "Et Gauss ?" },
+    { role: "assistant", error: true, content: "Server unreachable" },
+    { role: "assistant", content: "Pas dans vos documents.", sources: [] },
+    { role: "assistant", streaming: true, content: "Un fil" },
+  ];
+  expect(conversationMarkdown(messages)).toBe(
+    "## Le filtre médian ?\n\nIl est non linéaire [1].\n\n*Sources: TI.pdf, Page 12*\n\n## Et Gauss ?\n\nPas dans vos documents.");
 });

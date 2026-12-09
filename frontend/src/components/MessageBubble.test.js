@@ -188,3 +188,13 @@ test("practice sets say how many pages they use and offer more from other pages"
   expect(onStudy).toHaveBeenCalledWith({ id: "summary", name: "Summary" }, null, { part: 2, count: 12 });
   expect(line.querySelector(".study-next").textContent).toBe("More cards ");
 });
+
+test("an answer cut at its length limit says so, once it is complete", () => {
+  const cut = { id: "a1", role: "assistant", mode: "direct", content: "Un thread est un fil", truncated: true };
+  act(() => root.render(<MessageBubble message={{ ...cut, streaming: true }} />));
+  expect(container.textContent).not.toContain("Answer cut short");
+  act(() => root.render(<MessageBubble message={cut} />));
+  expect(container.querySelector(".msg-notice").textContent).toContain("Answer cut short");
+  act(() => root.render(<MessageBubble message={{ ...cut, truncated: false }} />));
+  expect(container.querySelector(".msg-notice")).toBeNull();
+});
