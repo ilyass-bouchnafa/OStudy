@@ -305,6 +305,84 @@ class ReadPieceRequest(ReadingPlanRequest):
 ChatResponse.model_rebuild()
 
 
+# ─── What OStudy knows about the student (src/learner_store.py) ──────────
+
+ProfileQuestion = Literal["age", "level", "goal", "stuck", "length", "language"]
+ProfileValue = Literal["under_15", "15_17", "18_plus",
+                       "middle_school", "high_school", "undergraduate", "graduate_or_vocational",
+                       "exam_soon", "follow_course", "catch_up",
+                       "hint", "method", "worked_example",
+                       "short", "balanced", "detailed",
+                       "mine", "course", "mine_with_course_terms"]
+
+
+class ProfileAnswerRequest(BaseModel):
+    question: ProfileQuestion
+    value: ProfileValue
+
+    @model_validator(mode="after")
+    def _value_of_its_question(self):
+        from src.learner_store import QUESTIONS
+        if self.value not in QUESTIONS[self.question]:
+            raise ValueError(f"{self.value!r} is not an answer to {self.question!r}")
+        return self
+
+
+class SkipRequest(BaseModel):
+    question: ProfileQuestion
+
+
+class QuestionnaireView(BaseModel):
+    version: int
+    pending: list[ProfileQuestion] = Field(description="Questions still to ask, in order")
+    shown: bool
+    completed: bool
+
+
+class Evidence(BaseModel):
+    thread_id: Optional[str] = None
+    message_id: int
+
+
+class ProfileItem(BaseModel):
+    question: ProfileQuestion
+    value: ProfileValue
+    source: Literal["declared", "inferred"]
+    active: bool = Field(description="Used by the tutor (a deduction not confirmed expires after 6 months)")
+    confirmed: bool
+    evidence: Optional[Evidence] = Field(default=None, description="The message a deduction came from")
+    created_at: float
+    updated_at: float
+
+
+class Deducing(BaseModel):
+    allowed: bool = Field(description="OStudy deduces answers from the conversations")
+    locked: bool = Field(description="The age keeps deducing off (under 15, or not given)")
+    choice: Optional[bool] = Field(default=None, description="The student's own choice; None: the default of the age")
+
+
+class DeducingRequest(BaseModel):
+    on: bool
+
+
+class ProfileView(BaseModel):
+    items: list[ProfileItem]
+    deducing: Deducing
+
+
+class Forgotten(BaseModel):
+    question: ProfileQuestion
+    value: ProfileValue
+    created_at: float
+
+
+class LearnerExport(BaseModel):
+    questionnaire: QuestionnaireView
+    answers: list[ProfileItem]
+    forgotten: list[Forgotten] = Field(description="Deductions the student removed: never made again")
+    deducing: Deducing
+
+
 class QuizAnswerRequest(BaseModel):
     thread_id: str = Field(min_length=1, max_length=100)
     message_id: int

@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 
 from backend.accounts_routes import bind_account, current_user
 from backend.accounts_routes import router as accounts_router
+from backend.learner_routes import router as learner_router
 from backend.settings_routes import router as settings_router
 from backend.skills_routes import router as skills_router
 from backend.schemas import (
@@ -196,6 +197,7 @@ app = FastAPI(title="OStudy API", version="2.0.0", lifespan=lifespan, dependenci
 app.include_router(accounts_router)
 app.include_router(settings_router)
 app.include_router(skills_router)
+app.include_router(learner_router)
 
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024

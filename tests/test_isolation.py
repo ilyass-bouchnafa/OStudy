@@ -162,3 +162,18 @@ def test_only_the_computer_owner_reads_the_computer_folders(two, tmp_path):
     assert refused.status_code == 403
     assert yanis.get("/sources/browse", params={"path": str(tmp_path)}).status_code == 403
     assert ines.get("/sources/browse", params={"path": str(tmp_path)}).status_code == 200
+
+
+def test_what_ostudy_knows_about_a_student_stays_in_their_account(two):
+    ines, yanis, _, other = two
+    assert ines.put("/learner/answers", json={"question": "age", "value": "18_plus"}).status_code == 200
+    ines.put("/learner/answers", json={"question": "length", "value": "short"})
+    ines.post("/learner/questionnaire/skip-all")
+    assert [i["question"] for i in ines.get("/learner/profile").json()["items"]] == ["age", "length"]
+
+    assert yanis.get("/learner/profile").json()["items"] == []
+    assert yanis.get("/learner/questionnaire").json()["completed"] is False
+    assert yanis.get("/learner/export").json()["answers"] == []
+    yanis.post("/learner/erase")
+    assert len(ines.get("/learner/profile").json()["items"]) == 2
+    assert (workspace.folder(other) / "learner.db").exists()

@@ -87,6 +87,13 @@ def isolated_file_registry(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_learner(tmp_path, monkeypatch):
+    """No test reads or writes the real data/learner.db (what OStudy knows about the student)."""
+    from src import learner_store
+    monkeypatch.setattr(learner_store, "DB_PATH", tmp_path / "learner.db")
+
+
+@pytest.fixture(autouse=True)
 def isolated_digests(tmp_path, monkeypatch):
     """Aucun test n'ecrit dans les vraies notes de cours data/digests.db."""
     from src.generation import digest_store

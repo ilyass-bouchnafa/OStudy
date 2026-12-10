@@ -160,3 +160,17 @@ def _ids():
     from contextlib import closing
     with closing(accounts._connect()) as conn:
         return [row[0] for row in conn.execute("SELECT id FROM users")]
+
+
+def test_deleting_an_account_erases_what_ostudy_knew_about_the_student(qdrant, tmp_path, monkeypatch):
+    from src import learner_store
+    monkeypatch.setattr(workspace, "USERS_DIR", tmp_path / "users")
+    signed_in()
+    yanis = signed_in(email="yanis@example.com")
+    yanis.put("/learner/answers", json={"question": "age", "value": "18_plus"})
+    ws = next(u for u in [accounts.get(i) for i in _ids()] if u["email"] == "yanis@example.com")["workspace"]
+    assert (workspace.folder(ws) / "learner.db").exists()
+    yanis.post("/auth/delete", json={"confirmation": PASSWORD})
+    assert not (workspace.USERS_DIR / ws).exists()
+    with workspace.using(ws):                       # the same workspace id again: nothing left
+        assert learner_store.profile() == {}
