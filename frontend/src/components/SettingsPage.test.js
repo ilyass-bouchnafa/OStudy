@@ -2,11 +2,12 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import SettingsPage, { partOf } from "./SettingsPage";
 import { api } from "../api";
-import { SETTINGS } from "./settingsFixture";
+import { LOCAL, SETTINGS } from "./settingsFixture";
 
 jest.mock("../api", () => ({
   api: { getSettings: jest.fn(), saveModels: jest.fn(), getUsage: jest.fn(), saveKey: jest.fn(),
-         testKey: jest.fn(), deleteKey: jest.fn(), getProviderModels: jest.fn(), saveChain: jest.fn(), addChainModel: jest.fn() },
+         testKey: jest.fn(), deleteKey: jest.fn(), getProviderModels: jest.fn(), saveChain: jest.fn(), addChainModel: jest.fn(),
+         getLocalMode: jest.fn(), allowLocalModels: jest.fn(), addLocalModel: jest.fn() },
 }));
 jest.mock("./SourcesSection", () => () => null);
 jest.mock("./LocalModeSection", () => () => null);
@@ -19,6 +20,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   api.getSettings.mockResolvedValue(SETTINGS);
   api.getUsage.mockResolvedValue({ days: [], rate_limits: [] });
+  api.getLocalMode.mockResolvedValue(LOCAL);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -33,7 +35,7 @@ const show = async (part, props = {}) => {
   await flush();
 };
 const button = (text) => [...container.querySelectorAll("button")].find(b => b.textContent.trim() === text);
-const titles = () => [...container.querySelectorAll(".st-card-title")].map(t => t.textContent);
+const titles = () => [...container.querySelectorAll(".st-card:not(.ms-local) .st-card-title")].map(t => t.textContent);
 const change = (select, value) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, value);
   select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -191,4 +193,33 @@ test("the nav moves between parts, and Escape closes the page", async () => {
   expect(onNavigate).toHaveBeenCalledWith("usage");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(onClose).toHaveBeenCalled();
+});
+
+test("this computer answers only once allowed; then its installed models join the order", async () => {
+  const running = { ...LOCAL, allowed: false, ollama: { running: true, version: "0.30.10", models: [{ model: "qwen3:8b", size_gb: 5.2 }] } };
+  api.getLocalMode.mockResolvedValue(running);
+  api.allowLocalModels.mockResolvedValue({ ...running, allowed: true });
+  api.addLocalModel.mockResolvedValue({ saved: true, groups: [...GROUPS, { name: "qwen3:8b", refs: [
+    { ref: "ollama:ostudy-qwen3-8b", provider: "ollama", model: "ostudy-qwen3-8b", state: "ready" }] }] });
+  await show("models");
+  const card = container.querySelector(".ms-local");
+  expect(card.querySelector(".st-badge").textContent).toBe("Ollama 0.30.10 is running");
+  expect(card.querySelector(".ms-pick-row")).toBe(null);
+  await act(async () => card.querySelector(".ms-allow input").click());
+  await flush();
+  expect(api.allowLocalModels).toHaveBeenCalledWith(true);
+  const row = card.querySelector(".ms-pick-row");
+  expect(row.textContent).toContain("5.2 GB");
+  await act(async () => row.querySelector("button").click());
+  await flush();
+  expect(api.addLocalModel).toHaveBeenCalledWith("qwen3:8b");
+  expect(names()).toEqual(["gpt-oss-20b", "Big", "qwen3:8b", "qwen3:8b"]);
+  expect(card.querySelector(".ms-pick-row button").textContent).toBe(" Added");
+});
+
+test("without Ollama, the card says where to get it", async () => {
+  await show("models");
+  const card = container.querySelector(".ms-local");
+  expect(card.querySelector(".st-badge").textContent).toBe("Ollama is not running");
+  expect(card.querySelector("a").getAttribute("href")).toBe("https://ollama.com/download");
 });

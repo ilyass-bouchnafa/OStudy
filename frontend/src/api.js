@@ -180,6 +180,9 @@ export const api = {
   getLocalMode: () => call(`${BASE}/settings/local`).then(handle),
   setLocalMode: (enabled, model) => sendJson("PUT", "/settings/local", { enabled, model: model || null }),
   pullLocalModel: (model) => sendJson("POST", "/settings/local/pull", { model }),
+  // This computer as a provider: asked once, then its installed models join the order
+  allowLocalModels: (allowed) => sendJson("PUT", "/settings/local/allowed", { allowed }),
+  addLocalModel: (model) => sendJson("POST", "/settings/local/models", { model }),
   saveKey: (provider, apiKey) => sendJson("PUT", `/settings/keys/${provider}`, { api_key: apiKey }),
   deleteKey: (provider) => call(`${BASE}/settings/keys/${provider}`, { method: "DELETE" }).then(handle),
   // apiKey omitted: tests the saved key

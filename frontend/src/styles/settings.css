@@ -256,4 +256,9 @@
 .ms-ref-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ms-ref--retired .ms-ref-name { text-decoration: line-through; color: var(--text-3); }
 .ms-thinking label { font-size: 13px; font-weight: 600; }
+.ms-local .st-card-title { display: inline-flex; align-items: center; gap: 6px; }
+.ms-allow { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; margin: 4px 0 8px; }
+.ms-allow input { width: 16px; height: 16px; accent-color: var(--teal-strong); }
+.ms-local-models { max-height: 220px; }
+.ms-chip--not_allowed { background: var(--surface-2); color: var(--text-3); border-color: var(--border); }
 .ms-inline { margin-top: 0; }

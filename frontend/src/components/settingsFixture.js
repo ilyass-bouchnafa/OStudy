@@ -34,5 +34,5 @@ export const SETTINGS = {
   advanced: [{ name: "REFUSAL_THRESHOLD", value: 0.2, note: "measured" }],
 };
 
-export const LOCAL = { enabled: false, model: null, served: null, context_tokens: 16384,
+export const LOCAL = { enabled: false, allowed: false, model: null, served: null, context_tokens: 16384,
                        ollama: { running: false, version: null, models: [] }, recommended: [], pull: null };

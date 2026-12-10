@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, KeyRound, Loader2, Pencil, Plus, Search, X,
+  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, KeyRound, Laptop, Loader2, Pencil, Plus, Search, X,
 } from "lucide-react";
 import { api } from "../api";
 import { EmptyState } from "./States";
@@ -16,7 +16,76 @@ export const STATE_TEXT = () => ({
   no_key: t("No key"),
   retired: t("Retired by the provider"),
   off: t("Ollama is not running"),
+  not_allowed: t("Not allowed on this computer"),
 });
+
+// The name OStudy gives the Ollama model it prepares (src/llm/local_mode.py, derived_name)
+const preparedName = (model) => `ostudy-${model.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "")}`;
+
+// This computer as a provider: the user allows it once, then picks installed models
+export function LocalProvider({ inChain, onAdded }) {
+  const t = useT();
+  const [local, setLocal] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => { api.getLocalMode().then(setLocal).catch(err => setError(err.message)); }, []);
+
+  const run = async (key, fn) => {
+    setBusy(key);
+    setError(null);
+    try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(null); }
+  };
+  const allow = (value) => run("allow", async () => setLocal(await api.allowLocalModels(value)));
+  const add = (model) => run(model, async () => onAdded(await api.addLocalModel(model)));
+
+  const running = local?.ollama?.running;
+  return (
+    <div className="st-card ms-local">
+      <div className="st-card-head">
+        <span className="st-card-title"><Laptop size={14} /> {t("This computer")}</span>
+        {local && (
+          <span className={`st-badge ${running ? "st-badge--ok" : ""}`}>
+            {running ? t("Ollama {version} is running", { version: local.ollama.version || "" }).replace(/\s+/g, " ") : t("Ollama is not running")}
+          </span>
+        )}
+      </div>
+      <p className="st-offer">
+        {t("Models installed with Ollama answer on this computer: free and private, but slower. An 8B model needs about 8 GB of free memory.")}
+        {local && !running && <> <a href="https://ollama.com/download" target="_blank" rel="noreferrer">{t("Get Ollama")}</a></>}
+      </p>
+      {!local && !error && <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>}
+      {local && (
+        <label className="ms-allow">
+          <input type="checkbox" checked={local.allowed} disabled={busy === "allow"} onChange={(e) => allow(e.target.checked)} />
+          <span>{t("Let OStudy answer with the models of this computer")}</span>
+        </label>
+      )}
+      {local?.allowed && running && (
+        local.ollama.models.length ? (
+          <ul className="ms-pick-list ms-local-models">
+            {local.ollama.models.map(m => {
+              const there = inChain.has(`ollama:${preparedName(m.model)}`);
+              const action = there ? <><Check size={13} /> {t("Added")}</> : <><Plus size={13} /> {t("Add")}</>;
+              return (
+                <li key={m.model} className="ms-pick-row">
+                  <span className="ms-pick-name">
+                    <span className="ms-pick-id">{m.model}</span>
+                    <span className="ms-pick-meta">{t("{size} GB", { size: m.size_gb })}</span>
+                  </span>
+                  <button className="st-btn" onClick={() => add(m.model)} disabled={there || Boolean(busy)}>
+                    {busy === m.model ? <Loader2 size={13} className="st-spin" /> : action}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="st-note">{t("No model downloaded yet: download one in Local mode.")}</p>
+      )}
+      {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
+    </div>
+  );
+}
 
 const MAX_SHOWN = 60;
 const toRequest = (groups) => groups.map(g => ({ name: g.name, refs: g.refs.map(r => r.ref) }));
@@ -324,6 +393,8 @@ export default function ModelsSection({ settings, onChanged, catalogOpen, setCat
           )}
         </ProviderCard>
       ))}
+
+      <LocalProvider inChain={inChain} onAdded={chainChanged} />
 
       <h3 className="ms-title">{t("Order of use")}</h3>
       <p className="sp-lead">
