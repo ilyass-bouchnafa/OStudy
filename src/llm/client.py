@@ -558,12 +558,17 @@ def _stream_usage(ref: ModelRef) -> dict:
     return {"stream_options": {"include_usage": True}} if PROVIDERS[ref.provider].stream_usage else {}
 
 
-def _finish(role, ref: ModelRef, primary: ModelRef, raw, fallback_reason: Optional[str] = None) -> Completion:
+def _finish(role, ref: ModelRef, primary: ModelRef, raw, fallback_reason: Optional[str] = None,
+            started: Optional[float] = None) -> Completion:
     response = raw.parse()
     choice = response.choices[0]
     content = without_thinking(choice.message.content or "")
     return _completion(role, ref, primary, content, response, raw.headers, getattr(choice, "finish_reason", None),
-                       fallback_reason)
+                       fallback_reason, started)
+
+
+def _elapsed_ms(started: Optional[float]) -> Optional[int]:
+    return round((time.monotonic() - started) * 1000) if started is not None else None
 
 
 _THINKING = re.compile(r"^\s*<think>.*?(?:</think>\s*|$)", re.DOTALL)
@@ -579,7 +584,8 @@ def without_thinking(text: str) -> str:
 
 
 def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, headers,
-                finish_reason: Optional[str] = None, fallback_reason: Optional[str] = None) -> Completion:
+                finish_reason: Optional[str] = None, fallback_reason: Optional[str] = None,
+                started: Optional[float] = None) -> Completion:
     """
     Counts the call (src/usage_store.py), says when another provider answered in
     place of the role's, and when the output was cut at its cap (truncated).
@@ -588,7 +594,7 @@ def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, 
     usage = {**_usage(response), "model": str(ref), "fallback_from": str(fallback_from) if fallback_from else None,
              "fallback_reason": fallback_reason if fallback_from else None, "truncated": finish_reason == "length"}
     usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
-                       headers=headers, fallback=fallback_from is not None)
+                       headers=headers, fallback=fallback_from is not None, latency_ms=_elapsed_ms(started))
     return Completion(content, usage, ref, fallback_from)
 
 
@@ -659,6 +665,7 @@ async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, tempe
     reasoning_effort = stored_reasoning(role_or_ref) or reasoning_effort
     failures = []
     for ref in _candidates(role_or_ref, primary):
+        started = time.monotonic()
         try:
             raw = await _client_for(ref, True, max_retries, timeout).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
@@ -666,7 +673,7 @@ async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, tempe
         except Exception as e:
             failures.append((ref, e, _on_failure(ref, primary, e)))
             continue
-        return _finish(role_or_ref, ref, primary, raw, _fallback_reason(primary, ref, failures))
+        return _finish(role_or_ref, ref, primary, raw, _fallback_reason(primary, ref, failures), started)
     raise _none_answered(primary, failures)
 
 
@@ -684,6 +691,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
     failures = []
     for ref in _candidates(role_or_ref, primary):
         text, usage, finish_reason = "", None, None
+        started = time.monotonic()
         try:
             raw = await _client_for(ref, True, None, None).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
@@ -703,7 +711,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
             failures.append((ref, e, _on_failure(ref, primary, e)))
             continue
         return _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
-                           raw.headers, finish_reason, _fallback_reason(primary, ref, failures))
+                           raw.headers, finish_reason, _fallback_reason(primary, ref, failures), started)
     raise _none_answered(primary, failures)
 
 
@@ -712,10 +720,11 @@ def chat_sync(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temper
               max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
     """Sans bascule : sert au juge et au classifieur, qui doivent rester sur leur modele."""
     ref = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
+    started = time.monotonic()
     raw = _client_for(ref, False, max_retries, timeout).chat.completions.with_raw_response.create(
         **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
                          json_mode=json_mode))
-    return _finish(role_or_ref, ref, ref, raw)
+    return _finish(role_or_ref, ref, ref, raw, started=started)
 
 
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)

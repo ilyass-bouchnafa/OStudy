@@ -140,9 +140,9 @@ def test_usage_and_announced_quotas_are_shown(fake_llm, keys):
     rows = {(r["provider"], r["model"]): r for r in usage["days"]}
     assert rows[("groq", "openai/gpt-oss-20b")]["requests"] == 2
     assert rows[("groq", "openai/gpt-oss-20b")]["input_tokens"] == 20
-    assert rows[("openrouter", "openai/gpt-oss-20b")] | {"day": None} == {
+    assert rows[("openrouter", "openai/gpt-oss-20b")] | {"day": None, "answer_ms": 0} == {
         "day": None, "provider": "openrouter", "model": "openai/gpt-oss-20b", "requests": 1,
-        "input_tokens": 10, "output_tokens": 5, "fallbacks": 1}
+        "input_tokens": 10, "output_tokens": 5, "fallbacks": 1, "answers": 1, "answers_timed": 1, "answer_ms": 0}
     (limits,) = usage["rate_limits"]
     assert limits["provider"] == "groq" and limits["remaining_requests"] == 998 and limits["limit_tokens"] == 8000
 
@@ -202,3 +202,30 @@ def test_the_models_of_this_computer_answer_only_once_allowed(fake_llm, keys):
     with pytest.raises(llm.QuotaExhausted):
         _chat()
     assert "ollama" not in [r["provider"] for r in fake_llm.requests]
+
+
+def test_each_answer_is_timed_and_counted_apart_from_the_other_calls(fake_llm, keys, monkeypatch):
+    monkeypatch.setattr(llm, "_elapsed_ms", lambda started: 1500 if started is not None else None)
+    _chat("rag")                                       # an answer: 1500 ms
+    _chat("planner")                                   # preparing the search: not an answer
+    rows = usage_store.daily_usage(1)
+    assert sum(r["requests"] for r in rows) == 2
+    assert sum(r["answers"] for r in rows) == 1
+    assert sum(r["answer_ms"] for r in rows) == 1500 and sum(r["answers_timed"] for r in rows) == 1
+
+
+def test_usage_kept_before_durations_still_reads(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+
+    from src import settings_store
+    monkeypatch.setattr(settings_store, "DB_PATH", tmp_path / "old.db")
+    with closing(sqlite3.connect(tmp_path / "old.db")) as conn, conn:
+        conn.execute("""CREATE TABLE llm_usage (
+            owner_id TEXT NOT NULL, day TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL,
+            role TEXT NOT NULL, requests INTEGER NOT NULL DEFAULT 0, input_tokens INTEGER NOT NULL DEFAULT 0,
+            output_tokens INTEGER NOT NULL DEFAULT 0, fallbacks INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (owner_id, day, provider, model, role))""")
+        conn.execute("INSERT INTO llm_usage VALUES ('local', date('now', 'localtime'), 'groq', 'm', 'rag', 3, 10, 20, 0)")
+    row = usage_store.daily_usage(1, owner_id="local")[0]
+    assert row["answers"] == 3 and row["answers_timed"] == 0 and row["answer_ms"] == 0

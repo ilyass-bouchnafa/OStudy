@@ -811,6 +811,9 @@ class UsageRow(BaseModel):
     input_tokens: int
     output_tokens: int
     fallbacks: int               # answers served here because another provider's quota was used up
+    answers: int = 0             # calls that answered a question (Documents or Direct mode)
+    answer_ms: int = 0           # their summed duration…
+    answers_timed: int = 0       # …over this many of them (calls before durations were kept count 0)
 
 
 class RateLimitRow(BaseModel):
