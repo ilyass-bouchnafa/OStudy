@@ -383,6 +383,7 @@ async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
             if req.mode == "tutor":
                 followed["explain_anyway"] = req.explain_anyway
                 followed["move"] = req.move
+                followed["in_course"] = req.in_course
             return await ask_async(question=req.message, thread_id=thread_id, scope=scope, mode=req.mode, **followed)
         if req.mode == "direct":
             return await ask_direct(req.message, thread_id=thread_id, **followed)

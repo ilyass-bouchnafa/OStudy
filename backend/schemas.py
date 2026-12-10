@@ -37,6 +37,7 @@ class ChatRequest(BaseModel):
                                                             "documents chosen for the conversation do not cover it")
     move: Optional[TutorMove] = Field(default=None, description="Tutor mode: a quick-reply button under the last "
                                                                 "answer (message = the button's label)")
+    in_course: bool = Field(default=False, description='Tutor mode: "is this in my course?", yes with the pages or no')
     model: Optional[str] = Field(default=None, max_length=200,
                                  description='"provider:model" this conversation imposes; tried first, '
                                              "the user's order after it")
@@ -115,7 +116,7 @@ class Suggestion(BaseModel):
 
 Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
 TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents",
-                      "hint", "check", "rephrase"]
+                      "hint", "check", "rephrase", "lookup"]
 
 
 class Segment(BaseModel):

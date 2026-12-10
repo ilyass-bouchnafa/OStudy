@@ -294,3 +294,32 @@ describe("the answer mode", () => {
     expect(hint()).toContain("Direct mode: no documents, no sources");
   });
 });
+
+describe("is this in my course?", () => {
+  const type = (text) => {
+    const box = container.querySelector("textarea");
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    act(() => { setValue.call(box, text); box.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+  const send = () => act(() => container.querySelector("textarea").dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+
+  test("in the + menu of the tutor: the next question asks for a yes or no with the pages, once", () => {
+    const h = render({ mode: "tutor" });
+    click(menuItem("Is this in my course?"));
+    expect(container.querySelector("[data-testid=lookup-tag]").textContent).toContain("Is this in my course?");
+    expect(container.querySelector("textarea").placeholder).toBe("The question to look for in your course");
+    type("Le chiffre de César ?");
+    send();
+    expect(h.onSend).toHaveBeenCalledWith("Le chiffre de César ?", null, { inCourse: true });
+    expect(container.querySelector("[data-testid=lookup-tag]")).toBeNull();
+    type("Et Vigenère ?");
+    send();
+    expect(h.onSend).toHaveBeenLastCalledWith("Et Vigenère ?");
+  });
+
+  test("only in tutor mode", () => {
+    render({ mode: "rag" });
+    expect(menuItem("Is this in my course?")).toBeUndefined();
+  });
+});

@@ -23,7 +23,7 @@ from typing import Callable, Literal, Optional
 
 from langsmith import traceable
 
-from src.config import (REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
+from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
 from src.generation import tutor
 from src.generation.llm_call import call_llm
@@ -518,6 +518,7 @@ async def ask_async(
     mode: Literal["rag", "tutor"] = "rag",
     explain_anyway: bool = False,
     move: Optional[str] = None,
+    in_course: bool = False,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -545,6 +546,8 @@ async def ask_async(
     move : tutor mode, a quick-reply button under the last answer ("simpler",
         "example", "next_hint", tutor.MOVES): no planning, the passages of
         that answer are read again (a new search if they are gone).
+    in_course : tutor mode, "is this in my course?": yes with the pages, or no,
+        without explanation (also when the planner reads that intent).
     on_event : the answer followed as it is made: {"type": "stage", "stage":
         "searching" | "ranking" | "second_chance" | "writing"}, then
         {"type": "text", "text": ..., "sources": [...]} (the whole answer so far
@@ -616,6 +619,13 @@ async def ask_async(
                                      chunks=chunks, history=history, plan=plan, scope_summary=scope_summary,
                                      timings=timings, start=start, emit=emit, followed=followed,
                                      with_trace=with_trace, candidates=candidates)
+
+    lookup = mode == "tutor" and (in_course or plan.intent == "in_course")
+    lookup_args = dict(plan=plan, scoped=scoped, scope_summary=scope_summary, timings=timings, start=start,
+                       emit=emit, with_trace=with_trace)
+    if lookup and not candidates:
+        return await _tutor_lookup(question, thread_id, chunks=[], has_passages=False, candidates=candidates,
+                                   **lookup_args)
 
     if not candidates and mode == "tutor":
         policy = tutor.choose_policy(has_passages=False, covered=[], scoped=scoped, explain_anyway=explain_anyway)
@@ -707,6 +717,9 @@ async def ask_async(
         # Passages juges sans rapport par la seconde chance : rien a montrer
         unrelated = attempt is not None and not attempt.related and not attempt.error
         suggestions = [] if unrelated else near_topics(final_chunks)
+        if lookup:
+            return await _tutor_lookup(question, thread_id, chunks=[], has_passages=True, candidates=candidates,
+                                       **lookup_args)
         if parts is not None:
             policy = tutor.choose_policy(has_passages=True, covered=[False] * len(parts), scoped=scoped,
                                          explain_anyway=explain_anyway)
@@ -745,6 +758,10 @@ async def ask_async(
                                "context_ids": [], "timings_ms": timings, "usage": None,
                                "second_chance": attempt.to_dict() if attempt else None}
         return result
+
+    if lookup:
+        return await _tutor_lookup(question, thread_id, chunks=final_chunks, has_passages=True, candidates=candidates,
+                                   **lookup_args)
 
     # ETAPES 3 a 5 : generation (filtre anti-injection, prompt, appel LLM,
     # NO_ANSWER, citations, URL) -- voir generate_answer. Question d'origine
@@ -887,6 +904,50 @@ async def _tutor_without_course(question: str, thread_id: str, *, plan, policy: 
                            "raw_answer": generation.raw_answer if generation else None, "context_ids": [],
                            "timings_ms": timings, "usage": generation.usage if generation else None,
                            "second_chance": attempt.to_dict() if attempt else None}
+    return result
+
+
+async def _tutor_lookup(question: str, thread_id: str, *, plan, chunks: list, scoped: bool, has_passages: bool,
+                        scope_summary, candidates, timings: dict, start: float, emit, with_trace: bool) -> dict:
+    """
+    Tutor mode, "is this in my course?": after the gate, a small JSON call
+    says which passages answer the question; the answer is written by the
+    code (yes with the pages, or no), without explanation. Nothing past the
+    gate: no, without a model call.
+    """
+    from src.llm import client as llm
+    ids, usage, raw, id_to_chunk = [], None, None, {}
+    kept = filter_chunks(chunks)[0] if chunks else []
+    if kept:
+        emit({"type": "stage", "stage": "writing"})
+        step = time.perf_counter()
+        messages, id_to_chunk = tutor.build_lookup_messages(question, kept)
+        completion = await llm.chat("tutor", messages, json_mode=True, temperature=0, reasoning_effort="low",
+                                    max_tokens=PLANNER_MAX_TOKENS)
+        raw, usage = completion.content, completion.usage
+        ids = tutor.read_lookup(llm.parse_json_object(raw), id_to_chunk)
+        timings["generation_ms"] = _elapsed_ms(step)
+    verdict = tutor.lookup_verdict(bool(ids), scoped=scoped, has_passages=has_passages)
+    answer, sources = resolve_citations(tutor.lookup_answer(verdict, plan.language, ids), id_to_chunk)
+    state = tutor.TutorState(language=plan.language).to_dict()
+    message_ids = [append_message(thread_id, "human", question, mode="tutor"),
+                   append_message(thread_id, "ai", answer, mode="tutor", sources=sources, scope=scope_summary,
+                                  verdict=verdict, policy=tutor.LOOKUP, tutor_state=state)]
+    result = {
+        "answer": answer, "answer_for_eval": answer, "sources": sources,
+        "raw_contexts": [c["text"] for c in kept],
+        "dominant_doc_language": detect_dominant_language(kept) if kept else "unknown",
+        "refused_by_gate": False, "refused": False, "unsourced": False, "message_ids": message_ids,
+        "scope": scope_summary, "suggestions": [], "parts": None, "verdict": verdict, "policy": tutor.LOOKUP,
+        "segments": None, "tutor_state": state, "usage": usage,
+    }
+    timings["total_ms"] = _elapsed_ms(start)
+    _log_answer(f"tutor ({tutor.LOOKUP})", timings, candidates=len(candidates), passages=kept)
+    if with_trace:
+        result["trace"] = {"plan": plan.to_dict(), "candidates": [_chunk_ref(c) for c in candidates],
+                           "final_chunks": [_chunk_ref(c) for c in kept], "raw_answer": raw,
+                           "context_ids": list(id_to_chunk), "timings_ms": timings, "usage": usage,
+                           "second_chance": None}
     return result
 
 

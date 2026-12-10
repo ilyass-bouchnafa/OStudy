@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2, GraduationCap } from "lucide-react";
+import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2, GraduationCap, BookCheck } from "lucide-react";
 import { ModelMenuItems } from "./ModelChoice";
 import { api } from "../api";
 import { DEFAULT_SKILLS, iconOf, matchingSkills, skillDescription, skillName, skillNamed } from "../skills";
@@ -85,6 +85,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
   }, []);
 
   const [tool, setTool] = useState(null);     // skill waiting for its topic or text
+  // Tutor mode, "is this in my course?": the question typed next gets a yes (with the pages) or a no
+  const [lookup, setLookup] = useState(false);
+  useEffect(() => { if (mode !== "tutor") setLookup(false); }, [mode]);
   const topic = value.trim();
   // Something must be typed after these skills, even with documents chosen
   const needsText = tool?.input_mode === "text" || tool?.input_mode === "notions";
@@ -136,7 +139,12 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
       return;
     }
     if (!topic) return;
-    onSend(topic);
+    if (lookup) {
+      onSend(topic, null, { inCourse: true });
+      setLookup(false);
+    } else {
+      onSend(topic);
+    }
     setValue("");
   };
 
@@ -153,6 +161,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
     }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
     if (e.key === "Backspace" && tool && !value) setTool(null);
+    if (e.key === "Backspace" && lookup && !value) setLookup(false);
   };
 
   // Several files at once: their progress is shown by the import panel
@@ -225,6 +234,13 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
                 <Upload size={14} />
                 <span className="menu-text">{t("Add files to this conversation")}<small>{t("Also kept in your documents")}</small></span>
               </button>
+              {mode === "tutor" && (
+                <button className={`menu-item ${lookup ? "menu-item--active" : ""}`}
+                        onClick={() => { setLookup(true); setTool(null); setMenuOpen(false); textareaRef.current?.focus(); }}>
+                  <BookCheck size={14} />
+                  <span className="menu-text">{t("Is this in my course?")}<small>{t("Yes or no, with the pages")}</small></span>
+                </button>
+              )}
               {onStudy && (
                 <>
                   <div className="menu-divider" />
@@ -294,6 +310,14 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           </span>
         )}
 
+        {lookup && !tool && (
+          <span className="study-tag" data-testid="lookup-tag">
+            <BookCheck size={12} />
+            {t("Is this in my course?")}
+            <button className="study-tag-x" onClick={() => setLookup(false)} title={t("Cancel")}><X size={11} /></button>
+          </span>
+        )}
+
         {tool && (
           <span className="study-tag" data-testid="study-tag">
             {React.createElement(iconOf(tool), { size: 12 })}
@@ -311,6 +335,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
             : tool?.input_mode === "notions" ? t("Notions to compare, e.g. trigger vs procedure")
             : needsText ? t("Type or paste the text to work on")
             : tool ? (scoped ? t("Topic (optional): leave empty for this conversation's documents") : t("Topic"))
+            : lookup ? t("The question to look for in your course")
             : mode === "tutor" ? t("Ask about your course or give an exercise, or type @ for study tools")
             : mode === "rag" ? t("Ask anything about your documents, or type @ for study tools") : t("Ask the AI directly…")}
           value={value}

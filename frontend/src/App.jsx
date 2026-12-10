@@ -246,7 +246,9 @@ export default function App({ account = null, onSignOut }) {
   // searchAll: "Search all my documents" after a refusal inside the conversation's scope.
   // explainAnyway: tutor mode, a general explanation although the conversation's documents do not cover it.
   // move: tutor mode, a quick-reply button under the last answer (the text is the button's label).
-  const handleSend = useCallback(async (text, modeOverride, { searchAll = false, explainAnyway = false, move = null } = {}) => {
+  // inCourse: tutor mode, "is this in my course?" (yes with the pages, or no).
+  const handleSend = useCallback(async (text, modeOverride, { searchAll = false, explainAnyway = false, move = null,
+                                                              inCourse = false } = {}) => {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
 
@@ -268,6 +270,7 @@ export default function App({ account = null, onSignOut }) {
       const result = await api.chatStream(
         { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll,
           ...(explainAnyway ? { explain_anyway: true } : {}), ...(move ? { move } : {}),
+          ...(inCourse ? { in_course: true } : {}),
           ...(model ? { model: model.ref } : {}) },
         (event) => {
           if (event.type === "stage") setStage(event.stage);

@@ -313,3 +313,61 @@ def test_passages_are_read_again_from_qdrant_by_uid_within_the_scope(monkeypatch
     assert [c["text"] for c in found] == ["Passage B", "Passage A"]            # the order given, the missing one left out
     assert [c["text"] for c in qdrant_store.get_chunks_by_uid(["a-1", "b-1"], drive_ids={"b"})] == ["Passage B"]
     assert qdrant_store.get_chunks_by_uid([]) == []
+
+
+# ─── Is this in my course? ──────────────────────────
+
+def test_a_lookup_says_yes_with_the_pages_the_model_points_to_never_an_explanation(course, fake_llm):
+    say(fake_llm, {**_plan("in_course"), "standalone_question": "Le chiffre de César est-il dans mon cours ?"},
+        {"covered": True, "ids": ["C1", "C9", "[c1]"]})
+    result = asyncio.run(llm_chain.ask_async("César, c'est dans mon cours ?", "t", mode="tutor"))
+    assert result["policy"] == "lookup" and result["verdict"] == "in_course"
+    assert result["answer"] == "Oui, c'est dans ton cours : [Crypto.pdf, Page 12]"
+    assert [s["page"] for s in result["sources"]] == [12]
+    lookup = fake_llm.requests[-1]
+    assert lookup.get("response_format") == {"type": "json_object"} and "César" in lookup["messages"][-1]["content"]
+
+
+def test_a_lookup_the_model_says_no_to_answers_no(course, fake_llm):
+    say(fake_llm, _plan("question"), {"covered": False, "ids": ["C1"]})
+    result = asyncio.run(llm_chain.ask_async("Est-ce dans mon cours ?", "t", mode="tutor", in_course=True))
+    assert result["verdict"] == "not_in_course" and result["sources"] == []
+    assert result["answer"] == "Non, ton cours ne couvre pas cette question."
+
+
+def test_a_lookup_below_the_gate_answers_no_without_asking_the_model(course, fake_llm, monkeypatch):
+    monkeypatch.setattr(llm_chain, "rerank", lambda question, chunks, top_k: [{**c, "rerank_score": -9.0} for c in chunks])
+    say(fake_llm, {**_plan("in_course"), "language": "es"})
+    result = asyncio.run(llm_chain.ask_async("¿Está en mi curso?", "t", mode="tutor", use_second_chance=False))
+    assert result["verdict"] == "not_in_course" and result["answer"] == "No, tu curso no cubre esta pregunta."
+    assert len(fake_llm.requests) == 1                                   # the planner only
+
+
+def test_a_lookup_in_an_empty_library_says_there_is_no_course(fake_llm, monkeypatch):
+    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True, drive_ids=None: [])
+    say(fake_llm, {**_plan("in_course"), "language": "en"})
+    result = asyncio.run(llm_chain.ask_async("Is it in my course?", "t", mode="tutor"))
+    assert result["verdict"] == "no_documents" and "not added any course" in result["answer"]
+
+
+@pytest.mark.parametrize("data, ids", [
+    ({"covered": True, "ids": ["C2", "C1"]}, ["C2", "C1"]),
+    ({"covered": True, "ids": []}, []),
+    ({"covered": "yes", "ids": ["C1"]}, []),
+    ({"covered": True, "ids": "C1"}, []),
+    ([], []),
+])
+def test_only_existing_ids_of_a_covered_answer_are_kept(data, ids):
+    assert tutor.read_lookup(data, {"C1": COURSE, "C2": COURSE}) == ids
+
+
+def test_the_api_passes_the_lookup_request(monkeypatch):
+    seen = {}
+
+    async def ask(question, thread_id, scope=None, mode="rag", **options):
+        seen.update(options)
+        return {"answer": "a", "sources": [], "message_ids": [], "policy": "lookup", "verdict": "in_course"}
+
+    monkeypatch.setattr(main, "ask_async", ask)
+    body = TestClient(main.app).post("/chat", json={"message": "x", "mode": "tutor", "in_course": True}).json()
+    assert seen["in_course"] is True and body["policy"] == "lookup"
