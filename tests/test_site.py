@@ -14,7 +14,7 @@ PAGES = ["index.html", "about.html", "contact.html", "404.html"]
 # Said in the mockups, false or unmeasured (docs/design/maquettes/VERIFICATION.md): never on the site
 FORBIDDEN = [
     "plain words", "invented citations", "and more", "right to left", "no setup",
-    "after every change", "each change is tested", "every sentence points", "[your",
+    "after every change", "each change is tested", "every sentence points",
     "saved and will be sent", "resets in",
 ]
 
@@ -106,14 +106,17 @@ def test_the_404_page_follows_the_path_the_site_is_served_under(tmp_path):
         build_site.build(tmp_path / "other", base="ostudy")
 
 
-def test_contact_details_are_empty_until_given_and_hidden_meanwhile():
+def test_contact_details_are_empty_until_given_and_shown_with_their_placeholder():
     script = (Path(build_site.SITE) / "site.js").read_text(encoding="utf-8")
     config = re.search(r"const SITE = \{(.*?)\};", script, re.DOTALL).group(1)
     values = dict(re.findall(r'(\w+): "([^"]*)"', config))
     assert set(values) == {"email", "linkedin", "repo", "photo", "x", "facebook", "instagram", "app"}
     assert all(value == "" for value in values.values())
     contact = (Path(build_site.SITE) / "contact.html").read_text(encoding="utf-8")
-    assert 'data-site-missing="email"' in contact and 'type="submit" data-site="email"' in contact
+    assert ">[YOUR EMAIL]</a>" in contact and 'id="form-missing"' in contact
+    assert '<button class="zel-btn" type="submit">' in contact          # the form stays, as in the mockup
+    about = (Path(build_site.SITE) / "about.html").read_text(encoding="utf-8")
+    assert 'data-site-placeholder="photo"' in about and ">Your photo</div>" in about
 
 
 def test_every_image_and_pattern_is_there(site):
@@ -153,3 +156,20 @@ def test_the_demo_is_a_described_picture_for_screen_readers(site):
     assert 'role="img"' in window and 'aria-label="' in window
     assert '<div aria-hidden="true">' in home.split(window, 1)[1][:40]
     assert re.search(r'<div class="desk[^>]*aria-hidden="true"', home)
+
+
+def test_the_footer_of_the_mockup_is_on_every_page_and_each_missing_link_is_listed(site):
+    """Platform, Resources, Company, the social links and the legal bar stay, as in the mockup.
+    A link with no page yet points to "#" and says what it waits for (data-todo or data-site)."""
+    out, _ = site
+    for name in ("index.html", "about.html", "contact.html"):
+        page = (out / name).read_text(encoding="utf-8")
+        footer = page[page.index('<footer class="site-footer zel">'):page.index("</footer>")]
+        for title in ("Platform", "Resources", "Company"):
+            assert f'<p class="footer-title">{title}</p>' in footer, (name, title)
+        for label in ("Facebook", "X (Twitter)", "LinkedIn", "Instagram", "Language"):
+            assert f'aria-label="{label}"' in footer, (name, label)
+        for text in ("Privacy Policy", "Terms of Service", "Cookie Settings", "All rights reserved."):
+            assert text in footer, (name, text)
+        for link in re.findall(r'<a [^>]*href="#"[^>]*>', footer):
+            assert "data-todo=" in link or "data-site=" in link, (name, link)

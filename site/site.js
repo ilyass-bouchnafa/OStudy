@@ -26,15 +26,17 @@ function glow() {
   });
 }
 
-// Links and blocks that need a value of SITE: filled, or hidden while it is empty
+// Links and blocks that need a value of SITE: filled once given. Until then they stay as in the
+// mockups, with a placeholder ("#" link, [YOUR EMAIL], "Your photo"): the list is in TODO.md.
 function fillConfig() {
   $$("[data-site]").forEach((el) => {
     const value = SITE[el.dataset.site];
-    if (!value) { el.hidden = true; return; }
+    if (!value) return;
     if (el.dataset.siteAttr) el.setAttribute(el.dataset.siteAttr, el.dataset.sitePrefix ? el.dataset.sitePrefix + value : value);
     if (el.dataset.siteText !== undefined) el.textContent = value;
+    el.hidden = false;
   });
-  $$("[data-site-missing]").forEach((el) => { el.hidden = Boolean(SITE[el.dataset.siteMissing]); });
+  $$("[data-site-placeholder]").forEach((el) => { el.hidden = Boolean(SITE[el.dataset.sitePlaceholder]); });
 }
 
 // The quiz of the home page: the same marks as the app (green tick, red cross, in words too)
@@ -85,6 +87,7 @@ function contact() {
       return;
     }
     error.hidden = true;
+    $("#form-missing").hidden = Boolean(SITE.email);
     if (!SITE.email) return;
     const topic = field("topic").selectedOptions[0].textContent;
     const body = `${message}\n\n${name}\n${email}`;
