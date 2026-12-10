@@ -29,6 +29,8 @@ class ChatRequest(BaseModel):
     mode: Mode = "rag"
     thread_id: Optional[str] = Field(default=None, min_length=1, max_length=100)
     search_all: bool = Field(default=False, description="Ignore the conversation's scope for this question")
+    explain_anyway: bool = Field(default=False, description="Tutor mode: a general explanation even when the "
+                                                            "documents chosen for the conversation do not cover it")
     model: Optional[str] = Field(default=None, max_length=200,
                                  description='"provider:model" this conversation imposes; tried first, '
                                              "the user's order after it")
@@ -105,6 +107,15 @@ class Suggestion(BaseModel):
     ocr: bool = False
 
 
+Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
+TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents"]
+
+
+class Segment(BaseModel):
+    kind: Literal["course", "general"]
+    text: str
+
+
 class ChatResponse(BaseModel):
     answer: str
     sources: list[Source]
@@ -118,6 +129,9 @@ class ChatResponse(BaseModel):
     truncated: bool = Field(default=False, description="The answer reached its length cap and was cut")
     scope: Optional[AnswerScope] = Field(default=None, description="Documents searched; absent: all documents")
     suggestions: list[Suggestion] = Field(default=[], description="Refused but close: the closest passages")
+    verdict: Optional[Verdict] = Field(default=None, description="Tutor mode: where the answer comes from, decided by the code")
+    policy: Optional[TutorPolicy] = Field(default=None, description="Tutor mode: how the answer was made")
+    segments: Optional[list[Segment]] = Field(default=None, description="Tutor mode: the course and general blocks")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -357,6 +371,9 @@ class HistoryMessage(BaseModel):
     suggestions: list[Suggestion] = []
     feedback: Optional[Feedback] = None
     study: Optional[Study] = None
+    verdict: Optional[Verdict] = None
+    policy: Optional[TutorPolicy] = None
+    segments: Optional[list[Segment]] = None
 
 
 class DeleteMessagesRequest(BaseModel):

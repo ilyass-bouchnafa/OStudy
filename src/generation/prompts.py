@@ -111,6 +111,9 @@ def _clean_history(history: list) -> list:
     return [AIMessage(content=clean(m.content)) if m.type == "ai" else m for m in history]
 
 
+clean_history = _clean_history   # shared with the tutor's prompts (src/generation/tutor.py)
+
+
 def build_messages(question: str, chunks: list[dict], history: list,
                    language: str | None = None) -> tuple[list, dict]:
     """

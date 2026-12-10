@@ -95,6 +95,22 @@ def count_invalid_citations(answer: str, id_to_chunk: Dict[str, dict]) -> int:
                for cid in re.split(r"[,;]", match.group(1)) if cid.strip() not in id_to_chunk)
 
 
+def valid_citation_ids(text: str, id_to_chunk: Dict[str, dict]) -> List[str]:
+    """Ids cited in the text that match an excerpt given to the model (in order, without repeats)."""
+    ids = []
+    for match in _CITATION_RE.finditer(text):
+        for cid in (part.strip() for part in re.split(r"[,;]", match.group(1))):
+            if cid in id_to_chunk and cid not in ids:
+                ids.append(cid)
+    return ids
+
+
+def remove_citation_ids(text: str) -> str:
+    """[Cx] removed (a general explanation never cites the course); punctuation and line breaks kept."""
+    clean = _CX_RE.sub("", text)
+    return re.sub(r"[ \t]{2,}", " ", clean)
+
+
 def resolve_citations(answer: str, id_to_chunk: Dict[str, dict]) -> Tuple[str, List[dict]]:
     """
     Post-traite la reponse du LLM :

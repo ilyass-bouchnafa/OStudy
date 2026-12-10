@@ -25,6 +25,7 @@ from langsmith import traceable
 
 from src.config import (REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
+from src.generation import tutor
 from src.generation.llm_call import call_llm
 from src.retrieval.query_planner import QueryPlan
 from src.retrieval.query_processor import advanced_retrieve_async
@@ -32,6 +33,7 @@ from src.retrieval.reranker import rerank
 from src.retrieval.scope import ResolvedScope
 from src.retrieval.second_chance import SecondChance, reformulate
 from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, count_invalid_citations,
+                                           remove_citation_ids, strip_citations_for_eval,
                                            detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db
@@ -47,6 +49,7 @@ REFUSAL_MESSAGES = {
     "fr": "Je ne trouve pas cette information dans tes documents.",
     "en": "I cannot find this information in your documents.",
     "ar": "لا أجد هذه المعلومة في مستنداتك.",
+    "es": "No encuentro esta información en tus documentos.",
 }
 
 
@@ -56,6 +59,7 @@ SCOPED_REFUSAL_MESSAGES = {
     "fr": "Je ne trouve pas cette information dans les documents choisis pour cette conversation.",
     "en": "I cannot find this information in the documents chosen for this conversation.",
     "ar": "لا أجد هذه المعلومة في المستندات المختارة لهذه المحادثة.",
+    "es": "No encuentro esta información en los documentos elegidos para esta conversación.",
 }
 
 
@@ -78,6 +82,7 @@ PARTIAL_MESSAGES = {
     "fr": "Tes documents ne couvrent pas cette partie.",
     "en": "Your documents do not cover this part.",
     "ar": "مستنداتك لا تغطي هذا الجزء.",
+    "es": "Tus documentos no cubren esta parte.",
 }
 
 
@@ -98,6 +103,10 @@ class Generation:
     unsourced: bool = False        # reponse (pas un refus) sans aucune citation valide
     refused: bool = False          # refus (NO_ANSWER ou tous les extraits ecartes)
     invalid_citations: int = 0     # [Cx] sans extrait correspondant, retires de la reponse
+    # Mode Tuteur : blocs cours / general, partie tiree du cours, NOT_IN_COURSE du modele
+    segments: Optional[list] = None
+    course_text: Optional[str] = None
+    not_in_course: bool = False
 
 
 # A fast provider writes a whole answer in under a second: one preview per
@@ -182,6 +191,110 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         unsourced=not cited_sources,
         invalid_citations=count_invalid_citations(content, id_to_chunk),
     )
+
+
+def _tutor_segments(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[str],
+                    streaming: bool = False) -> tuple[list[dict], list, bool]:
+    """
+    A tutor answer as its blocks, ready to show: citations of the course
+    blocks resolved, NOT_IN_COURSE replaced, URLs absent from the excerpts
+    removed. Returns (segments, sources cited, the model marked a part as not
+    in the course).
+    """
+    segments, sources, seen, marked = [], [], set(), False
+    for kind, text in tutor.classify(bracket_bare_ids(raw), id_to_chunk, streaming=streaming):
+        text, found = tutor.mark_not_in_course(text, tutor.not_covered_note(language))
+        marked = marked or found
+        if kind == "course":
+            text, cited = resolve_citations(text, id_to_chunk)
+            for source in cited:
+                if (source["drive_id"], source["file"], source["page"]) not in seen:
+                    seen.add((source["drive_id"], source["file"], source["page"]))
+                    sources.append(source)
+        text = strip_untrusted_urls(text, trusted)
+        if text:
+            segments.append({"kind": kind, "text": text})
+    return segments, sources, marked
+
+
+def _tutor_preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[str]):
+    """What can be shown of a tutor answer still being written (same rules as preview), with its blocks."""
+    end = max(raw.rfind(" "), raw.rfind("\n"))
+    safe = raw[:end + 1]
+    bracket = safe.rfind("[")
+    if bracket > safe.rfind("]"):
+        safe = safe[:bracket]
+    if not safe.strip():
+        return None
+    segments, sources, _ = _tutor_segments(safe, id_to_chunk, trusted, language, streaming=True)
+    return (tutor.joined_text(segments), sources, segments) if segments else None
+
+
+def _previewer(on_text, render):
+    """At most one preview every PREVIEW_EVERY_S, each with the whole answer so far."""
+    shown, shown_at = None, 0.0
+
+    def show(raw: str):
+        nonlocal shown, shown_at
+        if time.perf_counter() - shown_at < PREVIEW_EVERY_S:
+            return
+        shown_now = render(raw)
+        if shown_now is not None and shown_now[0] != shown:
+            shown, shown_at = shown_now[0], time.perf_counter()
+            on_text(*shown_now)
+
+    return show
+
+
+async def generate_tutor_answer(question: str, chunks: list[dict], history: list, language: Optional[str],
+                                uncovered: list[str], on_text: Optional[Callable] = None) -> Generation:
+    """
+    Tutor mode, the course covers the question (at least one part): a course
+    block cited [Cn], then a short general block when it helps. uncovered :
+    the parts below the gate, named to the model. Same guards as
+    generate_answer (passages that give orders set aside, citations checked,
+    untrusted URLs removed); what cannot be shown to come from the course is
+    shown as general.
+    """
+    kept, dropped = filter_chunks(chunks)
+    if not kept:
+        return await generate_general_answer(question, history, language, tutor.OFF_COURSE, on_text, dropped)
+    messages, id_to_chunk = tutor.build_tutor_messages(question, kept, history, language, uncovered)
+    trusted = [c["text"] for c in kept]
+    show = (_previewer(on_text, lambda raw: _tutor_preview(raw, id_to_chunk, trusted, language))
+            if on_text else None)
+    raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
+                               else call_llm(messages, role="tutor"))
+    segments, sources, marked = _tutor_segments(raw_answer, id_to_chunk, trusted, language)
+    course = tutor.course_text(segments)
+    return Generation(
+        answer=tutor.joined_text(segments),
+        # The judge reads the course block only: the general block is not meant to come from the excerpts
+        answer_for_eval=strip_citations_for_eval(course) if course else tutor.joined_text(segments),
+        sources=sources, raw_answer=raw_answer, context_ids=list(id_to_chunk), kept_chunks=kept,
+        dropped_chunks=dropped, usage=usage, unsourced=not sources,
+        invalid_citations=count_invalid_citations(raw_answer, id_to_chunk),
+        segments=segments, course_text=course, not_in_course=marked,
+    )
+
+
+async def generate_general_answer(question: str, history: list, language: Optional[str], policy: str,
+                                  on_text: Optional[Callable] = None, dropped: tuple = ()) -> Generation:
+    """Tutor mode, nothing from the course: a short general explanation, shown as such."""
+    messages = tutor.build_general_messages(question, history, language, policy)
+
+    def render(raw: str):
+        end = max(raw.rfind(" "), raw.rfind("\n"))
+        text = strip_untrusted_urls(remove_citation_ids(raw[:end + 1]), [])
+        return (text, [], [{"kind": "general", "text": text}]) if text else None
+
+    show = _previewer(on_text, render) if on_text else None
+    raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
+                               else call_llm(messages, role="tutor"))
+    text = strip_untrusted_urls(remove_citation_ids(raw_answer), [])
+    return Generation(answer=text, answer_for_eval=text, sources=[], raw_answer=raw_answer, context_ids=[],
+                      kept_chunks=[], dropped_chunks=list(dropped), usage=usage,
+                      segments=[{"kind": "general", "text": text}] if text else [])
 
 
 def _log_answer(outcome: str, timings: dict, *, candidates: int, passages: list,
@@ -369,6 +482,7 @@ async def ask_async(
     use_second_chance: bool = SECOND_CHANCE,
     on_event: Optional[Callable[[dict], None]] = None,
     mode: Literal["rag", "tutor"] = "rag",
+    explain_anyway: bool = False,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -389,8 +503,10 @@ async def ask_async(
         inactif = tous les documents. Un refus dans un perimetre le dit.
     use_second_chance : avant un refus de la porte, reformuler la question
         avec les termes des documents et chercher a nouveau (second_chance).
-    mode : "rag" = the course only (refuses otherwise) ; "tutor" = the tutor
-        mode, which answers with its own model and reads the tutor turns too.
+    mode : "rag" = the course only (refuses otherwise) ; "tutor" = the course
+        first, then a general explanation kept apart (src/generation/tutor.py).
+    explain_anyway : tutor mode, the documents chosen for the conversation do
+        not cover the question and the student asks for a general explanation.
     on_event : the answer followed as it is made: {"type": "stage", "stage":
         "searching" | "ranking" | "second_chance" | "writing"}, then
         {"type": "text", "text": ..., "sources": [...]} (the whole answer so far
@@ -403,8 +519,8 @@ async def ask_async(
     refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids,
     scope (perimetre utilise, None = tous les documents), suggestions (sujets
     proches apres un refus de justesse), parts (mode Tuteur : chaque partie de la
-    question, son meilleur score, couverte ou non ; None en mode Cours)
-    (+ trace si with_trace).
+    question, son meilleur score, couverte ou non ; None en mode Cours), verdict,
+    policy, segments (mode Tuteur, None en mode Cours) (+ trace si with_trace).
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
@@ -435,6 +551,13 @@ async def ask_async(
     candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
 
+    if not candidates and mode == "tutor":
+        policy = tutor.choose_policy(has_passages=False, covered=[], scoped=scoped, explain_anyway=explain_anyway)
+        return await _tutor_without_course(question, thread_id, plan=plan, policy=policy, history=history,
+                                           scope_summary=scope_summary, candidates=[], final_chunks=[],
+                                           suggestions=[], parts=None, attempt=None, timings=timings, start=start,
+                                           emit=emit, followed=on_event is not None, with_trace=with_trace)
+
     if not candidates:
         # Index vide : pas d'appel LLM, et le meme format de resultat que le
         # cas nominal (l'evaluation levait KeyError sur answer_for_eval).
@@ -457,6 +580,9 @@ async def ask_async(
             "scope": scope_summary,
             "suggestions": [],
             "parts": None,
+            "verdict": None,
+            "policy": None,
+            "segments": None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("empty index" if not scoped else "refused (scope)", timings, candidates=0, passages=[])
@@ -514,6 +640,14 @@ async def ask_async(
         # Passages juges sans rapport par la seconde chance : rien a montrer
         unrelated = attempt is not None and not attempt.related and not attempt.error
         suggestions = [] if unrelated else near_topics(final_chunks)
+        if parts is not None:
+            policy = tutor.choose_policy(has_passages=True, covered=[False] * len(parts), scoped=scoped,
+                                         explain_anyway=explain_anyway)
+            return await _tutor_without_course(question, thread_id, plan=plan, policy=policy, history=history,
+                                               scope_summary=scope_summary, candidates=candidates,
+                                               final_chunks=final_chunks, suggestions=suggestions, parts=parts,
+                                               attempt=attempt, timings=timings, start=start, emit=emit,
+                                               followed=on_event is not None, with_trace=with_trace)
         message_ids = [append_message(thread_id, "human", question, mode=mode),
                        append_message(thread_id, "ai", message, mode=mode, refused=True, scope=scope_summary,
                                       suggestions=suggestions)]
@@ -529,7 +663,10 @@ async def ask_async(
             "message_ids": message_ids,
             "scope": scope_summary,
             "suggestions": suggestions,
-            "parts": [part.to_dict() for part in parts] if parts is not None else None,
+            "parts": None,
+            "verdict": None,
+            "policy": None,
+            "segments": None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("refused (gate)", timings, candidates=len(candidates), passages=final_chunks,
@@ -546,18 +683,31 @@ async def ask_async(
     # + historique : le LLM voit la conversation telle qu'elle a eu lieu.
     emit({"type": "stage", "stage": "writing"})
     step = time.perf_counter()
-    generation = await generate_answer(question, final_chunks, history, plan.language,
-                                       on_text=(lambda text, sources: emit({"type": "text", "text": text, "sources": sources}))
-                                       if on_event else None, role=mode)
+    policy = verdict = None
+    if parts is not None:
+        policy = tutor.choose_policy(has_passages=True, covered=[part.covered for part in parts], scoped=scoped)
+        generation = await generate_tutor_answer(question, final_chunks, history, plan.language,
+                                                 [part.question for part in parts if not part.covered],
+                                                 on_text=_text_event(emit) if on_event else None)
+        if not generation.context_ids:          # every passage set aside: a general explanation only
+            policy = tutor.OFF_COURSE
+        verdict = tutor.verdict(policy, bool(generation.sources), generation.not_in_course)
+    else:
+        generation = await generate_answer(question, final_chunks, history, plan.language,
+                                           on_text=(lambda text, sources: emit({"type": "text", "text": text, "sources": sources}))
+                                           if on_event else None)
     timings["generation_ms"] = _elapsed_ms(step)
     if generation.refused and scoped:
         generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
+    tutor_fields = ({"course_text": generation.course_text, "segments": generation.segments, "verdict": verdict,
+                     "policy": policy, "context": [_context_ref(c) for c in generation.kept_chunks]}
+                    if parts is not None else {})
     message_ids = [append_message(thread_id, "human", question, mode=mode),
                    append_message(thread_id, "ai", generation.answer, mode=mode, sources=generation.sources,
-                                  course_text=generation.answer if mode == "tutor" and not generation.refused else None,
-                                  refused=generation.refused, unsourced=generation.unsourced, scope=scope_summary)]
+                                  refused=generation.refused, unsourced=generation.unsourced, scope=scope_summary,
+                                  **tutor_fields)]
 
     result = {
         "answer": generation.answer,
@@ -571,8 +721,12 @@ async def ask_async(
         "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
         "scope": scope_summary,
         "suggestions": [],
-        # Tutor mode: each part of the question, its best score and whether the course covers it
+        # Tutor mode: each part of the question, its best score and whether the course covers it,
+        # where the answer comes from (decided by the code), how it was made, its course and general blocks
         "parts": [part.to_dict() for part in parts] if parts is not None else None,
+        "verdict": verdict,
+        "policy": policy,
+        "segments": generation.segments,
         # Model that answered: the API says when a backup provider answered in place of the chosen one
         "usage": generation.usage,
     }
@@ -593,6 +747,72 @@ async def ask_async(
             "usage": generation.usage,
             "second_chance": attempt.to_dict() if attempt else None,
         }
+    return result
+
+
+def _text_event(emit):
+    """The tutor's answer so far, with its blocks (the course mode sends text and sources only)."""
+    return lambda text, sources, segments: emit({"type": "text", "text": text, "sources": sources,
+                                                 "segments": segments})
+
+
+def _context_ref(chunk: dict) -> dict:
+    """A passage given to the model, found again later by its uid, else by its file and page."""
+    meta = chunk["metadata"]
+    return {"chunk_uid": meta.get("chunk_uid"), "drive_id": meta.get("drive_id"), "page": meta.get("page")}
+
+
+async def _tutor_without_course(question: str, thread_id: str, *, plan, policy: str, history: list,
+                                scope_summary, candidates: list, final_chunks: list, suggestions: list, parts,
+                                attempt, timings: dict, start: float, emit, followed: bool, with_trace: bool) -> dict:
+    """
+    Tutor mode, the course covers no part of the question. Documents chosen
+    for the conversation: say so, no model call (the student can search
+    everywhere, or ask for an explanation anyway). Otherwise a short general
+    explanation, announced as such, with the closest passages when there are.
+    """
+    generation = None
+    if policy == tutor.OUTSIDE_SELECTION:
+        answer, segments = refusal_message(plan.language, scoped=True), None
+    else:
+        emit({"type": "stage", "stage": "writing"})
+        step = time.perf_counter()
+        generation = await generate_general_answer(question, history, plan.language, policy,
+                                                   on_text=_text_event(emit) if followed else None)
+        timings["generation_ms"] = _elapsed_ms(step)
+        answer, segments = generation.answer, generation.segments
+    verdict = tutor.verdict(policy, cited=False)
+    refused = policy == tutor.OUTSIDE_SELECTION
+    message_ids = [append_message(thread_id, "human", question, mode="tutor"),
+                   append_message(thread_id, "ai", answer, mode="tutor", refused=refused, scope=scope_summary,
+                                  suggestions=suggestions, segments=segments, verdict=verdict, policy=policy)]
+    result = {
+        "answer": answer,
+        "answer_for_eval": answer,
+        "sources": [],
+        "raw_contexts": [c["text"] for c in final_chunks],
+        "dominant_doc_language": detect_dominant_language(final_chunks) if final_chunks else "unknown",
+        "refused_by_gate": refused,
+        "refused": refused,
+        "unsourced": False,
+        "message_ids": message_ids,
+        "scope": scope_summary,
+        "suggestions": suggestions,
+        "parts": [part.to_dict() for part in parts] if parts is not None else None,
+        "verdict": verdict,
+        "policy": policy,
+        "segments": segments,
+        "usage": generation.usage if generation else None,
+    }
+    timings["total_ms"] = _elapsed_ms(start)
+    _log_answer(f"tutor ({policy})", timings, candidates=len(candidates), passages=final_chunks,
+                generation=generation, second_chance=attempt)
+    if with_trace:
+        result["trace"] = {"plan": plan.to_dict(), "candidates": [_chunk_ref(c) for c in candidates],
+                           "final_chunks": [_chunk_ref(c) for c in final_chunks],
+                           "raw_answer": generation.raw_answer if generation else None, "context_ids": [],
+                           "timings_ms": timings, "usage": generation.usage if generation else None,
+                           "second_chance": attempt.to_dict() if attempt else None}
     return result
 
 

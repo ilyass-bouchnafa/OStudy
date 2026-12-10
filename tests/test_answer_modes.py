@@ -185,8 +185,85 @@ def test_the_course_mode_keeps_every_part_in_the_context(two_parts, fake_llm):
     assert "Carte des pays" in str(_generation_requests(fake_llm)[-1]["messages"])
 
 
-def test_a_tutor_question_with_no_covered_part_is_still_refused_for_now(two_parts, fake_llm):
+def test_a_tutor_question_outside_the_course_gets_a_short_general_explanation(two_parts, fake_llm):
     fake_llm.reply({"standalone_question": "Quelle est la capitale du Kenya ?", "language": "fr", "intent": "question"},
-                   {"related": False, "question": ""})
+                   {"related": False, "question": ""}, "Nairobi est la capitale du Kenya [C1].")
     result = asyncio.run(llm_chain.ask_async("Quelle est la capitale du Kenya ?", "t", mode="tutor"))
-    assert result["refused_by_gate"] and result["parts"][0]["covered"] is False
+    assert not result["refused"] and result["policy"] == "off_course" and result["verdict"] == "not_in_course"
+    assert result["segments"] == [{"kind": "general", "text": "Nairobi est la capitale du Kenya."}]
+    assert result["sources"] == []
+    request = _generation_requests(fake_llm)[-1]
+    assert "<documents>" not in str(request["messages"]) and "does not cover" in request["messages"][0]["content"]
+    stored = store.get_messages("t")[-1]
+    assert stored["verdict"] == "not_in_course" and stored["policy"] == "off_course" and stored["mode"] == "tutor"
+
+
+def test_a_tutor_answer_keeps_its_course_and_general_blocks(two_parts, fake_llm):
+    fake_llm.reply(TWO_PARTS, {"related": False, "question": ""},
+                   "<course>Un i-nœud décrit un fichier [C1].\nNOT_IN_COURSE</course>"
+                   "<general>Nairobi est la capitale du Kenya.</general>")
+    result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud et quelle est la capitale du Kenya ?", "t",
+                                             mode="tutor"))
+    assert result["policy"] == "partial" and result["verdict"] == "partial"
+    kinds = [segment["kind"] for segment in result["segments"]]
+    assert kinds == ["course", "general"]
+    assert result["segments"][0]["text"].startswith("Un i-nœud décrit un fichier [SGF.pdf, Page 40].")
+    assert "Ton cours ne couvre pas cette partie" in result["segments"][0]["text"]
+    system = _generation_requests(fake_llm)[-1]["messages"][0]["content"]
+    assert "- Quelle est la capitale du Kenya ?" in system and "NOT_IN_COURSE" in system
+    # The course mode will read only the course block of this turn
+    stored = store.get_messages("t")[-1]
+    assert stored["segments"] == result["segments"] and stored["verdict"] == "partial"
+
+
+def test_a_tutor_answer_fully_in_the_course(course, fake_llm):
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "<course>Un i-nœud décrit un fichier [C1].</course><general>Comme une fiche de bibliothèque.</general>")
+    result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor"))
+    assert result["policy"] == "course" and result["verdict"] == "in_course"
+    assert result["answer"] == "Un i-nœud décrit un fichier [SGF.pdf, Page 40].\n\nComme une fiche de bibliothèque."
+
+
+@pytest.mark.parametrize("explain_anyway, policy, verdict, calls", [
+    (False, "outside_selection", "not_in_selection", 0), (True, "off_course", "not_in_course", 1)])
+def test_documents_chosen_for_the_conversation_are_a_contract(two_parts, fake_llm, explain_anyway, policy,
+                                                              verdict, calls):
+    from src.retrieval.scope import ResolvedScope
+    scope = ResolvedScope(drive_ids=frozenset({"geo"}))
+    fake_llm.reply({"standalone_question": "Quelle est la capitale du Kenya ?", "language": "fr", "intent": "question"},
+                   {"related": False, "question": ""}, "Nairobi.")
+    result = asyncio.run(llm_chain.ask_async("Quelle est la capitale du Kenya ?", "t", mode="tutor", scope=scope,
+                                             explain_anyway=explain_anyway))
+    assert result["policy"] == policy and result["verdict"] == verdict
+    assert len(_generation_requests(fake_llm)) == calls
+    assert result["refused"] is (policy == "outside_selection")
+
+
+def test_an_empty_library_gets_a_general_answer_in_tutor_mode(monkeypatch, fake_llm):
+    monkeypatch.setattr(query_processor, "hybrid_search", lambda query, k, use_sparse=True, drive_ids=None: [])
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "Une structure qui décrit un fichier.")
+    result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor"))
+    assert result["policy"] == "no_documents" and result["verdict"] == "no_documents"
+    assert "not added any course document" in _generation_requests(fake_llm)[-1]["messages"][0]["content"]
+
+
+def test_a_streamed_tutor_answer_sends_its_blocks(course, fake_llm):
+    events = []
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "<course>Un i-nœud décrit un fichier [C1]. </course><general>Comme une fiche de bibliothèque. </general>")
+    result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor", on_event=events.append))
+    texts = [e for e in events if e["type"] == "text"]
+    assert texts and all("segments" in e for e in texts)
+    assert result["segments"][-1]["kind"] == "general"
+
+
+def test_a_stopped_tutor_answer_saves_nothing(course, fake_llm):
+    def stop(event):
+        if event["type"] == "text":
+            raise asyncio.CancelledError     # what the server does when the page closes
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "<course>Un i-nœud décrit un fichier [C1]. Il garde ses adresses [C1]. </course>")
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor", on_event=stop))
+    assert store.get_messages("t") == []

@@ -89,6 +89,7 @@ REFUSAL_MARKERS = (
     "no_answer",
     "je ne trouve pas cette information",
     "لا أجد هذه المعلومة",
+    "no encuentro esta información",
     "aucun document indexe trouve",
 )
 

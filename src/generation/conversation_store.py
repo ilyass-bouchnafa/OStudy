@@ -86,6 +86,13 @@ _ADDED_COLUMNS = {
     # Reponse du Tuteur : sa partie tiree du cours (citee), seule lue par le mode
     # Cours ; NULL = rien du cours (explication generale seulement)
     "course_text": "TEXT",
+    # Reponse du Tuteur : ses blocs [{"kind": "course" | "general", "text"}],
+    # le verdict et la politique choisis par le code, les passages donnes au
+    # modele (chunk_uid, drive_id, page) pour les reutiliser au tour suivant
+    "segments_json": "TEXT",
+    "verdict": "TEXT",
+    "policy": "TEXT",
+    "context_uids_json": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -155,17 +162,22 @@ def _create(conn) -> None:
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
                    sources: Optional[list] = None, refused: bool = False, unsourced: bool = False,
                    scope: Optional[dict] = None, suggestions: Optional[list] = None,
-                   study: Optional[dict] = None, course_text: Optional[str] = None) -> int:
+                   study: Optional[dict] = None, course_text: Optional[str] = None,
+                   segments: Optional[list] = None, verdict: Optional[str] = None, policy: Optional[str] = None,
+                   context: Optional[list] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
-            "scope_json, suggestions_json, study_json, course_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "scope_json, suggestions_json, study_json, course_text, segments_json, verdict, policy, context_uids_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
              json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
              json.dumps(scope, ensure_ascii=False) if scope else None,
              json.dumps(suggestions, ensure_ascii=False) if suggestions else None,
-             json.dumps(study, ensure_ascii=False) if study else None, course_text),
+             json.dumps(study, ensure_ascii=False) if study else None, course_text,
+             json.dumps(segments, ensure_ascii=False) if segments else None, verdict, policy,
+             json.dumps(context, ensure_ascii=False) if context else None),
         )
         conn.commit()
         return cursor.lastrowid
@@ -176,7 +188,7 @@ def get_messages(thread_id: str) -> List[Dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT m.id, m.role, m.content, m.mode, m.sources_json, m.refused, m.unsourced, m.scope_json, "
-            "m.suggestions_json, f.rating, f.comment, m.study_json "
+            "m.suggestions_json, f.rating, f.comment, m.study_json, m.segments_json, m.verdict, m.policy "
             "FROM messages m LEFT JOIN feedback f ON f.message_id = m.id AND f.thread_id = m.thread_id "
             "WHERE m.thread_id = ? ORDER BY m.id",
             (thread_id,),
@@ -186,7 +198,8 @@ def get_messages(thread_id: str) -> List[Dict]:
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
          "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
          "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None,
-         "study": json.loads(r[11]) if r[11] else None}
+         "study": json.loads(r[11]) if r[11] else None,
+         "segments": json.loads(r[12]) if r[12] else None, "verdict": r[13], "policy": r[14]}
         for r in rows
     ]
 
