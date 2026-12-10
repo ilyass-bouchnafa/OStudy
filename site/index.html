@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OStudy — Learn from your own courses</title>
-<meta name="description" content="OStudy answers your questions from your own lecture notes, slides and PDFs, and cites the file and page of every answer. It runs on your computer.">
+<meta name="description" content="OStudy answers your questions from your own lecture notes, slides and PDFs, cites the file and page of what comes from them, and shows apart what doesn't. It runs on your computer.">
 <meta name="ostudy-site" content="home">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -142,12 +142,12 @@
     <div class="bento">
       <div class="bento-card bento-card--anchor zel">
         <span class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"></path></svg></span>
-        <div><strong>Every answer has a page</strong><span class="bento-text">Answers cite the file and page they come from. Click a number to open the document at that page.</span></div>
+        <div><strong>What comes from your course has a page</strong><span class="bento-text">The part of an answer taken from your course cites the file and page it comes from. Click a number to open the document at that page.</span></div>
         <div class="bento-quote" aria-hidden="true"><p>A thread shares the memory of its process <span class="os-cite" aria-current="true">2</span></p><span>Scheduling slides.pptx · p. 9</span></div>
       </div>
       <div class="bento-card">
         <span class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"></path></svg></span>
-        <div><strong>Honest when it doesn't know</strong><span class="bento-text">If the answer isn't in your documents, OStudy says so instead of making it up, and shows the closest passages when some come near.</span></div>
+        <div><strong>Your course and the rest, kept apart</strong><span class="bento-text">When the answer isn't in your documents, OStudy says so. The tutor then adds a short general explanation in a separate, labelled box; the Course mode answers only from your pages and shows the closest passages when some come near.</span></div>
       </div>
       <div class="bento-card">
         <span class="bento-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2M18 2v4h-4M6 22v-4h4"></path></svg></span>
@@ -225,7 +225,7 @@
   <h2 class="h-section">Questions</h2>
   <div class="faq-items">
     <details class="faq"><summary>Which files can I use?<span class="faq-plus" aria-hidden="true">+</span></summary><p>PDF, Word, PowerPoint, text and Markdown files, and Google Docs and Slides, from Google Drive folders, folders of your computer, or uploaded directly. Old .doc and .ppt files are not read.</p></details>
-    <details class="faq"><summary>Does OStudy invent answers?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Answers are built only from the passages found in your documents, and citations are checked by code: one that points to a passage the model wasn't given is removed. When nothing relevant is found, OStudy says so, and shows the closest passages when some come near.</p></details>
+    <details class="faq"><summary>Does OStudy invent answers?<span class="faq-plus" aria-hidden="true">+</span></summary><p>In Course mode, answers are built only from the passages found in your documents. In Tutor mode, the default, the part from your course comes first with its citations, and any general explanation is shown apart and labelled as not from your course. In both, citations are checked by code: one that points to a passage the model wasn't given is removed.</p></details>
     <details class="faq"><summary>Which languages does it speak?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Ask in French or English, measured on 82 questions. Arabic questions are understood and answered, but not yet measured. Answers come in the language of your question, with technical terms kept from your course.</p></details>
     <details class="faq"><summary>Where do my documents go?<span class="faq-plus" aria-hidden="true">+</span></summary><p>OStudy runs on your computer: the index of your courses and your conversations stay there. To write an answer, the question and the passages found are sent to the AI provider you choose (Groq, Mistral, Gemini…), or to Ollama on your computer in local mode, where nothing leaves it.</p></details>
     <details class="faq"><summary>Can I keep my revision sheets?<span class="faq-plus" aria-hidden="true">+</span></summary><p>Yes. Sheets, summaries, quizzes and whole conversations can be exported to Word, PDF or Markdown.</p></details>
