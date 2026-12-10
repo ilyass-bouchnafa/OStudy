@@ -301,3 +301,6 @@ secret.key
 
 # Questions and comments written in the interface, reviewed before joining a dataset
 evaluation/candidates.jsonl
+
+# Copies made by scripts/backup.py
+backups/
