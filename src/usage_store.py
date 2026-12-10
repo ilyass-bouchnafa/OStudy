@@ -38,6 +38,9 @@ def _connect() -> sqlite3.Connection:
         conn.execute("ALTER TABLE llm_usage ADD COLUMN latency_ms INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE llm_usage ADD COLUMN timed INTEGER NOT NULL DEFAULT 0")
         conn.commit()
+    conn.execute("""CREATE TABLE IF NOT EXISTS shared_key_use (
+        owner_id TEXT NOT NULL, day TEXT NOT NULL, requests INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (owner_id, day))""")
     conn.execute("""CREATE TABLE IF NOT EXISTS rate_limits (
         owner_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, headers TEXT NOT NULL,
         observed_at TEXT NOT NULL, PRIMARY KEY (owner_id, provider, model))""")
@@ -126,3 +129,26 @@ def rate_limits(owner_id: Optional[str] = None) -> list[dict]:
             "reset_tokens": h.get("x-ratelimit-reset-tokens"),
         })
     return out
+
+
+# ─── The server's keys, shared by the accounts ───────────
+
+def count_shared(owner_id: Optional[str] = None) -> None:
+    """One call made with a key of the server (.env) for this account."""
+    owner_id = owner_id or workspace.current()
+    try:
+        with closing(_connect()) as conn, conn:
+            conn.execute("""INSERT INTO shared_key_use (owner_id, day, requests) VALUES (?, ?, 1)
+                            ON CONFLICT (owner_id, day) DO UPDATE SET requests = requests + 1""",
+                         (owner_id, date.today().isoformat()))
+    except sqlite3.Error:
+        logger.warning("Use of the server's keys not counted", exc_info=True)
+
+
+def shared_today(owner_id: Optional[str] = None) -> int:
+    """Calls made today with the server's keys by this account."""
+    owner_id = owner_id or workspace.current()
+    with closing(_connect()) as conn:
+        row = conn.execute("SELECT requests FROM shared_key_use WHERE owner_id = ? AND day = ?",
+                           (owner_id, date.today().isoformat())).fetchone()
+    return row[0] if row else 0

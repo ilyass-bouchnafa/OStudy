@@ -201,7 +201,10 @@ def save_fallback(body: FallbackRequest):
 
 @router.get("/usage", response_model=UsageView)
 def get_usage(days: int = Query(7, ge=1, le=90)):
-    return UsageView(days=usage_store.daily_usage(days), rate_limits=usage_store.rate_limits())
+    shared = None
+    if client.shared_left() is not None:
+        shared = {"used": usage_store.shared_today(), "limit": config.SHARED_KEY_DAILY_REQUESTS}
+    return UsageView(days=usage_store.daily_usage(days), rate_limits=usage_store.rate_limits(), shared_keys=shared)
 
 
 # ─── Local mode ──────────────────────────────────────────

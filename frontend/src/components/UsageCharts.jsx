@@ -269,6 +269,30 @@ export function QuotaMeters({ limits, labels }) {
   );
 }
 
+// The server's keys (.env), shared by the accounts: this account's calls of today
+export function SharedKeysMeter({ shared }) {
+  const t = useT();
+  const left = Math.max(0, shared.limit - shared.used);
+  const share = left / shared.limit;
+  const level = share < 0.2 ? "danger" : share < 0.5 ? "warning" : "ok";
+  return (
+    <ul className="uc-meters">
+      <li className={`uc-meter uc-meter--${level}`}>
+        <span className="uc-meter-name">{t("Keys of this server")}</span>
+        <span className="uc-meter-track" role="meter" aria-valuemin={0} aria-valuemax={shared.limit} aria-valuenow={left}
+              aria-label={t("Requests left today")}>
+          <span className="uc-meter-fill" style={{ "--w": `${share * 100}%` }} />
+        </span>
+        <span className="uc-meter-figure">
+          {level !== "ok" && <AlertTriangle size={12} aria-hidden="true" />}
+          {t("{left} of {limit} left today", { left: formatNumber(left), limit: formatNumber(shared.limit) })}
+        </span>
+        <span className="st-note uc-meter-note">{t("Your share of the keys this server provides. Your own keys in Models have no limit here.")}</span>
+      </li>
+    </ul>
+  );
+}
+
 function Tile({ label, value, note }) {
   return (
     <div className="uc-tile">
@@ -348,6 +372,7 @@ export default function UsageCharts({ providers }) {
 
           <figure className="st-card uc-card">
             <figcaption className="uc-title">{t("Quota left")}</figcaption>
+            {usage.shared_keys && <SharedKeysMeter shared={usage.shared_keys} />}
             <QuotaMeters limits={usage.rate_limits} labels={labels} />
           </figure>
 

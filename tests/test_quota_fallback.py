@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main as main
-from src import config, usage_store
+from src import config, settings_store, usage_store, workspace
 from src.llm import client as llm
 from src.llm.providers import ModelRef
 
@@ -229,3 +229,55 @@ def test_usage_kept_before_durations_still_reads(tmp_path, monkeypatch):
         conn.execute("INSERT INTO llm_usage VALUES ('local', date('now', 'localtime'), 'groq', 'm', 'rag', 3, 10, 20, 0)")
     row = usage_store.daily_usage(1, owner_id="local")[0]
     assert row["answers"] == 3 and row["answers_timed"] == 0 and row["answer_ms"] == 0
+
+
+# ─── The server's keys, shared by the accounts ───────────
+
+GUEST = "a" * 32         # the workspace of an account other than the computer owner's
+
+
+def test_another_account_has_a_daily_share_of_the_servers_keys_and_is_told_when_it_is_used(fake_llm, keys,
+                                                                                            monkeypatch):
+    monkeypatch.setattr(config, "SHARED_KEY_DAILY_REQUESTS", 2)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", None)
+    with workspace.using(GUEST):
+        _chat()
+        _chat()
+        assert usage_store.shared_today() == 2 and llm.shared_left() == 0
+        with pytest.raises(llm.SharedQuotaUsed, match="own key"):
+            _chat()
+    assert len(fake_llm.requests) == 2                         # the third call was never sent
+    assert usage_store.shared_today(workspace.LOCAL) == 0       # the owner's account is never counted
+    _chat()
+    assert len(fake_llm.requests) == 3
+
+
+def test_its_own_key_takes_over_and_is_never_counted(fake_llm, keys, monkeypatch):
+    monkeypatch.setattr(config, "SHARED_KEY_DAILY_REQUESTS", 1)
+    settings_store.set_api_key("openrouter", "sk-or-mine", owner_id=GUEST)
+    with workspace.using(GUEST):
+        _chat()
+        completion = _chat()
+        assert completion.model.provider == "openrouter"
+        assert completion.usage["fallback_reason"] == "shared"
+        _chat()
+        assert usage_store.shared_today() == 1
+    assert [r["provider"] for r in fake_llm.requests] == ["groq", "openrouter", "openrouter"]
+
+
+def test_no_limit_when_the_setting_is_zero(fake_llm, keys, monkeypatch):
+    monkeypatch.setattr(config, "SHARED_KEY_DAILY_REQUESTS", 0)
+    with workspace.using(GUEST):
+        assert llm.shared_left() is None
+        for _ in range(3):
+            _chat()
+    assert len(fake_llm.requests) == 3
+
+
+def test_the_429_of_a_used_share_says_what_to_do(fake_llm, keys, monkeypatch):
+    async def used(question, thread_id, scope=None):
+        raise llm.SharedQuotaUsed("used")
+
+    monkeypatch.setattr(main, "ask_async", used)
+    response = TestClient(main.app).post("/chat", json={"message": "q"})
+    assert response.status_code == 429 and "your own key" in response.json()["detail"].lower()

@@ -65,6 +65,10 @@ class QuotaExhausted(RuntimeError):
     """Quota du jour epuise et aucun fournisseur de repli n'a repondu."""
 
 
+class SharedQuotaUsed(RuntimeError):
+    """This account used its share of the server's keys for today, and none of its own keys answered."""
+
+
 def stored_model(role: str) -> Optional[ModelRef]:
     """Modele choisi dans l'interface pour ce role, s'il y en a un (et s'il est valide)."""
     if role not in USER_ROLES:
@@ -547,7 +551,22 @@ class Completion:
     fallback_from: Optional[ModelRef] = None   # modele du role, si un autre a repondu a sa place
 
 
+def on_shared_key(provider: str) -> bool:
+    """True when this call would use a key of the server (.env) for an account other than the owner's."""
+    return not workspace.is_local() and key_source(provider) == "env"
+
+
+def shared_left() -> Optional[int]:
+    """Calls this account may still make today with the server's keys; None without a limit."""
+    if not config.SHARED_KEY_DAILY_REQUESTS or workspace.is_local():
+        return None
+    return max(0, config.SHARED_KEY_DAILY_REQUESTS - usage_store.shared_today())
+
+
 def _client_for(ref: ModelRef, asynchronous: bool, max_retries: Optional[int], timeout: Optional[float]):
+    if on_shared_key(ref.provider) and shared_left() == 0:
+        raise SharedQuotaUsed(f"Today's share of the server's {PROVIDERS[ref.provider].label} key is used up "
+                              "for this account.")
     client = get_client(ref.provider, asynchronous)
     options = {k: v for k, v in (("max_retries", max_retries), ("timeout", timeout)) if v is not None}
     return client.with_options(**options) if options else client
@@ -595,6 +614,8 @@ def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, 
              "fallback_reason": fallback_reason if fallback_from else None, "truncated": finish_reason == "length"}
     usage_store.record(ref.provider, ref.model, role if isinstance(role, str) else "custom", usage,
                        headers=headers, fallback=fallback_from is not None, latency_ms=_elapsed_ms(started))
+    if on_shared_key(ref.provider):
+        usage_store.count_shared()
     return Completion(content, usage, ref, fallback_from)
 
 
@@ -605,6 +626,8 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
     minutes). An error another provider would not fix is raised for the role's
     own model; a backup that fails that way is skipped.
     """
+    if isinstance(error, SharedQuotaUsed):
+        return "shared"                  # the account's own keys, if any, come next
     reason = failure_reason(error)
     now = time.time()
     exhausted, paused_book = _books(ref)
@@ -640,6 +663,9 @@ def _announced(error: Exception) -> bool:
 def _none_answered(primary: ModelRef, failures: list) -> Exception:
     """Every candidate failed: the role's own error, or a used-up daily quota said plainly."""
     first_ref, first_error, first_reason = failures[0]
+    if all(reason == "shared" for _ref, _error, reason in failures):
+        return SharedQuotaUsed("Your account used its share of the server's keys for today. Add your own key "
+                               "in Settings → Models, or try again tomorrow.")
     if len(failures) == 1 and first_ref == primary:
         return first_error               # no other provider to try (evaluation, judge, no other key)
     if first_reason == "daily" or (first_ref != primary and _skip_reason(primary) == "daily"):

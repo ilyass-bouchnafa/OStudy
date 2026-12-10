@@ -110,3 +110,18 @@ test("before durations were measured, and without any call, it says so", async (
   expect(container.textContent).toContain("No calls recorded in this period.");
   expect(container.querySelector(".uc-col")).toBe(null);
 });
+
+test("another account sees what is left of its share of the server's keys", async () => {
+  api.getUsage.mockResolvedValue({ ...USAGE, shared_keys: { used: 270, limit: 300 } });
+  await show();
+  const meter = [...container.querySelectorAll(".uc-meter")].find(m => m.textContent.includes("Keys of this server"));
+  expect(meter.className).toContain("uc-meter--danger");
+  expect(meter.textContent).toContain("30 of 300 left today");
+  expect(meter.querySelector("[role=meter]").getAttribute("aria-valuenow")).toBe("30");
+
+  api.getUsage.mockResolvedValue(USAGE);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await show();
+  expect(container.textContent).not.toContain("Keys of this server");
+});

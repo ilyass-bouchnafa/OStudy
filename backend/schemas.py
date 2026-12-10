@@ -829,9 +829,16 @@ class RateLimitRow(BaseModel):
     reset_tokens: Optional[str] = None
 
 
+class SharedKeysView(BaseModel):
+    """Today's use of the server's keys (.env) by an account other than the computer owner's."""
+    used: int
+    limit: int
+
+
 class UsageView(BaseModel):
     days: list[UsageRow]
     rate_limits: list[RateLimitRow]
+    shared_keys: Optional[SharedKeysView] = None     # None: the owner's account, or no limit
 
 
 # ─── Document viewer ─────────────────────────────────────

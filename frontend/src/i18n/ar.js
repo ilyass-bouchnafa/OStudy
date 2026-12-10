@@ -550,6 +550,8 @@ const ar = {
   "{n} answers": {"zero": "لا إجابات", "one": "إجابة واحدة", "two": "إجابتان", "few": "{n} إجابات", "many": "{n} إجابةً", "other": "{n} إجابة"},
   "{n} calls in all": {"zero": "لا استدعاءات إجمالًا", "one": "استدعاء واحد إجمالًا", "two": "استدعاءان إجمالًا", "few": "{n} استدعاءات إجمالًا", "many": "{n} استدعاءً إجمالًا", "other": "{n} استدعاء إجمالًا"},
   "Last {n} days": {"zero": "آخر {n} يوم", "one": "آخر يوم", "two": "آخر يومين", "few": "آخر {n} أيام", "many": "آخر {n} يومًا", "other": "آخر {n} يوم"},
+  "Keys of this server": "مفاتيح هذا الخادم",
+  "Your share of the keys this server provides. Your own keys in Models have no limit here.": "حصتك من المفاتيح التي يوفرها هذا الخادم. مفاتيحك الخاصة في «النماذج» بلا حدّ هنا.",
   "Add a provider": "إضافة مزوّد",
   "Requests left today": "الطلبات المتبقية اليوم",
   "As announced by the provider at {time}.": "كما أعلنه المزوّد عند {time}.",

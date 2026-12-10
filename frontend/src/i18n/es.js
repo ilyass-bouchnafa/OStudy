@@ -550,6 +550,8 @@ const es = {
   "{n} answers": {"one": "{n} respuesta", "other": "{n} respuestas"},
   "{n} calls in all": {"one": "{n} llamada en total", "other": "{n} llamadas en total"},
   "Last {n} days": {"one": "Último día", "other": "Últimos {n} días"},
+  "Keys of this server": "Claves de este servidor",
+  "Your share of the keys this server provides. Your own keys in Models have no limit here.": "Tu parte de las claves que ofrece este servidor. Tus propias claves, en Modelos, no tienen límite aquí.",
   "Add a provider": "Añadir un proveedor",
   "Requests left today": "Solicitudes restantes hoy",
   "As announced by the provider at {time}.": "Según lo anunciado por el proveedor a las {time}.",

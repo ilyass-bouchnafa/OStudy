@@ -112,7 +112,7 @@ from src.ingestion.sync_manager import (
     stop_auto_sync,
 )
 from src.llm import client as llm_client
-from src.llm.client import ProviderNotConfigured, QuotaExhausted
+from src.llm.client import ProviderNotConfigured, QuotaExhausted, SharedQuotaUsed
 from src.llm.providers import PROVIDERS, parse_model_ref
 from src.retrieval.embedder import get_embedder
 from src.retrieval.reranker import get_reranker
@@ -142,6 +142,9 @@ def _http_error(action: str, exc: Exception) -> HTTPException:
         return HTTPException(403, detail=str(exc))
     if isinstance(exc, ProviderNotConfigured):
         return HTTPException(503, detail=str(exc))   # message ecrit par nous : la variable a definir
+    if isinstance(exc, SharedQuotaUsed):
+        return HTTPException(429, detail="Your account used its share of the server's keys for today. Add your "
+                                         "own key in Settings → Models, or try again tomorrow.")
     if isinstance(exc, QuotaExhausted):
         return HTTPException(429, detail="The daily quota of the language model is used up and no other provider "
                                          "answered. Add a key for another provider in Settings, or try tomorrow.")
@@ -486,6 +489,7 @@ _FALLBACK_REASONS = {
     "unavailable": "{wanted} did not answer",
     "retired": "{wanted} no longer offers this model",
     "payment": "{wanted} now asks for a payment",
+    "shared": "Your share of this server's {wanted} key is used up for today",
 }
 
 

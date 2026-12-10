@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     session_days: int = Field(30, ge=1, le=365)
     # Session cookie only over HTTPS: true once deployed behind HTTPS
     cookie_secure: bool = False
+    # Calls to a language model a day each account may make with the server's keys
+    # (.env), the computer owner's account apart; an account's own keys are not
+    # counted. 0 = no limit.
+    shared_key_daily_requests: int = Field(300, ge=0)
     # "Continue with Google": an OAuth client of type "Web application" in the
     # same Google Cloud project as Drive, with the redirect URI
     # <API address>/auth/google/callback. Empty = the button is not shown.
@@ -326,6 +330,7 @@ SECRET_KEY_FILE = Path(settings.secret_key_file) if settings.secret_key_file els
 ACCOUNTS_DB = Path(settings.accounts_db) if settings.accounts_db else ROOT_DIR / "data" / "accounts.db"
 SESSION_DAYS = settings.session_days
 COOKIE_SECURE = settings.cookie_secure
+SHARED_KEY_DAILY_REQUESTS = settings.shared_key_daily_requests
 GOOGLE_OAUTH_CLIENT_ID = settings.google_oauth_client_id
 GOOGLE_OAUTH_CLIENT_SECRET = _secret(settings.google_oauth_client_secret)
 FRONTEND_URL = settings.frontend_url.rstrip("/")
