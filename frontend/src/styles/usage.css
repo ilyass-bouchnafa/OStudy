@@ -1,0 +1,84 @@
+/* Settings > Usage: period, figures, charts (components/UsageCharts.jsx).
+   Marks wear --chart-*; text stays in the text inks. */
+
+.uc { display: flex; flex-direction: column; gap: 14px; }
+.uc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.uc-period {
+  padding: 6px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-full); background: var(--canvas);
+  color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.uc-period:hover { border-color: var(--teal-line); color: var(--text); }
+.uc-period--on { border-color: var(--teal-strong); background: var(--teal-soft); color: var(--teal-strong); font-weight: 600; }
+.uc-period:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.uc-body { display: flex; flex-direction: column; gap: 14px; transition: opacity var(--dur-2) var(--ease-out); }
+.uc-body--refreshing { opacity: 0.55; }
+
+/* ── Figures ── */
+.uc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.uc-tile {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--hairline);
+  border-radius: var(--radius-md); background: var(--canvas);
+}
+.uc-tile-label { font-size: 12px; color: var(--text-2); }
+.uc-tile-value { font-size: 24px; font-weight: 600; color: var(--text); line-height: 1.15; }
+.uc-tile-note { font-size: 11.5px; color: var(--text-3); }
+
+/* ── Chart cards ── */
+.uc-card { margin: 0; }
+.uc-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.uc-card .st-note { margin-bottom: 6px; }
+.uc-plot { position: relative; width: 100%; overflow: visible; }
+.uc-plot svg { display: block; overflow: visible; }
+.uc-plot svg:focus-visible, .uc-col:focus-visible { outline: none; }
+.uc-plot svg:focus-visible { box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+.uc-grid { stroke: var(--chart-grid); stroke-width: 1; shape-rendering: crispEdges; }
+.uc-baseline { stroke: var(--chart-axis); stroke-width: 1; shape-rendering: crispEdges; }
+.uc-tick text, .uc-xlabel {
+  fill: var(--text-3); font-size: 11px; font-family: var(--font-sans); font-variant-numeric: tabular-nums;
+}
+.uc-hit { fill: transparent; }
+.uc-bar { fill: var(--chart-1); transition: opacity var(--dur-1) var(--ease-out); }
+.uc-col:hover .uc-bar, .uc-col:focus .uc-bar { opacity: 0.78; }
+.uc-col:focus-visible .uc-hit { fill: var(--teal-tint); }
+.uc-line { fill: none; stroke: var(--chart-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.uc-dot { fill: var(--chart-1); stroke: var(--canvas); stroke-width: 2; }
+.uc-crosshair { stroke: var(--chart-axis); stroke-width: 1; }
+.uc-endlabel { fill: var(--text); font-size: 12px; font-weight: 600; font-family: var(--font-sans); }
+
+.uc-tip {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, calc(-100% - 10px));
+  display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; pointer-events: none; white-space: nowrap;
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--canvas); box-shadow: var(--shadow-md);
+  z-index: 2;
+}
+.uc-tip-value { font-size: 13px; color: var(--text); }
+.uc-tip-label { font-size: 11px; color: var(--text-3); }
+
+/* ── Ranked bars (calls per provider) ── */
+.uc-bars { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.uc-bar-row { display: grid; grid-template-columns: minmax(90px, 140px) 1fr; align-items: center; gap: 10px; border-radius: var(--radius-sm); }
+.uc-bar-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.uc-bar-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.uc-bar-fill {
+  width: var(--w); min-width: 2px; height: 16px; background: var(--chart-1);
+  border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 4px; border-end-end-radius: 4px;
+}
+.uc-bar-row:hover .uc-bar-fill { opacity: 0.78; }
+.uc-bar-value { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; flex: none; }
+
+/* ── Quota meters ── */
+.uc-meters { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.uc-meter { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.uc-meter-name { font-size: 13px; color: var(--text); grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uc-meter-track { height: 8px; border-radius: var(--radius-full); background: var(--chart-track); overflow: hidden; }
+.uc-meter-fill { display: block; height: 100%; width: var(--w); border-radius: var(--radius-full); background: var(--chart-1); }
+.uc-meter--warning .uc-meter-fill { background: var(--warning); }
+.uc-meter--danger .uc-meter-fill { background: var(--danger); }
+.uc-meter-figure { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.uc-meter--warning .uc-meter-figure svg { color: var(--warning); }
+.uc-meter--danger .uc-meter-figure svg { color: var(--danger); }
+.uc-meter-note { grid-column: 1 / -1; margin: 0; }
+
+.uc-table summary { cursor: pointer; font-size: 13px; color: var(--teal-strong); margin-bottom: 8px; }

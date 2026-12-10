@@ -6,7 +6,8 @@ import SourcesSection from "./SourcesSection";
 import LocalModeSection from "./LocalModeSection";
 import ModelsSection from "./ModelsSection";
 import { AppearanceSection, ProfileSection, SecuritySection } from "./AccountSection";
-import { AdvancedTable, UsageSection } from "./SettingsParts";
+import { AdvancedTable } from "./SettingsParts";
+import UsageCharts from "./UsageCharts";
 
 // The full settings, one part at a time, at #settings/<part> (the browser's
 // Back returns to the chat). The quick panel links to each part.
@@ -100,8 +101,8 @@ export default function SettingsPage({ part, onNavigate, onClose, onSourcesChang
             )}
             {settings && current.id === "usage" && (
               <>
-                <p className="sp-lead">{t("Calls and tokens of the last 7 days, and the limits each provider announced.")}</p>
-                <UsageSection providers={settings.providers} />
+                <p className="sp-lead">{t("How much OStudy answered, how fast, with which provider, and the quota left.")}</p>
+                <UsageCharts providers={settings.providers} />
               </>
             )}
             {settings && current.id === "advanced" && (

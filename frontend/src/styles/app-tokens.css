@@ -4,6 +4,13 @@
 
 :root, [data-theme="light"] {
   color-scheme: light;
+  /* Charts (Settings > Usage): the series teal, checked against the card surface
+     (lightness band, chroma, contrast >= 3:1), its wash and its meter track */
+  --chart-1: #00869c;
+  --chart-1-wash: rgba(0, 134, 156, 0.10);
+  --chart-track: #d9eef0;
+  --chart-grid: #e7ebef;
+  --chart-axis: #c5ccd4;
   /* Teal light, as tints */
   --teal-tint: rgba(14, 140, 149, 0.06);       /* hover background */
   --teal-glow: rgba(14, 140, 149, 0.14);       /* selection, soft ring */
@@ -46,6 +53,11 @@
 }
 
 [data-theme="dark"] {
+  --chart-1: #22aab3;
+  --chart-1-wash: rgba(34, 170, 179, 0.12);
+  --chart-track: #133640;
+  --chart-grid: #1c2a3a;
+  --chart-axis: #34465a;
   color-scheme: dark;
   --canvas: #0b131d;
   --canvas-tint: #101a26;

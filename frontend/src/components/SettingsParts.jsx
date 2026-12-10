@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, KeyRound, Loader2, Plus } from "lucide-react";
 import { api } from "../api";
-import { formatNumber, formatTime, t, useT } from "../i18n";
+import { t, useT } from "../i18n";
 
 // The parts of the settings, shared by the quick panel and the full page.
 // Keys are typed here and sent to the backend, which stores them encrypted;
@@ -146,64 +146,6 @@ export function ProviderCatalog({ providers, onAdd }) {
           {p.offer && <span className="sp-catalog-offer">{p.offer}</span>}
         </button>
       ))}
-    </div>
-  );
-}
-
-const fmt = formatNumber;
-
-export function UsageSection({ providers }) {
-  const t = useT();
-  const [usage, setUsage] = useState(null);
-  const [error, setError] = useState(null);
-  const labels = Object.fromEntries(providers.map(p => [p.name, p.label]));
-
-  useEffect(() => {
-    api.getUsage(7).then(setUsage).catch(err => setError(err.message));
-  }, []);
-
-  if (error) return <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>;
-  if (!usage) return <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>;
-  return (
-    <div className="st-card">
-      {usage.rate_limits.map(r => (
-        <div key={`${r.provider}:${r.model}`} className="st-quota">
-          <div className="st-quota-title">{labels[r.provider] || r.provider} · {r.model}</div>
-          {r.limit_requests !== null && (
-            <div className="st-quota-line">
-              <span>{t("Requests left today")}</span>
-              <span><b>{fmt(r.remaining_requests)}</b> / {fmt(r.limit_requests)}</span>
-            </div>
-          )}
-          {r.limit_tokens !== null && (
-            <div className="st-quota-line">
-              <span>{t("Tokens left this minute")}</span>
-              <span><b>{fmt(r.remaining_tokens)}</b> / {fmt(r.limit_tokens)}</span>
-            </div>
-          )}
-          <div className="st-note">{t("As announced by the provider at {time}.", { time: formatTime(r.observed_at) })}</div>
-        </div>
-      ))}
-      {usage.days.length === 0 ? (
-        <p className="st-note">{t("No calls recorded in the last 7 days.")}</p>
-      ) : (
-        <table className="st-table st-table--usage">
-          <thead>
-            <tr><th>{t("Day")}</th><th>{t("Model")}</th><th>{t("Requests")}</th><th>{t("Tokens")}</th></tr>
-          </thead>
-          <tbody>
-            {usage.days.map(d => (
-              <tr key={`${d.day}:${d.provider}:${d.model}`}
-                  title={d.fallbacks ? t("{n} answers served here because another provider's quota was used up", { n: d.fallbacks }) : undefined}>
-                <td>{d.day.slice(5)}</td>
-                <td>{labels[d.provider] || d.provider} · {d.model}{d.fallbacks ? " ↺" : ""}</td>
-                <td>{fmt(d.requests)}</td>
-                <td>{fmt(d.input_tokens + d.output_tokens)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
     </div>
   );
 }
