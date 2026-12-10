@@ -31,6 +31,9 @@ Configurations (--config) :
     no_hyde, no_multi_query, no_rewrite
                        pipeline complet avec une etape desactivee (ablations)
     no_second_chance   pipeline de PRODUCTION sans la seconde chance (ablation)
+    tutor              mode Tuteur (recherche de production), sur evaluation/dataset_tutor.jsonl
+                       par defaut : verdict et intention compares aux attendus ; le juge ne lit
+                       que le bloc tire du cours (l'explication generale n'a pas d'extrait)
 
 Ce que mesure chaque item (voir evaluation/metrics.py) :
     retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
@@ -83,6 +86,9 @@ CONFIGS = {
     # Configuration de production (sans expansion), sans la seconde chance
     "no_second_chance": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False,
                          "second_chance": False},
+    # Mode Tuteur, recherche de production ; son propre jeu de test
+    "tutor": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False, "mode": "tutor",
+              "dataset": "dataset_tutor.jsonl"},
 }
 
 logger = logging.getLogger("evaluation")
@@ -253,15 +259,17 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
 
     result = {"id": item["id"], "type": item["type"], "lang": item["lang"]}
     answer, contexts = None, []
+    mode = config.get("mode", "rag")
     if config["generate"]:
         thread_id = f"{run_id}:{item['id']}"
         for turn in item.get("history", []):
-            conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"])
+            conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"],
+                                              mode=mode)
         async def ask():
             from src.config import SECOND_CHANCE
             out = await ask_async(item["question"], thread_id, use_multi_query=config["use_multi_query"],
                                   use_hyde=config["use_hyde"], use_rewrite=config["use_rewrite"], with_trace=True,
-                                  use_second_chance=config.get("second_chance", SECOND_CHANCE))
+                                  use_second_chance=config.get("second_chance", SECOND_CHANCE), mode=mode)
             _raise_if_rate_limited(out["trace"].get("plan"))
             _raise_if_second_chance_failed(out["trace"].get("second_chance"))
             return out
@@ -270,6 +278,8 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         trace, answer, contexts = out["trace"], out["answer"], out["raw_contexts"]
         result["answer"] = answer
         result["raw_answer"] = trace["raw_answer"]
+        if mode == "tutor":
+            result["tutor"] = tutor_scores(item, out)
     else:
         trace = await _retrieval_only(item, config)
 
@@ -293,13 +303,34 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
                                                 id_to_page, item.get("relevant", []))
         # Reponse sans aucune citation valide (refus exclus), signalee a l'utilisateur
         result["citations"]["unsourced"] = None if result["refused"] else float(out.get("unsourced", False))
-        if use_judge:
+        # Tuteur : le juge lit le bloc tire du cours seul ; sans bloc cours, rien a lui soumettre
+        judged = (out.get("answer_for_eval") if out.get("course_text") else None) if mode == "tutor" else answer
+        if use_judge and judged:
             from evaluation import llm as judge_llm
             before = dict(judge_llm.usage)
-            result["judge"] = await asyncio.to_thread(judge, item, answer, contexts)
+            result["judge"] = await asyncio.to_thread(judge, item, judged, contexts)
             # Tokens du juge (quota separe, gpt-oss-120b) : pour planifier les prochaines executions
             result["judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
     return result
+
+
+def tutor_scores(item: dict, out: dict) -> dict:
+    """
+    Ce que le code du Tuteur a decide, compare aux attendus du jeu : verdict
+    (une valeur ou une liste de valeurs acceptees) et intention. Les criteres
+    qui demandent de lire la reponse (must_include, solution donnee trop tot)
+    sont laisses au juge.
+    """
+    expected = item.get("expected_verdict")
+    accepted = expected if isinstance(expected, list) else [expected] if expected else []
+    intent = ((out.get("trace") or {}).get("plan") or {}).get("intent")
+    blocks = [s["kind"] for s in out.get("segments") or []]
+    return {
+        "verdict": out.get("verdict"), "policy": out.get("policy"), "intent": intent, "blocks": blocks,
+        "verdict_ok": float(out.get("verdict") in accepted) if accepted else None,
+        "intent_ok": float(intent == item["expected_intent"]) if item.get("expected_intent") else None,
+        "general": float("general" in blocks),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -375,6 +406,15 @@ def summarize(results: list[dict]) -> dict:
                                                    if r.get("best_rerank_score") is not None], 50),
         }
     summary["by_type"] = by_type
+    tutored = [r for r in ok if r.get("tutor")]
+    if tutored:
+        summary["tutor"] = {
+            "verdict_accuracy": _mean_of(tutored, "tutor", "verdict_ok"),
+            "intent_accuracy": _mean_of(tutored, "tutor", "intent_ok"),
+            "general_rate": _mean_of(tutored, "tutor", "general"),
+            "verdicts": {v: sum(r["tutor"]["verdict"] == v for r in tutored)
+                         for v in sorted({r["tutor"]["verdict"] for r in tutored if r["tutor"]["verdict"]})},
+        }
     return summary
 
 
@@ -438,7 +478,7 @@ def model_slug(spec: str) -> str:
 
 
 async def run(config_name: str, use_judge: bool, limit: int | None, types: set | None,
-              resume: Path | None, dataset_path: Path = DATASET_PATH, model: str | None = None) -> Path:
+              resume: Path | None, dataset_path: Path | None = None, model: str | None = None) -> Path:
     from src.generation import conversation_store
     from src.llm import client as llm
     from src.llm.providers import parse_model_ref
@@ -447,6 +487,8 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
     # epuise arrete l'execution (DailyQuotaExhausted), il ne bascule pas.
     llm.set_fallback_enabled(False)
     config = CONFIGS[config_name]
+    # Le jeu de la configuration (le Tuteur a le sien), sauf si --dataset en donne un autre
+    dataset_path = dataset_path or (EVAL_DIR / config["dataset"] if config.get("dataset") else DATASET_PATH)
     items = load_dataset(dataset_path)
     if types:
         items = [i for i in items if i["type"] in types]
@@ -537,7 +579,7 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="n premiers items seulement")
     parser.add_argument("--types", help="types a evaluer, separes par des virgules")
     parser.add_argument("--resume", type=Path, help="reprendre une execution interrompue")
-    parser.add_argument("--dataset", type=Path, default=DATASET_PATH)
+    parser.add_argument("--dataset", type=Path, help="par defaut, celui de la configuration (dataset.jsonl)")
     parser.add_argument("--model", help="comparatif : fournisseur:modele qui repond, ex. groq:openai/gpt-oss-120b")
     args = parser.parse_args()
 

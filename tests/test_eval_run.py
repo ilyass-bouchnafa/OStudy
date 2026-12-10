@@ -20,8 +20,9 @@ def fake_pipeline(tmp_path, monkeypatch):
     seen = {}
 
     async def fake_ask(question, thread_id, *, use_multi_query, use_hyde, use_rewrite, with_trace,
-                       use_second_chance=True):
+                       use_second_chance=True, mode="rag"):
         seen["history"] = [m.content for m in conversation_store.get_history(thread_id)]
+        seen["mode"] = mode
         refuse = "Dijkstra" in question
         raw = "I cannot find this information in the provided documents." if refuse else \
             "Le filtre median supprime le bruit impulsionnel [C1]. Il preserve les contours [C2]."
@@ -217,3 +218,46 @@ def test_daily_quota_is_not_retried():
     with pytest.raises(runner.DailyQuotaExhausted):
         asyncio.run(runner._with_retry(exhausted, wait_s=0))
     assert len(calls) == 1
+
+
+TUTOR_ITEM = {"id": "tutor_mixed_01", "type": "mixed", "lang": "fr", "question": "Le filtre median, et le CNN ?",
+              "expected_intent": "question", "expected_verdict": ["partial", "not_in_course"],
+              "relevant": [{"drive_id": "A", "page": 12}]}
+
+
+def test_the_tutor_config_reads_its_own_test_set_and_compares_verdict_and_intent(fake_pipeline, monkeypatch):
+    async def fake_tutor(question, thread_id, **options):
+        out = await fake_ask(question, thread_id, **options)
+        out["trace"]["plan"] = {"intent": "question", "llm_called": True, "rewritten": False}
+        return {**out, "verdict": "partial", "policy": "partial", "course_text": "Le filtre median [C1].",
+                "answer_for_eval": "Le filtre median.", "segments": [{"kind": "course", "text": "Le filtre median"},
+                                                                     {"kind": "general", "text": "Un CNN..."}]}
+    fake_ask = llm_chain.ask_async
+    monkeypatch.setattr(llm_chain, "ask_async", fake_tutor)
+    judged = []
+    monkeypatch.setattr(runner, "judge", lambda item, answer, contexts: judged.append(answer) or {"faithfulness": 1.0})
+
+    assert runner.CONFIGS["tutor"]["dataset"] == "dataset_tutor.jsonl"
+    result = asyncio.run(runner.evaluate_item(TUTOR_ITEM, runner.CONFIGS["tutor"], "run", use_judge=True))
+
+    assert fake_pipeline["mode"] == "tutor"
+    assert result["tutor"] == {"verdict": "partial", "policy": "partial", "intent": "question",
+                               "blocks": ["course", "general"], "verdict_ok": 1.0, "intent_ok": 1.0, "general": 1.0}
+    assert judged == ["Le filtre median."]     # the course block only, never the general explanation
+    summary = runner.summarize([result])
+    assert summary["tutor"]["verdict_accuracy"] == 1.0 and summary["tutor"]["verdicts"] == {"partial": 1}
+
+
+def test_a_tutor_answer_without_course_block_is_not_judged(fake_pipeline, monkeypatch):
+    async def off_course(question, thread_id, **options):
+        out = await fake_ask(question, thread_id, **options)
+        return {**out, "verdict": "not_in_course", "policy": "off_course", "course_text": None,
+                "answer_for_eval": "Un CNN...", "segments": [{"kind": "general", "text": "Un CNN..."}]}
+    fake_ask = llm_chain.ask_async
+    monkeypatch.setattr(llm_chain, "ask_async", off_course)
+    monkeypatch.setattr(runner, "judge", lambda *a: pytest.fail("judged"))
+
+    result = asyncio.run(runner.evaluate_item({**TUTOR_ITEM, "expected_verdict": "partial"}, runner.CONFIGS["tutor"],
+                                              "run", use_judge=True))
+    assert "judge" not in result and result["tutor"]["verdict_ok"] == 0.0
+

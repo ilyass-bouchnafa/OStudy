@@ -70,7 +70,8 @@ def export(path: Path = CANDIDATES_PATH, datasets=None, include_positive: bool =
                        for item in _read_jsonl(ds) if item.get("question")}
     added = []
     for feedback in conversation_store.list_feedback(None if include_positive else "down"):
-        # Direct answers do not search the documents: nothing to measure there
+        # Course answers only: Direct does not search the documents, and a tutor
+        # answer mixes the course with a general explanation (its own test set)
         if feedback["mode"] != "rag" or not feedback["question"]:
             continue
         item = to_item(feedback)

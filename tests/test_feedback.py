@@ -78,6 +78,8 @@ def test_negative_ratings_become_candidate_questions_once(tmp_path):
     store.set_feedback("t1", good, "up")
     direct = store.append_message("t1", "ai", "Direct", mode="direct")
     store.set_feedback("t1", direct, "down")
+    tutor = store.append_message("t1", "ai", "Tuteur", mode="tutor")
+    store.set_feedback("t1", tutor, "down")
 
     dataset = tmp_path / "dataset.jsonl"
     dataset.write_text(json.dumps({"id": "single_01", "question": "Question deja dans le jeu"}) + "\n",
