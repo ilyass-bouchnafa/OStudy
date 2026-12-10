@@ -261,3 +261,50 @@ describe("a tutor answer", () => {
     expect(container.querySelector("[data-testid=verdict]")).toBeNull();
   });
 });
+
+describe("a pedagogical move of the tutor", () => {
+  const click = (el) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const hint = (fields) => ({
+    id: "h1", role: "assistant", mode: "tutor", policy: "hint", question: "Code OUI avec d=10.", content: "",
+    segments: [{ kind: "general", text: "Décale chaque lettre." }, { kind: "ask", text: "Qu'as-tu déjà essayé ?" }],
+    tutor_state: { exercise_id: "e1", rung: 2, attempts: 0, awaiting_answer: true, solved: false }, ...fields,
+  });
+  const show = (message, props = {}) => act(() => root.render(<MessageBubble message={message} {...props} />));
+  const buttons = () => [...container.querySelectorAll(".move-btn")].map(b => b.textContent.trim());
+
+  test("shows the rung, no verdict, and the question to the student as a note apart", () => {
+    show(hint());
+    expect(container.querySelector("[data-testid=move-line]").textContent).toBe("Hint 2 of 5");
+    expect(container.querySelector("[data-testid=verdict]")).toBeNull();
+    expect(container.querySelector(".ask-note").textContent).toBe("Qu'as-tu déjà essayé ?");
+    expect(container.querySelector(".general-box").textContent).not.toContain("Qu'as-tu");
+  });
+
+  test("the last rung is the solution; a checked answer says the attempt or that it is solved", () => {
+    show(hint({ tutor_state: { exercise_id: "e1", rung: 5, attempts: 1 } }));
+    expect(container.querySelector("[data-testid=move-line]").textContent).toBe("Solution");
+    show(hint({ policy: "check", tutor_state: { exercise_id: "e1", rung: 2, attempts: 2, solved: false } }));
+    expect(container.querySelector("[data-testid=move-line]").textContent).toBe("Attempt 2");
+    show(hint({ policy: "check", tutor_state: { exercise_id: "e1", rung: 2, attempts: 2, solved: true } }));
+    expect(container.querySelector("[data-testid=move-line]").textContent).toBe("Exercise solved");
+  });
+
+  test("the buttons send the move with its label; next hint only while the exercise is in progress", () => {
+    const onMove = jest.fn();
+    show(hint(), { onMove });
+    expect(buttons()).toEqual(["Simpler", "An example", "Next hint"]);
+    click([...container.querySelectorAll(".move-btn")][2]);
+    expect(onMove).toHaveBeenCalledWith("next_hint", "Next hint");
+    show(hint({ tutor_state: { exercise_id: "e1", rung: 2, attempts: 1, solved: true } }), { onMove });
+    expect(buttons()).toEqual(["Simpler", "An example"]);
+    show(hint({ policy: "course", tutor_state: { language: "fr" } }), { onMove });
+    expect(buttons()).toEqual(["Simpler", "An example"]);
+  });
+
+  test("no buttons while the answer is written, or without the handler (not the last answer)", () => {
+    show(hint({ streaming: true }), { onMove: jest.fn() });
+    expect(buttons()).toEqual([]);
+    show(hint());
+    expect(buttons()).toEqual([]);
+  });
+});

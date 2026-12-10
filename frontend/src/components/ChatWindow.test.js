@@ -18,3 +18,27 @@ test("documents whose names say nothing get questions about their content, not o
   expect(cards.map(c => c.text)).not.toContain("What is an operating system?");
   expect(suggestionsFrom([course("Chap4.pdf")], false).map(c => c.text)).toContain("What is an operating system?");
 });
+
+describe("the quick-reply buttons", () => {
+  const React = require("react");
+  const { act } = React;
+  const { createRoot } = require("react-dom/client");
+  const ChatWindow = require("./ChatWindow").default;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+  test("go under the last answer only", () => {
+    Element.prototype.scrollIntoView = () => {};
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const answer = (id) => ({ id, role: "assistant", mode: "tutor", content: "", tutor_state: { language: "fr" },
+                              segments: [{ kind: "course", text: "Réponse" }] });
+    const messages = [{ id: "q1", role: "user", content: "Q1" }, answer("a1"),
+                      { id: "q2", role: "user", content: "Q2" }, answer("a2")];
+    act(() => root.render(<ChatWindow messages={messages} files={[]} onMove={jest.fn()} />));
+    const rows = [...container.querySelectorAll(".msg-row--ai")];
+    expect(rows.map(r => r.querySelectorAll(".move-btn").length)).toEqual([0, 2]);
+    act(() => root.unmount());
+    container.remove();
+  });
+});

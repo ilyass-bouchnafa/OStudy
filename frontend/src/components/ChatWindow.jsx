@@ -73,7 +73,7 @@ export const STAGE_LABELS = {
   get writing() { return t("Writing…"); },
 };
 
-export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onExplainAnyway, onEditQuestion, onRate, onStudy, onAddExam }) {
+export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onExplainAnyway, onMove, onEditQuestion, onRate, onStudy, onAddExam }) {
   const t = useT();
   const bottomRef = useRef(null);
   // Once the first words are on screen, the answer itself shows the progress
@@ -134,6 +134,8 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
     );
   }
 
+  // The quick-reply buttons go under the last answer only: they take it up again
+  const lastAnswer = messages.reduce((last, m, i) => (m.role === "assistant" ? i : last), -1);
   return (
     <div className="chat-window" aria-live="polite">
       {messages.map((msg, i) => (
@@ -143,6 +145,7 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
           onAskDirect={onAskDirect}
           onSearchAll={onSearchAll}
           onExplainAnyway={onExplainAnyway}
+          onMove={i === lastAnswer ? onMove : undefined}
           onEditQuestion={onEditQuestion}
           onRate={onRate}
           onStudy={onStudy}

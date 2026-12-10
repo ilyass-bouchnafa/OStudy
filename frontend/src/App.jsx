@@ -245,7 +245,8 @@ export default function App({ account = null, onSignOut }) {
   // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode.
   // searchAll: "Search all my documents" after a refusal inside the conversation's scope.
   // explainAnyway: tutor mode, a general explanation although the conversation's documents do not cover it.
-  const handleSend = useCallback(async (text, modeOverride, { searchAll = false, explainAnyway = false } = {}) => {
+  // move: tutor mode, a quick-reply button under the last answer (the text is the button's label).
+  const handleSend = useCallback(async (text, modeOverride, { searchAll = false, explainAnyway = false, move = null } = {}) => {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
 
@@ -266,7 +267,8 @@ export default function App({ account = null, onSignOut }) {
     try {
       const result = await api.chatStream(
         { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll,
-          ...(explainAnyway ? { explain_anyway: true } : {}), ...(model ? { model: model.ref } : {}) },
+          ...(explainAnyway ? { explain_anyway: true } : {}), ...(move ? { move } : {}),
+          ...(model ? { model: model.ref } : {}) },
         (event) => {
           if (event.type === "stage") setStage(event.stage);
           if (event.type === "text") upsert({ content: event.text, sources: event.sources || [], segments: event.segments || null, streaming: true });
@@ -289,6 +291,8 @@ export default function App({ account = null, onSignOut }) {
         suggestions: result.suggestions || [],   // refused but close: the closest passages
         verdict: result.verdict || null,         // tutor: where the answer comes from, decided by the server
         segments: result.segments || null,       // tutor: the course and general blocks
+        policy: result.policy || null,           // tutor: how the answer was made (hint, check…)
+        tutor_state: result.tutor_state || null, // tutor: the exercise in progress (hint ladder)
         mode: result.mode || sendMode,
       });
     } catch (err) {
@@ -437,6 +441,8 @@ export default function App({ account = null, onSignOut }) {
   }, [messages, threadId, handleSend]);
   const handleSearchAll = useCallback((answer) => reask(answer, { searchAll: true }), [reask]);
   const handleExplainAnyway = useCallback((answer) => reask(answer, { explainAnyway: true }), [reask]);
+  // A quick-reply button under the tutor's last answer: sent as a message, the server takes up that answer
+  const handleMove = useCallback((move, label) => handleSend(label, "tutor", { move }), [handleSend]);
 
   // ── Rating of an answer ───────────────────────────────────────────────────
   // Shown at once; put back if the server did not save it
@@ -762,6 +768,7 @@ export default function App({ account = null, onSignOut }) {
               onAskDirect={handleAskDirect}
               onSearchAll={handleSearchAll}
               onExplainAnyway={handleExplainAnyway}
+              onMove={handleMove}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}

@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import {
   AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX,
   CircleCheck, CircleX, RotateCcw, ThumbsDown, ThumbsUp, User, X, BookCheck, BookOpen, BookX, Lightbulb, Sparkles,
+  Footprints, Feather, ListChecks, MessageCircleQuestion,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -239,10 +240,16 @@ export function VerdictLine({ verdict, pages }) {
   );
 }
 
-// The course block (cited) and the general block (blue box, announced), in the order the answer gives them
+// The course block (cited), the general block (blue box, announced) and the question put to the
+// student (teal note), in the order the answer gives them
 function Segments({ segments, pages, components }) {
   const t = useT();
-  return segments.map((segment, k) => (segment.kind === "general" ? (
+  return segments.map((segment, k) => (segment.kind === "ask" ? (
+    <p key={k} className="ask-note" dir="auto">
+      <MessageCircleQuestion size={14} aria-hidden="true" />
+      <span>{segment.text}</span>
+    </p>
+  ) : segment.kind === "general" ? (
     <aside key={k} className="general-box" aria-label={t("General explanation, not in your course")}>
       <p className="general-label"><Lightbulb size={13} aria-hidden="true" />{t("General explanation, not in your course")}</p>
       <div dir="auto" className="md-dir">
@@ -256,6 +263,52 @@ function Segments({ segments, pages, components }) {
       </ReactMarkdown>
     </div>
   )));
+}
+
+// Quick-reply buttons under the tutor's last answer; "next hint" only while an exercise is in progress
+export const MOVES = [
+  { id: "simpler", icon: Feather, label: () => t("Simpler") },
+  { id: "example", icon: ListChecks, label: () => t("An example") },
+  { id: "next_hint", icon: Footprints, label: () => t("Next hint"), exercise: true },
+];
+export const LAST_RUNG = 5;
+
+function MoveButtons({ message, onMove, disabled }) {
+  useT();
+  const state = message.tutor_state;
+  const exercise = Boolean(state?.exercise_id) && !state.solved;
+  return (
+    <div className="moves" role="group" aria-label={t("Continue")}>
+      {MOVES.filter(m => !m.exercise || exercise).map(m => (
+        <button key={m.id} className="move-btn" onClick={() => onMove(m.id, m.label())} disabled={disabled}>
+          {React.createElement(m.icon, { size: 12, "aria-hidden": true })} {m.label()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Where the student is in the exercise (no verdict on a hint or a check)
+function MoveLine({ message }) {
+  useT();
+  const state = message.tutor_state;
+  if (message.policy === "hint" && state?.rung) {
+    return (
+      <p className="move-line" data-testid="move-line">
+        <Footprints size={13} aria-hidden="true" />
+        {state.rung >= LAST_RUNG ? t("Solution") : t("Hint {n} of {total}", { n: state.rung, total: LAST_RUNG })}
+      </p>
+    );
+  }
+  if (message.policy === "check" && state) {
+    return (
+      <p className={`move-line${state.solved ? " move-line--solved" : ""}`} data-testid="move-line">
+        {state.solved ? <CircleCheck size={13} aria-hidden="true" /> : <RotateCcw size={13} aria-hidden="true" />}
+        {state.solved ? t("Exercise solved") : t("Attempt {n}", { n: state.attempts })}
+      </p>
+    );
+  }
+  return null;
 }
 
 const BASE_COMPONENTS = {
@@ -356,7 +409,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -496,6 +549,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
           ) : message.segments?.length ? (
             <div className="tutor-answer">
               {message.verdict && <VerdictLine verdict={message.verdict} pages={pages} />}
+              <MoveLine message={message} />
               <Segments segments={message.segments} pages={pages} components={components} />
               {message.suggestions?.length > 0 && <NearPassages items={message.suggestions} />}
               {canGoDeeper && (
@@ -505,6 +559,9 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
                   </button>
                   <span className="ask-direct-hint">{t("A fuller answer in Direct mode: general knowledge, no sources")}</span>
                 </span>
+              )}
+              {onMove && !message.streaming && !message.stopped && (
+                <MoveButtons message={message} onMove={onMove} disabled={disabled} />
               )}
             </div>
           ) : (
@@ -674,6 +731,14 @@ ${scope.notice}` : "")}>
         .verdict--general { color: var(--blue); }
         .verdict-where { font-weight: 500; color: var(--text-3); }
         .general-box { border-inline-start: 3px solid var(--blue); background: var(--blue-soft); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+        .ask-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--teal); background: var(--teal-soft); border-radius: var(--radius-md); color: var(--text); font-weight: 500; }
+        .ask-note svg { flex-shrink: 0; margin-top: 3px; color: var(--teal-strong); }
+        .move-line { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--teal-strong); }
+        .move-line--solved { color: var(--success); }
+        .moves { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+        .move-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border: 1px solid var(--teal-line); border-radius: var(--radius-full); background: var(--surface); color: var(--teal-strong); font: 500 12.5px/1 var(--font-sans); cursor: pointer; transition: background var(--dur-2) var(--ease-out); }
+        .move-btn:hover:not(:disabled) { background: var(--teal-soft); }
+        .move-btn:disabled { opacity: 0.55; cursor: default; }
         .general-label { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font-size: 12px; font-weight: 600; color: var(--blue); }
         .ask-direct { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
         .ask-direct-hint { font-size: 12px; color: var(--ink-3); }
