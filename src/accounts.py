@@ -11,6 +11,9 @@ Accounts and sign-in sessions (data/accounts.db).
   - "Continue with Google": the account is found by its Google id, else by
     its verified address (an account made with a password is then linked to
     Google), else created.
+  - E-mail links (address check, forgotten password): a random token whose
+    SHA-256 only is kept, used once, valid VERIFY_HOURS / RESET_HOURS; at most
+    MAX_MAILS e-mails per address in MAIL_WINDOW_S.
   - From the settings: name and photo, password change (the other sessions
     end), the list of sessions and "sign out the others", deletion of the
     account with its workspace (not for the computer owner's).
@@ -53,6 +56,13 @@ FAILURE_WINDOW_S = 15 * 60
 _failures: dict = defaultdict(deque)
 _failures_lock = threading.Lock()
 
+# E-mails with a link
+VERIFY_HOURS = 24
+RESET_HOURS = 1
+MAX_MAILS = 3
+MAIL_WINDOW_S = 15 * 60
+_mails: dict = defaultdict(deque)
+
 # Session lookups are asked on every request: kept a few seconds in memory
 _SESSION_CACHE_S = 30
 _session_cache: dict = {}
@@ -81,6 +91,9 @@ def _connect() -> sqlite3.Connection:
     conn.execute("""CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS email_tokens (
+        token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, email TEXT NOT NULL,
+        expires_at REAL NOT NULL)""")
     _add_columns(conn, "users", {"email_verified": "INTEGER NOT NULL DEFAULT 0", "photo": "TEXT"})
     _add_columns(conn, "sessions", {"agent": "TEXT", "last_used": "REAL"})
     return conn
@@ -425,10 +438,84 @@ def delete_account(user_id: str) -> None:
     photo = (get(user_id) or {}).get("photo")
     with closing(_connect()) as conn, conn:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM email_tokens WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
     if photo:
         (_photos() / photo).unlink(missing_ok=True)
     _forget_sessions()
+
+
+# ─── E-mail links ────────────────────────────────────────
+
+def find_by_email(email: str) -> Optional[dict]:
+    try:
+        address = normalize_email(email)
+    except AccountError:
+        return None
+    with closing(_connect()) as conn:
+        return _public(conn.execute(f"SELECT {_FIELDS} FROM users WHERE email = ?", (address,)).fetchone())
+
+
+def may_send_mail(address: str) -> bool:
+    """At most MAX_MAILS e-mails to one address in MAIL_WINDOW_S (counts this one when allowed)."""
+    now = time.time()
+    with _failures_lock:
+        sent = _mails[address]
+        while sent and sent[0] < now - MAIL_WINDOW_S:
+            sent.popleft()
+        if len(sent) >= MAX_MAILS:
+            return False
+        sent.append(now)
+        return True
+
+
+def mail_token(user: dict, kind: str) -> str:
+    """A link token for `kind` ("verify" or "reset"); the account's earlier ones of that kind stop working."""
+    hours = VERIFY_HOURS if kind == "verify" else RESET_HOURS
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with closing(_connect()) as conn, conn:
+        conn.execute("DELETE FROM email_tokens WHERE (user_id = ? AND kind = ?) OR expires_at < ?",
+                     (user["id"], kind, now))
+        conn.execute("INSERT INTO email_tokens (token_hash, user_id, kind, email, expires_at) VALUES (?, ?, ?, ?, ?)",
+                     (_token_hash(token), user["id"], kind, user["email"], now + hours * 3600))
+    return token
+
+
+def _use_token(token: str, kind: str) -> dict:
+    """The account of a link, the token spent; refused when unknown, used, ended or for an older address."""
+    bad = AccountError("bad_link", "This link no longer works. Ask for a new one.")
+    if not token or len(token) > 200:
+        raise bad
+    with closing(_connect()) as conn, conn:
+        row = conn.execute("SELECT user_id, email, expires_at FROM email_tokens WHERE token_hash = ? AND kind = ?",
+                           (_token_hash(token), kind)).fetchone()
+        if row is None:
+            raise bad
+        conn.execute("DELETE FROM email_tokens WHERE token_hash = ?", (_token_hash(token),))
+    user = get(row[0])
+    if user is None or row[2] < time.time() or user["email"] != row[1]:
+        raise bad
+    return user
+
+
+def verify_email(token: str) -> dict:
+    user = _use_token(token, "verify")
+    with closing(_connect()) as conn, conn:
+        conn.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (user["id"],))
+    _forget_sessions()
+    return get(user["id"])
+
+
+def reset_password(token: str, new: str) -> dict:
+    """A new password from a reset link: every session ends, the address counts as checked."""
+    _check_new_password(new)
+    user = _use_token(token, "reset")
+    with closing(_connect()) as conn, conn:
+        conn.execute("UPDATE users SET password = ?, email_verified = 1 WHERE id = ?", (hash_password(new), user["id"]))
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+    _forget_sessions()
+    return get(user["id"])
 
 
 def reset_caches() -> None:
@@ -437,3 +524,4 @@ def reset_caches() -> None:
         _session_cache.clear()
     with _failures_lock:
         _failures.clear()
+        _mails.clear()

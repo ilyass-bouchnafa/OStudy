@@ -100,8 +100,16 @@ class Settings(BaseSettings):
     # <API address>/auth/google/callback. Empty = the button is not shown.
     google_oauth_client_id: Optional[str] = None
     google_oauth_client_secret: Optional[SecretStr] = None
-    # Where the interface is, for the return from Google's page
+    # Where the interface is, for the return from Google's page and the links of e-mails
     frontend_url: str = "http://localhost:3000"
+    # E-mails (address check, forgotten password) through an SMTP server. With
+    # Gmail: smtp.gmail.com, port 587, the address as user and an app password
+    # (Google account > Security > App passwords). Empty host = no e-mail sent.
+    smtp_host: Optional[str] = None
+    smtp_port: int = Field(587, ge=1, le=65535)
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[SecretStr] = None
+    mail_from: Optional[str] = None             # empty = smtp_user
     # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
     ffmpeg_dir: Optional[str] = None
 
@@ -248,6 +256,7 @@ class Settings(BaseSettings):
                      "github_models_token",
                      "google_drive_folder_id", "conversations_db", "settings_db", "secret_key_file", "ffmpeg_dir",
                      "accounts_db", "google_oauth_client_id", "google_oauth_client_secret",
+                     "smtp_host", "smtp_user", "smtp_password", "mail_from",
                      "planner_llm", "direct_llm",
                      mode="before")
     @classmethod
@@ -320,6 +329,11 @@ COOKIE_SECURE = settings.cookie_secure
 GOOGLE_OAUTH_CLIENT_ID = settings.google_oauth_client_id
 GOOGLE_OAUTH_CLIENT_SECRET = _secret(settings.google_oauth_client_secret)
 FRONTEND_URL = settings.frontend_url.rstrip("/")
+SMTP_HOST = settings.smtp_host
+SMTP_PORT = settings.smtp_port
+SMTP_USER = settings.smtp_user
+SMTP_PASSWORD = _secret(settings.smtp_password)
+MAIL_FROM = settings.mail_from or settings.smtp_user
 FFMPEG_DIR = settings.ffmpeg_dir
 
 MAX_UPLOAD_MB = settings.max_upload_mb

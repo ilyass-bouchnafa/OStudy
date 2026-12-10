@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import secrets
 import shutil
+import threading
 from typing import Optional
 from urllib.parse import urlencode
 
@@ -28,14 +29,19 @@ from backend.schemas import (
     DeleteAccountRequest,
     ErrorResponse,
     LoginRequest,
+    MailRequest,
+    MailSent,
+    NewPasswordRequest,
     PasswordChangeRequest,
     ProfileRequest,
     RegisterRequest,
+    ResetRequest,
     SessionsEnded,
     SessionsView,
     SignedOut,
+    TokenRequest,
 )
-from src import accounts, config, workspace
+from src import accounts, config, mailer, workspace
 
 logger = logging.getLogger("ostudy.auth")
 
@@ -90,7 +96,8 @@ def _view(user: dict) -> dict:
 def _refused(e: accounts.AccountError) -> JSONResponse:
     status = {"email_taken": 409, "too_many_attempts": 429, "wrong_credentials": 401,
               "google_account": 401, "wrong_password": 403, "wrong_confirmation": 403,
-              "computer_owner": 409, "not_found": 404}.get(e.code, 400)
+              "computer_owner": 409, "not_found": 404, "already_verified": 409,
+              "mail_off": 503, "mail_failed": 502, "too_many_mails": 429}.get(e.code, 400)
     return JSONResponse({"detail": str(e), "code": e.code}, status_code=status)
 
 
@@ -103,7 +110,8 @@ def google_configured() -> bool:
 @router.get("/methods", response_model=AuthMethods)
 def methods():
     """What the sign-in page offers: Google only when its OAuth client is set; first: no account yet."""
-    return {"password": True, "google": google_configured(), "first": accounts.count() == 0}
+    return {"password": True, "google": google_configured(), "mail": mailer.configured(),
+            "first": accounts.count() == 0}
 
 
 @router.get("/me", response_model=AccountView, responses={401: {"model": ErrorResponse}})
@@ -216,6 +224,76 @@ def end_one_session(session_id: str, request: Request):
     if not accounts.end_session_by_id(_me(request)["id"], session_id):
         raise HTTPException(404, detail="This session has already ended.")
     return {"ended": 1}
+
+
+# ─── E-mails: address check, forgotten password ──────────
+
+def _mail(user: dict, kind: str, lang: str) -> None:
+    """The e-mail with a link to the interface (#verify=… or #reset=…, read by its JavaScript)."""
+    link = f"{config.FRONTEND_URL}/#{kind}={accounts.mail_token(user, kind)}"
+    mailer.send(user["email"], *mailer.compose(kind, lang, user["email"], user.get("name"), link))
+
+
+@router.post("/verify/send", response_model=MailSent,
+             responses={409: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+def send_verification(body: MailRequest, request: Request):
+    user = _me(request)
+    try:
+        if user["email_verified"]:
+            raise accounts.AccountError("already_verified", "This address is already confirmed.")
+        if not mailer.configured():
+            raise accounts.AccountError("mail_off", "E-mail sending is not set up on this server.")
+        if not accounts.may_send_mail(user["email"]):
+            raise accounts.AccountError("too_many_mails", "Several e-mails were just sent. Wait a few minutes.")
+        try:
+            _mail(user, "verify", body.lang)
+        except mailer.MailError as e:
+            raise accounts.AccountError("mail_failed", str(e)) from e
+    except accounts.AccountError as e:
+        return _refused(e)
+    return {"sent": True}
+
+
+@router.post("/verify", response_model=AccountView, responses={400: {"model": ErrorResponse}})
+def verify(body: TokenRequest):
+    """The link of the e-mail, opened in any browser (no session needed)."""
+    try:
+        return _view(accounts.verify_email(body.token))
+    except accounts.AccountError as e:
+        return _refused(e)
+
+
+@router.post("/reset/request", response_model=MailSent, responses={503: {"model": ErrorResponse}})
+def request_reset(body: ResetRequest):
+    """
+    Forgotten password: an e-mail with a link if an account uses this address.
+    The answer is the same either way, and comes before the e-mail is sent,
+    so it says nothing of which addresses have an account.
+    """
+    if not mailer.configured():
+        return _refused(accounts.AccountError("mail_off", "E-mail sending is not set up on this server."))
+    user = accounts.find_by_email(body.email)
+    if user is not None and accounts.may_send_mail(user["email"]):
+        def send():
+            try:
+                _mail(user, "reset", body.lang)
+            except mailer.MailError:
+                logger.warning("Reset e-mail not sent")
+        threading.Thread(target=send, daemon=True, name="reset-mail").start()
+    return {"sent": True}
+
+
+@router.post("/reset", response_model=AccountView, responses={400: {"model": ErrorResponse}})
+def reset(body: NewPasswordRequest, request: Request):
+    """The new password from the e-mail's link: every session ends, then this browser is signed in."""
+    try:
+        user = accounts.reset_password(body.token, body.password)
+    except accounts.AccountError as e:
+        return _refused(e)
+    logger.info("Password reset from an e-mail link")
+    response = JSONResponse(_view(user))
+    _signed_in(response, user, request)
+    return response
 
 
 def erase_workspace(workspace_id: str) -> None:

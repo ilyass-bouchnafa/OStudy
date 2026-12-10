@@ -914,6 +914,31 @@ class SessionsEnded(BaseModel):
     ended: int
 
 
+MailLanguage = Literal["en", "fr", "es", "ar"]
+
+
+class MailRequest(BaseModel):
+    lang: MailLanguage = "en"
+
+
+class ResetRequest(BaseModel):
+    email: str = Field(..., max_length=254)
+    lang: MailLanguage = "en"
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(..., max_length=200)
+
+
+class NewPasswordRequest(BaseModel):
+    token: str = Field(..., max_length=200)
+    password: str = Field(..., max_length=200)
+
+
+class MailSent(BaseModel):
+    sent: bool
+
+
 class DeleteAccountRequest(BaseModel):
     confirmation: str = Field(..., max_length=254, description="The password, or the address for a Google account")
 
@@ -921,6 +946,7 @@ class DeleteAccountRequest(BaseModel):
 class AuthMethods(BaseModel):
     password: bool
     google: bool                # "Continue with Google" is set up on this server
+    mail: bool = False          # e-mails can be sent (address check, forgotten password)
     first: bool                 # no account yet: the page opens on "Create account"
 
 

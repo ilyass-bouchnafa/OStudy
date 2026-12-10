@@ -35,7 +35,7 @@ def test_a_password_is_kept_as_a_salted_hash_never_as_itself():
 # ─── Creating an account ─────────────────────────────────
 
 def test_the_first_account_owns_the_computer_and_the_next_ones_get_their_own_workspace(client):
-    assert client.get("/auth/methods").json() == {"password": True, "google": False, "first": True}
+    assert client.get("/auth/methods").json() == {"password": True, "google": False, "mail": False, "first": True}
     first = register(client)
     assert first.status_code == 201
     assert first.json() == {"email": "ines@example.com", "name": None, "password": True, "google": False,
