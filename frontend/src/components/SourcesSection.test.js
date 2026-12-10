@@ -173,6 +173,14 @@ test("a source that cannot be read says why, without a bar", async () => {
   expect(row.querySelector("[role=progressbar]")).toBeNull();
 });
 
+test("a folder added during another sync waits for it, without a bar", async () => {
+  api.getSources.mockResolvedValue([MAIN, { ...PC, files: 0, progress: { ...RUNNING, state: "queued", total: 0, done: 0, files: [] } }]);
+  await show();
+  const row = container.querySelectorAll(".src-sources .src-row")[1];
+  expect(row.querySelector(".src-progress--queued").textContent).toContain("as soon as the current sync ends");
+  expect(row.querySelector("[role=progressbar]")).toBeNull();
+});
+
 test("the sources are read every second while a sync runs", async () => {
   jest.useFakeTimers();
   try {

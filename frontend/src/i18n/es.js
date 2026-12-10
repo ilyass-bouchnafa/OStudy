@@ -501,6 +501,7 @@ const es = {
   "Unchanged": "Sin cambios",
   "No text found": "No se encontró texto",
   "Failed": "Error",
+  "Read as soon as the current sync ends": "Se leerá en cuanto termine la sincronización en curso",
   "Looking for documents…": "Buscando documentos…",
   "{n} to read · waiting for the other sources": "{n} por leer · esperando a las otras fuentes",
   "Up to date": "Al día",

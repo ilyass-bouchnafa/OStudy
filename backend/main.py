@@ -536,7 +536,7 @@ def add_drive_source(req: DriveSourceRequest):
         raise HTTPException(400, detail=str(e)) from e
     except Exception as e:
         raise _http_error("add a Drive folder", e) from e
-    start_background_sync()
+    start_background_sync(source_id=source.id)
     return _source_view(source, {})
 
 
@@ -549,7 +549,7 @@ def add_local_source(req: LocalSourceRequest):
         raise HTTPException(403, detail=str(e)) from e
     except sources.SourceError as e:
         raise HTTPException(400, detail=str(e)) from e
-    start_background_sync()
+    start_background_sync(source_id=source.id)
     return _source_view(source, {})
 
 

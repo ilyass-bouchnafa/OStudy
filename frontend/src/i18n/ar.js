@@ -501,6 +501,7 @@ const ar = {
   "Unchanged": "دون تغيير",
   "No text found": "لم يُعثر على نص",
   "Failed": "فشل",
+  "Read as soon as the current sync ends": "يُقرأ فور انتهاء المزامنة الجارية",
   "Looking for documents…": "البحث عن المستندات…",
   "{n} to read · waiting for the other sources": "{n} للقراءة · في انتظار المصادر الأخرى",
   "Up to date": "محدَّث",

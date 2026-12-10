@@ -29,6 +29,7 @@ const FILE_STATE = {
 };
 
 function progressLine(p) {
+  if (p.state === "queued") return t("Read as soon as the current sync ends");
   if (p.state === "listing") return t("Looking for documents…");
   if (p.state === "error") return p.error;
   if (p.state === "waiting") return p.total ? t("{n} to read · waiting for the other sources", { n: p.total }) : t("Up to date");
@@ -53,6 +54,7 @@ export function SourceProgress({ progress }) {
         {busy && <Loader2 size={12} className="st-spin" aria-hidden="true" />}
         {p.state === "done" && <Check size={12} aria-hidden="true" />}
         {p.state === "error" && <CircleAlert size={12} aria-hidden="true" />}
+        {p.state === "queued" && <Clock size={12} aria-hidden="true" />}
         <span className="src-progress-text">{progressLine(p)}</span>
         {p.files.length > 0 && (
           <button className="src-more" onClick={() => setOpen(o => !o)} aria-expanded={open}>
@@ -60,7 +62,7 @@ export function SourceProgress({ progress }) {
           </button>
         )}
       </div>
-      {p.state !== "error" && (
+      {p.state !== "error" && p.state !== "queued" && (
         <span className="os-meter" role="progressbar" aria-label={t("Documents read")} aria-valuemin={0}
               aria-valuemax={p.total} aria-valuenow={p.done}>
           <span className="os-meter-fill" style={{ width: `${pct}%` }} />

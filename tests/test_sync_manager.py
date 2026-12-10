@@ -169,6 +169,33 @@ def test_concurrent_sync_is_refused(fake, monkeypatch):
     assert sync_manager.smart_sync()["already_running"] is False
 
 
+def test_a_source_added_during_a_sync_is_read_right_after_it(fake, monkeypatch):
+    """Adding a folder while another source syncs: it shows as queued, and a second pass
+    reads it as soon as the first ends (not at the next automatic sync, 30 min later)."""
+    started, release, listings = threading.Event(), threading.Event(), []
+
+    def slow_then_quick(folder):
+        listings.append(folder)
+        if len(listings) == 1:
+            started.set()
+            release.wait(5)
+        return []
+
+    monkeypatch.setattr(gdrive_loader, "list_files_recursive", slow_then_quick)
+    first = threading.Thread(target=sync_manager.smart_sync)
+    first.start()
+    started.wait(5)
+
+    assert sync_manager.start_background_sync(source_id="new-folder") is False
+    assert sync_manager.progress()["new-folder"]["state"] == "queued"
+
+    release.set()
+    first.join(5)
+    assert len(listings) == 2                          # the second pass ran in the same thread
+    assert sync_manager.lock().acquire(blocking=False)  # and the lock was given back
+    sync_manager.lock().release()
+
+
 def test_last_result_is_recorded_for_manual_syncs_too(fake):
     fake["drive"] = [_drive_file("new")]
     sync_manager.smart_sync()
@@ -215,7 +242,7 @@ def test_excluding_a_file_is_refused_while_a_sync_runs(fake):
 def test_restored_file_is_synced_again(fake, monkeypatch):
     _already_indexed("a")
     started = []
-    monkeypatch.setattr(sync_manager, "start_background_sync", lambda: started.append(True))
+    monkeypatch.setattr(sync_manager, "start_background_sync", lambda **_: started.append(True))
     sync_manager.exclude_file("a")
     assert sync_manager.restore_file("a") is True and started == [True]
     fake["drive"] = [_drive_file("a")]

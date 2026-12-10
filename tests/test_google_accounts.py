@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main as main
-from src import config
+from src import config, workspace
 from src.ingestion import auth, file_registry, gdrive_loader, google_accounts, sources, sync_manager
 from src.ingestion.gdrive_loader import SCOPES, DriveAuthRequired
 
@@ -87,6 +87,7 @@ def test_the_main_account_state_does_not_wait_for_another_account(google, monkey
     monkeypatch.setattr(config, "GOOGLE_DRIVE_FOLDER_ID", "main-folder")
     monkeypatch.setattr(auth, "_connect_thread", Waiting())
     monkeypatch.setattr(auth, "_connect_another", True)
+    monkeypatch.setattr(auth, "_connect_workspace", workspace.current())   # asked by the account served now
     assert auth.drive_status()["state"] == "connected"
     assert auth.accounts_connect_status()["connecting"] is True
 
@@ -197,7 +198,7 @@ def test_the_folders_of_an_account_are_listed_to_choose_one(google, drives):
 
 @pytest.fixture
 def api(google, monkeypatch):
-    monkeypatch.setattr(main, "start_background_sync", lambda: True)
+    monkeypatch.setattr(main, "start_background_sync", lambda **_: True)
     return TestClient(main.app)
 
 

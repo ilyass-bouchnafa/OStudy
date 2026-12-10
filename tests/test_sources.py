@@ -255,7 +255,7 @@ def test_the_files_of_the_registry_before_sources_come_from_the_main_drive_folde
 @pytest.fixture
 def api(index, monkeypatch):
     monkeypatch.setattr(main, "_VIEW_CACHE", {})
-    monkeypatch.setattr(main, "start_background_sync", lambda: sync_manager.smart_sync() and True)
+    monkeypatch.setattr(main, "start_background_sync", lambda **_: sync_manager.smart_sync() and True)
     return TestClient(main.app)
 
 

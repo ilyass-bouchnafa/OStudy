@@ -153,9 +153,13 @@ class _SyncState:
         self.running = False
         self.finished_at: Optional[float] = None
         self.removing: set = set()
+        self.again = False             # a sync was asked while one ran: run again when it ends
 
 
 _states: dict = {}
+# Taking or giving back a workspace's sync lock and reading its "again" flag happen together:
+# a sync asked just as the running one ends is never lost.
+_again_lock = threading.Lock()
 _states_lock = threading.Lock()
 
 
@@ -183,41 +187,59 @@ def smart_sync(force_all: bool = False) -> dict:
     Non bloquant : si un sync tourne deja, retourne immediatement avec
     already_running=True.
     """
-    lock = _state().lock
-    if not lock.acquire(blocking=False):
-        logger.info("Sync deja en cours, demande ignoree")
-        return {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": True}
+    state = _state()
+    with _again_lock:
+        if not state.lock.acquire(blocking=False):
+            logger.info("Sync deja en cours, demande ignoree")
+            return {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": True}
+    return _sync_until_done(state, force_all)
+
+
+def _sync_until_done(state: _SyncState, force_all: bool) -> dict:
+    """With the lock held: sync, then again as long as a sync was asked meanwhile (a source
+    added during the sync is read right after it, not at the next automatic sync)."""
+    released = False
     try:
-        stats = _run_sync(force_all)
+        while True:
+            stats = _run_sync(force_all)
+            _record_result(stats)
+            with _again_lock:
+                if not state.again:
+                    state.lock.release()
+                    released = True
+                    return stats
+                state.again = False
     finally:
-        lock.release()
-
-    _record_result(stats)
-    return stats
+        if not released:
+            state.lock.release()
 
 
-def start_background_sync(force_all: bool = False) -> bool:
+def start_background_sync(force_all: bool = False, source_id: Optional[str] = None) -> bool:
     """
     Lance un sync dans un thread et rend la main tout de suite (utilise par
     POST /sync : un sync dure des minutes, une requete HTTP ne doit pas
     l'attendre). Retourne False si un sync tourne deja.
 
     Le verrou est pris ICI, avant de creer le thread : deux appels
-    simultanes ne peuvent pas lancer deux syncs.
+    simultanes ne peuvent pas lancer deux syncs. Si un sync tourne, il est
+    relance a sa fin ; source_id (une source qui vient d'etre ajoutee)
+    s'affiche alors « en attente » d'ici la.
     """
-    lock = _state().lock
-    if not lock.acquire(blocking=False):
-        return False
+    state = _state()
+    with _again_lock:
+        if not state.lock.acquire(blocking=False):
+            state.again = True
+            if source_id:
+                _source_progress(source_id, state="queued")
+            return False
 
     def _target():
         try:
-            _record_result(_run_sync(force_all))
+            _sync_until_done(state, force_all)
         except Exception as e:
             logger.error(f"Erreur sync en arriere-plan: {e}")
             _record_result({"new": 0, "updated": 0, "skipped": 0, "deleted": 0,
                             "errors": [str(e)], "already_running": False})
-        finally:
-            lock.release()
 
     # The thread works in the workspace of the account that asked
     threading.Thread(target=workspace.bound(_target), daemon=True, name="drive-sync").start()
