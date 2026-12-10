@@ -83,6 +83,9 @@ _ADDED_COLUMNS = {
     "suggestions_json": "TEXT",
     # Outil de revision (src/generation/study.py) : quiz, nombre de passages lus
     "study_json": "TEXT",
+    # Reponse du Tuteur : sa partie tiree du cours (citee), seule lue par le mode
+    # Cours ; NULL = rien du cours (explication generale seulement)
+    "course_text": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -152,17 +155,17 @@ def _create(conn) -> None:
 def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag",
                    sources: Optional[list] = None, refused: bool = False, unsourced: bool = False,
                    scope: Optional[dict] = None, suggestions: Optional[list] = None,
-                   study: Optional[dict] = None) -> int:
+                   study: Optional[dict] = None, course_text: Optional[str] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
-            "scope_json, suggestions_json, study_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "scope_json, suggestions_json, study_json, course_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
              json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
              json.dumps(scope, ensure_ascii=False) if scope else None,
              json.dumps(suggestions, ensure_ascii=False) if suggestions else None,
-             json.dumps(study, ensure_ascii=False) if study else None),
+             json.dumps(study, ensure_ascii=False) if study else None, course_text),
         )
         conn.commit()
         return cursor.lastrowid
@@ -289,11 +292,15 @@ def delete_messages(thread_id: str, ids: List[int]) -> int:
 
 
 def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
-                modes: Optional[Iterable[str]] = None) -> List[BaseMessage]:
+                modes: Optional[Iterable[str]] = None,
+                course_text_of: Iterable[str] = ()) -> List[BaseMessage]:
     """
     Recupere l'historique d'un thread, converti en objets langchain
     (HumanMessage/AIMessage), limite aux N derniers tours. modes : modes
-    gardes (None = tous) ; le mode RAG ne lit que ("rag",), voir llm_direct.
+    gardes (None = tous). course_text_of : modes dont la reponse n'est lue
+    que par sa partie tiree du cours (course_text) ; un tour sans partie du
+    cours est saute en entier (question comprise). Le mode Cours lit ainsi
+    les tours du Tuteur sans jamais lire une explication generale.
 
     Ordre par id (ordre d'insertion), pas par created_at : sous Windows,
     deux time.time() consecutifs (question puis reponse) peuvent etre egaux
@@ -309,8 +316,8 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
     with _connect() as conn:
         rows = conn.execute(
             f"""
-            SELECT role, content FROM (
-                SELECT id, role, content FROM messages
+            SELECT role, content, mode, course_text FROM (
+                SELECT id, role, content, mode, course_text FROM messages
                 WHERE thread_id = ? {mode_filter}
                 ORDER BY id DESC
                 LIMIT ?
@@ -319,8 +326,15 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
             (thread_id, *(modes or []), limit),
         ).fetchall()
 
+    partial = set(course_text_of)
     messages: List[BaseMessage] = []
-    for role, content in rows:
+    for role, content, mode, course_text in rows:
+        if mode in partial and role == "ai":
+            if course_text is None:
+                if messages and isinstance(messages[-1], HumanMessage):
+                    messages.pop()             # its question goes too
+                continue
+            content = course_text
         if role == "human":
             messages.append(HumanMessage(content=content))
         else:

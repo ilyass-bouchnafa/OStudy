@@ -58,6 +58,7 @@ class QueryPlan:
     error: Optional[str] = None
     salvaged: bool = False           # JSON invalide, champs recuperes (voir _salvage)
     sub_questions: list[str] = field(default_factory=list)  # >= 2, sinon vide
+    intent: Optional[str] = None     # mode Tuteur seulement (INTENTS) ; None = pas demande ou illisible
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -84,16 +85,20 @@ def render_history(history) -> str:
 
 
 _INTERROGATIVE = (r"(?:quel(?:le)?s?|comment|pourquoi|que|qu['’]|quand|o[uù]|combien|par quel(?:le)?s?|en quoi|"
-                  r"what|how|why|which|who|when|where)")
+                  r"what|how|why|which|who|when|where|"
+                  r"qu[ée]|c[óo]mo|por qu[ée]|cu[áa]l(?:es)?|cu[áa]ndo|d[óo]nde|cu[áa]nt[oa]s?|qui[ée]n(?:es)?)")
+# Interrogatifs arabes, apres la conjonction "و" collee ou non ("وما هو", "و كيف")
+_ARABIC_INTERROGATIVE = r"(?:ما|ماذا|كيف|لماذا|متى|أين|هل|كم|أي|ما هو|ما هي)"
 _MULTIPART = [
-    re.compile(r"\?.*\?", re.DOTALL),                                # deux points d'interrogation
+    re.compile(r"[?؟].*[?؟]", re.DOTALL),                              # deux points d'interrogation (dont arabe)
     # Une question puis une 2e demande sans "?" : "C'est quoi une memoire ? les
     # types de memoire etudies avec explication". Non decoupee, le reranker
     # note la phrase entiere sous le seuil de refus alors que les bonnes pages
     # sont trouvees.
-    re.compile(r"\?\s*\S+(?:\s+\S+){2,}"),
+    re.compile(r"[?؟]\s*\S+(?:\s+\S+){2,}"),
     re.compile(r"(?:^|\s)1\s*[).].*(?:^|\s)2\s*[).]", re.DOTALL),     # 1) ... 2)
-    re.compile(rf"\s(?:et|and)\s+{_INTERROGATIVE}\b", re.IGNORECASE),  # "..., et quels sont", "and how"
+    re.compile(rf"\s(?:et|and|y)\s+{_INTERROGATIVE}\b", re.IGNORECASE),  # "..., et quels sont", "and how", "y cómo"
+    re.compile(rf"(?:^|[\s،,])و\s?{_ARABIC_INTERROGATIVE}(?=\s|$)"),      # "...، وما هو"
 ]
 
 
@@ -108,6 +113,16 @@ def looks_multipart(question: str) -> bool:
     return any(pattern.search(question) for pattern in _MULTIPART)
 
 
+# Ce que veut l'eleve en mode Tuteur (le routeur du Tuteur choisit sa politique d'apres elle)
+INTENTS = ("question", "exercise", "help", "answer", "in_course", "memory")
+_INTENT_FIELD = (
+    '"intent": ce que veut l\'etudiant, UNE valeur parmi : "question" (comprendre une notion, une definition), '
+    '"exercise" (il donne un exercice ou un enonce a resoudre), "help" (il est bloque ou demande une autre '
+    'explication : plus simple, un exemple, un indice), "answer" (il repond a une question que le tuteur vient de '
+    'lui poser), "in_course" (il demande seulement si une notion est dans son cours), "memory" (il demande ce que '
+    "l'application sait de lui)"
+)
+
 _SYSTEM = (
     "Tu prepares la recherche documentaire d'un assistant qui repond aux questions d'un etudiant "
     "a partir de ses propres cours. Tu reponds uniquement en JSON."
@@ -115,7 +130,7 @@ _SYSTEM = (
 
 
 def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_hyde: bool,
-                  decompose: bool = False) -> str:
+                  decompose: bool = False, tutor: bool = False) -> str:
     fields = [
         '"standalone_question": la question reecrite pour etre comprehensible SANS l\'historique '
         "(remplace les pronoms et ellipses par ce qu'ils designent) ; recopie-la telle quelle si elle "
@@ -132,6 +147,8 @@ def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_h
         fields.append(f'"sub_questions": si la question porte sur plusieurs sujets ou demande plusieurs choses '
                       f"distinctes, la liste de ces sous-questions (2 a {MAX_SUB_QUESTIONS}), chacune autonome et "
                       "complete (repete le sujet au lieu d'un pronom), dans la langue de la question ; sinon []")
+    if tutor:
+        fields.append(_INTENT_FIELD)
     history_block = f"HISTORIQUE (du plus ancien au plus recent) :\n{history_text}\n\n" if history_text else ""
     return (f"{history_block}QUESTION : {question}\n\n"
             "Produis un objet JSON avec les cles suivantes :\n- " + "\n- ".join(fields))
@@ -163,17 +180,22 @@ def _clean_sub_questions(raw) -> list[str]:
 
 
 async def plan_query(question: str, history=None, use_multi_query: bool = True,
-                     use_hyde: bool = True, decompose: bool = False) -> QueryPlan:
-    """decompose : demander des sous-questions (question detectee multi-parties)."""
+                     use_hyde: bool = True, decompose: bool = False, tutor: bool = False) -> QueryPlan:
+    """
+    decompose : demander des sous-questions (question detectee multi-parties).
+    tutor : mode Tuteur, le plan donne aussi l'intention de l'eleve ; appele a
+    chaque message, le premier compris (il est souvent l'exercice lui-meme).
+    """
     history_text = render_history(history) if history else ""
-    if not history_text and not use_multi_query and not use_hyde and not decompose:
+    if not tutor and not history_text and not use_multi_query and not use_hyde and not decompose:
         return QueryPlan(standalone_question=question)
 
     try:
         completion = await llm.chat(
             "planner",
             [{"role": "system", "content": _SYSTEM},
-             {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde, decompose)}],
+             {"role": "user", "content": _build_prompt(question, history_text, use_multi_query, use_hyde, decompose,
+                                                       tutor)}],
             json_mode=True,
             reasoning_effort="low",
             max_tokens=PLANNER_MAX_TOKENS,
@@ -200,7 +222,14 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         llm_called=True,
         salvaged=bool(data.get("_salvaged")),
         sub_questions=_clean_sub_questions(data.get("sub_questions")) if decompose else [],
+        intent=_clean_intent(data.get("intent")) if tutor else None,
     )
+
+
+def _clean_intent(raw) -> Optional[str]:
+    """Une valeur de INTENTS ; toute autre reponse = None (le Tuteur la traite comme une question)."""
+    value = raw.strip().lower() if isinstance(raw, str) else None
+    return value if value in INTENTS else None
 
 
 _JSON_STRING = r'"((?:[^"\\]|\\.)*)"'
@@ -256,7 +285,7 @@ def _salvage_text(generation: str) -> Optional[dict]:
         match = re.search(rf'"{key}"\s*:\s*{_JSON_STRING}', generation)
         return _decode(match.group(1)) if match else None
 
-    data = {key: string_field(key) for key in ("standalone_question", "language", "hypothetical_passage")}
+    data = {key: string_field(key) for key in ("standalone_question", "language", "hypothetical_passage", "intent")}
     if not data["standalone_question"]:
         return None
     queries = re.search(r'"queries"\s*:\s*\[((?:\s*' + _JSON_STRING + r'\s*,?)*)\]', generation)

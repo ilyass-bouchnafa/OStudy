@@ -169,3 +169,41 @@ def test_simple_question_does_not_call_the_planner(fake_llm, monkeypatch):
     result = asyncio.run(query_processor.advanced_retrieve_async(
         "Quels sont les algorithmes d'ordonnancement ?", k=5, use_multi_query=False, use_hyde=False))
     assert result.plan.llm_called is False and result.groups == [] and fake_llm.requests == []
+
+
+def test_the_tutor_planner_runs_on_a_first_message_and_gives_the_intent(groq):
+    client = groq({"standalone_question": "Code le mot OUI avec un décalage de 10.", "language": "fr",
+                   "intent": "exercise"})
+    plan = asyncio.run(plan_query("Code le mot OUI avec un décalage de 10.", None, False, False, tutor=True))
+    assert plan.llm_called and plan.intent == "exercise"
+    assert '"intent"' in client.prompts[0] and '"in_course"' in client.prompts[0]
+
+
+@pytest.mark.parametrize("raw", ["solve", "", None, 3, "EXERCISE "])
+def test_an_intent_outside_the_list_is_dropped(groq, raw):
+    groq({"standalone_question": "q", "intent": raw})
+    plan = asyncio.run(plan_query("q", None, False, False, tutor=True))
+    assert plan.intent == ("exercise" if raw == "EXERCISE " else None)
+
+
+def test_the_course_planner_never_asks_for_an_intent(groq):
+    client = groq({"standalone_question": "Quels sont ses inconvenients ?", "language": "fr", "intent": "help"})
+    plan = asyncio.run(plan_query("Et ses inconvenients ?", HISTORY, False, False))
+    assert plan.intent is None and '"intent"' not in client.prompts[0]
+
+
+@pytest.mark.parametrize("question", [
+    "ما هي شفرة قيصر، وما هو مبدأ كيركهوف في التشفير؟",
+    "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي، وكيف تعمل الخدمات المصغرة؟",
+    "ما هو KNN؟ ما هي المسافة الإقليدية؟",
+    "¿Qué es la búsqueda de coste uniforme y qué es la matriz de confusión?",
+    "¿Qué contiene un i-nodo y cómo funciona Elasticsearch?",
+    "¿Qué es un proceso? ¿Y un hilo?",
+])
+def test_arabic_and_spanish_multipart_questions_are_detected(question):
+    assert query_planner.looks_multipart(question)
+
+
+@pytest.mark.parametrize("question", ["ما هي شفرة قيصر؟", "¿Qué es el cifrado César?", "Il y a combien de blocs ?"])
+def test_single_arabic_and_spanish_questions_are_not_split(question):
+    assert not query_planner.looks_multipart(question)

@@ -49,6 +49,7 @@ async def advanced_retrieve_async(
     history=None,
     use_decomposition: bool = USE_DECOMPOSITION,
     drive_ids=None,
+    tutor: bool = False,
 ) -> RetrievalResult:
     """
     history : derniers messages de la conversation (resolution des
@@ -59,9 +60,10 @@ async def advanced_retrieve_async(
     une recherche par sous-question.
     drive_ids : perimetre de la conversation, applique a CHAQUE recherche
     (question, reformulations, HyDE, sous-questions) ; None = tous les documents.
+    tutor : mode Tuteur (planificateur a chaque message, intention de l'eleve).
     """
     decompose = use_decomposition and looks_multipart(question)
-    plan = await plan_query(question, history, use_multi_query, use_hyde, decompose)
+    plan = await plan_query(question, history, use_multi_query, use_hyde, decompose, tutor=tutor)
 
     if plan.sub_questions:
         per_sub = await asyncio.gather(*(asyncio.to_thread(hybrid_search, sub, k, True, drive_ids) for sub in plan.sub_questions))

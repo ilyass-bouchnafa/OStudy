@@ -367,15 +367,22 @@ async def ask_async(
     # Historique lu AVANT la recherche : il sert a rendre la question
     # autonome ("Et ses inconvenients ?") avant de chercher, pas seulement a
     # la generation.
-    # Messages RAG seulement : une reponse du mode Direct (non sourcee) ne
-    # doit jamais servir de base a une reponse tiree des documents.
-    history = get_history(thread_id, modes=("rag",) if mode == "rag" else ("rag", "tutor"))
+    # Deux historiques. Le planificateur lit tous les modes de reponse (une
+    # question de suivi peut renvoyer a un tour Direct ou Tuteur ; pas aux
+    # outils de revision). Le generateur ne lit que ce qui vient des
+    # documents : une reponse du mode Direct (non sourcee) ne doit jamais
+    # servir de base a une reponse tiree des documents ; le mode Cours ne lit
+    # d'un tour Tuteur que sa partie tiree du cours.
+    planner_history = get_history(thread_id, modes=("rag", "tutor", "direct"))
+    history = (get_history(thread_id, modes=("rag", "tutor"), course_text_of=("tutor",)) if mode == "rag"
+               else get_history(thread_id, modes=("rag", "tutor")))
     emit({"type": "stage", "stage": "searching"})
 
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
     retrieval = await advanced_retrieve_async(
         question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde,
-        history=history if use_rewrite else None, drive_ids=scope.drive_ids if scoped else None,
+        history=planner_history if use_rewrite else None, drive_ids=scope.drive_ids if scoped else None,
+        tutor=mode == "tutor",
     )
     candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
@@ -482,6 +489,7 @@ async def ask_async(
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
     message_ids = [append_message(thread_id, "human", question, mode=mode),
                    append_message(thread_id, "ai", generation.answer, mode=mode, sources=generation.sources,
+                                  course_text=generation.answer if mode == "tutor" and not generation.refused else None,
                                   refused=generation.refused, unsourced=generation.unsourced, scope=scope_summary)]
 
     result = {

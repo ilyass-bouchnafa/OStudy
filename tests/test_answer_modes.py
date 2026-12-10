@@ -79,7 +79,12 @@ def course(monkeypatch):
     monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", -2.25)
 
 
-def test_a_tutor_turn_is_saved_as_tutor_and_answered_by_the_tutor_role(course, fake_llm, monkeypatch):
+def _generation_requests(fake_llm):
+    """Requests that write an answer (the planner and the second chance ask for JSON)."""
+    return [r for r in fake_llm.requests if "response_format" not in r]
+
+
+def test_a_tutor_turn_is_planned_saved_as_tutor_and_answered_by_the_tutor_role(course, fake_llm, monkeypatch):
     roles = []
     chat = llm_client.chat
 
@@ -88,15 +93,47 @@ def test_a_tutor_turn_is_saved_as_tutor_and_answered_by_the_tutor_role(course, f
         return await chat(role, *args, **kwargs)
 
     monkeypatch.setattr(llm_client, "chat", spy)
-    fake_llm.reply("Un i-nœud décrit un fichier [C1].")
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "Un i-nœud décrit un fichier [C1].")
     result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor"))
-    assert not result["refused"] and roles == ["tutor"]
-    assert [m["mode"] for m in store.get_messages("t")] == ["tutor", "tutor"]
+    # The planner runs from the first tutor message: it often is the exercise itself
+    assert not result["refused"] and roles == ["planner", "tutor"]
+    assert '"intent"' in fake_llm.requests[0]["messages"][-1]["content"]
+    messages = store.get_messages("t")
+    assert [m["mode"] for m in messages] == ["tutor", "tutor"]
 
 
-def test_the_course_mode_never_reads_a_tutor_turn(course, fake_llm):
-    store.append_message("t", "human", "Question du tuteur", mode="tutor")
-    store.append_message("t", "ai", "Réponse du tuteur", mode="tutor")
+def test_the_course_mode_reads_only_the_course_part_of_a_tutor_turn(course, fake_llm):
+    store.append_message("t", "human", "Qu'est-ce qu'un i-nœud ?", mode="tutor")
+    store.append_message("t", "ai", "Partie du cours [C1]. Explication générale.", mode="tutor",
+                         course_text="Partie du cours [C1].")
+    store.append_message("t", "human", "Et la capitale du Kenya ?", mode="tutor")
+    store.append_message("t", "ai", "Explication générale seulement.", mode="tutor")
+    fake_llm.reply({"standalone_question": "Que contient un i-nœud ?", "language": "fr"}, "Réponse [C1].")
+    asyncio.run(llm_chain.ask_async("Que contient-il ?", "t"))
+    answer = str(_generation_requests(fake_llm)[-1]["messages"])
+    assert "Partie du cours [C1]." in answer and "Explication générale" not in answer
+    assert "capitale du Kenya" not in answer          # a turn without course part is left out, question too
+
+
+def test_the_tutor_generator_reads_tutor_turns_but_never_direct_ones(course, fake_llm):
+    store.append_message("t", "human", "Question directe", mode="direct")
+    store.append_message("t", "ai", "Réponse directe", mode="direct")
+    store.append_message("t", "human", "Question tuteur", mode="tutor")
+    store.append_message("t", "ai", "Réponse tuteur", mode="tutor", course_text="Réponse tuteur")
+    fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr", "intent": "question"},
+                   "Réponse [C1].")
+    asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t", mode="tutor"))
+    answer = str(_generation_requests(fake_llm)[-1]["messages"])
+    assert "Réponse tuteur" in answer and "Réponse directe" not in answer
+
+
+def test_the_planner_reads_every_answer_mode_but_not_the_study_tools(course, fake_llm):
+    store.append_message("t", "human", "Question directe", mode="direct")
+    store.append_message("t", "ai", "Réponse directe", mode="direct")
+    store.append_message("t", "human", "Fais un quiz", mode="study")
+    store.append_message("t", "ai", "Quiz du cours", mode="study")
     fake_llm.reply({"standalone_question": "Qu'est-ce qu'un i-nœud ?", "language": "fr"}, "Réponse [C1].")
-    asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud ?", "t"))
-    assert all("Réponse du tuteur" not in str(r["messages"]) for r in fake_llm.requests)
+    asyncio.run(llm_chain.ask_async("Et ça ?", "t"))
+    planner = fake_llm.requests[0]["messages"][-1]["content"]
+    assert "Réponse directe" in planner and "Quiz du cours" not in planner
