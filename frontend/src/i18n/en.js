@@ -14,7 +14,6 @@ const en = {
   // ── Messages ──
   "{n} sources": {"one": "{n} source", "other": "{n} sources"},
   // ── Settings parts ──
-  "{n} providers without a key are skipped.": {"one": "{n} provider without a key is skipped.", "other": "{n} providers without a key are skipped."},
   "{n} answers served here because another provider's quota was used up": {"one": "{n} answer served here because another provider's quota was used up", "other": "{n} answers served here because another provider's quota was used up"},
   // ── Sources, local mode ──
   "{n} files": {"one": "{n} file", "other": "{n} files"},

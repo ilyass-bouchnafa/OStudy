@@ -13,6 +13,7 @@ import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SettingsPage, { partOf } from "./components/SettingsPage";
+import { chooseModel, chosenModel } from "./components/ModelChoice";
 import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
@@ -76,6 +77,10 @@ export default function App({ account = null, onSignOut }) {
   const [system, setSystem]           = useState({ drive: null, llm: null });   // Drive link, daily limit
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > NARROW);
   const [threadId, setThreadId]       = useState(() => crypto.randomUUID());
+  // The model this conversation imposes (the "+" menu); null: the order of the settings
+  const [model, setModel]             = useState(null);
+  useEffect(() => { setModel(chosenModel(threadId)); }, [threadId]);
+  const handleModel = useCallback((choice) => { chooseModel(threadId, choice); setModel(choice); }, [threadId]);
   const [pastThreads, setPastThreads] = useState([]);
   // Files sent with /upload whose request has not returned yet (Drive upload + indexing)
   const [dragging, setDragging] = useState(false);          // files dragged over the window
@@ -254,7 +259,7 @@ export default function App({ account = null, onSignOut }) {
 
     try {
       const result = await api.chatStream(
-        { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll },
+        { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll, ...(model ? { model: model.ref } : {}) },
         (event) => {
           if (event.type === "stage") setStage(event.stage);
           if (event.type === "text") upsert({ content: event.text, sources: event.sources || [], streaming: true });
@@ -297,7 +302,7 @@ export default function App({ account = null, onSignOut }) {
       setStage(null);
       checkHealth();     // this answer may have used up the day's quota
     }
-  }, [mode, threadId, checkHealth]);
+  }, [mode, threadId, model, checkHealth]);
 
   const handleStop = useCallback(() => abortRef.current?.abort(), []);
 
@@ -787,6 +792,8 @@ export default function App({ account = null, onSignOut }) {
               onImportHere={handleImportHere}
               onStudy={handleStudy}
               onManageSkills={() => setSkillsOpen(true)}
+              model={model}
+              onModelChange={handleModel}
               skills={skills}
               scoped={Boolean(scopeView && !scopeView.searched_all)}
               disabled={Boolean(loading) || !online}

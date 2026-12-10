@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Loader2, Plus } from "lucide-react";
+import { Check, CircleAlert, KeyRound, Loader2, Plus } from "lucide-react";
 import { api } from "../api";
 import { formatNumber, formatTime, t, useT } from "../i18n";
 
@@ -13,26 +13,20 @@ const SOURCE_TEXT = () => ({
   none: t("No key needed (local)"),
 });
 
-// What each model role is for, in the language of the interface (the server's label otherwise)
-export const roleLabel = (role) => ({
-  rag: t("Answers from your documents"),
-  planner: t("Search planning (follow-ups, multi-part questions)"),
-  direct: t("Direct mode (no documents)"),
-}[role.role] || role.label);
-
 // Can answer now: a key (settings or .env), or none needed (Ollama)
 export const usable = (provider) => Boolean(provider?.key_source);
 // Added by the user: a provider that needs a key and has one
 export const added = (provider) => provider.needs_key && ["settings", "env"].includes(provider.key_source);
-// The providers that can answer, in the backup order
-export const chainOf = (settings) => {
-  const byName = Object.fromEntries(settings.providers.map(p => [p.name, p]));
-  return settings.fallback_order.filter(name => usable(byName[name])).map(name => byName[name]);
-};
-// The model that answers questions on the documents: tried first, before the backups
-export const mainModel = (settings) => (settings.roles.find(r => r.role === "rag") || settings.roles[0])?.model || "";
-// The providers that take over when it cannot answer, in order
-export const backupsOf = (settings) => chainOf(settings).filter(p => p.name !== mainModel(settings).split(":")[0]);
+// What a provider costs, in a word (the catalogue)
+export const PRICE = () => ({ free: t("Free plan"), card: t("Payment method asked"), paid: t("Paid"), local: t("This computer") });
+const PRICE_ORDER = { free: 0, local: 1, card: 2, paid: 3 };
+
+// The order of use, flattened: [{ name, ref, provider, model, state }], the ones that can answer now
+export const readyModels = (settings) => (settings.chain?.groups || [])
+  .flatMap(g => g.refs.filter(r => r.state === "ready").map(r => ({ ...r, name: g.name })));
+// The model that answers first, and the ones that take over after it, in order
+export const firstModel = (settings) => readyModels(settings)[0] || null;
+export const backupsOf = (settings) => readyModels(settings).slice(1);
 
 function Result({ result }) {
   if (!result) return null;
@@ -43,7 +37,7 @@ function Result({ result }) {
   );
 }
 
-export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) {
+export function ProviderCard({ provider, onChanged, isNew = false, onDismiss, children }) {
   const t = useT();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(null);          // "test" | "save" | "delete"
@@ -131,6 +125,7 @@ export function ProviderCard({ provider, onChanged, isNew = false, onDismiss }) 
         )}
       </div>
       <Result result={result} />
+      {children}
     </div>
   );
 }
@@ -143,183 +138,14 @@ export function ProviderCatalog({ providers, onAdd }) {
   }
   return (
     <div className="sp-catalog" role="list" aria-label={t("Providers you can add")}>
-      {providers.map(p => (
+      {[...providers].sort((a, b) => (PRICE_ORDER[a.price] ?? 0) - (PRICE_ORDER[b.price] ?? 0)).map(p => (
         <button key={p.name} role="listitem" className="sp-catalog-item" onClick={() => onAdd(p.name)}>
-          <span className="sp-catalog-name"><Plus size={14} /> {p.label}</span>
+          <span className="sp-catalog-name"><Plus size={14} /> {p.label}
+            {p.price && <span className={`st-badge st-badge--price-${p.price}`}>{PRICE()[p.price]}</span>}
+          </span>
           {p.offer && <span className="sp-catalog-offer">{p.offer}</span>}
         </button>
       ))}
-    </div>
-  );
-}
-
-export function RoleModels({ settings, onChanged }) {
-  const t = useT();
-  const initial = Object.fromEntries(settings.roles.map(r => [r.role, r.source === "settings" ? r.model : ""]));
-  const [choice, setChoice] = useState(initial);
-  const [thinking, setThinking] = useState(Object.fromEntries(settings.roles.map(r => [r.role, r.reasoning || ""])));
-  const [custom, setCustom] = useState({});
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState(null);
-
-  const known = new Set(settings.providers.flatMap(p => p.models.map(m => m.id)));
-  const reasons = Object.fromEntries(settings.providers.flatMap(p => p.models.map(m => [m.id, m.reasoning_effort])));
-  const configured = new Set(settings.providers.filter(usable).map(p => p.name));
-  // Only the providers that can answer, plus the one of a model already chosen
-  const offered = (role) => settings.providers.filter(p => usable(p) || choice[role]?.split(":")[0] === p.name);
-
-  const valueOf = (role) => (choice[role] === "__other" ? (custom[role] || "").trim() : choice[role]);
-  const save = async () => {
-    setSaving(true);
-    setResult(null);
-    try {
-      await api.saveModels(Object.fromEntries(settings.roles.map(r => [r.role, valueOf(r.role) || null])),
-                           Object.fromEntries(settings.roles.map(r => [r.role, thinking[r.role] || null])));
-      setResult({ ok: true, message: t("Saved. Used from the next question on.") });
-      onChanged();
-    } catch (err) {
-      setResult({ ok: false, message: err.message });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="st-card">
-      {settings.roles.map((r) => {
-        const selected = choice[r.role] && !known.has(choice[r.role]) && choice[r.role] !== "__other" ? "__other" : choice[r.role];
-        const effective = valueOf(r.role);
-        const provider = effective ? effective.split(":")[0] : null;
-        const canThink = effective ? Boolean(reasons[effective]) : r.reasoning_supported;
-        return (
-          <div key={r.role} className="st-role">
-            <label className="st-role-label" htmlFor={`role-${r.role}`}>{roleLabel(r)}</label>
-            <div className="st-row">
-              <select
-                id={`role-${r.role}`}
-                className="st-input"
-                value={selected}
-                onChange={(e) => setChoice(c => ({ ...c, [r.role]: e.target.value }))}
-              >
-                <option value="">{t("Default ({model})", { model: r.source === "default" ? r.model : t("from .env") })}</option>
-                {offered(r.role).map(p => (
-                  <optgroup key={p.name} label={usable(p) ? p.label : t("{provider} (no key)", { provider: p.label })}>
-                    {p.models.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.model}{m.reasoning_effort ? ` · ${t("reasoning")}` : ""}{m.json_mode ? "" : ` · ${t("no JSON mode")}`}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-                <option value="__other">{t("Other model…")}</option>
-              </select>
-              <select
-                className="st-input st-input--thinking"
-                aria-label={t("Thinking level: {role}", { role: roleLabel(r) })}
-                value={canThink ? thinking[r.role] : ""}
-                disabled={!canThink}
-                title={canThink ? t("How long the model thinks before answering: deeper, but slower") : t("This model has no thinking level")}
-                onChange={(e) => setThinking(t => ({ ...t, [r.role]: e.target.value }))}
-              >
-                <option value="">{canThink ? t("Thinking: default ({level})", { level: r.reasoning_default }) : t("No thinking level")}</option>
-                <option value="low">{t("Thinking: low")}</option>
-                <option value="medium">{t("Thinking: medium")}</option>
-                <option value="high">{t("Thinking: high")}</option>
-              </select>
-            </div>
-            {selected === "__other" && (
-              <input
-                className="st-input st-input--block"
-                value={custom[r.role] ?? (known.has(choice[r.role]) ? "" : choice[r.role])}
-                onChange={(e) => setCustom(c => ({ ...c, [r.role]: e.target.value }))}
-                placeholder={t("provider:model, e.g. ollama:mistral:7b")}
-              />
-            )}
-            {provider && !configured.has(provider) && settings.providers.some(p => p.name === provider) && (
-              <p className="st-result st-result--warn"><CircleAlert size={12} /> {t("This provider has no key yet.")}</p>
-            )}
-          </div>
-        );
-      })}
-      <div className="st-row st-row--end">
-        <button className="st-btn st-btn--primary" onClick={save} disabled={saving}>
-          {saving ? <Loader2 size={13} className="st-spin" /> : t("Save models")}
-        </button>
-      </div>
-      <Result result={result} />
-    </div>
-  );
-}
-
-export function FallbackOrder({ settings, onChanged, onAddProvider }) {
-  const t = useT();
-  const [order, setOrder] = useState(settings.fallback_order);
-  const [models, setModels] = useState(settings.fallback_models || {});
-  const [result, setResult] = useState(null);
-  const byName = Object.fromEntries(settings.providers.map(p => [p.name, p]));
-  // Only the providers that can answer are ordered here; the others keep their place
-  const shown = order.filter(name => usable(byName[name]));
-  const skipped = order.length - shown.length;
-
-  const move = (i, delta) => setOrder(o => {
-    const a = o.indexOf(shown[i]);
-    const b = o.indexOf(shown[i + delta]);
-    const next = [...o];
-    [next[a], next[b]] = [next[b], next[a]];
-    return next;
-  });
-  const save = async () => {
-    try {
-      const saved = await api.saveFallback(order, Object.fromEntries(order.map(name => [name, models[name] || null])));
-      setOrder(saved.order);
-      setModels(saved.models);
-      setResult({ ok: true, message: "Saved." });
-      onChanged();
-    } catch (err) {
-      setResult({ ok: false, message: err.message });
-    }
-  };
-
-  return (
-    <div className="st-card">
-      <ol className="st-order">
-        {shown.map((name, i) => {
-          const provider = byName[name];
-          return (
-            <li key={name}>
-              <span className="st-order-name">{i + 1}. {provider.label}</span>
-              {provider.models.length > 0 && (
-                <select
-                  className="st-input st-order-model"
-                  aria-label={t("Model of {provider} as a backup", { provider: provider.label })}
-                  title={t("Without the same model: {model}", { model: models[name] || provider.models[0].model })}
-                  value={models[name] || ""}
-                  onChange={(e) => setModels(m => ({ ...m, [name]: e.target.value }))}
-                >
-                  <option value="">{t("Same model if offered")}</option>
-                  {provider.models.map(m => <option key={m.id} value={m.model}>{m.model}</option>)}
-                </select>
-              )}
-              <span className="st-order-actions">
-                <button className="st-icon" onClick={() => move(i, -1)} disabled={i === 0} title={t("Move up")}><ArrowUp size={12} /></button>
-                <button className="st-icon" onClick={() => move(i, 1)} disabled={i === shown.length - 1} title={t("Move down")}><ArrowDown size={12} /></button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      {skipped > 0 && (
-        <p className="sp-skipped">
-          {t("{n} providers without a key are skipped.", { n: skipped })}
-          {onAddProvider && <> <button className="sp-inline-link" onClick={onAddProvider}>{t("Add a provider")}</button></>}
-        </p>
-      )}
-      <div className="st-row st-row--end">
-        <button className="st-btn" onClick={save}>{t("Save order")}</button>
-      </div>
-      {result && (
-        <p className={`st-result ${result.ok ? "st-result--ok" : "st-result--error"}`}>{result.message}</p>
-      )}
     </div>
   );
 }

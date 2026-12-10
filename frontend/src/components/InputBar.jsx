@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2 } from "lucide-react";
+import { ModelMenuItems } from "./ModelChoice";
 import { api } from "../api";
 import { DEFAULT_SKILLS, iconOf, matchingSkills, skillDescription, skillName, skillNamed } from "../skills";
 import { useT } from "../i18n";
@@ -42,7 +43,7 @@ function SkillOptions({ skills, isActive, onPick, onHover, role }) {
 // library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
 export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
                                    skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount,
-                                   local = false }) {
+                                   local = false, model = null, onModelChange = null }) {
   const t = useT();
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
@@ -232,6 +233,12 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
               <button className={`menu-item ${mode === "direct" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("direct"); setMenuOpen(false); }}>
                 <Cpu size={14} />{t("Direct — General knowledge")}{mode === "direct" && <span className="menu-check">✓</span>}
               </button>
+              {onModelChange && !local && (
+                <>
+                  <div className="menu-divider" />
+                  <ModelMenuItems current={model} onChoose={(choice) => { onModelChange(choice); setMenuOpen(false); }} />
+                </>
+              )}
               <div className="menu-divider" />
               <button className="menu-item menu-item--danger" onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />{t("Clear conversation")}</button>
             </div>
@@ -246,6 +253,14 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           {mode === "rag" ? "RAG" : t("Direct")}
           <ChevronDown size={10} />
         </button>
+
+        {model && !local && onModelChange && (
+          <span className="study-tag model-tag" title={t("Tried first in this conversation: {model} ({provider})", model)}>
+            <Cpu size={12} />
+            {model.name}
+            <button className="study-tag-x" onClick={() => onModelChange(null)} title={t("Back to Automatic")}><X size={11} /></button>
+          </span>
+        )}
 
         {tool && (
           <span className="study-tag" data-testid="study-tag">
@@ -320,7 +335,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-wrap { position: relative; flex-shrink: 0; }
         .icon-btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 0; background: transparent; color: var(--ink-3); transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); cursor: pointer; }
         .icon-btn:hover, .icon-btn.active { color: var(--teal-strong); background: var(--teal-soft); }
-        .floating-menu { position: absolute; bottom: calc(100% + 10px); inset-inline-start: 0; width: 270px; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px var(--shadow-tint); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
+        .floating-menu { position: absolute; bottom: calc(100% + 10px); inset-inline-start: 0; width: 270px; max-height: min(70vh, 560px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px; padding: 6px; box-shadow: 0 8px 32px var(--shadow-tint); z-index: 100; animation: menuIn 0.18s cubic-bezier(0.16,1,0.3,1) both; }
         @keyframes menuIn { from { opacity:0; transform: translateY(8px) scale(0.97); } to { opacity:1; transform: translateY(0) scale(1); } }
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }

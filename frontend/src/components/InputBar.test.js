@@ -1,8 +1,11 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import InputBar from "./InputBar";
+import { api } from "../api";
+import { chooseModel, chosenModel } from "./ModelChoice";
+import { SETTINGS } from "./settingsFixture";
 
-jest.mock("../api", () => ({ api: { transcribe: jest.fn() } }));
+jest.mock("../api", () => ({ api: { transcribe: jest.fn(), getSettings: jest.fn() } }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -211,4 +214,43 @@ test("in local mode the hint says the answers are written on this computer", () 
   expect(container.querySelector(".inputbar-local").textContent).toBe("on this computer");
   render({ local: false });
   expect(container.querySelector(".inputbar-local")).toBeNull();
+});
+
+describe("the model of the conversation", () => {
+  beforeEach(() => api.getSettings.mockResolvedValue(SETTINGS));
+  const flush = () => act(() => new Promise(resolve => setTimeout(resolve, 0)));
+
+  test("+ offers Automatic and the models that can answer; one chosen is said in the box", async () => {
+    const onModelChange = jest.fn();
+    render({ onModelChange });
+    await flush();
+    expect(menuItem("Automatic").textContent).toContain("✓");
+    expect(menuItem("Big").textContent).toContain("Cerebras");
+    expect(menuItem("Mistral")).toBeUndefined();               // no key: cannot answer
+    click(menuItem("Big"));
+    expect(onModelChange).toHaveBeenCalledWith({ ref: "cerebras:gpt-oss-120b", name: "Big", provider: "Cerebras" });
+
+    act(() => root.render(<InputBar mode="rag" fileCount={3} onSend={jest.fn()} onModeChange={jest.fn()} onClear={jest.fn()}
+                                    onImportHere={jest.fn()} onModelChange={onModelChange}
+                                    model={{ ref: "cerebras:gpt-oss-120b", name: "Big", provider: "Cerebras" }} />));
+    const tag = container.querySelector(".model-tag");
+    expect(tag.textContent).toBe("Big");
+    click(tag.querySelector("button"));
+    expect(onModelChange).toHaveBeenLastCalledWith(null);
+  });
+
+  test("in local mode no model is offered", async () => {
+    render({ onModelChange: jest.fn(), local: true });
+    await flush();
+    expect(menuItem("Automatic")).toBeUndefined();
+  });
+
+  test("the choice is kept per conversation in this browser", () => {
+    chooseModel("thread-a", { ref: "groq:openai/gpt-oss-20b", name: "gpt-oss-20b", provider: "Groq" });
+    chooseModel("thread-b", null);
+    expect(chosenModel("thread-a").ref).toBe("groq:openai/gpt-oss-20b");
+    expect(chosenModel("thread-b")).toBe(null);
+    chooseModel("thread-a", null);
+    expect(chosenModel("thread-a")).toBe(null);
+  });
 });

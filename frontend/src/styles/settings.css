@@ -213,3 +213,47 @@
   .st-row { flex-wrap: wrap; }
   .st-input--thinking, .st-order-model { flex: 1 1 100%; }
 }
+
+/* ── Models: providers, their models, the order of use ──── */
+.ms-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); margin: 22px 0 8px; }
+.st-badge--price-free { color: var(--green); background: var(--success-soft); }
+.st-badge--price-card, .st-badge--price-paid { color: var(--warning); background: var(--warning-soft); }
+.st-badge--price-local { color: var(--teal-strong); background: var(--teal-soft); }
+.sp-catalog-name .st-badge { margin-inline-start: auto; }
+.ms-provider-models { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 12px; }
+.ms-provider-models-label { color: var(--text-3); font-weight: 600; margin-inline-end: 2px; }
+.ms-chip { display: inline-flex; align-items: center; font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-strong); border: 1px solid var(--teal-line); }
+.ms-chip--no_key, .ms-chip--off { background: var(--surface-2); color: var(--text-3); border-color: var(--border); }
+.ms-chip--retired { background: var(--surface-2); color: var(--text-3); border-color: var(--border); text-decoration: line-through; }
+.ms-chip-state { text-decoration: none; }
+
+.ms-picker { margin-top: 10px; border: 1px solid var(--teal-line); border-radius: 10px; padding: 10px; background: var(--surface-2); }
+.ms-picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ms-picker-title { font-weight: 600; font-size: 13px; }
+.ms-search { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--text-3); }
+.ms-pick-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ms-pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.ms-pick-name { display: flex; flex-direction: column; min-width: 0; }
+.ms-pick-id { font-size: 13px; overflow-wrap: anywhere; }
+.ms-pick-meta { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--text-3); }
+.ms-pick-more { font-size: 12px; color: var(--text-3); padding: 4px 8px; }
+.ms-typed { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ms-typed-label { font-size: 12px; color: var(--text-2); }
+
+.ms-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-group { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ms-group--off { opacity: 0.7; }
+.ms-group-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.ms-rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--teal-soft); color: var(--teal-strong); }
+.ms-group-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ms-group-name { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; background: none; border: none; padding: 0; font: inherit; font-weight: 600; font-size: 14px; color: var(--text); cursor: pointer; }
+.ms-group-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ms-rename { max-width: 280px; height: 30px; padding-block: 0; }
+.ms-actions { display: inline-flex; gap: 2px; flex: none; }
+.ms-refs { list-style: none; margin: 0; padding: 4px 10px 10px 42px; display: flex; flex-direction: column; gap: 4px; }
+.ms-ref { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); }
+.ms-ref-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ms-ref--retired .ms-ref-name { text-decoration: line-through; color: var(--text-3); }
+.ms-thinking label { font-size: 13px; font-weight: 600; }
+.ms-inline { margin-top: 0; }

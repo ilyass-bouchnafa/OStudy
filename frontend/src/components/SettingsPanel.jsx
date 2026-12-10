@@ -3,24 +3,22 @@ import { ChevronRight, CircleAlert, Cpu, Laptop, Loader2, Settings2, X } from "l
 import { api } from "../api";
 import SourcesSection from "./SourcesSection";
 import { PARTS } from "./SettingsPage";
-import { added, backupsOf, mainModel } from "./SettingsParts";
+import { added, backupsOf, firstModel } from "./SettingsParts";
 import { t, useT } from "../i18n";
 
 // Quick settings, beside the chat: who answers, the sources (and what is being
 // imported), and what is set in each part of the full page, one click away.
 
-const modelName = (ref) => (ref ? ref.split(":").slice(1).join(":") : "");
+const MAX_BACKUPS_SHOWN = 4;
 
 function summaryOf(part, settings, local) {
   const providers = settings.providers.filter(added);
-  const backups = backupsOf(settings);
+  const first = firstModel(settings);
   switch (part) {
-    case "providers":
-      return providers.length ? providers.map(p => p.label).join(", ") : { warn: t("None yet: add one") };
     case "models":
-      return t("Answers: {model}", { model: modelName(mainModel(settings)) });
-    case "backup":
-      return backups.length ? backups.map(p => p.label).join(" → ") : { warn: t("No backup yet") };
+      if (!providers.length) return { warn: t("No provider yet: add one") };
+      if (!first) return { warn: t("No model can answer: pick one") };
+      return t("{n} models · first: {model}", { n: settings.chain.groups.length, model: first.name });
     case "local":
       if (!local) return "";
       if (local.enabled) return t("On · {model}", { model: local.model });
@@ -39,16 +37,21 @@ function summaryOf(part, settings, local) {
 function WhoAnswers({ settings, local, llm }) {
   const t = useT();
   const byName = Object.fromEntries(settings.providers.map(p => [p.name, p]));
-  const first = mainModel(settings).split(":")[0];
+  const first = firstModel(settings);
   const backups = backupsOf(settings);
   const localOn = Boolean(local?.enabled);
+  const shown = backups.slice(0, MAX_BACKUPS_SHOWN);
 
   return (
     <div className="st-card st-now">
       {localOn ? (
         <div className="st-now-line"><Laptop size={15} /><b>{local.model}</b><span>{t("on this computer")}</span></div>
       ) : (
-        <div className="st-now-line"><Cpu size={15} /><b>{modelName(mainModel(settings))}</b><span>{byName[first]?.label || first}</span></div>
+        first ? (
+          <div className="st-now-line"><Cpu size={15} /><b>{first.name}</b><span>{byName[first.provider]?.label || first.provider}</span></div>
+        ) : (
+          <p className="st-result st-result--warn"><CircleAlert size={12} /> {t("No model can answer: add a provider and pick a model.")}</p>
+        )
       )}
       {llm?.exhausted && !localOn && (
         <p className="st-result st-result--warn">
@@ -58,9 +61,9 @@ function WhoAnswers({ settings, local, llm }) {
       {!localOn && (
         <div className="st-chain" aria-label={t("Backup chain")}>
           {backups.length ? (
-            <>{t("Then")} {backups.map(p => (
-              <span key={p.name} className="st-chain-step">{p.label}</span>
-            ))}</>
+            <>{t("Then")} {shown.map(m => (
+              <span key={m.ref} className="st-chain-step" title={m.model}>{m.name} · {byName[m.provider]?.label || m.provider}</span>
+            ))}{backups.length > shown.length && <span className="st-chain-step">+{backups.length - shown.length}</span>}</>
           ) : t("No backup if it runs out.")}
         </div>
       )}
@@ -146,7 +149,7 @@ export default function SettingsPanel({ onClose, onSourcesChanged, onOpenPart, l
         </div>
 
         <div className="st-footer">
-          <button className="st-btn st-btn--primary" onClick={() => onOpenPart("providers")}>
+          <button className="st-btn st-btn--primary" onClick={() => onOpenPart("models")}>
             <Settings2 size={14} /> {t("All settings")}
           </button>
         </div>

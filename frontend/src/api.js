@@ -186,6 +186,10 @@ export const api = {
   testKey: (provider, apiKey) => sendJson("POST", `/settings/keys/${provider}/test`, apiKey ? { api_key: apiKey } : {}),
   saveModels: (models, reasoning = {}) => sendJson("PUT", "/settings/models", { models, reasoning }),
   saveFallback: (order, models) => sendJson("PUT", "/settings/fallback", { order, models }),
+  // The order of the models, and the models each provider offers (read from it)
+  getProviderModels: (provider) => call(`${BASE}/settings/providers/${provider}/models`).then(handle),
+  saveChain: (groups) => sendJson("PUT", "/settings/chain", { groups }),
+  addChainModel: (provider, model, name) => sendJson("POST", "/settings/chain/models", { provider, model, name: name || null }),
   getUsage: (days = 7) => call(`${BASE}/settings/usage?days=${days}`).then(handle),
 
   getThreads: () => call(`${BASE}/threads`).then(handle),
