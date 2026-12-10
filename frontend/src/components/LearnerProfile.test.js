@@ -1,0 +1,116 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { LearnedNotice, MemorySection, ProfileCard } from "./LearnerProfile";
+import { I18nProvider, applyLanguage } from "../i18n";
+
+jest.mock("../api", () => ({
+  api: { learnerProfile: jest.fn(), answerProfile: jest.fn(), forgetAnswer: jest.fn(), confirmAnswer: jest.fn(),
+         setDeducing: jest.fn(), exportLearner: jest.fn(), eraseLearner: jest.fn(), skipQuestion: jest.fn(),
+         skipAllQuestions: jest.fn() },
+}));
+const { api } = require("../api");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let container;
+let root;
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  applyLanguage("en");
+  container.remove();
+});
+const button = (text, within = container) => [...within.querySelectorAll("button")].find(b => b.textContent.trim() === text);
+const click = async (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+const AT = 1_765_000_000;
+const view = (over = {}) => ({
+  items: [
+    { question: "age", value: "18_plus", source: "declared", active: true, confirmed: true, evidence: null,
+      created_at: AT, updated_at: AT },
+    { question: "length", value: "short", source: "inferred", active: true, confirmed: false,
+      evidence: { thread_id: "t9", message_id: 4 }, created_at: AT, updated_at: AT },
+  ],
+  deducing: { allowed: true, locked: false, choice: null },
+  ...over,
+});
+
+describe("What OStudy knows about you", () => {
+  test("each answer shows its source and date; a deduction links to its message and can be kept or forgotten", async () => {
+    api.learnerProfile.mockResolvedValue(view());
+    api.forgetAnswer.mockResolvedValue(view({ items: view().items.slice(0, 1) }));
+    api.confirmAnswer.mockResolvedValue(view());
+    const onOpenThread = jest.fn();
+    await act(async () => root.render(<MemorySection onOpenThread={onOpenThread} />));
+
+    const age = container.querySelector("[data-testid=memory-age]");
+    expect(age.querySelector("select").value).toBe("18_plus");
+    expect(age.textContent).toContain("Your answer");
+    expect(button("See the message", age)).toBeUndefined();
+    const length = container.querySelector("[data-testid=memory-length]");
+    expect(length.textContent).toContain("Deduced");
+    await click(button("See the message", length));
+    expect(onOpenThread).toHaveBeenCalledWith("t9");
+    await click(button("OK", length));
+    expect(api.confirmAnswer).toHaveBeenCalledWith("length");
+    await click(button("Forget", container.querySelector("[data-testid=memory-length]")));
+    expect(api.forgetAnswer).toHaveBeenCalledWith("length");
+    expect(container.querySelector("[data-testid=memory-length] select").value).toBe("");
+    expect(container.querySelector("[data-testid=memory-length]").textContent).toContain("Not answered");
+  });
+
+  test("an answer is changed from its list, the switch is locked under 15, erasing asks first", async () => {
+    api.learnerProfile.mockResolvedValue(view({ deducing: { allowed: false, locked: true, choice: null } }));
+    api.answerProfile.mockResolvedValue({});
+    api.eraseLearner.mockResolvedValue(view({ items: [] }));
+    await act(async () => root.render(<MemorySection />));
+    const select = container.querySelector("[data-testid=memory-goal] select");
+    await act(async () => {
+      select.value = "exam_soon";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(api.answerProfile).toHaveBeenCalledWith("goal", "exam_soon");
+    expect(container.querySelector("input[type=checkbox]").disabled).toBe(true);
+    expect(container.textContent).toContain("Off under 15, or while your age is not given.");
+
+    await click(button("Erase everything"));
+    expect(api.eraseLearner).not.toHaveBeenCalled();
+    await click(button("Yes, erase"));
+    expect(api.eraseLearner).toHaveBeenCalled();
+  });
+
+  test("the page reads right to left in Arabic", async () => {
+    api.learnerProfile.mockResolvedValue(view());
+    await act(async () => root.render(<I18nProvider initial="ar"><MemorySection /></I18nProvider>));
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(container.textContent).toContain("عمرك");
+  });
+});
+
+test("the chat card asks the questions left and closes for good", async () => {
+  api.skipQuestion.mockResolvedValue({});
+  const onClose = jest.fn();
+  await act(async () => root.render(<ProfileCard pending={["goal"]} onClose={onClose} />));
+  expect(container.querySelector("[role=radiogroup]").textContent).toContain("An exam soon");
+  await click(button("Skip"));
+  expect(api.skipQuestion).toHaveBeenCalledWith("goal");
+  expect(onClose).toHaveBeenCalled();
+});
+
+test("a deduction is announced under its answer: kept, or forgotten and gone", async () => {
+  const actions = { onConfirm: jest.fn(() => Promise.resolve()), onForget: jest.fn(() => Promise.resolve()),
+                    onChange: jest.fn() };
+  await act(async () => root.render(<LearnedNotice learned={{ question: "length", value: "short" }} {...actions} />));
+  expect(container.textContent).toContain("Noted. Length of answers: Short");
+  await click(button("Change"));
+  expect(actions.onChange).toHaveBeenCalled();
+  await click(button("OK"));
+  expect(container.textContent).toContain("Kept");
+  await act(async () => root.render(<LearnedNotice key="2" learned={{ question: "goal", value: "exam_soon" }} {...actions} />));
+  await click(button("Forget"));
+  expect(actions.onForget).toHaveBeenCalled();
+  expect(container.querySelector("[data-testid=learned]")).toBeNull();
+});

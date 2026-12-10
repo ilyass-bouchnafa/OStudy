@@ -5,6 +5,10 @@ import { I18nProvider, applyLanguage } from "../i18n";
 
 jest.mock("react-markdown", () => ({ children }) => children);
 jest.mock("remark-gfm", () => () => {});
+jest.mock("../api", () => ({
+  api: { questionnaire: jest.fn(), questionnaireShown: jest.fn(), answerProfile: jest.fn(), skipQuestion: jest.fn(),
+         skipAllQuestions: jest.fn() },
+}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,6 +33,9 @@ describe("when the onboarding shows", () => {
 let container;
 let root;
 beforeEach(() => {
+  const { api } = require("../api");
+  api.questionnaire.mockResolvedValue({ version: 1, pending: ["age", "level"], shown: false, completed: false });
+  ["questionnaireShown", "answerProfile", "skipQuestion", "skipAllQuestions"].forEach(k => api[k].mockResolvedValue({}));
   localStorage.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -45,8 +52,11 @@ const props = (over = {}) => ({
   onRefresh: jest.fn(), onAsk: jest.fn(), onDone: jest.fn(), ...over,
 });
 const button = (text) => [...container.querySelectorAll("button")].find(b => b.textContent.includes(text));
-// Past the first step, the language of the interface
-const pastLanguage = () => act(() => button("Continue").click());
+// Past the first steps: the language of the interface, then the questions about the student
+const pastLanguage = () => {
+  act(() => button("Continue").click());
+  act(() => button("Continue").click());
+};
 
 test("Skip for now closes it for good", () => {
   const p = props();
@@ -62,7 +72,7 @@ test("Google Drive starts the real sync and shows the files as they are read", (
   pastLanguage();
   act(() => button("Google Drive").click());
   expect(p.onSync).toHaveBeenCalled();
-  expect(container.textContent).toContain("Step 3 of 4");
+  expect(container.textContent).toContain("Step 4 of 5");
   expect(button("Continue").disabled).toBe(true);                  // nothing read yet
 
   act(() => root.render(<Onboarding {...p} syncing
@@ -104,9 +114,9 @@ test("Drive never authorized: Google's page first, then the reading step once co
   expect(p.onSync).not.toHaveBeenCalled();
   act(() => root.render(<Onboarding {...p} drive={{ state: "connecting" }} />));
   expect(container.textContent).toContain("Finish on Google's page");
-  expect(container.textContent).toContain("Step 2 of 4");
+  expect(container.textContent).toContain("Step 3 of 5");
   act(() => root.render(<Onboarding {...p} drive={{ state: "connected" }} />));
-  expect(container.textContent).toContain("Step 3 of 4");
+  expect(container.textContent).toContain("Step 4 of 5");
 });
 
 test("a file read by OCR says its page", () => {
@@ -128,5 +138,24 @@ test("the first step chooses the language of the interface, kept and applied at 
   act(() => button("Français").click());
   expect(document.documentElement.dir).toBe("ltr");
   act(() => button("Continuer").click());
+  expect(container.querySelector("h1").textContent).toBe("Quelques questions sur vous");
+  act(() => button("Continuer").click());
   expect(container.querySelector("h1").textContent).toBe("Où sont vos cours ?");
+});
+
+test("the second step asks about the student, before any document, each question can be skipped", async () => {
+  const { api } = require("../api");
+  const p = props();
+  act(() => root.render(<Onboarding {...p} />));
+  act(() => button("Continue").click());
+  await act(async () => {});
+  expect(container.textContent).toContain("Step 2 of 5");
+  expect(api.questionnaireShown).toHaveBeenCalled();
+  expect(container.querySelector("[role=radiogroup]").getAttribute("aria-labelledby")).toBe("lp-q-age");
+  await act(async () => button("18 or older").click());
+  expect(api.answerProfile).toHaveBeenCalledWith("age", "18_plus");
+  expect(container.textContent).toContain("Question 2 of 2");
+  await act(async () => button("Skip all").click());
+  expect(api.skipAllQuestions).toHaveBeenCalled();
+  expect(container.querySelector("h1").textContent).toBe("Where are your courses?");
 });

@@ -16,6 +16,7 @@ import { Notice } from "./States";
 import ExportMenu from "./ExportMenu";
 import { t, useT } from "../i18n";
 import { skillName } from "../skills";
+import { LearnedNotice } from "./LearnerProfile";
 
 // One chip per cited page (two excerpts of the same page give one chip,
 // whose passages are all highlighted in the viewer)
@@ -422,7 +423,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onLearned, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -577,6 +578,7 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
               {onMove && !message.streaming && !message.stopped && (
                 <MoveButtons message={message} onMove={onMove} disabled={disabled} />
               )}
+              {message.learned && onLearned && <LearnedNotice learned={message.learned} {...onLearned(message.learned)} />}
             </div>
           ) : (
             <div dir="auto" className="md-dir">

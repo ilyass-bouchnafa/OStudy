@@ -180,6 +180,19 @@ export const api = {
   trySkill: (draft, threadId, topic) => sendJson("POST", "/skills/try", { ...draft, thread_id: threadId, topic: topic || null }),
 
   // Rating of an answer: "up", "down" or null (removed), with an optional comment
+  // What OStudy knows about the student (backend/learner_routes.py)
+  questionnaire: () => call(`${BASE}/learner/questionnaire`).then(handle),
+  questionnaireShown: () => sendJson("POST", "/learner/questionnaire/shown", {}),
+  answerProfile: (question, value) => sendJson("PUT", "/learner/answers", { question, value }),
+  skipQuestion: (question) => sendJson("POST", "/learner/questionnaire/skip", { question }),
+  skipAllQuestions: () => sendJson("POST", "/learner/questionnaire/skip-all", {}),
+  learnerProfile: () => call(`${BASE}/learner/profile`).then(handle),
+  confirmAnswer: (question) => sendJson("POST", `/learner/answers/${question}/confirm`, {}),
+  forgetAnswer: (question) => call(`${BASE}/learner/answers/${question}`, { method: "DELETE" }).then(handle),
+  setDeducing: (on) => sendJson("PUT", "/learner/deducing", { on }),
+  exportLearner: () => call(`${BASE}/learner/export`).then(handle),
+  eraseLearner: () => sendJson("POST", "/learner/erase", {}),
+
   // "Test me" of the tutor: the answer is checked by the server, first answer only
   answerQuiz: (threadId, messageId, question, choice) =>
     sendJson("POST", "/study/answer", { thread_id: threadId, message_id: messageId, question, choice }),

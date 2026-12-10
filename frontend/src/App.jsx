@@ -14,6 +14,7 @@ import ScopeBar from "./components/ScopeBar";
 import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SettingsPage, { partOf } from "./components/SettingsPage";
+import { ProfileCard } from "./components/LearnerProfile";
 import { chooseModel, chosenModel } from "./components/ModelChoice";
 import { LanguageMenu, ProfileMenu } from "./components/AccountMenu";
 import SkillsPanel from "./components/SkillsPanel";
@@ -89,6 +90,12 @@ export default function App({ account = null, onSignOut }) {
   const [scopeView, setScopeView] = useState(null);
   const [studyProgress, setStudyProgress] = useState(null);   // a full reading: which piece is being read         // documents this conversation searches
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The welcome questionnaire, as the server keeps it; its card (the questions left) for an account with documents
+  const questionnaireRef = useRef(null);
+  const [profileCard, setProfileCard] = useState(null);
+  useEffect(() => {
+    api.questionnaire().then(q => { questionnaireRef.current = q; }).catch(() => {});
+  }, [account?.email]);
   const [settingsPart, setSettingsPart] = useState(() => partOf(window.location.hash));   // the full page, at #settings/<part>
   const settingsFromApp = useRef(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -251,6 +258,13 @@ export default function App({ account = null, onSignOut }) {
                                                               inCourse = false } = {}) => {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
+    // An account that had documents before the questionnaire: asked once, at its first tutor message
+    const asked = questionnaireRef.current;
+    if (sendMode === "tutor" && asked && !asked.shown && asked.pending.length) {
+      questionnaireRef.current = { ...asked, shown: true };
+      setProfileCard(asked.pending);
+      api.questionnaireShown().catch(() => {});
+    }
 
     const userId = crypto.randomUUID();
     setMessages(prev => [...prev, { id: userId, role: "user", content: text, timestamp: now() }]);
@@ -297,6 +311,7 @@ export default function App({ account = null, onSignOut }) {
         policy: result.policy || null,           // tutor: how the answer was made (hint, check…)
         tutor_state: result.tutor_state || null, // tutor: the exercise in progress (hint ladder)
         ...(result.study ? { study: result.study } : {}),   // tutor, "test me": the quiz, answers on the server
+        learned: result.learned || null,  // tutor: what was just deduced about the student, announced once
         mode: result.mode || sendMode,
       });
     } catch (err) {
@@ -448,6 +463,13 @@ export default function App({ account = null, onSignOut }) {
   // A quick-reply button under the tutor's last answer: sent as a message, the server takes up that answer
   const handleMove = useCallback((move, label) => handleSend(label, "tutor", { move }), [handleSend]);
   // "Test me": the choice is checked by the server, which then gives the answer and its explanation
+  // Under a tutor answer: what it deduced about the student, kept, changed (settings) or forgotten
+  const learnedActions = useCallback((learned) => ({
+    onConfirm: () => api.confirmAnswer(learned.question),
+    onForget: () => api.forgetAnswer(learned.question),
+    onChange: () => openSettingsPart("memory"),
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleQuizAnswer = useCallback(async (message, question, choice) => {
     try {
       const checked = await api.answerQuiz(threadId, message.dbId, question, choice);
@@ -730,7 +752,8 @@ export default function App({ account = null, onSignOut }) {
       {settingsPart && <SettingsPage part={settingsPart} onNavigate={navigateSettings} onClose={closeSettingsPage}
                                      theme={{ choice: themeChoice, choose: chooseTheme }}
                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }}
-                                     onModelChanged={checkHealth} />}
+                                     onModelChanged={checkHealth}
+                                     onOpenThread={(id) => { closeSettingsPage(); handleSelectThread(id); }} />}
       {skillsOpen && (
         <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
                      onClose={() => setSkillsOpen(false)} />
@@ -785,6 +808,7 @@ export default function App({ account = null, onSignOut }) {
               onExplainAnyway={handleExplainAnyway}
               onMove={handleMove}
               onQuizAnswer={handleQuizAnswer}
+              onLearned={learnedActions}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}
@@ -802,6 +826,7 @@ export default function App({ account = null, onSignOut }) {
             )}
             {online && <DailyLimit llm={PREVIEW?.llm || system.llm} onOpenSettings={() => setSettingsOpen(true)} />}
             <ImportTray items={imports.items} onDismiss={imports.dismiss} onClearFinished={imports.clearFinished} />
+            {profileCard && <ProfileCard pending={profileCard} onClose={() => setProfileCard(null)} />}
             <ScopeBar view={scopeView} files={files} mode={mode} onChange={handleScopeChange} />
             <InputBar
               onSend={handleSend}
@@ -1173,7 +1198,8 @@ export default function App({ account = null, onSignOut }) {
                     syncError={syncError} onSync={handleSync} onImport={addFiles} onRefresh={loadFiles}
                     drive={system.drive} onConnectDrive={handleConnectDrive} storageKey={onboardedKey(account)}
                     onAsk={(question) => handleSend(question)}
-                    onDone={() => { setOnboarding(false); if (window.location.hash === "#welcome") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} />
+                    onDone={() => { setOnboarding(false);
+                                    api.questionnaire().then(q => { questionnaireRef.current = q; }).catch(() => {}); if (window.location.hash === "#welcome") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} />
       )}
     </div>
     </ViewerContext.Provider>

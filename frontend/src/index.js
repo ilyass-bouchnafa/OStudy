@@ -8,6 +8,7 @@ import "./styles/onboarding.css";
 import "./styles/settings.css";
 import "./styles/account.css";
 import "./styles/usage.css";
+import "./styles/learner.css";
 import "./styles/signin.css";
 import "./index.css";
 import AccountGate from "./components/AccountGate";

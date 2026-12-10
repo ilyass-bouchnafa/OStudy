@@ -5,9 +5,11 @@ import { DriveDisconnected, Notice } from "./States";
 import { suggestionsFrom } from "./ChatWindow";
 import { ACCEPTED_EXTENSIONS, ACTIVE } from "../imports";
 import { LANGUAGES, t, useI18n } from "../i18n";
+import { api } from "../api";
+import { ProfileQuestions } from "./LearnerProfile";
 
 export const ONBOARDED_KEY = "ostudy-onboarded";
-const STEPS = () => [t("Language"), t("Your courses"), t("Reading"), t("Ready")];
+const STEPS = () => [t("Language"), t("You"), t("Your courses"), t("Reading"), t("Ready")];
 const REFRESH_MS = 2000;
 
 // Kept per account: the computer's owner keeps the key of before accounts, another account has its own
@@ -54,13 +56,20 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
   }, []);
   // Each step starts at its title, read first
   useEffect(() => { rootRef.current?.querySelector("h1")?.focus(); }, [step]);
+  // The questionnaire: asked here, before any answer, so the age is known first (kept on the server)
+  const [pending, setPending] = useState(null);
+  useEffect(() => {
+    if (step !== 1 || pending !== null) return;
+    api.questionnaire().then(q => { setPending(q.pending); api.questionnaireShown().catch(() => {}); })
+      .catch(() => setPending([]));
+  }, [step, pending]);
   const indexed = files.filter(f => f.status === "indexed");
   const importing = imports.some(i => ACTIVE.has(i.status));
   const busy = syncing || importing;
 
   // While the documents are read, the list of files grows: look again every 2 s
   useEffect(() => {
-    if (step !== 2 || !busy) return undefined;
+    if (step !== 3 || !busy) return undefined;
     const timer = setInterval(onRefresh, REFRESH_MS);
     return () => clearInterval(timer);
   }, [step, busy, onRefresh]);
@@ -76,7 +85,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
   useEffect(() => {
     if (waitingDrive && drive?.state === "connected") {
       setWaitingDrive(false);
-      setStep(2);
+      setStep(3);
     }
   }, [waitingDrive, drive?.state]);
   const startSync = () => {
@@ -86,14 +95,14 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
       return;
     }
     onSync();
-    setStep(2);
+    setStep(3);
   };
   const pick = (e) => {
     const chosen = [...e.target.files];
     e.target.value = "";
     if (chosen.length) {
       onImport(chosen);
-      setStep(2);
+      setStep(3);
     }
   };
 
@@ -102,6 +111,10 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
     ...imports.filter(i => i.status !== "indexed").map(i => ({ key: i.key, name: i.name, status: i.status, ocr: i.ocr })),
     ...files.filter(f => f.status !== "excluded").map(f => ({ key: f.drive_id, name: f.name, status: f.status, ocr: f.ocr })),
   ].slice(0, 8);
+
+  let questions = <p className="ob-lead">{t("Already answered: you can change your answers in Settings.")}</p>;
+  if (pending === null) questions = <p className="ob-lead"><Loader2 className="ob-spin" aria-hidden="true" /></p>;
+  else if (pending.length) questions = <ProfileQuestions pending={pending} onFinished={() => setStep(2)} />;
 
   return (
     <div className="ob" role="dialog" aria-modal="true" aria-labelledby="ob-title" ref={rootRef}>
@@ -119,7 +132,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
       <main className="ob-main">
         {step === 0 && (
           <section className="ob-panel os-rise" key="language">
-            <span className="ob-count">{t("Step {n} of {total}", { n: 1, total: 4 })}</span>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 1, total: 5 })}</span>
             <h1 id="ob-title" tabIndex={-1}>{t("Welcome. Which language do you study in?")}</h1>
             <p className="ob-lead">{t("Pick the language of the interface. Your courses can be in any language, and you can mix them.")}</p>
             <div className="ob-langs" role="radiogroup" aria-label={t("Language of the interface")}>
@@ -138,8 +151,21 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
         )}
 
         {step === 1 && (
+          <section className="ob-panel os-rise" key="you">
+            <span className="ob-count">{t("Step {n} of {total}", { n: 2, total: 5 })}</span>
+            <h1 id="ob-title" tabIndex={-1}>{t("A few questions about you")}</h1>
+            <p className="ob-lead">{t("So your tutor answers the way you need. Closed choices only, each can be skipped; change or erase them at any time in Settings.")}</p>
+            {questions}
+            <div className="ob-actions">
+              <button className="os-btn os-btn--secondary" onClick={() => setStep(0)}>{t("Back")}</button>
+              <button className="os-btn os-btn--primary" onClick={() => setStep(2)}>{t("Continue")}</button>
+            </div>
+          </section>
+        )}
+
+        {step === 2 && (
           <section className="ob-panel os-rise" key="source">
-            <span className="ob-count">{t("Step {n} of {total}", { n: 2, total: 4 })}</span>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 3, total: 5 })}</span>
             <h1 id="ob-title" tabIndex={-1}>{t("Where are your courses?")}</h1>
             <p className="ob-lead">{t("OStudy answers from the documents you give it first and cites the page; what it adds beyond them is shown apart.")}</p>
             <div className="ob-picks">
@@ -170,14 +196,14 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
               <Notice tone="danger" title={t("Google Drive could not be synced")}>{syncError}</Notice>
             )}
             <div className="ob-actions">
-              <button className="os-btn os-btn--secondary" onClick={() => setStep(0)}>{t("Back")}</button>
+              <button className="os-btn os-btn--secondary" onClick={() => setStep(1)}>{t("Back")}</button>
             </div>
           </section>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <section className="ob-panel os-rise" key="reading">
-            <span className="ob-count">{t("Step {n} of {total}", { n: 3, total: 4 })}</span>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 4, total: 5 })}</span>
             <h1 id="ob-title" tabIndex={-1}>{busy ? t("Reading your documents…") : indexed.length ? t("Your documents are read") : t("Nothing read yet")}</h1>
             <p className="ob-lead" role="status" aria-live="polite">
               {busy ? t("{n} files ready to search, more on the way.", { n: indexed.length })
@@ -206,17 +232,17 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
               <Notice tone="danger" title={t("Google Drive could not be synced")}>{syncError}</Notice>
             )}
             <div className="ob-actions">
-              <button className="os-btn os-btn--secondary" onClick={() => setStep(1)}>{t("Back")}</button>
-              <button className="os-btn os-btn--primary" onClick={() => setStep(3)} disabled={!indexed.length}>
+              <button className="os-btn os-btn--secondary" onClick={() => setStep(2)}>{t("Back")}</button>
+              <button className="os-btn os-btn--primary" onClick={() => setStep(4)} disabled={!indexed.length}>
                 {t("Continue")}
               </button>
             </div>
           </section>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <section className="ob-panel ob-panel--ready os-rise" key="ready">
-            <span className="ob-count">{t("Step {n} of {total}", { n: 4, total: 4 })}</span>
+            <span className="ob-count">{t("Step {n} of {total}", { n: 5, total: 5 })}</span>
             <h1 id="ob-title" tabIndex={-1}>{t("Your tutor is ready.")}</h1>
             <p className="ob-lead">{t("Start with one of these, drawn from your courses.")}</p>
             <div className="os-cards ob-cards">

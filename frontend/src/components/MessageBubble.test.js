@@ -337,3 +337,14 @@ describe("the tutor's test me", () => {
     expect(container.textContent).not.toContain("Start again");
   });
 });
+
+test("what the tutor just deduced is announced under its answer, only with its actions", () => {
+  const message = { id: "a1", dbId: 3, role: "assistant", mode: "tutor", content: "César décale.",
+                    segments: [{ kind: "course", text: "César décale." }], learned: { question: "goal", value: "exam_soon" } };
+  act(() => root.render(<MessageBubble message={message} />));
+  expect(container.querySelector("[data-testid=learned]")).toBeNull();
+  const onLearned = jest.fn(() => ({ onConfirm: jest.fn(), onForget: jest.fn(), onChange: jest.fn() }));
+  act(() => root.render(<MessageBubble message={message} onLearned={onLearned} />));
+  expect(container.querySelector("[data-testid=learned]").textContent).toContain("Your goal: An exam soon");
+  expect(onLearned).toHaveBeenCalledWith({ question: "goal", value: "exam_soon" });
+});
