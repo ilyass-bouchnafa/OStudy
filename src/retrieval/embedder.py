@@ -4,8 +4,8 @@ src/retrieval/embedder.py
 Embeddings denses (sentence-transformers), modele charge une seule fois par
 process (singleton thread-safe).
 
-Le modele est configurable (EMBEDDING_MODEL) pour les experiences de la
-phase 3. Deux pieges geres ici plutot que laisses a l'appelant :
+Le modele est configurable (EMBEDDING_MODEL) pour les experiences
+d'evaluation. Deux pieges geres ici plutot que laisses a l'appelant :
   - certaines familles exigent des PREFIXES differents pour la requete et
     pour le document (e5 : "query: " / "passage: ") ; sans eux, la qualite
     chute sans aucune erreur ;

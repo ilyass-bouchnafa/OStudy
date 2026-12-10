@@ -121,7 +121,7 @@ function glow() {
 }
 
 // Links and blocks that need a value of SITE: filled once given. Until then they stay as in the
-// mockups, with a placeholder ("#" link, [YOUR EMAIL], "Your photo"): the list is in TODO.md.
+// mockups, with a placeholder ("#" link, [YOUR EMAIL], "Your photo"), and data-todo says what each link waits for.
 function fillConfig() {
   $$("[data-site]").forEach((el) => {
     const value = SITE[el.dataset.site];

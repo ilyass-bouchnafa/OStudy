@@ -2,7 +2,7 @@
 evaluation/run.py
 
 Execute l'evaluation sur evaluation/dataset.jsonl et ecrit un rapport
-reproductible dans evaluation/runs/ (TODO 2.2 a 2.6).
+reproductible dans evaluation/runs/.
 
     python -m evaluation.run --config retrieval            # deterministe, sans LLM, ~2 min
     python -m evaluation.run --config baseline             # pipeline complet (LLM)
@@ -24,7 +24,7 @@ Configurations (--config) :
     retrieval_no_hyde, retrieval_no_multi_query
                        ablations de l'expansion
     baseline           pipeline complet avec expansion (reference historique des
-                       evaluations de prompt, TODO 3.7 / 3.8)
+                       evaluations de prompt)
     no_expansion       pipeline complet de PRODUCTION (reecriture, sans multi-query ni HyDE)
     no_hyde, no_multi_query, no_rewrite
                        pipeline complet avec une etape desactivee (ablations)
@@ -32,7 +32,7 @@ Configurations (--config) :
 
 Ce que mesure chaque item (voir evaluation/metrics.py) :
     retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
-    meilleur score du reranker (calibration du refus, TODO 3.6), refus,
+    meilleur score du reranker (calibration du refus), refus,
     citations, latence par etape, tokens ; avec --judge : faithfulness et
     correction par rapport a la reponse de reference.
 
@@ -445,7 +445,7 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
         items = items[:limit]
     # Les questions sans reponse restent evaluees meme sans generation : pas
     # de metrique de retrieval, mais leur meilleur score de rerank sert a
-    # calibrer le refus (evaluation/calibrate_refusal.py, TODO 3.6).
+    # calibrer le refus (evaluation/calibrate_refusal.py).
 
     if resume:
         out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))

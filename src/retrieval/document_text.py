@@ -10,7 +10,7 @@ chunker ("SE_OUATIK/Chap2_SGF_Pr_Ouatik — 3. Allocation") : un chunk court
 ou ambigu ("Il contient 13 adresses...") devient rattachable a son document
 et a sa section. Version gratuite de la "Contextual Retrieval"
 (qui genere ce contexte par LLM). Activable par variable d'environnement
-pour mesurer son effet isolement (TODO 3.1).
+pour mesurer son effet isolement.
 
 Un meme flag doit valoir a l'indexation ET a la requete (reranker) :
 changer CONTEXTUAL_HEADER impose une reindexation.

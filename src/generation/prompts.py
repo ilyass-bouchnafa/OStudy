@@ -5,19 +5,19 @@ Prompts du mode RAG et construction des messages envoyes au LLM.
 
 Prompt v2, adopte apres un A/B contre l'ancien prompt (v1, supprime ; texte
 dans l'historique git) sur le meme retrieval, 28 questions multi-parties,
-de suivi et sans reponse (TODO 3.7, 31/10/2026) :
+de suivi et sans reponse (31/10/2026) :
   - multi-parties refusees : 6/8 -> 0/8 ; faux refus 47 % -> 12 % ;
     sans reponse toujours 11/11 refusees ; F1 du refus 0,73 -> 0,92 ;
   - resistance a l'injection (prompt seul) : 33 % -> 67 % ;
   - en contrepartie, reponses ~1,8x plus longues et moins citees (phrases
     sans citation 25 % -> 54 % sur les questions repondues par les deux).
 
-v2.1 (TODO 3.8) : deux consignes resserrees sur ces defauts mesures. Le
+v2.1 : deux consignes resserrees sur ces defauts mesures. Le
 modele ajoutait des sections hors documents ("Pourquoi cela compte ?" :
 faithfulness 0,33 sur 2 suivis) a cause de "ajoute ce dont l'etudiant a
 besoin" ; et groupait une seule citation en fin de liste ou de paragraphe.
 
-v1 -- defauts mesures sur la baseline (audit §5.1) :
+v1 -- defauts mesures sur la baseline :
   - regle 4 ("si une partie manque, refuser ENTIEREMENT") contredit la
     regle 7 (repondre partie par partie) : 75 % des questions multi-parties
     refusees alors que les bonnes pages etaient retrouvees ;
@@ -94,7 +94,7 @@ def system_prompt(language: str | None = None) -> str:
     return SYSTEM_PROMPT.format(answer_language=answer_language(language), format_rules=FORMAT_RULES)
 
 
-# Reponses passees tronquees (TODO 3.12) : l'historique sert a comprendre la
+# Reponses passees tronquees : l'historique sert a comprendre la
 # question, pas de source ; la reference est deja resolue par le planificateur
 # et les documents utiles sont dans <documents>. 1 000 caracteres couvrent
 # une reponse mediane entiere (p75 : ~1 400). Resume glissant ecarte : un

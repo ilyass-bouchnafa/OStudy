@@ -38,7 +38,7 @@ from typing import Dict, List, Optional
 from src import workspace
 from src.config import QDRANT_COLLECTION
 
-# Un registre par collection Qdrant : les experiences de la phase 3 indexent
+# Un registre par collection Qdrant : les experiences de recherche indexent
 # dans des collections separees (QDRANT_COLLECTION=driverag_exp_...) sans
 # toucher a l'etat de sync de la collection de production.
 _REGISTRY_NAME = "file_registry.db" if QDRANT_COLLECTION == "driverag" else f"file_registry_{QDRANT_COLLECTION}.db"

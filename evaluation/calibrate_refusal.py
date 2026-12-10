@@ -1,7 +1,7 @@
 """
 evaluation/calibrate_refusal.py
 
-Choisit le seuil du refus decide par le code (REFUSAL_THRESHOLD, TODO 3.6)
+Choisit le seuil du refus decide par le code (REFUSAL_THRESHOLD)
 a partir d'une execution d'evaluation qui contient le meilleur score du
 reranker de CHAQUE question, avec et sans reponse :
 

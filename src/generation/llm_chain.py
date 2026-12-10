@@ -40,7 +40,7 @@ from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, repl
 logger = logging.getLogger(__name__)
 init_db()
 
-# Refus decide par le code (TODO 3.6) : message dans la langue de la question
+# Refus decide par le code : message dans la langue de la question
 # (detectee par le planificateur), francais par defaut.
 REFUSAL_MESSAGES = {
     "fr": "Je ne trouve pas cette information dans tes documents.",
@@ -206,7 +206,7 @@ def _log_answer(outcome: str, timings: dict, *, candidates: int, passages: list,
 def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
     """
     Rerank partage par ask_async et l'evaluation. Question a plusieurs
-    parties (TODO 3.13) : chaque groupe est reranke contre SA sous-question
+    parties : chaque groupe est reranke contre SA sous-question
     (filtre relatif compris), puis les groupes sont entrelaces rang par rang
     (le 1er de chaque sous-question, puis les 2es...) : chaque partie a ses
     meilleures pages dans le contexte, sans doublon, dans la limite de top_k.

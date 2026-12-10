@@ -6,7 +6,7 @@ memes entrees -> memes sorties, donc comparables d'une execution a l'autre.
 
 Retrieval, au niveau PAGE (drive_id, page) :
     Les etiquettes du jeu de test designent des pages, pas des chunks : le
-    chunking change d'une experience a l'autre (TODO 3.1), les pages non.
+    chunking change d'une experience a l'autre, les pages non.
     Une liste classee de chunks est d'abord ramenee a une liste classee de
     pages distinctes (premiere occurrence = rang de la page).
 
@@ -82,7 +82,7 @@ def retrieval_scores(chunks: list[dict], relevant: Iterable[dict], ks=(1, 3, 5, 
 # Refus
 # ---------------------------------------------------------------------------
 
-# Phrase imposee par le prompt actuel, marqueur prevu en TODO 3.7, equivalents
+# Phrase imposee par le prompt actuel, marqueur prevu par le prompt v2, equivalents
 # FR, et message du pipeline quand l'index est vide.
 REFUSAL_MARKERS = (
     "i cannot find this information",

@@ -5,7 +5,7 @@ Decoupe les pages extraites en chunks, en respectant la structure logique du
 document AVANT la taille (un chunk ne doit pas commencer au milieu d'une
 definition), puis en nettoyant ce que l'extraction PDF produit de bruit.
 
-Version 2 (TODO 3.1, audit §3.6) -- constats mesures sur le corpus reel
+Version 2 -- constats mesures sur le corpus reel
 (1 777 chunks) : 29 % des chunks faisaient moins de 200 caracteres, le
 10e percentile etait a 32 caracteres, et les items de listes numerotees
 etaient pris pour des titres de section.

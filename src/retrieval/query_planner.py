@@ -1,7 +1,7 @@
 """
 src/retrieval/query_planner.py
 
-Prepare la recherche en UN appel LLM (TODO 3.3 et 3.4, audit §2.6 et §6.4).
+Prepare la recherche en UN appel LLM.
 
 Probleme mesure (baseline du 27/10/2026) : les questions de suivi ("Et ses
 inconvenients ?") obtenaient un Recall@10 de 0,556, contre 0,918 pour les
@@ -15,12 +15,12 @@ condensation de l'historique :
   - standalone_question : la question rendue autonome (references resolues
     avec l'historique) ; c'est elle qui est cherchee ET donnee au reranker ;
   - language : langue de la question (servira a imposer la langue de reponse
-    par le code, TODO 3.7) ;
+    par le code) ;
   - queries : reformulations courtes pour la recherche (si multi-query) ;
   - hypothetical_passage : passage "de cours" qui repondrait a la question
     (si HyDE) -- utilise en recherche DENSE uniquement : 100 mots inventes
     n'ont rien a faire dans un index lexical BM25 ;
-  - sub_questions (TODO 3.13) : une question a plusieurs parties ("C'est quoi
+  - sub_questions : une question a plusieurs parties ("C'est quoi
     un SE, une memoire et un CPU ? et par quel algorithme...") decoupee en
     sous-questions autonomes, cherchees et rerankees chacune de son cote ;
     demandee seulement si looks_multipart() se declenche.

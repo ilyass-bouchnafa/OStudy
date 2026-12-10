@@ -1,7 +1,7 @@
 """
 src/retrieval/scope.py
 
-Perimetre de recherche d'une conversation (docs/AUDIT_ET_PLAN.md §13.2) :
+Perimetre de recherche d'une conversation :
 une liste d'elements {type, id, name} choisis dans DOCUMENTS ;
   - "file"   : un fichier (id = drive_id) ;
   - "folder" : un dossier (id = son chemin, ex. "S1/IA") ; il est VIVANT :

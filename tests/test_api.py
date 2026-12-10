@@ -1,6 +1,6 @@
 """
 Tests de l'API FastAPI, sans Drive, Qdrant ni LLM (tout est remplace par
-des faux). Le point central (TODO 1.6) : aucun travail bloquant ne doit
+des faux). Le point central : aucun travail bloquant ne doit
 tourner sur la boucle d'evenements, sinon une requete lente gele toutes
 les autres.
 """

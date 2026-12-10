@@ -56,7 +56,7 @@ async def advanced_retrieve_async(
     use_multi_query / use_hyde : desactivables pour les ablations ; sans
     historique ni expansion, aucun appel LLM et une seule recherche.
     use_decomposition : question detectee multi-parties -> sous-questions,
-    une recherche par sous-question (TODO 3.13).
+    une recherche par sous-question.
     drive_ids : perimetre de la conversation, applique a CHAQUE recherche
     (question, reformulations, HyDE, sous-questions) ; None = tous les documents.
     """

@@ -1,7 +1,7 @@
 """
 src/ingestion/score_injection.py
 
-Ajoute le score anti-injection (Prompt Guard 2, TODO 3.7b) aux chunks deja
+Ajoute le score anti-injection (Prompt Guard 2) aux chunks deja
 indexes, sans reindexer : seul le champ injection_score du payload est
 ecrit (vecteurs inchanges). Les nouveaux fichiers sont scores a l'ingestion.
 

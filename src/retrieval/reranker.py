@@ -27,7 +27,7 @@ Plancher absolu (FLOOR_SCORE) : si MEME le meilleur chunk est sous ce
 seuil (toute la liste est hors sujet), le seuil relatif n'a plus de sens.
 Comportement ACTUEL : on renvoie quand meme les top_k chunks et c'est le
 prompt qui demande au LLM de repondre "information non trouvee".
-Limite connue : le refus depend alors du LLM. La cible (TODO 3.6) est un
+Limite connue : le refus depend alors du LLM. La cible est un
 refus decide par le code -- pas d'appel LLM, message localise -- avec un
 seuil calibre sur des questions sans reponse (le -8.0 actuel ne l'a
 jamais ete).
@@ -52,7 +52,7 @@ RELATIVE_MARGIN = RERANK_MARGIN
 # Plancher absolu : si MEME le meilleur chunk est sous ce seuil, la liste
 # est consideree hors sujet (voir docstring du module). Valeur choisie a
 # vue pour cross-encoder/mmarco-mMiniLMv2-L12-H384-v1, NON calibree :
-# a mesurer sur les questions sans reponse du jeu d'evaluation (TODO 3.6),
+# a mesurer sur les questions sans reponse du jeu d'evaluation,
 # et a refaire a chaque changement de modele de reranking.
 FLOOR_SCORE = -8.0
 
@@ -90,8 +90,8 @@ def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED, relat
 
     if not relative or best_score < FLOOR_SCORE:
         # Toute la liste est hors sujet : pas de filtre relatif, on renvoie
-        # les top_k et le prompt fait refuser le LLM (refus par le code :
-        # TODO 3.6).
+        # les top_k ; le refus est decide ensuite par le code, sur le
+        # meilleur score.
         return sorted_chunks[:top_k]
 
     # Jamais vide : le meilleur chunk passe toujours son propre seuil

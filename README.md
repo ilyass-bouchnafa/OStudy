@@ -267,7 +267,7 @@ Stage latency (p50 / p95): retrieval 0.1 s / 0.6 s, rerank on CPU 2.3 s / 6.9 s,
 
 ### What Was Kept and What Was Rejected
 
-The full ablation table, with every run file, is in `TODO.md` (section "Tableau d'ablation"). Below, retrieval rows are measured on the 82 items without generation, and judge rows on the 28 hardest items (follow-up, multi-part, unanswerable) unless stated otherwise.
+Below, retrieval rows are measured on the 82 items without generation, and judge rows on the 28 hardest items (follow-up, multi-part, unanswerable) unless stated otherwise.
 
 | Change | Measured effect | Decision |
 |--------|-----------------|----------|
@@ -420,7 +420,6 @@ driverag/
 ├── docker-compose.yml           # Qdrant + API + interface (nginx), see "Run with Docker"
 ├── Dockerfile                   # API: CPU torch, ffmpeg, not root, healthcheck
 ├── requirements.txt · requirements-dev.txt · pyproject.toml
-├── TODO.md                      # Work plan, ablation table and journal
 └── .env.example
 ```
 
@@ -565,7 +564,7 @@ curl -X POST http://localhost:8000/chat -H "Content-Type: application/json" \
 | Dec 2026 | UI rework: inline citations, Direct-mode retry, question editing, document exclusion |
 | Dec 2026 | Security and API: JSON OAuth token with narrower scopes, upload size limits, typed responses, generic errors, model preloading |
 
-**Next** (phase 4):
+**Next**:
 - Migrate the frontend from Create React App to Vite
 - Traces per step (Langfuse or LangSmith)
 - CI with a retrieval-regression gate

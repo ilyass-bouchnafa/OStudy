@@ -42,7 +42,7 @@ from src import workspace
 DB_PATH = CONVERSATIONS_DB
 
 # Nombre de tours (paires question/reponse) gardes comme contexte envoye
-# au LLM. 3 (TODO 3.12) : le planificateur, qui resout les references avant
+# au LLM. 3 : le planificateur, qui resout les references avant
 # la recherche, n'en voyait deja que 3 (query_planner.HISTORY_TURNS) ; 5 tours
 # de reponses longues (p75) ajoutaient ~1 900 tokens a chaque generation,
 # 2x un prompt median, pour une limite Groq de 8 000 tokens/min.

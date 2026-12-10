@@ -1,5 +1,5 @@
 """
-Non-regression du bug BM25 (TODO 1.1, audit §2.1) : apres plusieurs syncs,
+Non-regression du bug BM25 : apres plusieurs syncs,
 la recherche sparse seule doit retrouver le document qui contient un terme
 rare. Sur l'ancien code (vocabulaire reconstruit dans un autre ordre a chaque
 sync), les indices de la requete ne correspondaient plus a ceux des documents.

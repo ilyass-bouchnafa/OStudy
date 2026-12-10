@@ -1,7 +1,7 @@
 """
 evaluation/build_dataset.py
 
-Construit le jeu de test evaluation/dataset.jsonl (TODO 2.1, audit §7.2).
+Construit le jeu de test evaluation/dataset.jsonl.
 
     python -m evaluation.build_dataset            # genere (reprend si interrompu)
     python -m evaluation.build_dataset --review   # regenere seulement la fiche de relecture
