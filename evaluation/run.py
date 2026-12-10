@@ -521,6 +521,9 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
     RUNS_DIR.mkdir(exist_ok=True)
     # Isolation : conversations de l'evaluation dans leur propre base
     conversation_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.conversations.db"
+    # No profile of the student: the tutor's answers are measured as for anyone, and nothing is deduced
+    from src import learner_store
+    learner_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.learner.db"
     conversation_store.init_db()
 
     # Reprise : les items en erreur sont retentes ; les metriques derivees de

@@ -154,6 +154,8 @@ class ChatResponse(BaseModel):
     policy: Optional[TutorPolicy] = Field(default=None, description="Tutor mode: how the answer was made")
     segments: Optional[list[Segment]] = Field(default=None, description="Tutor mode: the course and general blocks")
     tutor_state: Optional[TutorState] = Field(default=None, description="Tutor mode: the exercise in progress")
+    learned: Optional["Learned"] = Field(default=None, description="Tutor mode: what was just deduced about the "
+                                                                    "student, to announce once (OK / change / forget)")
     study: Optional["Study"] = Field(default=None, description="Tutor mode, \"test me\": the quiz, without its answers")
 
 
@@ -301,10 +303,6 @@ class ReadPieceRequest(ReadingPlanRequest):
     key: str = Field(min_length=1, max_length=64)
 
 
-# ChatResponse names Study before it is defined
-ChatResponse.model_rebuild()
-
-
 # ─── What OStudy knows about the student (src/learner_store.py) ──────────
 
 ProfileQuestion = Literal["age", "level", "goal", "stuck", "length", "language"]
@@ -314,6 +312,11 @@ ProfileValue = Literal["under_15", "15_17", "18_plus",
                        "hint", "method", "worked_example",
                        "short", "balanced", "detailed",
                        "mine", "course", "mine_with_course_terms"]
+
+
+class Learned(BaseModel):
+    question: ProfileQuestion
+    value: ProfileValue
 
 
 class ProfileAnswerRequest(BaseModel):
@@ -1106,3 +1109,7 @@ class AuthMethods(BaseModel):
 
 class SignedOut(BaseModel):
     signed_out: bool
+
+
+# ChatResponse names Study and Learned before they are defined
+ChatResponse.model_rebuild()

@@ -59,6 +59,9 @@ class QueryPlan:
     salvaged: bool = False           # JSON invalide, champs recuperes (voir _salvage)
     sub_questions: list[str] = field(default_factory=list)  # >= 2, sinon vide
     intent: Optional[str] = None     # mode Tuteur seulement (INTENTS) ; None = pas demande ou illisible
+    # Mode Tuteur : ce que l'eleve dit explicitement de lui, {"question", "value"} pris dans les choix fermes
+    # du questionnaire (src/learner_store.py) ; None = rien
+    profile_hint: Optional[dict] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -123,6 +126,16 @@ _INTENT_FIELD = (
     "l'application sait de lui)"
 )
 
+_PROFILE_FIELD = (
+    '"profile_hint": si, dans CE message, l\'etudiant dit explicitement une de ces choses sur lui, '
+    '{"question": ..., "value": ...} ; sinon null. "level" : "middle_school" (college), "high_school" (lycee, '
+    'terminale), "undergraduate" (licence, bac+1 a bac+3), "graduate_or_vocational" (master, bac+4 et plus, '
+    'formation pro) ; "goal" : "exam_soon" (un examen bientot), "catch_up" (rattraper des bases) ; "length" : '
+    '"short" (il demande des reponses plus courtes), "detailed" (il demande plus de details) ; "language" : '
+    '"course" (il veut les reponses dans la langue du cours). Rien d\'autre : jamais l\'age, la sante, la famille, '
+    "les emotions ou les notes"
+)
+
 _SYSTEM = (
     "Tu prepares la recherche documentaire d'un assistant qui repond aux questions d'un etudiant "
     "a partir de ses propres cours. Tu reponds uniquement en JSON."
@@ -148,7 +161,7 @@ def _build_prompt(question: str, history_text: str, use_multi_query: bool, use_h
                       f"distinctes, la liste de ces sous-questions (2 a {MAX_SUB_QUESTIONS}), chacune autonome et "
                       "complete (repete le sujet au lieu d'un pronom), dans la langue de la question ; sinon []")
     if tutor:
-        fields.append(_INTENT_FIELD)
+        fields.extend([_INTENT_FIELD, _PROFILE_FIELD])
     history_block = f"HISTORIQUE (du plus ancien au plus recent) :\n{history_text}\n\n" if history_text else ""
     return (f"{history_block}QUESTION : {question}\n\n"
             "Produis un objet JSON avec les cles suivantes :\n- " + "\n- ".join(fields))
@@ -223,7 +236,19 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         salvaged=bool(data.get("_salvaged")),
         sub_questions=_clean_sub_questions(data.get("sub_questions")) if decompose else [],
         intent=_clean_intent(data.get("intent")) if tutor else None,
+        profile_hint=_clean_profile_hint(data.get("profile_hint")) if tutor else None,
     )
+
+
+def _clean_profile_hint(raw) -> Optional[dict]:
+    """A closed answer of the questionnaire that may be deduced; anything else = None."""
+    from src.learner_store import DEDUCED_FROM_WORDS, QUESTIONS
+    if not isinstance(raw, dict):
+        return None
+    question, value = raw.get("question"), raw.get("value")
+    if question not in DEDUCED_FROM_WORDS or value not in QUESTIONS[question]:
+        return None
+    return {"question": question, "value": value}
 
 
 def _clean_intent(raw) -> Optional[str]:

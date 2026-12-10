@@ -119,3 +119,64 @@ def test_study_tools_and_the_second_chance_never_carry_it(fake_llm, documents, m
     fake_llm.reply({"related": False, "question": None})
     asyncio.run(second_chance.reformulate("c'est quoi ?", [{"text": "Une séquence.", "metadata": {}}]))
     assert len(fake_llm.requests) >= 2 and _with_profile(fake_llm.requests) == []
+
+
+# ─── Deduced from the conversations ──────────────────────────
+
+def test_the_planner_hint_keeps_only_a_closed_answer_that_may_be_deduced():
+    from src.retrieval.query_planner import _build_prompt, _clean_profile_hint
+    assert _clean_profile_hint({"question": "level", "value": "high_school"}) == {"question": "level",
+                                                                                  "value": "high_school"}
+    for raw in [{"question": "age", "value": "under_15"}, {"question": "stuck", "value": "hint"},
+                {"question": "level", "value": "terminale S"}, "level=high_school", None]:
+        assert _clean_profile_hint(raw) is None
+    assert "profile_hint" in _build_prompt("q", "", False, False, tutor=True)
+    assert "profile_hint" not in _build_prompt("q", "", False, False)
+
+
+def test_nothing_is_counted_or_deduced_while_the_age_keeps_deducing_off():
+    for _ in range(3):
+        assert learner_store.observe({"question": "length", "value": "short"}) is None
+        assert learner_store.observe(move="next_hint") is None
+    learner_store.declare("age", "18_plus")
+    assert learner_store.observe({"question": "length", "value": "short"}) is None      # counting starts now
+    assert learner_store.observe({"question": "length", "value": "short"}) == {"question": "length",
+                                                                               "value": "short"}
+
+
+def test_a_value_is_deduced_once_seen_often_enough_and_never_over_a_declared_or_forgotten_one():
+    learner_store.declare("age", "18_plus")
+    assert learner_store.observe({"question": "goal", "value": "exam_soon"}, thread_id="t", message_id=3) == {
+        "question": "goal", "value": "exam_soon"}
+    assert learner_store.observe({"question": "goal", "value": "exam_soon"}) is None       # announced once
+    assert [learner_store.observe(move="next_hint") for _ in range(3)] == [None, None, {"question": "stuck",
+                                                                                        "value": "hint"}]
+    learner_store.declare("level", "undergraduate")
+    assert learner_store.observe({"question": "level", "value": "high_school"}) is None
+    learner_store.forget("goal")
+    assert learner_store.observe({"question": "goal", "value": "exam_soon"}) is None
+    assert learner_store.observe(move="simpler") is None
+    assert learner_store.profile() == {"age": "18_plus", "stuck": "hint", "level": "undergraduate"}
+
+
+def test_the_api_announces_a_deduction_with_the_message_it_came_from(course, fake_llm):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    import backend.main as main
+    learner_store.declare("age", "18_plus")
+    client = TestClient(main.app)
+    say(fake_llm, {**_plan("question"), "profile_hint": {"question": "goal", "value": "exam_soon"}},
+        "<course>César [C1].</course>")
+    body = client.post("/chat", json={"message": "J'ai un exam demain, c'est quoi César ?", "thread_id": "t",
+                                      "mode": "tutor"}).json()
+    assert body["learned"] == {"question": "goal", "value": "exam_soon"}
+    item = next(i for i in learner_store.items() if i["question"] == "goal")
+    assert item["evidence"] == {"thread_id": "t", "message_id": body["message_ids"][0]}
+    # The Course mode never deduces, nor does an answer outside the API (the evaluation)
+    say(fake_llm, {"standalone_question": "César ?", "language": "fr",
+                   "profile_hint": {"question": "length", "value": "short"}}, "César [C1].")
+    assert client.post("/chat", json={"message": "César ?", "thread_id": "t2"}).json()["learned"] is None
+    say(fake_llm, {**_plan("question"), "profile_hint": {"question": "level", "value": "high_school"}},
+        "<course>César [C1].</course>")
+    assert asyncio.run(llm_chain.ask_async("César ?", "t3", mode="tutor"))["learned"] is None
+    assert "level" not in learner_store.profile()

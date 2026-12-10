@@ -18,6 +18,7 @@ import asyncio
 import logging
 import re
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Callable, Literal, Optional
 
@@ -515,8 +516,32 @@ def _chunk_ref(chunk: dict) -> dict:
     }
 
 
+# What the tutor's planner read about the student during one answer (ask_async)
+_heard: ContextVar[Optional[dict]] = ContextVar("heard", default=None)
+
+
 @traceable(run_type="chain", name="RAG Query")
-async def ask_async(
+async def ask_async(question: str, thread_id: str, *, learn: bool = False, **options) -> dict:
+    """
+    An answer (_answer: its options and the keys returned), plus "learned":
+    with learn (the API; never the evaluation), what the tutor deduced about
+    the student from this message, to announce once, or None.
+    """
+    heard: dict = {}
+    token = _heard.set(heard)
+    try:
+        result = await _answer(question, thread_id, **options)
+    finally:
+        _heard.reset(token)
+    learned = None
+    if learn and options.get("mode") == "tutor":
+        ids = result.get("message_ids") or []
+        learned = learner_store.observe(heard.get("hint"), options.get("move"), thread_id=thread_id,
+                                        message_id=ids[0] if ids else None)
+    return {**result, "learned": learned}
+
+
+async def _answer(
     question: str,
     thread_id: str,
     *,
@@ -620,6 +645,8 @@ async def ask_async(
     )
     candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
+    if plan.profile_hint and _heard.get() is not None:
+        _heard.get()["hint"] = plan.profile_hint
 
     if mode == "tutor":
         # An exercise, a request for help, an answer of the student: a pedagogical move

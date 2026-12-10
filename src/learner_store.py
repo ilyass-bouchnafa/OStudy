@@ -39,6 +39,12 @@ QUESTIONS = {
 }
 SINCE_VERSION = {question: 1 for question in QUESTIONS}
 NEVER_DEDUCED = ("age",)
+# Deduced from what the student says of themself (the tutor's planner, closed values)...
+DEDUCED_FROM_WORDS = ("level", "goal", "length", "language")
+# ... or does (the buttons under an answer): the same help asked again and again
+DEDUCED_FROM_MOVES = {"next_hint": ("stuck", "hint"), "example": ("stuck", "worked_example")}
+# How many times before a value is deduced: once said plainly, twice for a length, three times the same help
+TIMES_NEEDED = {"level": 1, "goal": 1, "language": 1, "length": 2, "stuck": 3}
 # A deduction the student did not confirm stops counting after this long
 DEDUCTION_LIFETIME_S = 183 * 24 * 3600
 
@@ -92,6 +98,12 @@ def _create(conn) -> None:
             question_id TEXT NOT NULL,
             value TEXT NOT NULL,
             created_at REAL NOT NULL,
+            PRIMARY KEY (question_id, value)
+        );
+        CREATE TABLE IF NOT EXISTS deduction_counts (
+            question_id TEXT NOT NULL,
+            value TEXT NOT NULL,
+            count INTEGER NOT NULL,
             PRIMARY KEY (question_id, value)
         );
         CREATE TABLE IF NOT EXISTS learner_settings (
@@ -366,6 +378,35 @@ def set_inference(on: bool) -> bool:
     return True
 
 
+def observe(hint: Optional[dict] = None, move: Optional[str] = None, *, thread_id: Optional[str] = None,
+            message_id: Optional[int] = None) -> Optional[dict]:
+    """
+    One tutor message: what the student said of themself (hint) or the button
+    they used (move). Counted only while deducing is allowed; once a value is
+    seen often enough (TIMES_NEEDED) it is deduced. Returns the deduction to
+    announce once in the chat, {"question", "value"}, or None.
+    """
+    seen = DEDUCED_FROM_MOVES.get(move) if move else None
+    if hint and hint.get("question") in DEDUCED_FROM_WORDS:
+        seen = (hint["question"], hint["value"])
+    if not seen or not inference_allowed():
+        return None
+    question, value = seen
+    _check(question, value)
+    with _connect() as conn:
+        conn.execute("INSERT INTO deduction_counts (question_id, value, count) VALUES (?, ?, 1) "
+                     "ON CONFLICT(question_id, value) DO UPDATE SET count = count + 1", (question, value))
+        count = conn.execute("SELECT count FROM deduction_counts WHERE question_id = ? AND value = ?",
+                             (question, value)).fetchone()[0]
+        if count >= TIMES_NEEDED[question]:
+            conn.execute("DELETE FROM deduction_counts WHERE question_id = ?", (question,))
+        conn.commit()
+    if count < TIMES_NEEDED[question]:
+        return None
+    return {"question": question, "value": value} if infer(question, value, thread_id=thread_id,
+                                                           message_id=message_id) else None
+
+
 # ─── Export, erase ──────────────────────────
 
 def export() -> dict:
@@ -377,7 +418,8 @@ def export() -> dict:
 def erase_all() -> None:
     """"Erase everything": the file is emptied (the questionnaire will be asked again)."""
     with _connect() as conn:
-        for table in ("profile_answers", "questionnaire_state", "memory_tombstones", "learner_settings"):
+        for table in ("profile_answers", "questionnaire_state", "memory_tombstones", "deduction_counts",
+                      "learner_settings"):
             conn.execute(f"DELETE FROM {table}")
         conn.commit()
         conn.execute("VACUUM")

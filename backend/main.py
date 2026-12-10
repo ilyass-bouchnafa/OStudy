@@ -388,6 +388,7 @@ async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
                 followed["explain_anyway"] = req.explain_anyway
                 followed["move"] = req.move
                 followed["in_course"] = req.in_course
+                followed["learn"] = True            # what the student says of themself may be deduced
             return await ask_async(question=req.message, thread_id=thread_id, scope=scope, mode=req.mode, **followed)
         if req.mode == "direct":
             return await ask_direct(req.message, thread_id=thread_id, **followed)
@@ -416,6 +417,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
         "segments": result.get("segments"),
         "tutor_state": result.get("tutor_state"),
         "study": result.get("study"),
+        "learned": result.get("learned"),
     }
 
 
