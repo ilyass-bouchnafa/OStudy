@@ -682,6 +682,7 @@ class ModelDownload(BaseModel):
 class LocalModeView(BaseModel):
     """Local mode: every answer written by an Ollama model on this computer, no other provider called."""
     enabled: bool
+    allowed: bool = Field(default=False, description="The user lets OStudy answer with this computer's models")
     model: Optional[str] = Field(default=None, description="The Ollama model chosen")
     served: Optional[str] = Field(default=None, description="The model made from it with the right context")
     context_tokens: int
@@ -702,7 +703,16 @@ class ModelDownloadRequest(BaseModel):
     model: OllamaModelName
 
 
-ModelState = Literal["ready", "no_key", "retired", "off"]    # off: Ollama is not running
+class LocalAllowRequest(BaseModel):
+    allowed: bool
+
+
+class LocalModelRequest(BaseModel):
+    model: OllamaModelName
+
+
+# off: Ollama is not running; not_allowed: the user has not let OStudy use this computer's models
+ModelState = Literal["ready", "no_key", "retired", "off", "not_allowed"]
 
 
 class ChainModel(BaseModel):

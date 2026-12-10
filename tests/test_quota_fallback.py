@@ -88,6 +88,7 @@ def test_an_error_another_provider_would_not_fix_does_not_switch(fake_llm, keys,
 
 
 def test_when_no_other_provider_answers_the_error_says_so(fake_llm, keys):
+    llm.local_mode.allow(True)                       # the models of this computer may answer too
     fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
     fake_llm.reply_for("openrouter", _error(openai.RateLimitError, 429, "Rate limit exceeded: free-models-per-day"))
     fake_llm.reply_for("ollama", openai.APIConnectionError(request=httpx.Request("POST", "http://localhost:11434")))
@@ -181,6 +182,8 @@ def test_a_used_up_model_without_another_key_has_no_backup(fake_llm, keys, monke
     monkeypatch.setattr(llm, "_ollama_running", lambda: False)    # no key needed, but not running
     assert llm.quota_status()["exhausted"] and llm.quota_status()["backup"] is None
     monkeypatch.setattr(llm, "_ollama_running", lambda: True)
+    assert llm.quota_status()["backup"] is None            # not allowed to use this computer's models
+    llm.local_mode.allow(True)
     assert llm.quota_status()["backup"].startswith("Ollama")
 
 
@@ -191,3 +194,11 @@ def test_requests_seen_before_the_reset_time_are_full_again_after_it(fake_llm, k
     llm.time.sleep(1.1)
     status = llm.quota_status()
     assert status["requests_left"] == 1000 and status["requests_reset_at"] is None
+
+
+def test_the_models_of_this_computer_answer_only_once_allowed(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD))
+    fake_llm.reply_for("openrouter", _error(openai.RateLimitError, 429, "Rate limit exceeded: free-models-per-day"))
+    with pytest.raises(llm.QuotaExhausted):
+        _chat()
+    assert "ollama" not in [r["provider"] for r in fake_llm.requests]

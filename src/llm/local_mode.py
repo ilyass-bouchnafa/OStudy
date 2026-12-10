@@ -10,6 +10,11 @@ Already local whatever the mode: the embedder, the reranker, the OCR and
 voice transcription. Not changed by this mode: Google Drive folders are still
 read from Google, and imported files are still added to the Drive folder.
 
+This computer as a provider: with the user's permission (allowed()), models
+installed in Ollama join the order of the models like any provider's, each
+prepared with a big enough context (prepare()). Without it, Ollama is never
+called, except in local mode, which is a permission of its own.
+
 Ollama's OpenAI route cannot set the context size, and Ollama cuts what does
 not fit from the START of the prompt (the rules) without saying it. So the
 one-click setup creates, from the model chosen, a model of the same weights
@@ -33,6 +38,7 @@ logger = logging.getLogger(__name__)
 # Memory: about 2.5 GB more than the model itself for an 8B model.
 CONTEXT_TOKENS = 16_384
 PREFERENCE = "local_mode"
+ALLOWED = "local_allowed"
 DERIVED_PREFIX = "ostudy-"
 
 # Proposed in the settings; any model installed in Ollama can be chosen
@@ -57,6 +63,21 @@ def _native_url() -> str:
 def settings() -> dict:
     stored = settings_store.get_preference(PREFERENCE) or {}
     return {"enabled": bool(stored.get("enabled")), "model": stored.get("model"), "served": stored.get("served")}
+
+
+def allowed() -> bool:
+    """
+    The user let OStudy answer with the models of this computer. Asked once in
+    Settings > Models; before that, granted only to who already prepared a model
+    for local mode (they chose it then).
+    """
+    stored = settings_store.get_preference(ALLOWED)
+    return bool(stored) if stored is not None else bool(settings()["served"])
+
+
+def allow(value: bool) -> None:
+    settings_store.set_preference(ALLOWED, bool(value))
+    _reset()
 
 
 def enabled() -> bool:
@@ -128,6 +149,20 @@ def enable(model: str) -> dict:
     context, then every answer is local. LocalModeError says what is missing.
     """
     model = check_name(model)
+    served = prepare(model)
+    settings_store.set_preference(PREFERENCE, {"enabled": True, "model": model, "served": served})
+    _reset()
+    logger.info(f"Local mode on: {served} (from {model}, context {CONTEXT_TOKENS})")
+    return settings()
+
+
+def prepare(model: str) -> str:
+    """
+    The Ollama model OStudy answers with, made from `model` with a context big
+    enough for a question and its passages (its name: derived_name(model)).
+    LocalModeError says what is missing (Ollama not running, model not downloaded).
+    """
+    model = check_name(model)
     status = ollama_status()
     if not status["running"]:
         raise LocalModeError("Ollama is not running: open the Ollama app (or run \"ollama serve\"), then try again.")
@@ -141,10 +176,8 @@ def enable(model: str) -> dict:
     except httpx.HTTPError as e:
         logger.error(f"Ollama could not make {served} from {model}: {e}")
         raise LocalModeError(f"Ollama could not prepare {model}. Check that Ollama is up to date.") from e
-    settings_store.set_preference(PREFERENCE, {"enabled": True, "model": model, "served": served})
-    _reset()
-    logger.info(f"Local mode on: {served} (from {model}, context {CONTEXT_TOKENS})")
-    return settings()
+    _register(served, model)
+    return served
 
 
 def disable() -> dict:
@@ -215,5 +248,5 @@ def _download(model: str) -> None:
 
 def view() -> dict:
     """Everything the settings show about local mode."""
-    return {**settings(), "context_tokens": CONTEXT_TOKENS, "ollama": ollama_status(),
+    return {**settings(), "allowed": allowed(), "context_tokens": CONTEXT_TOKENS, "ollama": ollama_status(),
             "recommended": RECOMMENDED, "pull": pull_status()}

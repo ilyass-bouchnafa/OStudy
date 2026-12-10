@@ -208,3 +208,39 @@ def test_api_downloads_a_model(api, ollama):
     assert started.status_code == 202
     local_mode._pull_thread.join(5)
     assert api.get("/settings/local").json()["pull"]["done"] is True
+
+
+# ─── This computer as a provider ─────────────────────────
+
+def test_allowing_this_computer_is_asked_once_and_kept(api, ollama):
+    assert api.get("/settings/local").json()["allowed"] is False
+    assert api.post("/settings/local/models", json={"model": "qwen3:8b"}).status_code == 409
+    assert api.put("/settings/local/allowed", json={"allowed": True}).json()["allowed"] is True
+    assert local_mode.allowed()
+
+
+def test_who_prepared_local_mode_already_chose_this_computer(ollama):
+    local_mode.enable("qwen3:8b")
+    local_mode.disable()
+    assert local_mode.allowed()
+
+
+def test_an_installed_model_joins_the_order_prepared_with_its_context(api, ollama, monkeypatch):
+    monkeypatch.setattr(client, "ollama_running", lambda: True)
+    api.put("/settings/chain", json={"groups": [{"name": "Qwen", "refs": ["groq:qwen/qwen3-8b"]}]})
+    api.put("/settings/local/allowed", json={"allowed": True})
+    view = api.post("/settings/local/models", json={"model": "qwen3:8b"}).json()
+    assert ollama.created[-1]["model"] == "ostudy-qwen3-8b"
+    assert [r["ref"] for r in view["groups"][0]["refs"]] == ["groq:qwen/qwen3-8b", "ollama:ostudy-qwen3-8b"]
+    assert view["groups"][0]["refs"][1]["state"] == "ready"
+
+    api.put("/settings/local/allowed", json={"allowed": False})
+    refs = api.get("/settings").json()["chain"]["groups"][0]["refs"]
+    assert refs[1]["state"] == "not_allowed"
+    assert ModelRef("ollama", "ostudy-qwen3-8b") not in client._ready(client.chain_refs())
+
+
+def test_a_model_not_downloaded_says_so(api, ollama):
+    api.put("/settings/local/allowed", json={"allowed": True})
+    response = api.post("/settings/local/models", json={"model": "gpt-oss:20b"})
+    assert response.status_code == 409 and "not downloaded" in response.json()["detail"]

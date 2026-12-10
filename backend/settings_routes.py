@@ -25,6 +25,8 @@ from backend.schemas import (
     FallbackView,
     KeyTestRequest,
     KeyTestResult,
+    LocalAllowRequest,
+    LocalModelRequest,
     LocalModeRequest,
     LocalModeView,
     ModelDownloadRequest,
@@ -94,12 +96,14 @@ def _advanced() -> list[AdvancedSetting]:
 
 def _chain_view() -> ChainView:
     retired = model_chain.retired()
+    local = local_mode.allowed()
     groups = []
     for group in client.chain():
         refs = []
         for spec in group["refs"]:
             ref = parse_model_ref(spec)
             state = ("retired" if spec in retired else "no_key" if client.key_source(ref.provider) is None
+                     else "not_allowed" if ref.provider == "ollama" and not local
                      else "off" if ref.provider == "ollama" and not client.ollama_running() else "ready")
             refs.append(ChainModel(ref=spec, provider=ref.provider, model=ref.model, state=state))
         groups.append(ChainGroup(name=group["name"], refs=refs))
@@ -225,6 +229,28 @@ def set_local_mode(body: LocalModeRequest):
     except local_mode.LocalModeError as e:
         raise HTTPException(409, detail=str(e)) from e
     return local_mode.view()
+
+
+@router.put("/local/allowed", response_model=LocalModeView)
+def allow_local_models(body: LocalAllowRequest):
+    """The user lets OStudy answer with the models of this computer (Ollama), or takes it back."""
+    local_mode.allow(body.allowed)
+    logger.info("Models of this computer %s", "allowed" if body.allowed else "no longer allowed")
+    return local_mode.view()
+
+
+@router.post("/local/models", response_model=ChainView,
+             responses={409: {"description": "Not allowed, Ollama not running or model missing"}})
+def add_local_model(body: LocalModelRequest):
+    """A model installed in Ollama joins the order of the models, prepared with the right context."""
+    if not local_mode.allowed():
+        raise HTTPException(409, detail="Allow OStudy to use the models of this computer first.")
+    try:
+        served = local_mode.prepare(body.model)
+    except local_mode.LocalModeError as e:
+        raise HTTPException(409, detail=str(e)) from e
+    model_chain.save(model_chain.with_model(client.chain(), "ollama", served, body.model))
+    return _chain_view()
 
 
 @router.post("/local/pull", response_model=LocalModeView, status_code=202,

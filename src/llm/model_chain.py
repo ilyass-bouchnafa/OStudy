@@ -47,7 +47,7 @@ def canonical(model: str) -> str:
     """The same model under its names at different providers: "openai/gpt-oss-120b",
     "gpt-oss-120b", "gpt-oss:120b" (Ollama), "models/gemini-2.5-flash" (Gemini)."""
     name = model.strip().lower()
-    name = name.removeprefix("models/").rsplit("/", 1)[-1]
+    name = name.removeprefix("models/").rsplit("/", 1)[-1].removeprefix("ostudy-")   # made by local_mode.prepare()
     name = name.removesuffix(":free")
     return re.sub(r"[:_\s]+", "-", name)
 

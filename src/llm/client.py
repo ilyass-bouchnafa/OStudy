@@ -129,13 +129,15 @@ def derived_chain() -> list[dict]:
     """
     Before the user saves an order: the model of the answers, then for each
     provider with a key (in the older provider order, Ollama last) the model it
-    would answer with. The calls keep exactly that order: a model joins the
+    would answer with (Ollama only with the user's permission). The calls keep exactly that order: a model joins the
     entry before it only when it is the same model, else it is a new entry.
     """
     primary = _legacy_model("rag")
     result = [{"name": model_chain.default_name(primary.model), "refs": [str(primary)]}]
     for provider in fallback_order():
         if provider == primary.provider or key_source(provider) is None:
+            continue
+        if provider == "ollama" and not local_mode.allowed():
             continue
         backup = backup_model(primary, provider)
         last = result[-1]
@@ -153,7 +155,9 @@ def chain_refs() -> list[ModelRef]:
 def _ready(refs: list[ModelRef]) -> list[ModelRef]:
     """The ones that can be called: a key (or none needed), not retired by their provider."""
     retired = model_chain.retired()
-    return [r for r in refs if str(r) not in retired and key_source(r.provider) is not None]
+    local = local_mode.allowed()
+    return [r for r in refs if str(r) not in retired and key_source(r.provider) is not None
+            and (r.provider != "ollama" or local)]
 
 
 def stored_reasoning(role) -> Optional[str]:
