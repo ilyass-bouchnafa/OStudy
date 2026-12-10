@@ -245,7 +245,7 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
     if not ref.known and ref not in _warned:
         _warned.add(ref)
         logger.warning("model %s is not in the registry: reasoning effort and JSON mode are not sent", ref)
-    kwargs = {"model": ref.model, "messages": fit_to_window(messages, ref, max_tokens)}
+    kwargs = {"model": ref.model, "messages": fit_to_window(for_provider(messages, ref), ref, max_tokens)}
     if temperature is not None:
         kwargs["temperature"] = temperature
     if reasoning_effort and caps.reasoning_effort:
@@ -258,6 +258,25 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
     if max_tokens:
         kwargs["max_tokens"] = max_tokens
     return kwargs
+
+
+# A message marked so (what OStudy knows about the student) reaches only a provider that does not
+# train on the data (Provider.no_training): joined to the system prompt there, left out elsewhere,
+# so a switch to another provider drops it too.
+NO_TRAINING_ONLY = "no_training_only"
+
+
+def for_provider(messages: list[dict], ref: ModelRef) -> list[dict]:
+    private = [m["content"] for m in messages if m.get(NO_TRAINING_ONLY)]
+    if not private:
+        return messages
+    kept = [m for m in messages if not m.get(NO_TRAINING_ONLY)]
+    provider = PROVIDERS.get(ref.provider)
+    if not (provider and provider.no_training):
+        return kept
+    if kept and kept[0]["role"] == "system":
+        return [{**kept[0], "content": "\n\n".join([kept[0]["content"], *private])}, *kept[1:]]
+    return [{"role": "system", "content": "\n\n".join(private)}, *kept]
 
 
 CHARS_PER_TOKEN = 3.0     # French text is ~3.5 characters a token: an estimate on the safe side

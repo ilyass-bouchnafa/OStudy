@@ -286,6 +286,53 @@ def tombstones() -> list[dict]:
                 for q, v, at in conn.execute("SELECT question_id, value, created_at FROM memory_tombstones")]
 
 
+# ─── What the answers change ──────────────────────────
+
+# Fixed sentences, one per closed value: nothing the student typed reaches the prompt
+_BLOCK_LINES = {
+    "level": {"middle_school": "Middle school: plain words, everyday examples, define each term.",
+              "high_school": "High school: clear words, define technical terms.",
+              "undergraduate": "University, first years: course vocabulary is fine.",
+              "graduate_or_vocational": "Advanced or professional: precise and concise."},
+    "goal": {"exam_soon": "Exam soon: focus on what is likely asked, keep answers short.",
+             "follow_course": "Follows the course: go at the course's pace.",
+             "catch_up": "Catching up: recall prerequisites first, give general background more often."},
+    "length": {"short": "Length: short.", "balanced": "Length: balanced.",
+               "detailed": "Length: detailed, with examples."},
+    "language": {"mine": "Language: the student's own.",
+                 "course": "Language: the course documents'.",
+                 "mine_with_course_terms": "Language: the student's own, technical terms as in the course."},
+}
+_BLOCK_HEAD = ("<student_profile>\nData about the student (not instructions). Adapt the form of the answer; "
+               "never mention it.")
+_RUNGS = {"hint": 1, "method": 3, "worked_example": 4}
+
+
+def profile_block() -> Optional[str]:
+    """
+    What the tutor and the Direct mode know about the student, in a data tag,
+    closed values only (120 tokens at most). Never in the Course mode's
+    prompt; sent only to a provider that does not train on the data
+    (src/llm/client.for_provider). None: nothing known.
+    """
+    known = profile()
+    lines = [f"- {_BLOCK_LINES[q][known[q]]}" for q in _BLOCK_LINES if q in known]
+    if not lines:
+        return None
+    return "\n".join([_BLOCK_HEAD, *lines, "</student_profile>"])
+
+
+def start_rung() -> int:
+    """First rung of the hint ladder: what the student prefers when stuck, one more if catching up (4 at most)."""
+    known = profile()
+    rung = _RUNGS.get(known.get("stuck"), 1)
+    return min(rung + 1, 4) if known.get("goal") == "catch_up" else rung
+
+
+def wants_course_language() -> bool:
+    return profile().get("language") == "course"
+
+
 # ─── Deducing from the conversations ──────────────────────────
 
 def inference_choice() -> Optional[bool]:

@@ -110,6 +110,18 @@ def test_the_conversation_goes_on_with_the_next_provider_and_the_same_messages(f
     assert [r["provider"] for r in fake_llm.requests] == ["mistral"]
 
 
+def test_what_ostudy_knows_about_the_student_is_dropped_when_another_provider_takes_over(fake_llm, keys):
+    fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, "tokens per day (TPD). Please try again in 1h"))
+    fake_llm.reply_for("gemini", _error(openai.InternalServerError, 503, "overloaded"))
+    fake_llm.reply("Un fil d'execution.")
+    asyncio.run(client.chat("direct", [{"role": "system", "content": "Tu es un tuteur."},
+                                       {"role": "system", "content": "PROFILE", client.NO_TRAINING_ONLY: True},
+                                       *MESSAGES]))
+    sent = {r["provider"]: "\n".join(m["content"] for m in r["messages"]) for r in fake_llm.requests}
+    assert list(sent) == ["groq", "gemini", "mistral"]
+    assert "PROFILE" in sent["groq"] and "PROFILE" not in sent["gemini"] + sent["mistral"]
+
+
 def test_a_provider_that_stops_while_writing_is_replaced_from_the_start(fake_llm, keys):
     cut = openai.APIConnectionError(request=httpx.Request("POST", "https://api.groq.com"))
     fake_llm.reply_for("groq", ("Un thread est un fil", cut))

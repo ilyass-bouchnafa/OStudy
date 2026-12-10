@@ -17,9 +17,12 @@ L'effort de raisonnement n'est envoye qu'aux modeles qui le gerent.
 from typing import Callable, Optional
 
 from src.config import ANSWER_MAX_TOKENS, LLM_REASONING_EFFORT, LLM_TEMPERATURE
+from src import learner_store
 from src.llm import client
 
 _ROLES = {"system": "system", "human": "user", "ai": "assistant"}
+# Roles whose answers adapt to the student (never the Course mode, "rag": its answers stay the same for all)
+PROFILE_ROLES = ("tutor", "direct")
 
 
 async def call_llm(messages: list, temperature: Optional[float] = None, role: str = "rag",
@@ -30,6 +33,11 @@ async def call_llm(messages: list, temperature: Optional[float] = None, role: st
     reponse est lue au fur et a mesure (texte complet jusque-la a chaque morceau).
     """
     payload = [{"role": _ROLES[m.type], "content": m.content} for m in messages]
+    if role in PROFILE_ROLES:
+        block = learner_store.profile_block()
+        if block:
+            payload.insert(1 if payload and payload[0]["role"] == "system" else 0,
+                           {"role": "system", "content": block, client.NO_TRAINING_ONLY: True})
     options = {"temperature": LLM_TEMPERATURE if temperature is None else temperature,
                "reasoning_effort": LLM_REASONING_EFFORT, "max_tokens": ANSWER_MAX_TOKENS}
     completion = (await client.chat_stream(role, payload, on_text, **options) if on_text

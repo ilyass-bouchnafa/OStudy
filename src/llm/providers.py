@@ -64,6 +64,9 @@ class Provider:
     # What using it costs: "free" (a free plan), "card" (free credits once a payment method is
     # given), "paid" (a subscription), "local" (this computer)
     price: Literal["free", "card", "paid", "local"] = "free"
+    # Its terms say the questions and answers sent through the API never train its models: only such
+    # a provider receives what OStudy knows about the student (src/learner_store.profile_block)
+    no_training: bool = False
 
 
 _GPT_OSS = Capabilities(reasoning_effort=True, json_mode=True, context_window=131_072)
@@ -75,7 +78,7 @@ LEARNED: dict[tuple[str, str], Capabilities] = {}
 PROVIDERS: dict[str, Provider] = {
     "groq": Provider(
         "groq", "Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY",
-        signup_url="https://console.groq.com/keys",
+        signup_url="https://console.groq.com/keys", no_training=True,   # services agreement: no training on inputs
         offer="Free plan with daily limits, no card needed.",
         models={
             "openai/gpt-oss-20b": _GPT_OSS,
@@ -158,7 +161,7 @@ PROVIDERS: dict[str, Provider] = {
         # URL par defaut ; OLLAMA_BASE_URL la remplace (autre machine, Docker)
         "ollama", "Ollama (local)", "http://localhost:11434/v1", None,
         signup_url="https://ollama.com/download",
-        offer="On this computer: free and private, slower.", price="local",
+        offer="On this computer: free and private, slower.", price="local", no_training=True,
         models={
             # Fenetre maximale du modele ; celle utilisee depend du serveur Ollama
             "gpt-oss:20b": _GPT_OSS,

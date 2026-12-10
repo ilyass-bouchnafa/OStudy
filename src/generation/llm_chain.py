@@ -23,6 +23,7 @@ from typing import Callable, Literal, Optional
 
 from langsmith import traceable
 
+from src import learner_store
 from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
 from src.generation import tutor
@@ -247,6 +248,15 @@ def _previewer(on_text, render):
     return show
 
 
+def _answer_language(language: Optional[str], chunks: list[dict]) -> Optional[str]:
+    """The student's language, or the course's when they chose so (and it is known)."""
+    if chunks and learner_store.wants_course_language():
+        course = detect_dominant_language(chunks)
+        if course and course != "unknown":
+            return course
+    return language
+
+
 async def generate_tutor_answer(question: str, chunks: list[dict], history: list, language: Optional[str],
                                 uncovered: list[str], on_text: Optional[Callable] = None) -> Generation:
     """
@@ -260,7 +270,8 @@ async def generate_tutor_answer(question: str, chunks: list[dict], history: list
     kept, dropped = filter_chunks(chunks)
     if not kept:
         return await generate_general_answer(question, history, language, tutor.OFF_COURSE, on_text, dropped)
-    messages, id_to_chunk = tutor.build_tutor_messages(question, kept, history, language, uncovered)
+    messages, id_to_chunk = tutor.build_tutor_messages(question, kept, history, _answer_language(language, kept),
+                                                       uncovered)
     trusted = [c["text"] for c in kept]
     show = (_previewer(on_text, lambda raw: _tutor_preview(raw, id_to_chunk, trusted, language))
             if on_text else None)
@@ -289,7 +300,8 @@ async def generate_move_answer(policy: str, state: tutor.TutorState, question: s
     RESULT line of a check is read, then removed.
     """
     kept, dropped = filter_chunks(chunks) if chunks else ([], [])
-    messages, id_to_chunk = tutor.build_move_messages(policy, state, question, kept, history, move=move,
+    asked = tutor.TutorState(**{**state.to_dict(), "language": _answer_language(state.language, kept)})
+    messages, id_to_chunk = tutor.build_move_messages(policy, asked, question, kept, history, move=move,
                                                       locked=locked)
     trusted = [c["text"] for c in kept]
 
@@ -612,7 +624,7 @@ async def ask_async(
     if mode == "tutor":
         # An exercise, a request for help, an answer of the student: a pedagogical move
         policy, state = tutor.plan_move(previous, intent=plan.intent, question=plan.standalone_question or question,
-                                        language=plan.language)
+                                        language=plan.language, start_rung=learner_store.start_rung())
         if policy is not None:
             same_exercise = previous is not None and previous.active and state.exercise_id == previous.exercise_id
             chunks = (await _move_passages(previous_turn, drive_ids, None) if same_exercise else [])
