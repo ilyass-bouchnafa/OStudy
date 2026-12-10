@@ -137,3 +137,56 @@ def test_the_planner_reads_every_answer_mode_but_not_the_study_tools(course, fak
     asyncio.run(llm_chain.ask_async("Et ça ?", "t"))
     planner = fake_llm.requests[0]["messages"][-1]["content"]
     assert "Réponse directe" in planner and "Quiz du cours" not in planner
+
+
+SUPER = make_chunk("sgf-30", "Le super bloc décrit la partition.", source="SGF.pdf", page=30, drive_id="sgf",
+                   section_title="Super bloc")
+KENYA = make_chunk("geo-1", "Carte des pays.", source="Atlas.pdf", page=1, drive_id="geo", section_title="Atlas")
+TWO_PARTS = {"standalone_question": "Qu'est-ce qu'un i-nœud et quelle est la capitale du Kenya ?", "language": "fr",
+             "intent": "question", "sub_questions": ["Qu'est-ce qu'un i-nœud ?", "Quelle est la capitale du Kenya ?"]}
+
+
+@pytest.fixture
+def two_parts(monkeypatch):
+    """The i-node part is in the course; the Kenya part only finds unrelated passages."""
+    def search(query, k, use_sparse=True, drive_ids=None):
+        return [dict(COURSE), dict(SUPER)] if "nœud" in query else [dict(KENYA)]
+
+    def score(question, chunk):
+        return 5.0 if "nœud" in question and chunk["metadata"]["chunk_uid"] == "sgf-40" else -4.0
+
+    monkeypatch.setattr(query_processor, "hybrid_search", search)
+    monkeypatch.setattr(llm_chain, "rerank", lambda question, chunks, top_k: sorted(
+        ({**c, "rerank_score": score(question, c)} for c in chunks), key=lambda c: -c["rerank_score"])[:top_k])
+    monkeypatch.setattr(llm_chain, "REFUSAL_THRESHOLD", -2.25)
+
+
+def test_the_tutor_gate_drops_the_part_the_course_does_not_cover(two_parts, fake_llm):
+    fake_llm.reply(TWO_PARTS, {"related": False, "question": ""}, "Un i-nœud décrit un fichier [C1].")
+    question = "Qu'est-ce qu'un i-nœud et quelle est la capitale du Kenya ?"
+    result = asyncio.run(llm_chain.ask_async(question, "t", mode="tutor", with_trace=True))
+
+    assert not result["refused"]
+    covered = {part["question"]: part["covered"] for part in result["parts"]}
+    assert covered == {"Qu'est-ce qu'un i-nœud ?": True, "Quelle est la capitale du Kenya ?": False}
+    # Only the uncovered part had a second chance; its passages left the context
+    second = [part["second_chance"] for part in result["parts"]]
+    assert second[0] is None and second[1]["related"] is False
+    assert "Carte des pays" not in str(_generation_requests(fake_llm)[-1]["messages"])
+    assert [c["chunk_uid"] for c in result["trace"]["final_chunks"]] == ["sgf-40", "sgf-30"]
+
+
+def test_the_course_mode_keeps_every_part_in_the_context(two_parts, fake_llm):
+    plan = {key: value for key, value in TWO_PARTS.items() if key != "intent"}
+    fake_llm.reply(plan, "Un i-nœud décrit un fichier [C1].")
+    result = asyncio.run(llm_chain.ask_async("Qu'est-ce qu'un i-nœud et quelle est la capitale du Kenya ?", "t",
+                                             with_trace=True))
+    assert not result["refused"] and result["parts"] is None
+    assert "Carte des pays" in str(_generation_requests(fake_llm)[-1]["messages"])
+
+
+def test_a_tutor_question_with_no_covered_part_is_still_refused_for_now(two_parts, fake_llm):
+    fake_llm.reply({"standalone_question": "Quelle est la capitale du Kenya ?", "language": "fr", "intent": "question"},
+                   {"related": False, "question": ""})
+    result = asyncio.run(llm_chain.ask_async("Quelle est la capitale du Kenya ?", "t", mode="tutor"))
+    assert result["refused_by_gate"] and result["parts"][0]["covered"] is False

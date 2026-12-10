@@ -18,7 +18,7 @@ import asyncio
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Literal, Optional
 
 from langsmith import traceable
@@ -26,6 +26,7 @@ from langsmith import traceable
 from src.config import (REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
 from src.generation.llm_call import call_llm
+from src.retrieval.query_planner import QueryPlan
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.retrieval.scope import ResolvedScope
@@ -215,14 +216,59 @@ def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
     """
     if not retrieval.groups:
         return rerank(retrieval.plan.standalone_question, retrieval.chunks, top_k)
-    ranked = [rerank(sub_question, chunks, top_k) for sub_question, chunks in retrieval.groups]
+    return _interleave([part.chunks for part in rank_parts(retrieval, top_k)], top_k)
+
+
+def _interleave(ranked: list[list[dict]], top_k: int) -> list[dict]:
     merged, seen = [], set()
-    for rank in range(max(len(group) for group in ranked)):
+    for rank in range(max((len(group) for group in ranked), default=0)):
         for group in ranked:
             if rank < len(group) and group[rank]["metadata"].get("chunk_uid") not in seen:
                 seen.add(group[rank]["metadata"].get("chunk_uid"))
                 merged.append(group[rank])
     return merged[:top_k]
+
+
+@dataclass
+class Part:
+    """One part of the question (the whole question when it has one part) and its ranked passages."""
+    question: str
+    chunks: list[dict] = field(default_factory=list)
+    second_chance: Optional[SecondChance] = None
+
+    @property
+    def best_score(self) -> Optional[float]:
+        return max((c.get("rerank_score") for c in self.chunks), default=None)
+
+    @property
+    def covered(self) -> bool:
+        return passes_gate(self.chunks)
+
+    def to_dict(self) -> dict:
+        return {"question": self.question, "best_score": self.best_score, "covered": self.covered,
+                "second_chance": self.second_chance.to_dict() if self.second_chance else None}
+
+
+def rank_parts(retrieval, top_k: int) -> list[Part]:
+    """Each part reranked against its own question: the gate can then be applied part by part."""
+    if not retrieval.groups:
+        question = retrieval.plan.standalone_question
+        return [Part(question, rerank(question, retrieval.chunks, top_k))]
+    return [Part(sub_question, rerank(sub_question, chunks, top_k)) for sub_question, chunks in retrieval.groups]
+
+
+async def second_chance_parts(parts: list[Part], drive_ids=None) -> None:
+    """
+    Tutor mode: each part below the gate gets its own second chance (in
+    parallel); a part that passes afterwards takes the new passages.
+    """
+    failing = [part for part in parts if not part.covered]
+    results = await asyncio.gather(*(second_chance(QueryPlan(standalone_question=part.question), part.chunks, drive_ids)
+                                     for part in failing))
+    for part, (_retrieval, final, attempt) in zip(failing, results, strict=True):
+        part.second_chance = attempt
+        if final is not None:
+            part.chunks = final
 
 
 def passes_gate(chunks: list[dict]) -> bool:
@@ -356,7 +402,9 @@ async def ask_async(
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
     refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids,
     scope (perimetre utilise, None = tous les documents), suggestions (sujets
-    proches apres un refus de justesse) (+ trace si with_trace).
+    proches apres un refus de justesse), parts (mode Tuteur : chaque partie de la
+    question, son meilleur score, couverte ou non ; None en mode Cours)
+    (+ trace si with_trace).
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
@@ -408,6 +456,7 @@ async def ask_async(
             "message_ids": message_ids,
             "scope": scope_summary,
             "suggestions": [],
+            "parts": None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("empty index" if not scoped else "refused (scope)", timings, candidates=0, passages=[])
@@ -423,7 +472,12 @@ async def ask_async(
     # d'evenements (toutes les autres requetes attendent).
     emit({"type": "stage", "stage": "ranking"})
     step = time.perf_counter()
-    final_chunks = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
+    parts: Optional[list[Part]] = None
+    if mode == "tutor":
+        parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
+        final_chunks = _interleave([part.chunks for part in parts], TOP_K_RERANKED)
+    else:
+        final_chunks = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
 
     # ETAPE 2 bis : refus decide par le code. Si meme le meilleur passage est
@@ -434,7 +488,19 @@ async def ask_async(
     # Avant de refuser : seconde chance avec les termes des documents (la
     # question d'origine reste celle a laquelle le LLM repond).
     attempt: Optional[SecondChance] = None
-    if not passes_gate(final_chunks) and use_second_chance:
+    if parts is not None:
+        # Tutor mode: the same threshold, applied part by part after each
+        # part's second chance; the parts below it leave the context (the
+        # model is told they are not in the course).
+        if use_second_chance and not all(part.covered for part in parts):
+            emit({"type": "stage", "stage": "second_chance"})
+            step = time.perf_counter()
+            await second_chance_parts(parts, scope.drive_ids if scoped else None)
+            timings["second_chance_ms"] = _elapsed_ms(step)
+            attempt = next((part.second_chance for part in parts if part.second_chance), None)
+        covered = [part for part in parts if part.covered]
+        final_chunks = _interleave([part.chunks for part in covered or parts], TOP_K_RERANKED)
+    elif not passes_gate(final_chunks) and use_second_chance:
         emit({"type": "stage", "stage": "second_chance"})
         step = time.perf_counter()
         retried, retried_final, attempt = await second_chance(plan, final_chunks,
@@ -443,7 +509,7 @@ async def ask_async(
         if retried is not None:
             candidates, final_chunks = retried.chunks, retried_final
 
-    if not passes_gate(final_chunks):
+    if not (any(part.covered for part in parts) if parts is not None else passes_gate(final_chunks)):
         message = refusal_message(plan.language, scoped=scoped)
         # Passages juges sans rapport par la seconde chance : rien a montrer
         unrelated = attempt is not None and not attempt.related and not attempt.error
@@ -463,6 +529,7 @@ async def ask_async(
             "message_ids": message_ids,
             "scope": scope_summary,
             "suggestions": suggestions,
+            "parts": [part.to_dict() for part in parts] if parts is not None else None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("refused (gate)", timings, candidates=len(candidates), passages=final_chunks,
@@ -504,6 +571,8 @@ async def ask_async(
         "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
         "scope": scope_summary,
         "suggestions": [],
+        # Tutor mode: each part of the question, its best score and whether the course covers it
+        "parts": [part.to_dict() for part in parts] if parts is not None else None,
         # Model that answered: the API says when a backup provider answered in place of the chosen one
         "usage": generation.usage,
     }
