@@ -8,8 +8,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import build_site  # noqa: E402
+import site_text  # noqa: E402
 
-PAGES = ["index.html", "about.html", "contact.html", "404.html"]
+PAGES = ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]
 
 # Said in the mockups, false or unmeasured (docs/design/maquettes/VERIFICATION.md): never on the site
 FORBIDDEN = [
@@ -162,7 +163,7 @@ def test_the_footer_of_the_mockup_is_on_every_page_and_each_missing_link_is_list
     """Platform, Resources, Company, the social links and the legal bar stay, as in the mockup.
     A link with no page yet points to "#" and says what it waits for (data-todo or data-site)."""
     out, _ = site
-    for name in ("index.html", "about.html", "contact.html"):
+    for name in ("index.html", "about.html", "contact.html", "privacy.html"):
         page = (out / name).read_text(encoding="utf-8")
         footer = page[page.index('<footer class="site-footer zel">'):page.index("</footer>")]
         for title in ("Platform", "Resources", "Company"):
@@ -173,3 +174,41 @@ def test_the_footer_of_the_mockup_is_on_every_page_and_each_missing_link_is_list
             assert text in footer, (name, text)
         for link in re.findall(r'<a [^>]*href="#"[^>]*>', footer):
             assert "data-todo=" in link or "data-site=" in link, (name, link)
+
+
+# ─── Languages ───────────────────────────────────────────
+
+def test_every_text_of_the_site_is_translated_in_french_arabic_and_spanish():
+    texts = site_text.all_texts()
+    table = site_text.translations()
+    assert set(table) == set(site_text.LANGUAGES)
+    for lang in site_text.LANGUAGES:
+        missing = [t for t in texts if t not in table[lang]]
+        assert not missing, (lang, missing[:5])
+        stale = [t for t in table[lang] if t not in texts]
+        assert not stale, (lang, stale[:5])
+
+
+def test_the_demo_answer_keeps_its_bold_words_and_citations_in_every_language():
+    key = next(t for t in site_text.all_texts() if t.startswith("A {process}"))
+    for lang, table in site_text.translations().items():
+        marks = re.findall(r"\{([^}]+)\}", table[key])
+        assert [m for m in marks if m.isdigit()] == ["1", "2"] and len(marks) == 4, lang
+
+
+def test_each_page_loads_its_translations_before_its_script_and_offers_the_four_languages(site):
+    out, _ = site
+    for name in PAGES:
+        page = (out / name).read_text(encoding="utf-8")
+        assert '<script src="i18n.js"></script>\n<script src="site.js"></script>' in page, name
+        assert "Noto+Sans+Arabic" in page, name
+    script = (out / "site.js").read_text(encoding="utf-8")
+    assert all(f'code: "{c}"' in script for c in ("en", "fr", "ar", "es"))
+    assert 'const LANG_KEY = "ostudy-lang";' in script       # the same choice as the app
+
+
+def test_the_privacy_page_says_what_leaves_the_computer(site):
+    _, pages = site
+    text = " ".join(pages["privacy.html"].text)
+    for said in ("AI provider", "Ollama", "no cookie", "encrypted", "Google"):
+        assert said in text, said

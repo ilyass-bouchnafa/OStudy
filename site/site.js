@@ -15,6 +15,100 @@ const SITE = {
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
+// ── Languages: the same choice as the app (same key), English when nothing matches ──
+// The pages are written in English; i18n.js gives each piece of text in French, Arabic and Spanish.
+const LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "fr", name: "Français" },
+  { code: "ar", name: "العربية" },
+  { code: "es", name: "Español" },
+];
+const LANG_KEY = "ostudy-lang";
+const TEXT = typeof SITE_TEXT === "object" ? SITE_TEXT : {};
+
+function chosenLanguage() {
+  const codes = LANGUAGES.map((l) => l.code);
+  try {
+    const stored = window.localStorage.getItem(LANG_KEY);
+    if (codes.includes(stored)) return stored;
+  } catch { /* storage refused: fall through */ }
+  const wanted = (navigator.languages || [navigator.language || ""]).map((l) => String(l).slice(0, 2).toLowerCase());
+  return wanted.find((code) => codes.includes(code)) || "en";
+}
+
+const LANG = chosenLanguage();
+const RTL = LANG === "ar";
+const normal = (text) => text.replace(/\s+/g, " ").trim();
+const t = (text) => {
+  const table = TEXT[LANG];
+  return table && Object.prototype.hasOwnProperty.call(table, text) ? table[text] : text;
+};
+
+const SKIPPED = new Set(["SCRIPT", "STYLE", "CODE", "KBD"]);
+const ATTRIBUTES = ["alt", "aria-label", "placeholder", "title"];
+
+// Every piece of text of the page, its title, description and the attributes read aloud
+function translatePage() {
+  const root = document.documentElement;
+  root.lang = LANG;
+  root.dir = RTL ? "rtl" : "ltr";
+  if (LANG === "en") return;
+  document.title = t(normal(document.title));
+  const description = $('meta[name="description"]');
+  if (description) description.content = t(normal(description.content));
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((node) => {
+    const parent = node.parentElement;
+    if (!parent || SKIPPED.has(parent.tagName) || parent.closest('[translate="no"]')) return;
+    const key = normal(node.nodeValue);
+    if (!key) return;
+    const text = t(key);
+    if (text === key) return;
+    const [, lead, trail] = node.nodeValue.match(/^(\s*)[\s\S]*?(\s*)$/);
+    node.nodeValue = lead + text + trail;
+  });
+  $$(ATTRIBUTES.map((a) => `[${a}]`).join(",")).forEach((el) => {
+    if (el.closest('[translate="no"]')) return;
+    ATTRIBUTES.forEach((name) => {
+      const value = el.getAttribute(name);
+      if (value) el.setAttribute(name, t(normal(value)));
+    });
+  });
+}
+
+// The globe of the footer: the four languages; the choice is kept and the page read again in it
+function languageMenu() {
+  $$(".footer-lang-box").forEach((box) => {
+    const button = $(".footer-lang", box);
+    const menu = $(".lang-menu", box);
+    LANGUAGES.forEach(({ code, name }) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(code === LANG));
+      item.lang = code;
+      item.textContent = name;
+      item.addEventListener("click", () => {
+        try { window.localStorage.setItem(LANG_KEY, code); } catch { /* not kept */ }
+        window.location.reload();
+      });
+      menu.appendChild(item);
+    });
+    const open = (yes) => {
+      menu.hidden = !yes;
+      button.setAttribute("aria-expanded", String(yes));
+      if (yes) $('[aria-checked="true"]', menu).focus();
+    };
+    button.addEventListener("click", () => open(menu.hidden));
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) { open(false); button.focus(); }
+    });
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) open(false); });
+  });
+}
+
 // The light that follows the pointer (same as the app's useCursorGlow)
 function glow() {
   const root = $(".os-light");
@@ -55,10 +149,10 @@ function quiz() {
       choice.classList.add(right ? "os-choice--correct" : "os-choice--wrong");
       choice.setAttribute("aria-pressed", "true");
       icon.setAttribute("d", right ? "m5 12 4 4L19 7" : "M12 8v4M12 16h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0");
-      $("strong", verdict).textContent = right ? "Correct." : "Not quite.";
+      $("strong", verdict).textContent = right ? t("Correct.") : t("Not quite.");
       $("[data-verdict-text]", verdict).textContent = right
-        ? "Round-robin gives every process the same time slice, in turn. Operating Systems, p. 14."
-        : "That one runs each process to completion. Try again.";
+        ? t("Round-robin gives every process the same time slice, in turn. Operating Systems, p. 14.")
+        : t("That one runs each process to completion. Try again.");
       verdict.hidden = false;
     });
   });
@@ -128,18 +222,18 @@ function desk() {
 // "See it in action": the app answering, in 15 s, in a loop. Everything depends on one time t
 // (0 to 15,000 ms), as in the mockup. Paused under the pointer and off screen; with reduced
 // motion, the final state, without the cursor.
-const DEMO_QUESTION = "What is the difference between a process and a thread?";
-const DEMO_WORDS = [["A ", ""], ["process", "tk-b"], [" is a program in execution with its own memory space ", ""], ["1", "os-cite tk-c"],
-  [". A ", ""], ["thread", "tk-b"], [" runs inside a process and shares its memory ", ""], ["2", "os-cite tk-c"],
-  [", which makes it cheaper to create.", ""]];
+const DEMO_QUESTION = t("What is the difference between a process and a thread?");
+// {word}: in bold; {1}, {2}: the citations
+const DEMO_ANSWER = t("A {process} is a program in execution with its own memory space {1}. A {thread} runs inside a process and shares its memory {2}, which makes it cheaper to create.");
 const DEMO_LENGTH = 15000;
 const DEMO_STEP = 50;
 
 function demoTokens() {
   const tokens = [];
-  DEMO_WORDS.forEach(([text, cls]) => {
-    if (cls) tokens.push({ text, cls });
-    else text.split(/(?<= )/).forEach((piece) => tokens.push({ text: piece, cls: "" }));
+  DEMO_ANSWER.split(/(\{[^}]+\})/).filter(Boolean).forEach((part) => {
+    const marked = part.match(/^\{(.+)\}$/);
+    if (marked) tokens.push({ text: marked[1], cls: /^\d+$/.test(marked[1]) ? "os-cite tk-c" : "tk-b" });
+    else part.split(/(?<= )/).forEach((piece) => tokens.push({ text: piece, cls: "" }));
   });
   return tokens;
 }
@@ -189,7 +283,8 @@ function demo() {
   const render = (t) => {
     const s = demoState(t, tokens);
     const cursor = part("cursor");
-    cursor.style.left = `${s.cursor[0]}%`;
+    // Right to left, the window is mirrored: so is the way of the cursor
+    cursor.style.left = `${RTL ? 100 - s.cursor[0] : s.cursor[0]}%`;
     cursor.style.top = `${s.cursor[1]}%`;
     if (s.clickAt !== lastClick) {
       const click = part("click");
@@ -234,7 +329,9 @@ function demo() {
   render(0);
 }
 
+translatePage();
 $$("[data-year]").forEach((el) => { el.textContent = new Date().getFullYear(); });
+languageMenu();
 appLinks();
 fillConfig();
 desk();
