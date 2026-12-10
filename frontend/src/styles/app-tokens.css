@@ -42,6 +42,7 @@
   --on-hero-2: #c9d4de;
   --on-hero-3: #9fb0c2;
   --hero-dot: #2fb3bc;
+  --hero-halo: rgba(63, 182, 190, 0.22);    /* the light on the zellige rosette */
 }
 
 [data-theme="dark"] {

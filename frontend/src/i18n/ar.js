@@ -645,6 +645,7 @@ const ar = {
   "Create my account": "إنشاء حسابي",
   "Sign out": "تسجيل الخروج",
   "you@school.edu": "you@school.edu",
+  "Back to the website": "العودة إلى الموقع",
 };
 
 export default ar;

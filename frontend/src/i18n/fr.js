@@ -645,6 +645,7 @@ const fr = {
   "Create my account": "Créer mon compte",
   "Sign out": "Se déconnecter",
   "you@school.edu": "vous@ecole.fr",
+  "Back to the website": "Retour au site",
 };
 
 export default fr;

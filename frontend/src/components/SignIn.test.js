@@ -106,6 +106,23 @@ test("a Google return that did not finish is explained, and the address cleaned"
   expect(window.location.hash).toBe("");
 });
 
+test("the site's Get started opens Create account, and the page leads back to the site", async () => {
+  window.history.replaceState(null, "", "/#signup");
+  api.authMethods.mockResolvedValue({ password: true, google: false, first: false });
+  await act(async () => {
+    root.render(<I18nProvider><SignIn onSignedIn={jest.fn()} siteUrl="/site/index.html" /></I18nProvider>);
+  });
+  expect(container.querySelector("h1").textContent).toBe("Create your account");
+  expect(container.querySelector(".si-back").getAttribute("href")).toBe("/site/index.html");
+  expect(container.querySelector(".si-zellige").getAttribute("aria-hidden")).toBe("true");
+});
+
+test("without the site, no link back to it", async () => {
+  api.authMethods.mockResolvedValue({ password: true, google: false, first: false });
+  await show();
+  expect(container.querySelector(".si-back")).toBeNull();
+});
+
 test("without the server, the page says so", async () => {
   api.authMethods.mockRejectedValue(new TypeError("Failed to fetch"));
   await show();

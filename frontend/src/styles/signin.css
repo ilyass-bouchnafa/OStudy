@@ -16,6 +16,29 @@
   background: radial-gradient(50% 45% at 70% 25%, var(--hero-glow-1), transparent 70%),
               radial-gradient(40% 40% at 15% 90%, var(--hero-glow-2), transparent 70%);
 }
+/* The zellige: a rosette on the bottom corner by the form, a lighter echo at the top, fading toward the text */
+.si-zellige {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.75;
+  background-image: var(--zellige); background-size: 220px 220px; background-position: right bottom;
+  -webkit-mask-image: radial-gradient(62% 58% at 100% 100%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 78%), radial-gradient(34% 30% at 100% 0%, rgb(0 0 0 / 0.45) 0%, transparent 75%);
+  mask-image: radial-gradient(62% 58% at 100% 100%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 78%), radial-gradient(34% 30% at 100% 0%, rgb(0 0 0 / 0.45) 0%, transparent 75%);
+}
+.si-zellige::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 340px; height: 340px; transform: translate(50%, 50%); border-radius: 50%;
+  background: radial-gradient(closest-side, var(--hero-halo), transparent);
+}
+[dir="rtl"] .si-zellige {
+  background-position: left bottom;
+  -webkit-mask-image: radial-gradient(62% 58% at 0% 100%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 78%), radial-gradient(34% 30% at 0% 0%, rgb(0 0 0 / 0.45) 0%, transparent 75%);
+  mask-image: radial-gradient(62% 58% at 0% 100%, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 78%), radial-gradient(34% 30% at 0% 0%, rgb(0 0 0 / 0.45) 0%, transparent 75%);
+}
+[dir="rtl"] .si-zellige::after { right: auto; left: 0; transform: translate(-50%, 50%); }
+.si-back {
+  position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+  font: 400 14px/20px var(--font-sans); color: var(--on-hero-2); text-decoration: none; border-radius: var(--radius-sm);
+}
+.si-back:hover { color: var(--on-hero); }
+.si-back:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .si-hero-body { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
 .si-logo { width: min(420px, 90%); height: auto; }
 .si-tagline {

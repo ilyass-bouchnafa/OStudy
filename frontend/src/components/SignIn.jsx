@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Languages, Loader2 } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Languages, Loader2 } from "lucide-react";
 import { api } from "../api";
 import { BrandWide } from "./Brand";
 import { Notice } from "./States";
@@ -24,6 +24,11 @@ const googleReturn = () => {
   return match ? match[1] : null;
 };
 
+// The site's "Sign in" and "Get started" open #signin and #signup
+const askedMode = () => (window.location.hash === "#signup" ? "up" : "in");
+
+const ZELLIGE = { "--zellige": `url(${process.env.PUBLIC_URL || ""}/patterns/zellige-sombre.svg)` };
+
 function GoogleMark() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -35,10 +40,10 @@ function GoogleMark() {
 
 // The sign-in page: Sign in / Create account, Google when the server has its
 // client, an email and a password. Nothing here promises what is not set up.
-export default function SignIn({ onSignedIn }) {
+export default function SignIn({ onSignedIn, siteUrl = null }) {
   const { t, lang, setLang } = useI18n();
   const [methods, setMethods] = useState(null);           // GET /auth/methods
-  const [mode, setMode] = useState("in");                 // in | up
+  const [mode, setMode] = useState(askedMode);            // in | up
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
@@ -81,6 +86,10 @@ export default function SignIn({ onSignedIn }) {
     <div className="si-page">
       <aside className="si-hero">
         <div className="si-hero-glow" aria-hidden="true" />
+        <div className="si-zellige" style={ZELLIGE} aria-hidden="true" />
+        {siteUrl && (
+          <a className="si-back" href={siteUrl}><ArrowLeft size={15} className="flip-rtl" aria-hidden="true" />{t("Back to the website")}</a>
+        )}
         <div className="si-hero-body">
           <BrandWide className="si-logo os-rise" style={{ "--i": 1 }} />
           <p className="si-tagline os-rise" style={{ "--i": 2 }}>{t("Your courses, explained page by page.")}</p>
