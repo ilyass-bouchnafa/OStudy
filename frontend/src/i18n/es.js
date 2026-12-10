@@ -244,6 +244,8 @@ const es = {
   "Is this in my course?": "¿Está en mi curso?",
   "Yes or no, with the pages": "Sí o no, con las páginas",
   "The question to look for in your course": "La pregunta que buscar en tu curso",
+  "Test me": "Ponme a prueba",
+  "Your answer could not be checked: {error}": "No se pudo comprobar tu respuesta: {error}",
   "Simpler": "Más simple",
   "An example": "Un ejemplo",
   "Next hint": "Siguiente pista",

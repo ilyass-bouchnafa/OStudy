@@ -180,6 +180,10 @@ export const api = {
   trySkill: (draft, threadId, topic) => sendJson("POST", "/skills/try", { ...draft, thread_id: threadId, topic: topic || null }),
 
   // Rating of an answer: "up", "down" or null (removed), with an optional comment
+  // "Test me" of the tutor: the answer is checked by the server, first answer only
+  answerQuiz: (threadId, messageId, question, choice) =>
+    sendJson("POST", "/study/answer", { thread_id: threadId, message_id: messageId, question, choice }),
+
   rateAnswer: (threadId, messageId, rating, comment) =>
     sendJson("PUT", `/messages/${messageId}/feedback`, { thread_id: threadId, rating, comment: comment || null }),
 

@@ -296,6 +296,7 @@ export default function App({ account = null, onSignOut }) {
         segments: result.segments || null,       // tutor: the course and general blocks
         policy: result.policy || null,           // tutor: how the answer was made (hint, check…)
         tutor_state: result.tutor_state || null, // tutor: the exercise in progress (hint ladder)
+        ...(result.study ? { study: result.study } : {}),   // tutor, "test me": the quiz, answers on the server
         mode: result.mode || sendMode,
       });
     } catch (err) {
@@ -446,6 +447,17 @@ export default function App({ account = null, onSignOut }) {
   const handleExplainAnyway = useCallback((answer) => reask(answer, { explainAnyway: true }), [reask]);
   // A quick-reply button under the tutor's last answer: sent as a message, the server takes up that answer
   const handleMove = useCallback((move, label) => handleSend(label, "tutor", { move }), [handleSend]);
+  // "Test me": the choice is checked by the server, which then gives the answer and its explanation
+  const handleQuizAnswer = useCallback(async (message, question, choice) => {
+    try {
+      const checked = await api.answerQuiz(threadId, message.dbId, question, choice);
+      setMessages(prev => prev.map(m => (m.id !== message.id ? m : {
+        ...m, study: { ...m.study, questions: m.study.questions.map((q, i) => (i === question ? { ...q, ...checked } : q)) },
+      })));
+    } catch (err) {
+      window.alert(t("Your answer could not be checked: {error}", { error: err.message }));
+    }
+  }, [threadId]);
 
   // ── Rating of an answer ───────────────────────────────────────────────────
   // Shown at once; put back if the server did not save it
@@ -772,6 +784,7 @@ export default function App({ account = null, onSignOut }) {
               onSearchAll={handleSearchAll}
               onExplainAnyway={handleExplainAnyway}
               onMove={handleMove}
+              onQuizAnswer={handleQuizAnswer}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}

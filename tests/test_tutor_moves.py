@@ -286,7 +286,7 @@ def test_the_history_gives_back_the_state_of_each_tutor_answer(course, fake_llm)
     assert history[-1]["segments"] == [{"kind": "ask", "text": "Qu'as-tu essayé ?"}]
 
 
-def test_every_pair_of_moves_is_handled(course, fake_llm):
+def test_every_pair_of_moves_is_handled(course, fake_llm, quiz_maker):
     for first, second in itertools.product(tutor.MOVES, repeat=2):
         thread = f"t-{first}-{second}"
         say(fake_llm, _plan("question"), "<course>César [C1].</course>")
@@ -294,7 +294,8 @@ def test_every_pair_of_moves_is_handled(course, fake_llm):
         for move in (first, second):
             say(fake_llm, "<course>Encore [C1].</course><ask>D'accord ?</ask>")
             result = asyncio.run(llm_chain.ask_async(move, thread, mode="tutor", move=move))
-            assert result["policy"] in ("hint", "rephrase") and result["verdict"] is None
+            assert result["policy"] in ("hint", "rephrase", "quiz") and result["verdict"] is None
+        assert all(topic == "Code le mot OUI avec un décalage d=10." for _, topic, _ in quiz_maker)
 
 
 def test_passages_are_read_again_from_qdrant_by_uid_within_the_scope(monkeypatch):
@@ -371,3 +372,95 @@ def test_the_api_passes_the_lookup_request(monkeypatch):
     monkeypatch.setattr(main, "ask_async", ask)
     body = TestClient(main.app).post("/chat", json={"message": "x", "mode": "tutor", "in_course": True}).json()
     assert seen["in_course"] is True and body["policy"] == "lookup"
+
+
+# ─── Test me ──────────────────────────
+
+SOURCE = {"file": "Crypto.pdf", "drive_id": "crypto", "path": "Crypto.pdf", "page": 12, "score": 1.0}
+QUESTIONS = [
+    {"question": "César décale de ?", "choices": ["d lettres", "1 lettre", "26 lettres"], "answer": 0,
+     "explanation": "Le cours le dit page 12.", "source": SOURCE},
+    {"question": "Clé de César ?", "choices": ["d", "un mot"], "answer": 0, "explanation": "Un nombre.",
+     "source": SOURCE},
+]
+
+
+@pytest.fixture
+def quiz_maker(monkeypatch):
+    from types import SimpleNamespace
+
+    from src.generation import study
+    asked = []
+
+    async def make_study(skill, topic=None, scope=None, count=None, **options):
+        asked.append((skill, topic, count))
+        return SimpleNamespace(
+            title="Quiz", content="1. César décale de ? (réponse : d lettres)", usage=None,
+            sources=[SOURCE],
+            study=lambda topic: {"kind": "quiz", "topic": topic, "questions": [dict(q) for q in QUESTIONS],
+                                 "passages_used": 1, "passages_total": 1})
+
+    monkeypatch.setattr(study, "make_study", make_study)
+    return asked
+
+
+def test_test_me_makes_a_short_quiz_on_the_last_answer_without_sending_its_answers(course, fake_llm, quiz_maker):
+    say(fake_llm, _plan("question"), "<course>César décale de d lettres [C1].</course>")
+    asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode="tutor"))
+    result = asyncio.run(llm_chain.ask_async("Teste-moi", "t", mode="tutor", move="test_me"))
+
+    assert quiz_maker == [("quiz", "Code le mot OUI avec un décalage d=10.", tutor.QUIZ_QUESTIONS)]
+    # Asked again right after: still on the same topic, not on the button's label
+    asyncio.run(llm_chain.ask_async("Teste-moi", "t", mode="tutor", move="test_me"))
+    assert quiz_maker[-1][1] == "Code le mot OUI avec un décalage d=10."
+    assert result["policy"] == "quiz" and result["verdict"] is None and result["study"]["graded"]
+    for shown in (result["study"]["questions"], store.get_messages("t")[-1]["study"]["questions"]):
+        assert all("answer" not in q and "explanation" not in q for q in shown)
+    assert "réponse" not in result["answer"] and "d lettres" not in store.get_messages("t")[-1]["content"]
+
+
+def test_an_answer_is_checked_by_the_server_first_answer_only(course, fake_llm, quiz_maker):
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    asyncio.run(llm_chain.ask_async("César ?", "t", mode="tutor"))
+    quiz_id = asyncio.run(llm_chain.ask_async("Teste-moi", "t", mode="tutor", move="test_me"))["message_ids"][1]
+    client = TestClient(main.app)
+
+    wrong = client.post("/study/answer", json={"thread_id": "t", "message_id": quiz_id, "question": 0, "choice": 1})
+    assert wrong.json() == {"question": 0, "picked": 1, "correct": False, "answer": 0,
+                            "explanation": "Le cours le dit page 12."}
+    again = client.post("/study/answer", json={"thread_id": "t", "message_id": quiz_id, "question": 0, "choice": 0})
+    assert again.json()["picked"] == 1 and again.json()["correct"] is False      # a replay changes nothing
+
+    # Reopened: the answered question shows its result, the other one still hides its answer
+    questions = client.get("/history/t").json()[-1]["study"]["questions"]
+    assert (questions[0]["picked"], questions[0]["correct"], questions[0]["answer"]) == (1, False, 0)
+    assert questions[1]["answer"] is None and questions[1]["picked"] is None
+
+
+@pytest.mark.parametrize("body", [
+    {"thread_id": "t", "message_id": 999, "question": 0, "choice": 0},      # no such message
+    {"thread_id": "other", "message_id": None, "question": 0, "choice": 0},  # another conversation
+    {"thread_id": "t", "message_id": None, "question": 5, "choice": 0},     # no such question
+    {"thread_id": "t", "message_id": None, "question": 0, "choice": 7},     # no such choice
+])
+def test_an_answer_to_nothing_answerable_is_refused(course, fake_llm, quiz_maker, body):
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    asyncio.run(llm_chain.ask_async("César ?", "t", mode="tutor"))
+    quiz_id = asyncio.run(llm_chain.ask_async("Teste-moi", "t", mode="tutor", move="test_me"))["message_ids"][1]
+    body = {**body, "message_id": body["message_id"] or quiz_id}
+    assert TestClient(main.app).post("/study/answer", json=body).status_code == 404
+
+
+def test_an_ordinary_quiz_is_not_checked_by_the_server_and_answers_go_with_the_conversation(course, fake_llm,
+                                                                                            quiz_maker):
+    plain = store.append_message("t", "ai", "Quiz", mode="study",
+                                 study={"kind": "quiz", "questions": [dict(q) for q in QUESTIONS]})
+    assert store.answer_quiz("t", plain, 0, 0) is None
+    assert store.get_messages("t")[-1]["study"]["questions"][0]["answer"] == 0     # unchanged, as before
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    asyncio.run(llm_chain.ask_async("César ?", "t", mode="tutor"))
+    quiz_id = asyncio.run(llm_chain.ask_async("Teste-moi", "t", mode="tutor", move="test_me"))["message_ids"][1]
+    store.answer_quiz("t", quiz_id, 0, 0)
+    store.clear_thread("t")
+    with store._connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM quiz_answers").fetchone()[0] == 0

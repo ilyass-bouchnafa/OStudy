@@ -25,7 +25,7 @@ FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexin
 # ─── Chat ────────────────────────────────────────────────
 
 # Quick-reply buttons under a tutor answer
-TutorMove = Literal["simpler", "example", "next_hint"]
+TutorMove = Literal["simpler", "example", "next_hint", "test_me"]
 
 
 class ChatRequest(BaseModel):
@@ -116,7 +116,7 @@ class Suggestion(BaseModel):
 
 Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
 TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents",
-                      "hint", "check", "rephrase", "lookup"]
+                      "hint", "check", "rephrase", "lookup", "quiz"]
 
 
 class Segment(BaseModel):
@@ -128,6 +128,7 @@ class Segment(BaseModel):
 class TutorState(BaseModel):
     """Tutor mode: the conversation's language and the exercise in progress (hint ladder, 1 to 5)."""
     language: Optional[str] = None
+    topic: str = ""
     exercise_id: Optional[str] = None
     exercise: str = ""
     rung: int = 0
@@ -153,6 +154,7 @@ class ChatResponse(BaseModel):
     policy: Optional[TutorPolicy] = Field(default=None, description="Tutor mode: how the answer was made")
     segments: Optional[list[Segment]] = Field(default=None, description="Tutor mode: the course and general blocks")
     tutor_state: Optional[TutorState] = Field(default=None, description="Tutor mode: the exercise in progress")
+    study: Optional["Study"] = Field(default=None, description="Tutor mode, \"test me\": the quiz, without its answers")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -189,9 +191,12 @@ class FeedbackRequest(BaseModel):
 class QuizQuestion(BaseModel):
     question: str
     choices: list[str]
-    answer: int = Field(description="Index of the correct choice")
+    answer: Optional[int] = Field(default=None, description="Index of the correct choice (a quiz checked by the "
+                                                            "server: only once the question is answered)")
     explanation: str = ""
     source: Source
+    picked: Optional[int] = Field(default=None, description="A quiz checked by the server: the student's first choice")
+    correct: Optional[bool] = Field(default=None, description="A quiz checked by the server: was that choice right")
 
 
 class Flashcard(BaseModel):
@@ -271,6 +276,8 @@ class Study(BaseModel):
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
     coverage: Optional[Coverage] = Field(default=None, description="Which part of the course was read")
     count: Optional[int] = Field(default=None, description="Items asked (quiz, flashcards, exam), for the next part")
+    graded: bool = Field(default=False, description="A quiz checked by the server (the tutor's \"test me\"): "
+                                                    "answers sent to /study/answer")
 
 
 class ReadingPlanRequest(BaseModel):
@@ -292,6 +299,25 @@ class ReadingPlan(BaseModel):
 
 class ReadPieceRequest(ReadingPlanRequest):
     key: str = Field(min_length=1, max_length=64)
+
+
+# ChatResponse names Study before it is defined
+ChatResponse.model_rebuild()
+
+
+class QuizAnswerRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    message_id: int
+    question: int = Field(ge=0)
+    choice: int = Field(ge=0)
+
+
+class QuizAnswerResponse(BaseModel):
+    question: int
+    picked: int = Field(description="The student's first choice (a later one is not kept)")
+    correct: bool
+    answer: int
+    explanation: str = ""
 
 
 class StudyRequest(BaseModel):

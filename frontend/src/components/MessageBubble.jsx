@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import {
   AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX,
   CircleCheck, CircleX, RotateCcw, ThumbsDown, ThumbsUp, User, X, BookCheck, BookOpen, BookX, Lightbulb, Sparkles,
-  Footprints, Feather, ListChecks, MessageCircleQuestion,
+  Footprints, Feather, ListChecks, MessageCircleQuestion, ClipboardCheck,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -118,9 +118,21 @@ const fileName = (topic) => ["flashcards", ...(topic || "").normalize("NFD").rep
   .split(/[^a-z0-9]+/).filter(Boolean).slice(0, 6)].join("-");
 
 // A quiz: pick a choice to see if it is right, why, and the page it comes from
-function Quiz({ questions, pages }) {
+// onAnswer: a quiz checked by the server (the tutor's "test me"): the answers arrive once a choice is sent,
+// the first choice stays (no starting again). Otherwise the answers are in the quiz, checked here.
+function Quiz({ questions, pages, onAnswer }) {
   const t = useT();
-  const [picked, setPicked] = useState({});
+  const graded = Boolean(onAnswer);
+  const [local, setLocal] = useState({});
+  const [sending, setSending] = useState(null);
+  const picked = graded
+    ? Object.fromEntries(questions.flatMap((q, i) => (q.picked != null ? [[i, q.picked]] : [])))
+    : local;
+  const choose = (i, c) => {
+    if (!graded) { setLocal(p => ({ ...p, [i]: c })); return; }
+    setSending(i);
+    Promise.resolve(onAnswer(i, c)).finally(() => setSending(null));
+  };
   const answered = Object.keys(picked).length;
   const score = questions.filter((q, i) => picked[i] === q.answer).length;
   const pageOf = (src) => pages.findIndex(p => (p.drive_id || p.file) === (src.drive_id || src.file) && p.page === src.page);
@@ -139,8 +151,8 @@ function Quiz({ questions, pages }) {
                 const state = !done ? "" : right ? " os-choice--correct quiz-choice--right"
                   : wrong ? " os-choice--wrong quiz-choice--wrong" : " quiz-choice--off";
                 return (
-                  <button key={c} className={`os-choice quiz-choice${state}`} disabled={done}
-                          onClick={() => setPicked(p => ({ ...p, [i]: c }))}>
+                  <button key={c} className={`os-choice quiz-choice${state}`} disabled={done || sending === i}
+                          onClick={() => choose(i, c)}>
                     <span className="os-choice-key">{String.fromCharCode(65 + c)}</span>
                     <span className="quiz-choice-text">{choice}</span>
                     {right && <Check className="os-choice-mark" aria-label={t("Right answer")} />}
@@ -167,8 +179,8 @@ function Quiz({ questions, pages }) {
       })}
       <div className="quiz-score">
         {answered === questions.length ? t("Score: {score} / {n}", { score, n: questions.length }) : t("{answered} / {n} answered", { answered, n: questions.length })}
-        {answered > 0 && (
-          <button className="edit-btn" onClick={() => setPicked({})}><RotateCcw size={11} /> {t("Start again")}</button>
+        {answered > 0 && !graded && (
+          <button className="edit-btn" onClick={() => setLocal({})}><RotateCcw size={11} /> {t("Start again")}</button>
         )}
       </div>
     </div>
@@ -270,6 +282,7 @@ export const MOVES = [
   { id: "simpler", icon: Feather, label: () => t("Simpler") },
   { id: "example", icon: ListChecks, label: () => t("An example") },
   { id: "next_hint", icon: Footprints, label: () => t("Next hint"), exercise: true },
+  { id: "test_me", icon: ClipboardCheck, label: () => t("Test me") },
 ];
 export const LAST_RUNG = 5;
 
@@ -409,7 +422,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -535,7 +548,8 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
               </div>
             </div>
           ) : message.study?.kind === "quiz" && message.study.questions?.length ? (
-            <Quiz questions={message.study.questions} pages={pages} />
+            <Quiz questions={message.study.questions} pages={pages}
+                  onAnswer={message.study.graded && onQuizAnswer ? (i, c) => onQuizAnswer(message, i, c) : undefined} />
           ) : message.study?.kind === "mindmap" && message.study.mindmap?.branches?.length ? (
             <MindMap map={message.study.mindmap} renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "exam" && message.study.exam_questions?.length ? (

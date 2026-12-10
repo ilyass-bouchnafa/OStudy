@@ -292,13 +292,13 @@ describe("a pedagogical move of the tutor", () => {
   test("the buttons send the move with its label; next hint only while the exercise is in progress", () => {
     const onMove = jest.fn();
     show(hint(), { onMove });
-    expect(buttons()).toEqual(["Simpler", "An example", "Next hint"]);
+    expect(buttons()).toEqual(["Simpler", "An example", "Next hint", "Test me"]);
     click([...container.querySelectorAll(".move-btn")][2]);
     expect(onMove).toHaveBeenCalledWith("next_hint", "Next hint");
     show(hint({ tutor_state: { exercise_id: "e1", rung: 2, attempts: 1, solved: true } }), { onMove });
-    expect(buttons()).toEqual(["Simpler", "An example"]);
+    expect(buttons()).toEqual(["Simpler", "An example", "Test me"]);
     show(hint({ policy: "course", tutor_state: { language: "fr" } }), { onMove });
-    expect(buttons()).toEqual(["Simpler", "An example"]);
+    expect(buttons()).toEqual(["Simpler", "An example", "Test me"]);
   });
 
   test("no buttons while the answer is written, or without the handler (not the last answer)", () => {
@@ -306,5 +306,34 @@ describe("a pedagogical move of the tutor", () => {
     expect(buttons()).toEqual([]);
     show(hint());
     expect(buttons()).toEqual([]);
+  });
+});
+
+describe("the tutor's test me", () => {
+  const graded = (questions) => ({
+    id: "q1", dbId: 7, role: "assistant", mode: "tutor", policy: "quiz", content: "1. César ?",
+    study: { kind: "quiz", graded: true, questions, passages_used: 1, passages_total: 1 },
+  });
+  const source = { file: "Crypto.pdf", page: 12 };
+  const open = { question: "César décale de ?", choices: ["d lettres", "1 lettre"], source };
+
+  test("a choice is sent to the server; the answer shows only once it comes back, with no starting again", async () => {
+    let reply;
+    const onQuizAnswer = jest.fn(() => new Promise(resolve => { reply = resolve; }));
+    const message = graded([open]);
+    act(() => root.render(<MessageBubble message={message} onQuizAnswer={onQuizAnswer} />));
+    const choices = () => [...container.querySelectorAll(".quiz-choice")];
+    act(() => choices()[1].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(onQuizAnswer).toHaveBeenCalledWith(message, 0, 1);
+    expect(choices().every(b => b.disabled)).toBe(true);           // sent, waiting for the check
+    expect(container.querySelector(".quiz-choice--right")).toBeNull();
+    await act(async () => reply());
+
+    const checked = graded([{ ...open, picked: 1, correct: false, answer: 0, explanation: "Page 12." }]);
+    act(() => root.render(<MessageBubble message={checked} onQuizAnswer={onQuizAnswer} />));
+    expect(container.querySelector(".quiz-choice--right").textContent).toContain("d lettres");
+    expect(container.querySelector(".quiz-choice--wrong").textContent).toContain("1 lettre");
+    expect(container.textContent).toContain("Page 12.");
+    expect(container.textContent).not.toContain("Start again");
   });
 });

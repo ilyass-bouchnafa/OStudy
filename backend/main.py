@@ -43,6 +43,8 @@ from backend.settings_routes import router as settings_router
 from backend.skills_routes import router as skills_router
 from backend.schemas import (
     ChatRequest,
+    QuizAnswerRequest,
+    QuizAnswerResponse,
     ChatResponse,
     ClearRequest,
     ClearResponse,
@@ -91,7 +93,7 @@ from src.config import (FFMPEG_DIR, LOG_FORMAT, LOG_LEVEL, MAX_AUDIO_MB, MAX_UPL
 
 logging_setup.configure(LOG_LEVEL, LOG_FORMAT)
 from src.document_view import build_view
-from src.generation.conversation_store import (append_message, delete_messages, get_messages, get_scope, list_threads, set_feedback,
+from src.generation.conversation_store import (answer_quiz, append_message, delete_messages, get_messages, get_scope, list_threads, set_feedback,
                                                   set_scope)
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
@@ -411,6 +413,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
         "policy": result.get("policy"),
         "segments": result.get("segments"),
         "tutor_state": result.get("tutor_state"),
+        "study": result.get("study"),
     }
 
 
@@ -458,6 +461,19 @@ async def study(req: StudyRequest):
     if skill is None:
         raise HTTPException(404, detail="Unknown skill.")
     return await _run_skill(skill, req.thread_id, req.topic, req.count, save=True, part=req.part, depth=req.depth)
+
+
+@app.post("/study/answer", response_model=QuizAnswerResponse, responses={404: {"model": ErrorResponse}})
+def study_answer(req: QuizAnswerRequest):
+    """
+    The student's answer to a question of the tutor's "test me" quiz,
+    checked here (the answers never leave the server before). The first
+    answer is kept; the same request again gives the same result.
+    """
+    result = answer_quiz(req.thread_id, req.message_id, req.question, req.choice)
+    if result is None:
+        raise HTTPException(404, detail="No such question to answer in this conversation.")
+    return result
 
 
 @app.post("/study/plan", response_model=ReadingPlan, responses={422: {"model": ErrorResponse}})

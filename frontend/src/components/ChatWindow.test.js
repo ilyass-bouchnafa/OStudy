@@ -37,7 +37,7 @@ describe("the quick-reply buttons", () => {
                       { id: "q2", role: "user", content: "Q2" }, answer("a2")];
     act(() => root.render(<ChatWindow messages={messages} files={[]} onMove={jest.fn()} />));
     const rows = [...container.querySelectorAll(".msg-row--ai")];
-    expect(rows.map(r => r.querySelectorAll(".move-btn").length)).toEqual([0, 2]);
+    expect(rows.map(r => r.querySelectorAll(".move-btn").length)).toEqual([0, 3]);
     act(() => root.unmount());
     container.remove();
   });

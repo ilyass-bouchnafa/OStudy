@@ -48,7 +48,8 @@ HINT = "hint"                            # un cran de l'echelle d'indices sur un
 CHECK = "check"                          # la reponse de l'eleve, corrigee
 REPHRASE = "rephrase"                    # la reponse precedente, plus simple ou par un exemple
 LOOKUP = "lookup"                        # « est-ce dans mon cours ? » : oui ou non, avec les pages
-POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS, HINT, CHECK, REPHRASE, LOOKUP)
+QUIZ = "quiz"                            # « Teste-moi » : un QCM corrige par le serveur
+POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS, HINT, CHECK, REPHRASE, LOOKUP, QUIZ)
 MOVE_POLICIES = (HINT, CHECK, REPHRASE)
 
 VERDICTS = ("in_course", "partial", "not_in_course", "not_in_selection", "no_documents")
@@ -282,7 +283,8 @@ def course_text(segments: list[dict]) -> Optional[str]:
 
 # ─── Gestes pedagogiques ──────────────────────────
 
-MOVES = ("simpler", "example", "next_hint")   # boutons de reponse rapide
+MOVES = ("simpler", "example", "next_hint", "test_me")   # boutons de reponse rapide
+QUIZ_QUESTIONS = 3                                          # « Teste-moi » : un QCM court
 FIRST_RUNG, SOLUTION_RUNG = 1, 5
 ASK_MAX_WORDS = 40
 _QUESTION_MARKS = ("?", "؟", "¿")
@@ -303,9 +305,11 @@ class TutorState:
     the buttons, which carry no question to plan). An exercise: its id and
     statement, the rung of the hint ladder (1 = helps the least, 5 = the
     solution), the student's attempts, whether an answer of theirs is
-    expected, whether it is solved.
+    expected, whether it is solved. topic: what the conversation is about
+    (the last question planned), kept by the buttons.
     """
     language: Optional[str] = None
+    topic: str = ""
     exercise_id: Optional[str] = None
     exercise: str = ""
     rung: int = 0
@@ -348,12 +352,16 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
     The pedagogical move for this message, or (None, None) for an ordinary
     answer. previous: the state stored on the last tutor answer; intent: the
     planner's; move: a quick-reply button. No model call.
+      - "test_me": a short quiz on the previous answer's topic, the exercise kept;
       - "simpler" / "example": the previous answer again, the exercise kept;
       - "next_hint", or intent "help" during an exercise: one rung up;
       - intent "answer": the student's answer, checked (one more attempt);
       - intent "exercise" or "help" otherwise: a new exercise, at the start rung.
     """
     language = language or (previous.language if previous else None)
+    if move == "test_me":
+        kept = previous or TutorState()
+        return QUIZ, TutorState(**{**kept.to_dict(), "language": language})
     if move in ("simpler", "example"):
         kept = previous or TutorState()
         return REPHRASE, TutorState(**{**kept.to_dict(), "language": language})
@@ -361,16 +369,17 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
         if previous and previous.active:
             return HINT, TutorState(**{**climb(previous).to_dict(), "language": language})
         if move == "next_hint":                 # no exercise left to hint at: the last answer, more simply
-            return REPHRASE, TutorState(language=language)
+            return REPHRASE, TutorState(language=language, topic=previous.topic if previous else "")
     if intent == "answer":
         if previous and previous.active:
             return CHECK, TutorState(**{**previous.to_dict(), "language": language,
                                         "attempts": previous.attempts + 1})
         # An answer to a question asked earlier, without an exercise in progress
-        return CHECK, TutorState(language=language, exercise_id=uuid.uuid4().hex[:12], rung=start_rung, attempts=1)
+        return CHECK, TutorState(language=language, topic=question, exercise_id=uuid.uuid4().hex[:12],
+                                 rung=start_rung, attempts=1)
     if intent in ("exercise", "help"):
-        return HINT, TutorState(language=language, exercise_id=uuid.uuid4().hex[:12], exercise=question,
-                                rung=start_rung, awaiting_answer=True)
+        return HINT, TutorState(language=language, topic=question, exercise_id=uuid.uuid4().hex[:12],
+                                exercise=question, rung=start_rung, awaiting_answer=True)
     return None, None
 
 

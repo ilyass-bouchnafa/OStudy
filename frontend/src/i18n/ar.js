@@ -244,6 +244,8 @@ const ar = {
   "Is this in my course?": "هل هذا في درسي؟",
   "Yes or no, with the pages": "نعم أو لا، مع الصفحات",
   "The question to look for in your course": "السؤال الذي تبحث عنه في درسك",
+  "Test me": "اختبرني",
+  "Your answer could not be checked: {error}": "تعذّر التحقق من إجابتك: {error}",
   "Simpler": "أبسط",
   "An example": "مثال",
   "Next hint": "التلميح التالي",
