@@ -198,3 +198,66 @@ test("an answer cut at its length limit says so, once it is complete", () => {
   act(() => root.render(<MessageBubble message={{ ...cut, truncated: false }} />));
   expect(container.querySelector(".msg-notice")).toBeNull();
 });
+
+describe("a tutor answer", () => {
+  const click = (el) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const sources = [{ file: "graphes.pdf", page: 4, drive_id: "d1", chunk_id: "c1" }];
+  const answer = (fields) => ({
+    id: "t1", role: "assistant", mode: "tutor", question: "c'est quoi un graphe biparti ?", content: "", ...fields,
+  });
+  const show = (message, props = {}) => act(() => root.render(<MessageBubble message={message} {...props} />));
+
+  test("the verdict comes first, then the course block, then the general one in its own labelled box", () => {
+    show(answer({
+      verdict: "partial", sources,
+      segments: [{ kind: "course", text: "Un graphe biparti… [graphes.pdf, p. 4]" }, { kind: "general", text: "En général, on le colore en deux couleurs." }],
+    }));
+    const verdict = container.querySelector("[data-testid=verdict]");
+    expect(verdict.textContent).toBe("Partly in your course · page 4");
+    expect(verdict.className).toContain("verdict--course");
+    const parts = [...container.querySelectorAll(".tutor-answer > .md-dir, .tutor-answer > .general-box")];
+    expect(parts.map(p => p.className)).toEqual(["md-dir", "general-box"]);
+    expect(parts[0].textContent).toContain("Un graphe biparti");
+    expect(parts[0].textContent).not.toContain("deux couleurs");
+    expect(parts[1].textContent).toContain("General explanation, not in your course");
+    expect(parts[1].textContent).toContain("deux couleurs");
+  });
+
+  test("outside the course: the general explanation can be taken further in Direct mode", () => {
+    const onAskDirect = jest.fn();
+    show(answer({ verdict: "not_in_course", segments: [{ kind: "general", text: "Explication générale." }] }), { onAskDirect });
+    expect(container.querySelector("[data-testid=verdict]").textContent).toBe("Not in your course");
+    expect(container.querySelector("[data-testid=verdict]").className).toContain("verdict--general");
+    const deeper = [...container.querySelectorAll(".ask-direct-btn")].find(b => b.textContent.includes("Go deeper"));
+    click(deeper);
+    expect(onAskDirect).toHaveBeenCalledWith("c'est quoi un graphe biparti ?");
+  });
+
+  test("in the course: nothing to take further", () => {
+    show(answer({ verdict: "in_course", sources, segments: [{ kind: "course", text: "Cours [graphes.pdf, p. 4]" }] }), { onAskDirect: jest.fn() });
+    expect(container.querySelector("[data-testid=verdict]").textContent).toBe("In your course · page 4");
+    expect(container.querySelector(".general-box")).toBeNull();
+    expect(container.textContent).not.toContain("Go deeper");
+  });
+
+  test("not in the chosen documents: explain anyway, or search all of them", () => {
+    const onExplainAnyway = jest.fn();
+    const onSearchAll = jest.fn();
+    const message = answer({
+      verdict: "not_in_selection", refused: true, content: "Je ne trouve pas cette information dans les documents choisis pour cette conversation.",
+      scope: { searched_all: false, file_count: 1, items: [{ name: "graphes.pdf" }] },
+    });
+    show(message, { onExplainAnyway, onSearchAll });
+    const button = (text) => [...container.querySelectorAll(".ask-direct-btn")].find(b => b.textContent.includes(text));
+    click(button("Explain anyway"));
+    expect(onExplainAnyway).toHaveBeenCalledWith(message);
+    click(button("Search all my documents"));
+    expect(onSearchAll).toHaveBeenCalledWith(message);
+  });
+
+  test("while it is written, the blocks already show apart", () => {
+    show(answer({ streaming: true, segments: [{ kind: "course", text: "Début du cours" }, { kind: "general", text: "Puis général" }] }));
+    expect(container.querySelector(".general-box").textContent).toContain("Puis général");
+    expect(container.querySelector("[data-testid=verdict]")).toBeNull();
+  });
+});

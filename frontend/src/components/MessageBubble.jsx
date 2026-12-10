@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertTriangle, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Cpu, ExternalLink, FileText, Library, Pencil, SearchX,
-  CircleCheck, CircleX, RotateCcw, ThumbsDown, ThumbsUp, User, X,
+  CircleCheck, CircleX, RotateCcw, ThumbsDown, ThumbsUp, User, X, BookCheck, BookOpen, BookX, Lightbulb, Sparkles,
 } from "lucide-react";
 import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
@@ -215,6 +215,49 @@ function Rating({ message, onRate }) {
   );
 }
 
+// Tutor mode: where the answer comes from, decided by the server (never written by the model).
+// The icon carries the meaning as well as the colour.
+const VERDICTS = {
+  in_course: { icon: BookCheck, tone: "course", label: () => t("In your course") },
+  partial: { icon: BookOpen, tone: "course", label: () => t("Partly in your course") },
+  not_in_course: { icon: BookX, tone: "general", label: () => t("Not in your course") },
+  not_in_selection: { icon: BookX, tone: "general", label: () => t("Not in the documents chosen for this conversation") },
+  no_documents: { icon: BookX, tone: "general", label: () => t("No documents yet") },
+};
+
+export function VerdictLine({ verdict, pages }) {
+  useT();   // shown again when the language changes
+  const v = VERDICTS[verdict];
+  if (!v) return null;
+  const where = verdict === "in_course" || verdict === "partial"
+    ? [...new Set(pages.map(whereOf))].slice(0, 4).join(", ") : "";
+  return (
+    <p className={`verdict verdict--${v.tone}`} data-testid="verdict">
+      {React.createElement(v.icon, { size: 14, "aria-hidden": true })}
+      <span>{v.label()}{where && <span className="verdict-where"> · {where}</span>}</span>
+    </p>
+  );
+}
+
+// The course block (cited) and the general block (blue box, announced), in the order the answer gives them
+function Segments({ segments, pages, components }) {
+  const t = useT();
+  return segments.map((segment, k) => (segment.kind === "general" ? (
+    <aside key={k} className="general-box" aria-label={t("General explanation, not in your course")}>
+      <p className="general-label"><Lightbulb size={13} aria-hidden="true" />{t("General explanation, not in your course")}</p>
+      <div dir="auto" className="md-dir">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{segment.text}</ReactMarkdown>
+      </div>
+    </aside>
+  ) : (
+    <div key={k} dir="auto" className="md-dir">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {withCitationMarkers(segment.text, pages)}
+      </ReactMarkdown>
+    </div>
+  )));
+}
+
 const BASE_COMPONENTS = {
   // react-markdown 9 no longer passes `inline` : a block is a <pre>, everything else is inline code
   pre({ children }) { return <pre className="code-block">{children}</pre>; },
@@ -313,7 +356,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -327,6 +370,12 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
   const scope = !message.role || message.role === "assistant" ? message.scope : null;
   const canSearchAll = message.refused && scope && !scope.searched_all && message.question && onSearchAll;
   const scopeNames = scope ? scope.items.map(i => i.name).join(", ") : "";
+  const tutor = !isUser && message.mode === "tutor";
+  // Tutor, the chosen documents do not cover the question: a general explanation all the same
+  const canExplainAnyway = tutor && message.verdict === "not_in_selection" && message.question && onExplainAnyway;
+  // Tutor, outside the course: the short general explanation can be taken further in Direct mode
+  const canGoDeeper = tutor && ["not_in_course", "no_documents"].includes(message.verdict) && !message.streaming
+    && message.question && onAskDirect;
   const content = useMemo(() => withCitationMarkers(message.content, pages), [message.content, pages]);
   const components = useMemo(() => ({
     ...BASE_COMPONENTS,
@@ -414,6 +463,14 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
                     <Library size={12} /> {t("Search all my documents")}
                   </button>
                 )}
+                {canExplainAnyway && (
+                  <span className="ask-direct">
+                    <button className="ask-direct-btn" onClick={() => onExplainAnyway(message)} disabled={disabled}>
+                      <Lightbulb size={12} /> {t("Explain anyway")}
+                    </button>
+                    <span className="ask-direct-hint">{t("A short general explanation, not from your course")}</span>
+                  </span>
+                )}
                 {canAskDirect && (
                   <span className="ask-direct">
                     <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
@@ -436,8 +493,23 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onEdi
           ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
                         name={fileName(message.study.topic)} />
+          ) : message.segments?.length ? (
+            <div className="tutor-answer">
+              {message.verdict && <VerdictLine verdict={message.verdict} pages={pages} />}
+              <Segments segments={message.segments} pages={pages} components={components} />
+              {message.suggestions?.length > 0 && <NearPassages items={message.suggestions} />}
+              {canGoDeeper && (
+                <span className="ask-direct">
+                  <button className="ask-direct-btn" onClick={() => onAskDirect(message.question)} disabled={disabled}>
+                    <Sparkles size={12} /> {t("Go deeper")}
+                  </button>
+                  <span className="ask-direct-hint">{t("A fuller answer in Direct mode: general knowledge, no sources")}</span>
+                </span>
+              )}
+            </div>
           ) : (
             <div dir="auto" className="md-dir">
+              {tutor && message.verdict && <VerdictLine verdict={message.verdict} pages={pages} />}
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
                 {content}
               </ReactMarkdown>
@@ -596,6 +668,13 @@ ${scope.notice}` : "")}>
         .refused-title { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--ink); }
         .refused-icon { color: var(--ink-3); flex-shrink: 0; margin-top: 5px; }
         .refused-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+        .tutor-answer { display: flex; flex-direction: column; gap: var(--space-3); }
+        .verdict { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; }
+        .verdict--course { color: var(--teal-strong); }
+        .verdict--general { color: var(--blue); }
+        .verdict-where { font-weight: 500; color: var(--text-3); }
+        .general-box { border-inline-start: 3px solid var(--blue); background: var(--blue-soft); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+        .general-label { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font-size: 12px; font-weight: 600; color: var(--blue); }
         .ask-direct { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
         .ask-direct-hint { font-size: 12px; color: var(--ink-3); }
         .msg-notice { margin-top: var(--space-1); max-width: 82%; }

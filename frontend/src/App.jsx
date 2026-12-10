@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { MessageCircle, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Settings, Trash2, WifiOff } from "lucide-react";
 import { api, driveUrl } from "./api";
+import { DEFAULT_MODE, lastAnswerMode } from "./answerModes";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
 import { useImports } from "./useImports";
@@ -66,7 +67,7 @@ export default function App({ account = null, onSignOut }) {
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
   const [stage, setStage]             = useState(null);   // step of the answer on its way
-  const [mode, setMode]               = useState("rag");
+  const [mode, setMode]               = useState(DEFAULT_MODE);   // tutor | rag (course only) | direct
   const [syncStatus, setSyncStatus]   = useState("idle"); // idle | syncing | error
   const [files, setFiles]             = useState([]);
   const [filesLoaded, setFilesLoaded] = useState(false);
@@ -124,6 +125,9 @@ export default function App({ account = null, onSignOut }) {
     closeSidebarIfNarrow();
     try {
       const history = await api.getHistory(selectedThreadId);
+      // A conversation reopens in the mode of its last answer
+      const reopened = lastAnswerMode(history);
+      if (reopened) setMode(reopened);
       // Each answer keeps its question: "Ask in Direct mode" after a refusal re-asks it
       setMessages(history.map((m, i) => ({
         ...m,
@@ -240,7 +244,8 @@ export default function App({ account = null, onSignOut }) {
   // ── Send message ──────────────────────────────────────────────────────────
   // modeOverride: "Ask in Direct mode" after a refusal, without switching the input mode.
   // searchAll: "Search all my documents" after a refusal inside the conversation's scope.
-  const handleSend = useCallback(async (text, modeOverride, { searchAll = false } = {}) => {
+  // explainAnyway: tutor mode, a general explanation although the conversation's documents do not cover it.
+  const handleSend = useCallback(async (text, modeOverride, { searchAll = false, explainAnyway = false } = {}) => {
     if (!text.trim() || loadingRef.current) return;
     const sendMode = modeOverride || mode;
 
@@ -260,10 +265,11 @@ export default function App({ account = null, onSignOut }) {
 
     try {
       const result = await api.chatStream(
-        { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll, ...(model ? { model: model.ref } : {}) },
+        { message: text, mode: sendMode, thread_id: threadId, search_all: searchAll,
+          ...(explainAnyway ? { explain_anyway: true } : {}), ...(model ? { model: model.ref } : {}) },
         (event) => {
           if (event.type === "stage") setStage(event.stage);
-          if (event.type === "text") upsert({ content: event.text, sources: event.sources || [], streaming: true });
+          if (event.type === "text") upsert({ content: event.text, sources: event.sources || [], segments: event.segments || null, streaming: true });
         },
         stopper.signal,
       );
@@ -281,6 +287,8 @@ export default function App({ account = null, onSignOut }) {
         truncated: Boolean(result.truncated),
         scope: result.scope || null,     // documents searched (none: all documents)
         suggestions: result.suggestions || [],   // refused but close: the closest passages
+        verdict: result.verdict || null,         // tutor: where the answer comes from, decided by the server
+        segments: result.segments || null,       // tutor: the course and general blocks
         mode: result.mode || sendMode,
       });
     } catch (err) {
@@ -414,8 +422,9 @@ export default function App({ account = null, onSignOut }) {
     handleSend(text, answerMode);
   }, [messages, threadId, handleSend]);
 
-  // A refusal inside the conversation's scope: the same question, once, in all documents
-  const handleSearchAll = useCallback(async (answer) => {
+  // The same question asked again in place of its answer: in all documents (a refusal inside the
+  // conversation's scope), or explained anyway (tutor mode, the chosen documents do not cover it)
+  const reask = useCallback(async (answer, options) => {
     const i = messages.findIndex(m => m.id === answer.id);
     if (i < 1 || loadingRef.current) return;
     const pair = messages.slice(i - 1, i + 1);
@@ -424,8 +433,10 @@ export default function App({ account = null, onSignOut }) {
     if (ids.length) {
       try { await api.deleteMessages(threadId, ids); } catch {}
     }
-    handleSend(answer.question, "rag", { searchAll: true });
+    handleSend(answer.question, answer.mode === "tutor" ? "tutor" : "rag", options);
   }, [messages, threadId, handleSend]);
+  const handleSearchAll = useCallback((answer) => reask(answer, { searchAll: true }), [reask]);
+  const handleExplainAnyway = useCallback((answer) => reask(answer, { explainAnyway: true }), [reask]);
 
   // ── Rating of an answer ───────────────────────────────────────────────────
   // Shown at once; put back if the server did not save it
@@ -750,6 +761,7 @@ export default function App({ account = null, onSignOut }) {
               onSuggestion={handleSend}
               onAskDirect={handleAskDirect}
               onSearchAll={handleSearchAll}
+              onExplainAnyway={handleExplainAnyway}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}

@@ -254,3 +254,43 @@ describe("the model of the conversation", () => {
     expect(chosenModel("thread-a")).toBe(null);
   });
 });
+
+describe("the answer mode", () => {
+  const pill = () => container.querySelector(".mode-pill");
+  const open = (props) => {
+    const h = { onSend: jest.fn(), onModeChange: jest.fn(), onClear: jest.fn(), onImportHere: jest.fn() };
+    act(() => root.render(<InputBar mode="tutor" fileCount={3} {...h} {...props} />));
+    click(pill());
+    return h;
+  };
+  const choice = (text) => [...container.querySelectorAll(".mode-menu .menu-item")].find(b => b.textContent.startsWith(text));
+
+  test("three modes, each saying where its answers come from; the current one is checked", () => {
+    open({});
+    expect(pill().textContent).toContain("Tutor");
+    const items = [...container.querySelectorAll(".mode-menu [role=menuitemradio]")];
+    expect(items.map(b => b.textContent.replace("✓", ""))).toEqual([
+      "TutorYour course first, then a short general explanation, kept apart",
+      "Course onlyOnly what your documents say, with the page cited",
+      "DirectGeneral knowledge, no documents",
+    ]);
+    expect(items.map(b => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+  });
+
+  test("choosing a mode changes it and closes the list", () => {
+    const h = open({});
+    click(choice("Course only"));
+    expect(h.onModeChange).toHaveBeenCalledWith("rag");
+    expect(container.querySelector(".mode-menu")).toBeNull();
+  });
+
+  test("the hint under the bar follows the mode", () => {
+    const hint = () => container.querySelector(".inputbar-hint").textContent;
+    open({});
+    expect(hint()).toContain("Your course first (3 documents, with the page), then a general explanation if needed, kept apart");
+    act(() => root.render(<InputBar mode="rag" fileCount={3} onSend={jest.fn()} onModeChange={jest.fn()} onClear={jest.fn()} />));
+    expect(hint()).toContain("Answers from 3 documents, with the page cited");
+    act(() => root.render(<InputBar mode="direct" fileCount={3} onSend={jest.fn()} onModeChange={jest.fn()} onClear={jest.fn()} />));
+    expect(hint()).toContain("Direct mode: no documents, no sources");
+  });
+});

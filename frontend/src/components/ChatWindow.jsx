@@ -73,7 +73,7 @@ export const STAGE_LABELS = {
   get writing() { return t("Writing…"); },
 };
 
-export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onEditQuestion, onRate, onStudy, onAddExam }) {
+export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onExplainAnyway, onEditQuestion, onRate, onStudy, onAddExam }) {
   const t = useT();
   const bottomRef = useRef(null);
   // Once the first words are on screen, the answer itself shows the progress
@@ -142,6 +142,7 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
           message={msg}
           onAskDirect={onAskDirect}
           onSearchAll={onSearchAll}
+          onExplainAnyway={onExplainAnyway}
           onEditQuestion={onEditQuestion}
           onRate={onRate}
           onStudy={onStudy}
@@ -158,7 +159,7 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
             <span className="os-dots" aria-hidden="true"><i /><i /><i /></span>
             <span className="os-shimmer">
               {loading === "study" ? (progress || t("Reading your documents and writing…"))
-                : STAGE_LABELS[stage] || (loading === "rag" ? STAGE_LABELS.searching : t("Thinking…"))}
+                : STAGE_LABELS[stage] || (loading === "rag" || loading === "tutor" ? STAGE_LABELS.searching : t("Thinking…"))}
             </span>
           </div>
         </div>

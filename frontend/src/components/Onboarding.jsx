@@ -141,7 +141,7 @@ export default function Onboarding({ files, imports, syncing, syncError, onSync,
           <section className="ob-panel os-rise" key="source">
             <span className="ob-count">{t("Step {n} of {total}", { n: 2, total: 4 })}</span>
             <h1 id="ob-title" tabIndex={-1}>{t("Where are your courses?")}</h1>
-            <p className="ob-lead">{t("OStudy only answers from the documents you give it, and cites the page each answer comes from.")}</p>
+            <p className="ob-lead">{t("OStudy answers from the documents you give it first and cites the page; what it adds beyond them is shown apart.")}</p>
             <div className="ob-picks">
               <button className="ob-pick" onClick={startSync} disabled={syncing || noDrive || drive?.state === "connecting"}>
                 <span className="ob-pick-icon"><FolderSync /></span>

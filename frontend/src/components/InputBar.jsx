@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2 } from "lucide-react";
+import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2, GraduationCap } from "lucide-react";
 import { ModelMenuItems } from "./ModelChoice";
 import { api } from "../api";
 import { DEFAULT_SKILLS, iconOf, matchingSkills, skillDescription, skillName, skillNamed } from "../skills";
-import { useT } from "../i18n";
+import { t, useT } from "../i18n";
 
 // Skills (quiz, revision sheet... and the user's own): chosen in "+" or by
 // typing "@" at the start of the box (a list opens, filtered as you type), they
@@ -41,18 +41,29 @@ function SkillOptions({ skills, isActive, onPick, onHover, role }) {
 // "+" acts on this conversation: files added here join the library and this
 // conversation's scope; study tools; the mode; clearing it. Adding to the
 // library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
+// The three answer modes: the tutor by default
+export const ANSWER_MODES = [
+  { id: "tutor", icon: GraduationCap, label: () => t("Tutor"),
+    hint: () => t("Your course first, then a short general explanation, kept apart") },
+  { id: "rag", icon: Database, label: () => t("Course only"), hint: () => t("Only what your documents say, with the page cited") },
+  { id: "direct", icon: Cpu, label: () => t("Direct"), hint: () => t("General knowledge, no documents") },
+];
+
 export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
                                    skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount,
                                    local = false, model = null, onModelChange = null }) {
   const t = useT();
+  const current = ANSWER_MODES.find(m => m.id === mode) || ANSWER_MODES[0];
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
+  const [modesOpen, setModesOpen]       = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
   const [recording, setRecording]       = useState(false);
   const [transcribing, setTranscribing] = useState(false);
 
   const textareaRef  = useRef(null);
   const menuRef      = useRef(null);
+  const modesRef     = useRef(null);
   const fileInputRef = useRef(null);
   const mediaRecRef  = useRef(null);
   const chunksRef    = useRef([]);
@@ -67,6 +78,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
   useEffect(() => {
     const handler = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+      if (modesRef.current && !modesRef.current.contains(e.target)) setModesOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -227,12 +239,14 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
               )}
               <div className="menu-divider" />
               <div className="menu-section-label">{t("Mode")}</div>
-              <button className={`menu-item ${mode === "rag" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("rag"); setMenuOpen(false); }}>
-                <Database size={14} />{t("RAG — Search my documents")}{mode === "rag" && <span className="menu-check">✓</span>}
-              </button>
-              <button className={`menu-item ${mode === "direct" ? "menu-item--active" : ""}`} onClick={() => { onModeChange("direct"); setMenuOpen(false); }}>
-                <Cpu size={14} />{t("Direct — General knowledge")}{mode === "direct" && <span className="menu-check">✓</span>}
-              </button>
+              {ANSWER_MODES.map(m => (
+                <button key={m.id} className={`menu-item ${mode === m.id ? "menu-item--active" : ""}`}
+                        onClick={() => { onModeChange(m.id); setMenuOpen(false); }}>
+                  {React.createElement(m.icon, { size: 14 })}
+                  <span className="menu-text">{m.label()}<small>{m.hint()}</small></span>
+                  {mode === m.id && <span className="menu-check">✓</span>}
+                </button>
+              ))}
               {onModelChange && !local && (
                 <>
                   <div className="menu-divider" />
@@ -245,14 +259,32 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
           )}
         </div>
 
-        <button
-          className={`os-mode mode-pill ${mode === "rag" ? "mode-pill--rag" : "mode-pill--direct"}`}
-          onClick={() => onModeChange(mode === "rag" ? "direct" : "rag")}
-          title={mode === "rag" ? t("Answers from your documents (click for Direct mode)") : t("General knowledge answers (click for RAG mode)")}
-        >
-          {mode === "rag" ? "RAG" : t("Direct")}
-          <ChevronDown size={10} />
-        </button>
+        <div className="mode-wrap" ref={modesRef}>
+          <button
+            className={`os-mode mode-pill mode-pill--${current.id}`}
+            onClick={() => setModesOpen(v => !v)}
+            aria-haspopup="menu"
+            aria-expanded={modesOpen}
+            title={`${current.label()}: ${current.hint()}`}
+          >
+            {current.label()}
+            <ChevronDown size={10} />
+          </button>
+          {modesOpen && (
+            <div className="floating-menu mode-menu" role="menu" aria-label={t("Mode")}
+                 onKeyDown={(e) => { if (e.key === "Escape") setModesOpen(false); }}>
+              {ANSWER_MODES.map(m => (
+                <button key={m.id} role="menuitemradio" aria-checked={mode === m.id}
+                        className={`menu-item ${mode === m.id ? "menu-item--active" : ""}`}
+                        onClick={() => { onModeChange(m.id); setModesOpen(false); }}>
+                  {React.createElement(m.icon, { size: 14 })}
+                  <span className="menu-text">{m.label()}<small>{m.hint()}</small></span>
+                  {mode === m.id && <span className="menu-check">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {model && !local && onModelChange && (
           <span className="study-tag model-tag" title={t("Tried first in this conversation: {model} ({provider})", model)}>
@@ -279,6 +311,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
             : tool?.input_mode === "notions" ? t("Notions to compare, e.g. trigger vs procedure")
             : needsText ? t("Type or paste the text to work on")
             : tool ? (scoped ? t("Topic (optional): leave empty for this conversation's documents") : t("Topic"))
+            : mode === "tutor" ? t("Ask about your course or give an exercise, or type @ for study tools")
             : mode === "rag" ? t("Ask anything about your documents, or type @ for study tools") : t("Ask the AI directly…")}
           value={value}
           onChange={(e) => changeText(e.target.value)}
@@ -320,7 +353,8 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
       </div>
 
       <p className="os-composer-hint inputbar-hint">
-        {mode === "rag" ? t("Answers from {n} documents, with the page cited", { n: fileCount }) : t("Direct mode: no documents, no sources")}
+        {mode === "tutor" ? t("Your course first ({n} documents, with the page), then a general explanation if needed, kept apart", { n: fileCount })
+          : mode === "rag" ? t("Answers from {n} documents, with the page cited", { n: fileCount }) : t("Direct mode: no documents, no sources")}
         {local && <>{" · "}<span className="inputbar-local" title={t("Local mode: answers written on this computer")}>{t("on this computer")}</span></>}
         {" · "}{t("Enter to send, Shift+Enter for a new line")}
       </p>
@@ -349,6 +383,10 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-item--danger:hover { background: var(--danger-soft); color: var(--red); }
         .menu-check { margin-inline-start: auto; font-size: 12px; color: var(--accent-2); }
         .mode-pill { flex-shrink: 0; align-self: flex-end; margin: 0 var(--space-1) 7px; transition: filter var(--dur-2) var(--ease-out); }
+        .mode-wrap { position: relative; flex-shrink: 0; align-self: flex-end; }
+        .mode-menu { width: 300px; }
+        .mode-pill--rag { color: var(--ink); background: var(--canvas-tint); }
+        .mode-pill--rag::before { background: var(--ink); }
         .mode-pill--direct { color: var(--blue); background: var(--blue-soft); }
         .mode-pill--direct::before { background: var(--blue); }
         .mode-pill:hover { filter: brightness(0.97); }
