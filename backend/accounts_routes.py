@@ -13,6 +13,7 @@ cannot send a request that carries it.
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import shutil
 import threading
@@ -337,8 +338,23 @@ def delete_account(body: DeleteAccountRequest, request: Request):
 
 # ─── Google ──────────────────────────────────────────────
 
+def _api_prefix(request: Request) -> str:
+    """
+    The path a reverse proxy puts before the API, from its X-Forwarded-Prefix
+    header (the nginx of the Docker image serves the API under /api); empty
+    when the API is reached directly. Only a plain path is accepted.
+    """
+    prefix = request.headers.get("x-forwarded-prefix", "").rstrip("/")
+    return prefix if re.fullmatch(r"(/[A-Za-z0-9._-]+)+", prefix) else ""
+
+
 def _callback_url(request: Request) -> str:
-    return str(request.url_for("google_callback"))
+    """The address Google sends the browser back to, as the browser sees the API."""
+    return str(request.base_url).rstrip("/") + _api_prefix(request) + "/auth/google/callback"
+
+
+def _state_path(request: Request) -> str:
+    return _api_prefix(request) + "/auth/google"
 
 
 def _back_to_app(error: Optional[str] = None) -> RedirectResponse:
@@ -357,7 +373,7 @@ def google_start(request: Request):
                        "prompt": "select_account"})
     response = RedirectResponse(f"{GOOGLE_AUTH_URL}?{query}", status_code=303)
     response.set_cookie(STATE_COOKIE, state, max_age=600, httponly=True, samesite="lax",
-                        secure=config.COOKIE_SECURE, path="/auth/google")
+                        secure=config.COOKIE_SECURE, path=_state_path(request))
     return response
 
 
@@ -392,6 +408,6 @@ def google_callback(request: Request, code: Optional[str] = None, state: Optiona
         logger.exception("Google sign-in failed")
         return _back_to_app("google_failed")
     response = _back_to_app()
-    response.delete_cookie(STATE_COOKIE, path="/auth/google")
+    response.delete_cookie(STATE_COOKIE, path=_state_path(request))
     _signed_in(response, user, request)
     return response

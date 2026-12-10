@@ -2,6 +2,8 @@
 # Before the first start, connect Google Drive ON THE HOST (the container has no
 # browser): python -m src.ingestion.auth  (and --another for another account).
 # The token is written in ./credentials, which the API reads.
+# "Continue with Google" under Docker: add the redirect URI
+# http://localhost:8080/api/auth/google/callback to the OAuth client.
 services:
   qdrant:
     image: qdrant/qdrant:v1.20.0
@@ -27,6 +29,8 @@ services:
       - .env
     environment:
       - QDRANT_URL=http://qdrant:6333
+      # The interface, for the return from Google's page and the links of e-mails
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:8080}
       # Ollama running on the host (local mode, last backup)
       - OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
       - FFMPEG_DIR=

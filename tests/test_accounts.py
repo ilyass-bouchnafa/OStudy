@@ -209,6 +209,27 @@ def test_a_forged_or_cancelled_return_from_google_signs_no_one_in(client, google
     assert accounts.count() == 0 and client.get("/auth/me").status_code == 401
 
 
+def test_behind_the_proxy_of_the_docker_image_google_comes_back_through_api(client, google):
+    proxy = {"host": "localhost:8080", "x-forwarded-prefix": "/api"}
+    start = client.get("/auth/google/start", headers=proxy, follow_redirects=False)
+    query = parse_qs(urlparse(start.headers["location"]).query)
+    assert query["redirect_uri"] == ["http://localhost:8080/api/auth/google/callback"]
+    assert "path=/api/auth/google" in start.headers["set-cookie"].lower()
+    state = query["state"][0]
+    client.cookies.clear()
+    back = client.get("/auth/google/callback", params={"code": "c0de", "state": state}, headers=proxy,
+                      cookies={accounts_routes.STATE_COOKIE: state}, follow_redirects=False)
+    assert back.headers["location"] == "http://localhost:3000/"
+    assert google[1]["redirect_uri"] == "http://localhost:8080/api/auth/google/callback"
+
+
+@pytest.mark.parametrize("prefix", ["api", "/api?x=1", "//evil.example", "/a b"])
+def test_a_prefix_that_is_not_a_plain_path_is_ignored(client, google, prefix):
+    start = client.get("/auth/google/start", headers={"x-forwarded-prefix": prefix}, follow_redirects=False)
+    assert parse_qs(urlparse(start.headers["location"]).query)["redirect_uri"] == [
+        "http://testserver/auth/google/callback"]
+
+
 def _users() -> list[dict]:
     with closing(accounts._connect()) as conn:
         ids = [row[0] for row in conn.execute("SELECT id FROM users ORDER BY created_at")]
