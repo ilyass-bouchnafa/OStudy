@@ -382,6 +382,7 @@ async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
             scope = None if req.search_all else resolve_scope(get_scope(thread_id))
             if req.mode == "tutor":
                 followed["explain_anyway"] = req.explain_anyway
+                followed["move"] = req.move
             return await ask_async(question=req.message, thread_id=thread_id, scope=scope, mode=req.mode, **followed)
         if req.mode == "direct":
             return await ask_direct(req.message, thread_id=thread_id, **followed)
@@ -408,6 +409,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
         "verdict": result.get("verdict"),
         "policy": result.get("policy"),
         "segments": result.get("segments"),
+        "tutor_state": result.get("tutor_state"),
     }
 
 

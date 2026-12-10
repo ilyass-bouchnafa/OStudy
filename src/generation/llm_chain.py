@@ -36,7 +36,7 @@ from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, coun
                                            remove_citation_ids, strip_citations_for_eval,
                                            detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
-from src.generation.conversation_store import get_history, append_message, init_db
+from src.generation.conversation_store import get_history, append_message, init_db, last_tutor_turn
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, replace_inline_no_answer
 
@@ -107,6 +107,7 @@ class Generation:
     segments: Optional[list] = None
     course_text: Optional[str] = None
     not_in_course: bool = False
+    result: Optional[str] = None   # geste "check" : la reponse de l'eleve, "correct" | "not_yet"
 
 
 # A fast provider writes a whole answer in under a second: one preview per
@@ -278,6 +279,39 @@ async def generate_tutor_answer(question: str, chunks: list[dict], history: list
     )
 
 
+async def generate_move_answer(policy: str, state: tutor.TutorState, question: str, chunks: list[dict],
+                               history: list, *, move: Optional[str] = None, locked: bool = False,
+                               on_text: Optional[Callable] = None) -> Generation:
+    """
+    Tutor mode, a pedagogical move (a rung of the hint ladder, the student's
+    answer checked, the previous answer rephrased). Same guards and blocks as
+    a tutor answer, plus the question put to the student (ask block); the
+    RESULT line of a check is read, then removed.
+    """
+    kept, dropped = filter_chunks(chunks) if chunks else ([], [])
+    messages, id_to_chunk = tutor.build_move_messages(policy, state, question, kept, history, move=move,
+                                                      locked=locked)
+    trusted = [c["text"] for c in kept]
+
+    def render(raw: str):
+        body, _ = tutor.read_result(raw, streaming=True)
+        return _tutor_preview(body, id_to_chunk, trusted, state.language) if body else None
+
+    show = _previewer(on_text, render) if on_text else None
+    raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
+                               else call_llm(messages, role="tutor"))
+    body, result = tutor.read_result(raw_answer)
+    segments, sources, _ = _tutor_segments(body, id_to_chunk, trusted, state.language)
+    course = tutor.course_text(segments)
+    return Generation(
+        answer=tutor.joined_text(segments),
+        answer_for_eval=strip_citations_for_eval(course) if course else tutor.joined_text(segments),
+        sources=sources, raw_answer=raw_answer, context_ids=list(id_to_chunk), kept_chunks=kept,
+        dropped_chunks=list(dropped), usage=usage, invalid_citations=count_invalid_citations(raw_answer, id_to_chunk),
+        segments=segments, course_text=course, result=result,
+    )
+
+
 async def generate_general_answer(question: str, history: list, language: Optional[str], policy: str,
                                   on_text: Optional[Callable] = None, dropped: tuple = ()) -> Generation:
     """Tutor mode, nothing from the course: a short general explanation, shown as such."""
@@ -305,7 +339,7 @@ def _log_answer(outcome: str, timings: dict, *, candidates: int, passages: list,
     for an answer its sources and the citations that matched no excerpt.
     Never the question, the passages or the answer.
     """
-    best = max((c.get("rerank_score", float("-inf")) for c in passages), default=None)
+    best = max((c["rerank_score"] for c in passages if c.get("rerank_score") is not None), default=None)
     fields = {
         "outcome": outcome, "candidates": candidates, "passages": len(passages),
         "best_rerank": round(best, 3) if best is not None else None,
@@ -483,6 +517,7 @@ async def ask_async(
     on_event: Optional[Callable[[dict], None]] = None,
     mode: Literal["rag", "tutor"] = "rag",
     explain_anyway: bool = False,
+    move: Optional[str] = None,
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -507,6 +542,9 @@ async def ask_async(
         first, then a general explanation kept apart (src/generation/tutor.py).
     explain_anyway : tutor mode, the documents chosen for the conversation do
         not cover the question and the student asks for a general explanation.
+    move : tutor mode, a quick-reply button under the last answer ("simpler",
+        "example", "next_hint", tutor.MOVES): no planning, the passages of
+        that answer are read again (a new search if they are gone).
     on_event : the answer followed as it is made: {"type": "stage", "stage":
         "searching" | "ranking" | "second_chance" | "writing"}, then
         {"type": "text", "text": ..., "sources": [...]} (the whole answer so far
@@ -520,7 +558,7 @@ async def ask_async(
     scope (perimetre utilise, None = tous les documents), suggestions (sujets
     proches apres un refus de justesse), parts (mode Tuteur : chaque partie de la
     question, son meilleur score, couverte ou non ; None en mode Cours), verdict,
-    policy, segments (mode Tuteur, None en mode Cours) (+ trace si with_trace).
+    policy, segments, tutor_state (mode Tuteur, None en mode Cours) (+ trace si with_trace).
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
@@ -540,6 +578,19 @@ async def ask_async(
     planner_history = get_history(thread_id, modes=("rag", "tutor", "direct"))
     history = (get_history(thread_id, modes=("rag", "tutor"), course_text_of=("tutor",)) if mode == "rag"
                else get_history(thread_id, modes=("rag", "tutor")))
+    # Tutor mode: the last answer, if it was the tutor's (exercise in progress, its passages)
+    previous_turn = last_tutor_turn(thread_id) if mode == "tutor" else None
+    previous = tutor.TutorState.from_dict(previous_turn["state"]) if previous_turn else None
+    drive_ids = scope.drive_ids if scoped else None
+    followed = on_event is not None
+    if mode == "tutor" and move in tutor.MOVES:
+        policy, state = tutor.plan_move(previous, intent=None, move=move)
+        emit({"type": "stage", "stage": "searching"})
+        chunks = await _move_passages(previous_turn, drive_ids, previous_turn["question"] if previous_turn else None)
+        timings["retrieval_ms"] = _elapsed_ms(start)
+        return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=move,
+                                 chunks=chunks, history=history, plan=None, scope_summary=scope_summary,
+                                 timings=timings, start=start, emit=emit, followed=followed, with_trace=with_trace)
     emit({"type": "stage", "stage": "searching"})
 
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
@@ -550,6 +601,21 @@ async def ask_async(
     )
     candidates, plan = retrieval.chunks, retrieval.plan
     timings["retrieval_ms"] = _elapsed_ms(start)
+
+    if mode == "tutor":
+        # An exercise, a request for help, an answer of the student: a pedagogical move
+        policy, state = tutor.plan_move(previous, intent=plan.intent, question=plan.standalone_question or question,
+                                        language=plan.language)
+        if policy is not None:
+            same_exercise = previous is not None and previous.active and state.exercise_id == previous.exercise_id
+            chunks = (await _move_passages(previous_turn, drive_ids, None) if same_exercise else [])
+            if not chunks and candidates:
+                parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
+                chunks = _interleave([part.chunks for part in parts if part.covered], TOP_K_RERANKED)
+            return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=None,
+                                     chunks=chunks, history=history, plan=plan, scope_summary=scope_summary,
+                                     timings=timings, start=start, emit=emit, followed=followed,
+                                     with_trace=with_trace, candidates=candidates)
 
     if not candidates and mode == "tutor":
         policy = tutor.choose_policy(has_passages=False, covered=[], scoped=scoped, explain_anyway=explain_anyway)
@@ -583,6 +649,7 @@ async def ask_async(
             "verdict": None,
             "policy": None,
             "segments": None,
+            "tutor_state": None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("empty index" if not scoped else "refused (scope)", timings, candidates=0, passages=[])
@@ -667,6 +734,7 @@ async def ask_async(
             "verdict": None,
             "policy": None,
             "segments": None,
+            "tutor_state": None,
         }
         timings["total_ms"] = _elapsed_ms(start)
         _log_answer("refused (gate)", timings, candidates=len(candidates), passages=final_chunks,
@@ -701,8 +769,10 @@ async def ask_async(
         generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
+    tutor_state = tutor.TutorState(language=plan.language).to_dict() if parts is not None else None
     tutor_fields = ({"course_text": generation.course_text, "segments": generation.segments, "verdict": verdict,
-                     "policy": policy, "context": [_context_ref(c) for c in generation.kept_chunks]}
+                     "policy": policy, "context": [_context_ref(c) for c in generation.kept_chunks],
+                     "tutor_state": tutor_state}
                     if parts is not None else {})
     message_ids = [append_message(thread_id, "human", question, mode=mode),
                    append_message(thread_id, "ai", generation.answer, mode=mode, sources=generation.sources,
@@ -727,6 +797,7 @@ async def ask_async(
         "verdict": verdict,
         "policy": policy,
         "segments": generation.segments,
+        "tutor_state": tutor_state,
         # Model that answered: the API says when a backup provider answered in place of the chosen one
         "usage": generation.usage,
     }
@@ -783,9 +854,11 @@ async def _tutor_without_course(question: str, thread_id: str, *, plan, policy: 
         answer, segments = generation.answer, generation.segments
     verdict = tutor.verdict(policy, cited=False)
     refused = policy == tutor.OUTSIDE_SELECTION
+    state = tutor.TutorState(language=plan.language).to_dict()
     message_ids = [append_message(thread_id, "human", question, mode="tutor"),
                    append_message(thread_id, "ai", answer, mode="tutor", refused=refused, scope=scope_summary,
-                                  suggestions=suggestions, segments=segments, verdict=verdict, policy=policy)]
+                                  suggestions=suggestions, segments=segments, verdict=verdict, policy=policy,
+                                  tutor_state=state)]
     result = {
         "answer": answer,
         "answer_for_eval": answer,
@@ -802,6 +875,7 @@ async def _tutor_without_course(question: str, thread_id: str, *, plan, policy: 
         "verdict": verdict,
         "policy": policy,
         "segments": segments,
+        "tutor_state": state,
         "usage": generation.usage if generation else None,
     }
     timings["total_ms"] = _elapsed_ms(start)
@@ -813,6 +887,85 @@ async def _tutor_without_course(question: str, thread_id: str, *, plan, policy: 
                            "raw_answer": generation.raw_answer if generation else None, "context_ids": [],
                            "timings_ms": timings, "usage": generation.usage if generation else None,
                            "second_chance": attempt.to_dict() if attempt else None}
+    return result
+
+
+def reread_passages(context: list[dict], drive_ids) -> list[dict]:
+    """The passages given to the model for an earlier answer, read again (gone or outside the scope: left out)."""
+    from src.retrieval import qdrant_store
+    return qdrant_store.get_chunks_by_uid([c["chunk_uid"] for c in context if c.get("chunk_uid")], drive_ids)
+
+
+async def _move_passages(previous_turn: Optional[dict], drive_ids, search_again: Optional[str]) -> list[dict]:
+    """
+    Passages of a move that continues the last answer: that answer's, read
+    again with the conversation's current scope. All gone: a new search on
+    search_again (the question that answer replied to), when given.
+    """
+    context = previous_turn["context"] if previous_turn else []
+    chunks = await asyncio.to_thread(reread_passages, context, drive_ids) if context else []
+    if chunks or not context or not search_again:
+        return chunks
+    retrieval = await advanced_retrieve_async(search_again, k=TOP_K_RETRIEVAL, use_multi_query=False, use_hyde=False,
+                                              history=None, drive_ids=drive_ids, tutor=True)
+    if not retrieval.chunks:
+        return []
+    parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
+    return _interleave([part.chunks for part in parts if part.covered], TOP_K_RERANKED)
+
+
+async def _tutor_move(question: str, thread_id: str, *, policy: str, state, previous, move: Optional[str],
+                      chunks: list, history: list, plan, scope_summary, timings: dict, start: float, emit,
+                      followed: bool, with_trace: bool, candidates: tuple = ()) -> dict:
+    """
+    Tutor mode, a pedagogical move (tutor.plan_move): no verdict (it is not
+    an answer to a question about the course). The exercise's state is saved
+    on the answer: the next message, or the next button, continues from it.
+    """
+    emit({"type": "stage", "stage": "writing"})
+    step = time.perf_counter()
+    locked = policy == tutor.HINT and tutor.solution_locked(previous, state)
+    generation = await generate_move_answer(policy, state, question, chunks, history, move=move, locked=locked,
+                                            on_text=_text_event(emit) if followed else None)
+    timings["generation_ms"] = _elapsed_ms(step)
+    if policy == tutor.CHECK:
+        state = tutor.after_check(state, generation.result)
+    message_ids = [append_message(thread_id, "human", question, mode="tutor"),
+                   append_message(thread_id, "ai", generation.answer, mode="tutor", sources=generation.sources,
+                                  scope=scope_summary, course_text=generation.course_text,
+                                  segments=generation.segments, policy=policy,
+                                  context=[_context_ref(c) for c in generation.kept_chunks],
+                                  tutor_state=state.to_dict())]
+    result = {
+        "answer": generation.answer,
+        "answer_for_eval": generation.answer_for_eval,
+        "sources": generation.sources,
+        "raw_contexts": [c["text"] for c in generation.kept_chunks],
+        "dominant_doc_language": detect_dominant_language(generation.kept_chunks) if generation.kept_chunks
+        else "unknown",
+        "refused_by_gate": False,
+        "refused": False,
+        "unsourced": False,
+        "message_ids": message_ids,
+        "scope": scope_summary,
+        "suggestions": [],
+        "parts": None,
+        "verdict": None,
+        "policy": policy,
+        "segments": generation.segments,
+        "tutor_state": state.to_dict(),
+        "usage": generation.usage,
+    }
+    timings["total_ms"] = _elapsed_ms(start)
+    _log_answer(f"tutor ({policy})", timings, candidates=len(candidates), passages=generation.kept_chunks,
+                generation=generation)
+    if with_trace:
+        result["trace"] = {"plan": plan.to_dict() if plan else None,
+                           "candidates": [_chunk_ref(c) for c in candidates],
+                           "final_chunks": [_chunk_ref(c) for c in generation.kept_chunks],
+                           "raw_answer": generation.raw_answer, "context_ids": generation.context_ids,
+                           "timings_ms": timings, "usage": generation.usage, "second_chance": None,
+                           "move_result": generation.result}
     return result
 
 

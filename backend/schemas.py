@@ -24,6 +24,10 @@ FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexin
 
 # ─── Chat ────────────────────────────────────────────────
 
+# Quick-reply buttons under a tutor answer
+TutorMove = Literal["simpler", "example", "next_hint"]
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     mode: Mode = "rag"
@@ -31,6 +35,8 @@ class ChatRequest(BaseModel):
     search_all: bool = Field(default=False, description="Ignore the conversation's scope for this question")
     explain_anyway: bool = Field(default=False, description="Tutor mode: a general explanation even when the "
                                                             "documents chosen for the conversation do not cover it")
+    move: Optional[TutorMove] = Field(default=None, description="Tutor mode: a quick-reply button under the last "
+                                                                "answer (message = the button's label)")
     model: Optional[str] = Field(default=None, max_length=200,
                                  description='"provider:model" this conversation imposes; tried first, '
                                              "the user's order after it")
@@ -108,12 +114,25 @@ class Suggestion(BaseModel):
 
 
 Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
-TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents"]
+TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents",
+                      "hint", "check", "rephrase"]
 
 
 class Segment(BaseModel):
-    kind: Literal["course", "general"]
+    kind: Literal["course", "general", "ask"] = Field(
+        description="course: from the course, cited; general: not from the course; ask: the question put to the student")
     text: str
+
+
+class TutorState(BaseModel):
+    """Tutor mode: the conversation's language and the exercise in progress (hint ladder, 1 to 5)."""
+    language: Optional[str] = None
+    exercise_id: Optional[str] = None
+    exercise: str = ""
+    rung: int = 0
+    attempts: int = 0
+    awaiting_answer: bool = False
+    solved: bool = False
 
 
 class ChatResponse(BaseModel):
@@ -132,6 +151,7 @@ class ChatResponse(BaseModel):
     verdict: Optional[Verdict] = Field(default=None, description="Tutor mode: where the answer comes from, decided by the code")
     policy: Optional[TutorPolicy] = Field(default=None, description="Tutor mode: how the answer was made")
     segments: Optional[list[Segment]] = Field(default=None, description="Tutor mode: the course and general blocks")
+    tutor_state: Optional[TutorState] = Field(default=None, description="Tutor mode: the exercise in progress")
 
 
 # ─── Conversations ───────────────────────────────────────
@@ -374,6 +394,7 @@ class HistoryMessage(BaseModel):
     verdict: Optional[Verdict] = None
     policy: Optional[TutorPolicy] = None
     segments: Optional[list[Segment]] = None
+    tutor_state: Optional[TutorState] = None
 
 
 class DeleteMessagesRequest(BaseModel):

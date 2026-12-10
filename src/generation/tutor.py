@@ -18,9 +18,18 @@ Verdict calcule par le code, jamais ecrit par le modele :
   - "not_in_course" : aucune citation valide ;
   - "not_in_selection" / "no_documents" : rien dans les documents choisis
     pour la conversation / aucun document.
+Pas de verdict sur un geste pedagogique (indice, correction, reformulation).
+
+Gestes pedagogiques : une echelle d'indices a 5 crans sur un exercice (la
+solution seulement apres une tentative de l'eleve), la correction d'une
+reponse de l'eleve, et les boutons « Plus simple » / « Un exemple » qui
+reprennent la reponse precedente. L'etat de l'exercice (TutorState) est
+enregistre sur la reponse ; plan_move decide du geste, sans appel.
 """
 
 import re
+import uuid
+from dataclasses import asdict, dataclass
 from typing import Optional
 
 from langchain.schema import HumanMessage, SystemMessage
@@ -34,7 +43,12 @@ PARTIAL = "partial"                      # certaines parties seulement
 OFF_COURSE = "off_course"                # aucune : explication generale courte
 OUTSIDE_SELECTION = "outside_selection"  # rien dans les documents choisis pour la conversation
 NO_DOCUMENTS = "no_documents"            # bibliotheque vide : reponse generale
-POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS)
+# Gestes pedagogiques (pas de verdict)
+HINT = "hint"                            # un cran de l'echelle d'indices sur un exercice
+CHECK = "check"                          # la reponse de l'eleve, corrigee
+REPHRASE = "rephrase"                    # la reponse precedente, plus simple ou par un exemple
+POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS, HINT, CHECK, REPHRASE)
+MOVE_POLICIES = (HINT, CHECK, REPHRASE)
 
 VERDICTS = ("in_course", "partial", "not_in_course", "not_in_selection", "no_documents")
 
@@ -162,7 +176,7 @@ def build_general_messages(question: str, history: list, language: Optional[str]
 # ─── Reponse du modele -> blocs ──────────────────────────
 
 # The two tags, and the French spellings a model sometimes writes instead
-_TAG_RE = re.compile(r"<\s*(/?)\s*(course|cours|general|g[ée]n[ée]rale?)\s*>", re.IGNORECASE)
+_TAG_RE = re.compile(r"<\s*(/?)\s*(course|cours|general|g[ée]n[ée]rale?|ask)\s*>", re.IGNORECASE)
 # A tag still being written at the end of a streamed answer: "<gen", "</cour"
 _OPEN_TAG_RE = re.compile(r"<\s*/?\s*[a-z]*$", re.IGNORECASE)
 _SENTENCE_RE = re.compile(r"[^.!?؟\n]+(?:[.!?؟]+|\n+|$)\s*")
@@ -171,7 +185,7 @@ _NOT_IN_COURSE_RE = re.compile(r"[*`\"']*\bNOT_IN_COURSE\b[*`\"'.:]*")
 
 def split_blocks(raw: str) -> list[tuple[str, str]]:
     """
-    (kind, text) in reading order, kind = "course" | "general" | "loose".
+    (kind, text) in reading order, kind = "course" | "general" | "ask" | "loose".
     A tag left open runs to the end (a streamed answer, or a model that
     forgets to close it); text outside any block is "loose".
     """
@@ -182,7 +196,8 @@ def split_blocks(raw: str) -> list[tuple[str, str]]:
         if text.strip():
             blocks.append((kind, text))
         closing, name = match.group(1), match.group(2).lower()
-        kind = "loose" if closing else ("course" if name.startswith("cour") else "general")
+        kind = ("loose" if closing else "course" if name.startswith("cour") else "ask" if name == "ask"
+                else "general")
         position = match.end()
     if raw[position:].strip():
         blocks.append((kind, raw[position:]))
@@ -197,13 +212,19 @@ def classify(raw: str, id_to_chunk: dict, streaming: bool = False) -> list[tuple
         citations may not have arrived yet);
       - text outside the blocks (tags missing or broken): the sentences that
         carry a valid citation are course, the rest is general;
-      - a citation found in a general piece is removed from it.
+      - a citation found in a general piece is removed from it;
+      - an ask block (the question put to the student, a pedagogical move)
+        stays one only if it is a short question: longer, or without a
+        question mark once complete, it is general.
     Consecutive pieces of the same kind are joined.
     """
     pieces = []
     for kind, text in split_blocks(raw):
         if kind == "course":
             pieces.append(("course" if streaming or valid_citation_ids(text, id_to_chunk) else "general", text))
+        elif kind == "ask":
+            text = remove_citation_ids(text)
+            pieces.append(("ask" if is_question(text, streaming) else "general", text))
         elif kind == "general":
             pieces.append(("general", text))
         else:
@@ -212,7 +233,7 @@ def classify(raw: str, id_to_chunk: dict, streaming: bool = False) -> list[tuple
                     pieces.append(("course" if valid_citation_ids(sentence, id_to_chunk) else "general", sentence))
     joined = []
     for kind, text in pieces:
-        if kind == "general":
+        if kind != "course":
             text = remove_citation_ids(text)
         if joined and joined[-1][0] == kind:
             joined[-1] = (kind, joined[-1][1] + ("" if joined[-1][1].endswith(("\n", " ")) else "\n\n") + text)
@@ -256,3 +277,200 @@ def course_text(segments: list[dict]) -> Optional[str]:
     """The part of the answer the course mode may read later (None: nothing from the course)."""
     text = "\n\n".join(segment["text"] for segment in segments if segment["kind"] == "course")
     return text or None
+
+
+# ─── Gestes pedagogiques ──────────────────────────
+
+MOVES = ("simpler", "example", "next_hint")   # boutons de reponse rapide
+FIRST_RUNG, SOLUTION_RUNG = 1, 5
+ASK_MAX_WORDS = 40
+_QUESTION_MARKS = ("?", "؟", "¿")
+
+
+def is_question(text: str, streaming: bool = False) -> bool:
+    """The ask block holds a short question to the student (still being written: short is enough)."""
+    words = len(text.split())
+    if words > ASK_MAX_WORDS:
+        return False
+    return streaming or any(mark in text for mark in _QUESTION_MARKS)
+
+
+@dataclass
+class TutorState:
+    """
+    Stored on each tutor answer. language: the conversation's language (for
+    the buttons, which carry no question to plan). An exercise: its id and
+    statement, the rung of the hint ladder (1 = helps the least, 5 = the
+    solution), the student's attempts, whether an answer of theirs is
+    expected, whether it is solved.
+    """
+    language: Optional[str] = None
+    exercise_id: Optional[str] = None
+    exercise: str = ""
+    rung: int = 0
+    attempts: int = 0
+    awaiting_answer: bool = False
+    solved: bool = False
+
+    @property
+    def active(self) -> bool:
+        return bool(self.exercise_id) and not self.solved
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Optional[dict]) -> Optional["TutorState"]:
+        if not data:
+            return None
+        return cls(**{k: data[k] for k in cls.__dataclass_fields__ if k in data})
+
+
+def climb(state: TutorState) -> TutorState:
+    """One rung up; the solution (rung 5) only once the student has tried."""
+    rung = min(state.rung + 1, SOLUTION_RUNG)
+    if rung == SOLUTION_RUNG and state.attempts == 0:
+        rung = SOLUTION_RUNG - 1
+    return TutorState(**{**state.to_dict(), "rung": rung, "awaiting_answer": True})
+
+
+def solution_locked(previous: Optional[TutorState], state: TutorState) -> bool:
+    """One more hint asked after the last one, without any attempt: the solution waits for one."""
+    return (previous is not None and previous.exercise_id == state.exercise_id
+            and previous.rung == state.rung == SOLUTION_RUNG - 1 and state.attempts == 0)
+
+
+def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Optional[str] = None,
+              question: str = "", language: Optional[str] = None,
+              start_rung: int = FIRST_RUNG) -> tuple[Optional[str], Optional[TutorState]]:
+    """
+    The pedagogical move for this message, or (None, None) for an ordinary
+    answer. previous: the state stored on the last tutor answer; intent: the
+    planner's; move: a quick-reply button. No model call.
+      - "simpler" / "example": the previous answer again, the exercise kept;
+      - "next_hint", or intent "help" during an exercise: one rung up;
+      - intent "answer": the student's answer, checked (one more attempt);
+      - intent "exercise" or "help" otherwise: a new exercise, at the start rung.
+    """
+    language = language or (previous.language if previous else None)
+    if move in ("simpler", "example"):
+        kept = previous or TutorState()
+        return REPHRASE, TutorState(**{**kept.to_dict(), "language": language})
+    if move == "next_hint" or (intent == "help" and previous and previous.active):
+        if previous and previous.active:
+            return HINT, TutorState(**{**climb(previous).to_dict(), "language": language})
+        if move == "next_hint":                 # no exercise left to hint at: the last answer, more simply
+            return REPHRASE, TutorState(language=language)
+    if intent == "answer":
+        if previous and previous.active:
+            return CHECK, TutorState(**{**previous.to_dict(), "language": language,
+                                        "attempts": previous.attempts + 1})
+        # An answer to a question asked earlier, without an exercise in progress
+        return CHECK, TutorState(language=language, exercise_id=uuid.uuid4().hex[:12], rung=start_rung, attempts=1)
+    if intent in ("exercise", "help"):
+        return HINT, TutorState(language=language, exercise_id=uuid.uuid4().hex[:12], exercise=question,
+                                rung=start_rung, awaiting_answer=True)
+    return None, None
+
+
+def after_check(state: TutorState, result: Optional[str]) -> TutorState:
+    """Correct: the exercise is solved. Otherwise the student tries again (the rung does not move)."""
+    solved = result == "correct"
+    return TutorState(**{**state.to_dict(), "solved": solved, "awaiting_answer": not solved})
+
+
+# The model's judgement of the student's answer, on its first line, read then removed
+_RESULT_RE = re.compile(r"^\s*[*_`]*RESULT\s*[:=]\s*[*_`]*\s*(correct|not[ _]yet|incorrect|wrong)\b[^\n]*\n?",
+                        re.IGNORECASE)
+
+
+def read_result(raw: str, streaming: bool = False) -> tuple[str, Optional[str]]:
+    """(the answer without its RESULT line, "correct" | "not_yet" | None)."""
+    match = _RESULT_RE.match(raw)
+    if match:
+        return raw[match.end():], "correct" if match.group(1).lower() == "correct" else "not_yet"
+    head = raw.lstrip(" *_`").upper()
+    if streaming and "\n" not in raw and "RESULT".startswith(head[:6]):
+        return "", None                         # the RESULT line is still being written
+    return raw, None
+
+
+_RUNGS = {
+    1: ("Help the student start, without giving any step of the solution: say in one sentence what the exercise "
+        "asks, then ask what they have already tried or what they know about it. No method, no step, no result."),
+    2: ("Give a hint about the notion the exercise needs: what the course says about it, cited. Do not say how to "
+        "apply it to the exercise; no step, no result."),
+    3: "Give the first step of the method only, applied to the exercise. Do not go further and do not give the result.",
+    4: ("Solve a similar example step by step, with values different from the exercise's, then ask the student to "
+        "do the same on their exercise. Do not solve the student's exercise."),
+    5: ("The student has tried. Give the full solution of the exercise, step by step, saying why each step follows; "
+        "then ask a short question that checks they understood."),
+}
+_LOCKED = ("The student asks for the solution but has not tried yet. Do not give the solution or the result. "
+           "Ask them to send an attempt, even partial or wrong, and remind them of the key step of the similar "
+           "example.")
+_CHECK = ("The student answers the exercise below, or the question you asked them in the conversation. Check their "
+          "answer against the excerpts and the exercise. The first line of your reply is exactly RESULT: correct "
+          "or RESULT: not_yet. If it is correct, confirm and say in one or two sentences why. If not, say what is "
+          "right in it, point to the first mistake without giving the correct result, and ask them to try again.")
+_REPHRASE = {
+    "simpler": ("Explain your previous answer again, more simply: shorter sentences, everyday words, one idea at a "
+                "time, an analogy if it helps. What comes from the course stays cited."),
+    "example": "Give one concrete example of your previous answer, step by step. What comes from the course stays cited.",
+}
+
+MOVE_SYSTEM_PROMPT = """You are OStudy's tutor. You help a student learn from their own course by guiding them, not by doing the work for them.
+
+<task>
+{task}
+</task>
+
+<blocks>
+Write your reply with these blocks, in this order:
+<course>
+Only what the excerpts in <documents> say that helps here; end each sentence with its excerpt id in brackets, e.g. [C2]. Leave the block out when the excerpts do not help.
+</course>
+<general>
+Optional. Your own explanation of what the excerpts do not say. Never an excerpt id in this block.
+</general>
+<ask>
+One short question to the student (at most 30 words): what they should do or tell you next. Nothing else in this block.
+</ask>
+</blocks>
+
+{grounding}
+
+<style>
+- Reply in {answer_language}. Keep a technical term in the document's language, in parentheses, when translating it would lose precision.
+- Be warm and brief. Simple words, one idea per sentence.
+{format_rules}
+</style>
+
+{safety}"""
+
+
+def move_task(policy: str, state: TutorState, move: Optional[str] = None, locked: bool = False) -> str:
+    """What the model is asked to do for this move."""
+    if policy == CHECK:
+        return _CHECK
+    if policy == REPHRASE:
+        return _REPHRASE.get(move or "simpler", _REPHRASE["simpler"])
+    if locked:
+        return _LOCKED
+    return _RUNGS[min(max(state.rung, FIRST_RUNG), SOLUTION_RUNG)]
+
+
+def build_move_messages(policy: str, state: TutorState, question: str, chunks: list[dict], history: list,
+                        move: Optional[str] = None, locked: bool = False) -> tuple[list, dict]:
+    """Messages of a pedagogical move, and the {Cx: chunk} table to resolve citations."""
+    context, id_to_chunk = build_context_with_ids(chunks) if chunks else ("(no excerpt)", {})
+    task = move_task(policy, state, move, locked)
+    system = MOVE_SYSTEM_PROMPT.format(task=task, grounding=_GROUNDING, answer_language=answer_language(state.language),
+                                       format_rules=FORMAT_RULES, safety=_SAFETY)
+    exercise = (f"<exercise>{state.exercise}</exercise>\n\n" if policy in (HINT, CHECK) and state.exercise
+                else "<exercise>See the conversation: the last question you asked the student.</exercise>\n\n"
+                if policy == CHECK else "")
+    return ([SystemMessage(content=system), *clean_history(history),
+             HumanMessage(content=f"<documents>\n{context}\n</documents>\n\n{exercise}<student>{question}</student>")],
+            id_to_chunk)
+

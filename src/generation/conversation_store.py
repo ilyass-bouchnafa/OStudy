@@ -93,6 +93,9 @@ _ADDED_COLUMNS = {
     "verdict": "TEXT",
     "policy": "TEXT",
     "context_uids_json": "TEXT",
+    # Reponse du Tuteur : langue de la conversation et exercice en cours (cran
+    # de l'echelle d'indices, tentatives, reponse attendue), src/generation/tutor.py
+    "tutor_state_json": "TEXT",
 }
 # Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
 _LEGACY_DIRECT_PREFIX = "direct:"
@@ -164,20 +167,21 @@ def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag"
                    scope: Optional[dict] = None, suggestions: Optional[list] = None,
                    study: Optional[dict] = None, course_text: Optional[str] = None,
                    segments: Optional[list] = None, verdict: Optional[str] = None, policy: Optional[str] = None,
-                   context: Optional[list] = None) -> int:
+                   context: Optional[list] = None, tutor_state: Optional[dict] = None) -> int:
     """Ajoute un message au fil d'une conversation ; retourne son id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
-            "scope_json, suggestions_json, study_json, course_text, segments_json, verdict, policy, context_uids_json) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "scope_json, suggestions_json, study_json, course_text, segments_json, verdict, policy, context_uids_json, "
+            "tutor_state_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (thread_id, role, content, time.time(), mode,
              json.dumps(sources, ensure_ascii=False) if sources else None, int(refused), int(unsourced),
              json.dumps(scope, ensure_ascii=False) if scope else None,
              json.dumps(suggestions, ensure_ascii=False) if suggestions else None,
              json.dumps(study, ensure_ascii=False) if study else None, course_text,
              json.dumps(segments, ensure_ascii=False) if segments else None, verdict, policy,
-             json.dumps(context, ensure_ascii=False) if context else None),
+             json.dumps(context, ensure_ascii=False) if context else None,
+             json.dumps(tutor_state, ensure_ascii=False) if tutor_state else None),
         )
         conn.commit()
         return cursor.lastrowid
@@ -188,7 +192,8 @@ def get_messages(thread_id: str) -> List[Dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT m.id, m.role, m.content, m.mode, m.sources_json, m.refused, m.unsourced, m.scope_json, "
-            "m.suggestions_json, f.rating, f.comment, m.study_json, m.segments_json, m.verdict, m.policy "
+            "m.suggestions_json, f.rating, f.comment, m.study_json, m.segments_json, m.verdict, m.policy, "
+            "m.tutor_state_json "
             "FROM messages m LEFT JOIN feedback f ON f.message_id = m.id AND f.thread_id = m.thread_id "
             "WHERE m.thread_id = ? ORDER BY m.id",
             (thread_id,),
@@ -199,9 +204,30 @@ def get_messages(thread_id: str) -> List[Dict]:
          "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
          "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None,
          "study": json.loads(r[11]) if r[11] else None,
-         "segments": json.loads(r[12]) if r[12] else None, "verdict": r[13], "policy": r[14]}
+         "segments": json.loads(r[12]) if r[12] else None, "verdict": r[13], "policy": r[14],
+         "tutor_state": json.loads(r[15]) if r[15] else None}
         for r in rows
     ]
+
+
+def last_tutor_turn(thread_id: str) -> Optional[Dict]:
+    """
+    The last answer of the conversation, if it is a tutor answer: its state
+    (exercise in progress, language), the passages given to the model, and
+    the question it answered. None when the last answer is from another mode
+    (an exercise does not carry over a Course, Direct or study answer).
+    """
+    with _connect() as conn:
+        answer = conn.execute(
+            "SELECT id, mode, tutor_state_json, context_uids_json FROM messages "
+            "WHERE thread_id = ? AND role = 'ai' ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
+        if answer is None or answer[1] != "tutor":
+            return None
+        question = conn.execute(
+            "SELECT content FROM messages WHERE thread_id = ? AND role = 'human' AND id < ? ORDER BY id DESC LIMIT 1",
+            (thread_id, answer[0])).fetchone()
+    return {"id": answer[0], "state": json.loads(answer[2]) if answer[2] else None,
+            "context": json.loads(answer[3]) if answer[3] else [], "question": question[0] if question else None}
 
 
 _RATINGS = {"up": 1, "down": -1}

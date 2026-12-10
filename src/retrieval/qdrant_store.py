@@ -333,6 +333,26 @@ def get_all_chunks() -> List[dict]:
     return all_chunks
 
 
+def get_chunks_by_uid(chunk_uids: List[str], drive_ids: Optional[Collection[str]] = None) -> List[dict]:
+    """
+    Passages found again by their chunk_uid, in the order given: those that
+    no longer exist (file removed, re-indexed differently) or are outside
+    drive_ids (the conversation's current scope) are left out.
+    """
+    if not chunk_uids:
+        return []
+    client = get_client()
+    ensure_collection()
+    records = client.retrieve(_collection(), ids=[_stable_point_id(uid) for uid in chunk_uids], with_payload=True)
+    found = {}
+    for record in records:
+        payload = dict(record.payload)
+        if drive_ids is not None and payload.get("drive_id") not in drive_ids:
+            continue
+        found[payload.get("chunk_uid")] = {"text": payload.pop("text"), "metadata": payload}
+    return [found[uid] for uid in chunk_uids if uid in found]
+
+
 def get_file_chunks(drive_ids: Collection[str]) -> List[dict]:
     """
     Tous les passages de ces fichiers, texte compris, dans l'ordre de lecture

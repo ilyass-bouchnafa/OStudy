@@ -89,7 +89,7 @@ def test_empty_index_returns_a_complete_result_without_calling_the_llm(fake_rag,
 
     assert set(result) == {"answer", "answer_for_eval", "sources", "raw_contexts", "dominant_doc_language",
                            "refused_by_gate", "refused", "unsourced", "message_ids", "scope", "suggestions", "parts",
-                           "verdict", "policy", "segments"}
+                           "verdict", "policy", "segments", "tutor_state"}
     assert result["sources"] == [] and result["raw_contexts"] == []
 
 
