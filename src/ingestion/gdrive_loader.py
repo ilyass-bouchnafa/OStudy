@@ -19,6 +19,7 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -181,15 +182,33 @@ def forget_credentials(account: Optional[str] = None) -> None:
             _other_problems.pop(key, None)
 
 
+def replace_file(tmp: str, path: str, tries: int = 8, wait: float = 0.05) -> None:
+    """os.replace, retried a few times: on Windows another program (antivirus, search
+    indexer, a second server reading the token) may hold the target open for a moment,
+    and the replacement then fails with "Access is denied" (WinError 5)."""
+    for attempt in range(tries):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(wait * (attempt + 1))
+
+
 def save_token(creds: Credentials, path: str = None) -> None:
     """Ecrit le token en JSON, lisible par le seul proprietaire (POSIX), de facon atomique."""
     path = path or token_file()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = f"{path}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(creds.to_json())
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(creds.to_json())
+        replace_file(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def _auth_required(reason: str) -> DriveAuthRequired:
@@ -226,7 +245,10 @@ def _load_credentials(creds=None, path: Optional[str] = None):
         creds.refresh(Request())
     except RefreshError as e:  # revoque ou expire cote Google ; une erreur reseau, elle, remonte telle quelle
         raise _auth_required("Google refused to refresh the Drive token (revoked or expired).") from e
-    save_token(creds, path)
+    try:
+        save_token(creds, path)
+    except OSError as e:  # the refreshed token works from memory; the file is rewritten at the next refresh
+        logger.warning("Could not save the refreshed Drive token: %s", e)
     return creds
 
 

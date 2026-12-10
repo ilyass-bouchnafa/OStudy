@@ -65,6 +65,43 @@ def test_expired_token_is_refreshed_and_saved(token_paths, monkeypatch):
     assert json.loads(token.read_text(encoding="utf-8"))["token"] == "new-access"
 
 
+def test_a_token_held_open_for_a_moment_is_still_replaced(token_paths, monkeypatch):
+    """Windows: an antivirus or a second server reading token.json makes the replacement
+    fail with WinError 5 for a moment; the save tries again instead of failing."""
+    token, _ = token_paths
+    real_replace, refusals = gdrive_loader.os.replace, []
+
+    def busy_twice(src, dst):
+        if len(refusals) < 2:
+            refusals.append(dst)
+            raise PermissionError(5, "Access is denied")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(gdrive_loader.os, "replace", busy_twice)
+    monkeypatch.setattr(gdrive_loader.time, "sleep", lambda _: None)
+    gdrive_loader.save_token(_creds(), str(token))
+    assert len(refusals) == 2 and json.loads(token.read_text(encoding="utf-8"))["token"] == "access"
+    assert not list(token.parent.glob("*.tmp"))     # no temporary file left behind
+
+
+def test_a_refreshed_token_that_cannot_be_saved_still_works(token_paths, monkeypatch):
+    token, _ = token_paths
+    gdrive_loader.save_token(_creds(expired=True), str(token))
+
+    def fake_refresh(self, request):
+        self.token = "new-access"
+        self.expiry = datetime.datetime.utcnow() + datetime.timedelta(hours=1)
+
+    def locked(src, dst):
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(Credentials, "refresh", fake_refresh)
+    monkeypatch.setattr(gdrive_loader.os, "replace", locked)
+    monkeypatch.setattr(gdrive_loader.time, "sleep", lambda _: None)
+    assert gdrive_loader._load_credentials().token == "new-access"
+    assert not list(token.parent.glob("*.tmp"))
+
+
 def test_revoked_token_asks_for_the_auth_command(token_paths, monkeypatch):
     token, _ = token_paths
     gdrive_loader.save_token(_creds(expired=True), str(token))

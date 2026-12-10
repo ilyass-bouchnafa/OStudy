@@ -49,7 +49,7 @@ def _write(data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    gdrive_loader.replace_file(str(tmp), str(path))
 
 
 def remember(account: str, email: Optional[str]) -> None:
