@@ -2,8 +2,10 @@
 backend/settings_routes.py
 
 Routes of the Settings page: API keys per provider (saved encrypted, never
-sent back), model of each role, provider fallback order, and the measured
-settings shown read-only. Changes apply to the next LLM call, without a
+sent back), the models each provider offers (read from the provider), the
+user's order of models (src/llm/model_chain.py), the thinking level, and the
+measured settings shown read-only. The older routes (model of each role,
+provider order) still work: they make the order until the user saves one. Changes apply to the next LLM call, without a
 restart; whatever is not set here comes from .env.
 """
 
@@ -14,6 +16,11 @@ from fastapi import APIRouter, HTTPException, Query
 from backend.schemas import (
     AdvancedSetting,
     ApiKeyRequest,
+    ChainAddRequest,
+    ChainGroup,
+    ChainModel,
+    ChainRequest,
+    ChainView,
     FallbackRequest,
     FallbackView,
     KeyTestRequest,
@@ -21,6 +28,7 @@ from backend.schemas import (
     LocalModeRequest,
     LocalModeView,
     ModelDownloadRequest,
+    ProviderModelsView,
     ProviderName,
     ProviderStatus,
     RoleModel,
@@ -29,7 +37,7 @@ from backend.schemas import (
     UsageView,
 )
 from src import config, settings_store, usage_store
-from src.llm import client, local_mode
+from src.llm import client, local_mode, model_chain
 from src.llm.providers import PROVIDERS, parse_model_ref
 
 logger = logging.getLogger("ostudy.api")
@@ -54,7 +62,7 @@ def _provider_status(name: str) -> ProviderStatus:
     return ProviderStatus(
         name=name, label=provider.label, needs_key=provider.api_key_setting is not None,
         key_setting=provider.api_key_setting, key_source=source, key_hint=hint,
-        signup_url=provider.signup_url, offer=provider.offer,
+        signup_url=provider.signup_url, offer=provider.offer, price=provider.price,
         models=[{"id": f"{name}:{model}", "model": model, **vars(caps)} for model, caps in provider.models.items()],
     )
 
@@ -84,9 +92,23 @@ def _advanced() -> list[AdvancedSetting]:
     ]
 
 
+def _chain_view() -> ChainView:
+    retired = model_chain.retired()
+    groups = []
+    for group in client.chain():
+        refs = []
+        for spec in group["refs"]:
+            ref = parse_model_ref(spec)
+            state = ("retired" if spec in retired else "no_key" if client.key_source(ref.provider) is None
+                     else "off" if ref.provider == "ollama" and not client.ollama_running() else "ready")
+            refs.append(ChainModel(ref=spec, provider=ref.provider, model=ref.model, state=state))
+        groups.append(ChainGroup(name=group["name"], refs=refs))
+    return ChainView(groups=groups, saved=model_chain.saved() is not None)
+
+
 @router.get("", response_model=SettingsView)
 def get_settings():
-    return SettingsView(providers=[_provider_status(name) for name in PROVIDERS], roles=_roles(),
+    return SettingsView(providers=[_provider_status(name) for name in PROVIDERS], chain=_chain_view(), roles=_roles(),
                         fallback_order=client.fallback_order(), fallback_models=client.fallback_models(),
                         advanced=_advanced())
 
@@ -105,6 +127,8 @@ def save_key(provider: ProviderName, body: ApiKeyRequest):
 def delete_key(provider: ProviderName):
     settings_store.delete_api_key(provider)
     client.reset_clients()
+    if client.key_source(provider) is None:      # no key left (none in .env either): its models leave the order
+        model_chain.forget_provider(provider)
     logger.info("API key deleted for %s", provider)
     return _provider_status(provider)
 
@@ -112,6 +136,34 @@ def delete_key(provider: ProviderName):
 @router.post("/keys/{provider}/test", response_model=KeyTestResult)
 def test_key(provider: ProviderName, body: KeyTestRequest):
     return client.check_provider(provider, api_key=body.api_key, model=body.model)
+
+
+@router.get("/providers/{provider}/models", response_model=ProviderModelsView)
+def provider_models(provider: ProviderName):
+    """The chat models the provider offers now, read from it with the key in use."""
+    if client.key_source(provider) is None:
+        raise HTTPException(409, detail=f"Add a key for {PROVIDERS[provider].label} first.")
+    return client.models_of(provider)
+
+
+@router.put("/chain", response_model=ChainView, responses={422: {"description": "Invalid order"}})
+def save_chain(body: ChainRequest):
+    """The whole order of the models, as the user arranged it (names, models, providers of each)."""
+    try:
+        model_chain.save([g.model_dump() for g in body.groups])
+    except model_chain.ChainError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    return _chain_view()
+
+
+@router.post("/chain/models", response_model=ChainView, responses={422: {"description": "Invalid model"}})
+def add_chain_model(body: ChainAddRequest):
+    """One more model of a provider: beside the same model at other providers, else at the end."""
+    try:
+        model_chain.save(model_chain.with_model(client.chain(), body.provider, body.model, body.name))
+    except model_chain.ChainError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    return _chain_view()
 
 
 @router.put("/models", response_model=list[RoleModel])

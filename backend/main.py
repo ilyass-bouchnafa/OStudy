@@ -373,10 +373,14 @@ async def chat_stream(req: ChatRequest, request: Request):
 
 async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
     followed = {"on_event": on_event} if on_event else {}
-    if req.mode == "rag":
-        scope = None if req.search_all else resolve_scope(get_scope(thread_id))
-        return await ask_async(question=req.message, thread_id=thread_id, scope=scope, **followed)
-    return await ask_direct(req.message, thread_id=thread_id, **followed)
+    token = llm_client.prefer(parse_model_ref(req.model) if req.model else None)  # checked by ChatRequest
+    try:
+        if req.mode == "rag":
+            scope = None if req.search_all else resolve_scope(get_scope(thread_id))
+            return await ask_async(question=req.message, thread_id=thread_id, scope=scope, **followed)
+        return await ask_direct(req.message, thread_id=thread_id, **followed)
+    finally:
+        llm_client.reset_preferred(token)
 
 
 def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
@@ -479,6 +483,9 @@ _FALLBACK_REASONS = {
     "daily": "{wanted} has used up its daily quota",
     "rate": "{wanted} is at its per-minute limit",
     "too_long": "This conversation is too long for {wanted}",
+    "unavailable": "{wanted} did not answer",
+    "retired": "{wanted} no longer offers this model",
+    "payment": "{wanted} now asks for a payment",
 }
 
 

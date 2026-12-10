@@ -19,7 +19,13 @@ route OpenAI), Mistral (mode JSON documente), GitHub Models. Ce qui n'a pas pu
 etre verifie sans cle (mode JSON, usage en fin de flux) est considere absent.
 Un modele absent du registre reste utilisable, avec les capacites minimales
 (ni raisonnement reglable ni mode JSON : la sortie JSON est alors demandee
-par le prompt et extraite du texte).
+par le prompt et extraite du texte) ; sa fenetre, quand le fournisseur la
+donne dans sa liste de modeles, est retenue dans LEARNED
+(src/llm/model_chain.py). Les modeles listes ici ne sont que des suggestions :
+l'ecran Modeles lit la liste du fournisseur lui-meme.
+Offres relues le 10/12/2026 avec les cles de l'utilisateur : SambaNova et
+Cerebras demandent un moyen de paiement, Mistral un abonnement (402) ; NVIDIA
+a retire gpt-oss et llama-3.3 de son API hebergee (410).
 
 Ce module ne depend pas de la configuration : src/config.py s'en sert pour
 valider les references "fournisseur:modele" au demarrage.
@@ -55,9 +61,16 @@ class Provider:
     offer: str = ""
     # stream_options {"include_usage": true} documented: the tokens of a streamed answer are counted
     stream_usage: bool = True
+    # What using it costs: "free" (a free plan), "card" (free credits once a payment method is
+    # given), "paid" (a subscription), "local" (this computer)
+    price: Literal["free", "card", "paid", "local"] = "free"
 
 
 _GPT_OSS = Capabilities(reasoning_effort=True, json_mode=True, context_window=131_072)
+
+# Window of a model the registry does not describe, as its provider's list gave it:
+# {(provider, model): Capabilities} (filled by src/llm/model_chain.list_models)
+LEARNED: dict[tuple[str, str], Capabilities] = {}
 
 PROVIDERS: dict[str, Provider] = {
     "groq": Provider(
@@ -86,25 +99,24 @@ PROVIDERS: dict[str, Provider] = {
     "nvidia": Provider(
         "nvidia", "NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY",
         signup_url="https://build.nvidia.com/",
-        offer="Free access for developers, with rate limits.",
+        offer="Free access for developers, with rate limits. Its models change often: pick them from its list.",
         models={
-            "openai/gpt-oss-20b": Capabilities(context_window=131_072),
-            "openai/gpt-oss-120b": Capabilities(context_window=131_072),
-            "meta/llama-3.3-70b-instruct": Capabilities(context_window=128_000),
+            # Answered on 10/12/2026; window not documented there, a conservative one is used
+            "nvidia/nemotron-3.5-lightning-30b-a3b": Capabilities(context_window=32_768),
         },
     ),
     "cerebras": Provider(
         "cerebras", "Cerebras", "https://api.cerebras.ai/v1", "CEREBRAS_API_KEY",
         signup_url="https://cloud.cerebras.ai/",
-        offer="Free trial credits (a payment method is asked), then pay as you go. Very fast gpt-oss-120b.",
-        stream_usage=False,
+        offer="A payment method is asked before the first key, then free credits and pay as you go. Very fast.",
+        stream_usage=False, price="card",
         models={"gpt-oss-120b": Capabilities(reasoning_effort=True, context_window=65_536)},
     ),
     "sambanova": Provider(
         "sambanova", "SambaNova", "https://api.sambanova.ai/v1", "SAMBANOVA_API_KEY",
         signup_url="https://cloud.sambanova.ai/apis",
-        offer="Free credits, no card needed; low daily limits.",
-        stream_usage=False,
+        offer="A payment method is now asked before the first answer (402 without one).",
+        stream_usage=False, price="card",
         models={"gpt-oss-120b": Capabilities(reasoning_effort=True, context_window=128_000)},
     ),
     "gemini": Provider(
@@ -122,9 +134,9 @@ PROVIDERS: dict[str, Provider] = {
     "mistral": Provider(
         "mistral", "Mistral", "https://api.mistral.ai/v1", "MISTRAL_API_KEY",
         signup_url="https://console.mistral.ai/api-keys",
-        offer=("Free Experiment plan (a phone number is asked). Your data may train Mistral's models: turn it off "
-               "in the Admin Console, Privacy."),
-        stream_usage=False,
+        offer=("The API now asks for a subscription (402 without one). Your data may train Mistral's models: "
+               "turn it off in the Admin Console, Privacy."),
+        stream_usage=False, price="paid",
         models={
             "mistral-small-latest": Capabilities(json_mode=True, context_window=128_000),
             "mistral-medium-latest": Capabilities(json_mode=True, context_window=128_000),
@@ -146,7 +158,7 @@ PROVIDERS: dict[str, Provider] = {
         # URL par defaut ; OLLAMA_BASE_URL la remplace (autre machine, Docker)
         "ollama", "Ollama (local)", "http://localhost:11434/v1", None,
         signup_url="https://ollama.com/download",
-        offer="On this computer: free and private, slower.",
+        offer="On this computer: free and private, slower.", price="local",
         models={
             # Fenetre maximale du modele ; celle utilisee depend du serveur Ollama
             "gpt-oss:20b": _GPT_OSS,
@@ -166,11 +178,12 @@ class ModelRef:
 
     @property
     def capabilities(self) -> Capabilities:
-        return PROVIDERS[self.provider].models.get(self.model, MINIMAL)
+        return PROVIDERS[self.provider].models.get(self.model) or LEARNED.get((self.provider, self.model), MINIMAL)
 
     @property
     def known(self) -> bool:
-        return self.model in PROVIDERS[self.provider].models
+        """Its window is known (described here, or given by the provider's list)."""
+        return self.model in PROVIDERS[self.provider].models or (self.provider, self.model) in LEARNED
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.model}"
@@ -193,12 +206,10 @@ def parse_model_ref(spec: str) -> ModelRef:
 # quand un fournisseur a epuise son quota du jour (src/llm/client.py), pour que
 # la reponse reste comparable. Sans equivalent, le premier modele du fournisseur.
 EQUIVALENT_MODELS: list[dict[str, str]] = [
-    {"groq": "openai/gpt-oss-20b", "openrouter": "openai/gpt-oss-20b", "nvidia": "openai/gpt-oss-20b",
-     "ollama": "gpt-oss:20b"},
-    {"groq": "openai/gpt-oss-120b", "openrouter": "openai/gpt-oss-120b", "nvidia": "openai/gpt-oss-120b",
+    {"groq": "openai/gpt-oss-20b", "openrouter": "openai/gpt-oss-20b", "ollama": "gpt-oss:20b"},
+    {"groq": "openai/gpt-oss-120b", "openrouter": "openai/gpt-oss-120b",
      "cerebras": "gpt-oss-120b", "sambanova": "gpt-oss-120b"},
-    {"groq": "llama-3.3-70b-versatile", "openrouter": "meta-llama/llama-3.3-70b-instruct",
-     "nvidia": "meta/llama-3.3-70b-instruct"},
+    {"groq": "llama-3.3-70b-versatile", "openrouter": "meta-llama/llama-3.3-70b-instruct"},
 ]
 
 

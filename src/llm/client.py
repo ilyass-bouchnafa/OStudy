@@ -13,11 +13,13 @@ parametres que le modele ne gere pas (effort de raisonnement, mode JSON)
 sont omis d'apres ses capacites (src/llm/providers.py) au lieu de provoquer
 une erreur 400.
 
-Bascule : si le fournisseur d'un role de l'interface (rag, planner, direct)
-a epuise son quota du JOUR, l'appel passe au fournisseur suivant de l'ordre
-choisi (avec le meme modele s'il y existe) et la reponse le signale. Le
-quota par minute, lui, est rejoue par le SDK apres le delai indique. Le juge
-et le classifieur ne basculent jamais : une evaluation mesure un modele fixe.
+Bascule : les roles de l'interface (rag, planner, direct) suivent l'ordre des
+modeles de l'utilisateur (src/llm/model_chain.py : chaque modele, puis ses
+autres fournisseurs) ; un modele qui ne peut pas repondre (quota du jour,
+limite par minute, panne, paiement demande, modele retire, conversation trop
+longue) passe la main au suivant et la reponse le signale. Une conversation
+peut imposer son modele (prefer()) : il est essaye d'abord. Le juge et le
+classifieur ne basculent jamais : une evaluation mesure un modele fixe.
 Chaque appel reussi est compte (src/usage_store.py).
 """
 
@@ -26,6 +28,7 @@ import logging
 import re
 import threading
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -36,7 +39,7 @@ import openai
 from openai import AsyncOpenAI, OpenAI
 
 from src import config, settings_store, usage_store, workspace
-from src.llm import local_mode
+from src.llm import local_mode, model_chain
 from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref, same_model
 
 logger = logging.getLogger(__name__)
@@ -76,15 +79,81 @@ def stored_model(role: str) -> Optional[ModelRef]:
         return None
 
 
+# The model a conversation imposes for the current request (POST /chat with "model")
+_preferred: ContextVar[Optional[ModelRef]] = ContextVar("preferred_model", default=None)
+
+
+def prefer(ref: Optional[ModelRef]):
+    """For the rest of this request (and the tasks it starts): this model first. Returns the token of reset()."""
+    return _preferred.set(ref)
+
+
+def reset_preferred(token) -> None:
+    _preferred.reset(token)
+
+
+def _legacy_model(role: str) -> ModelRef:
+    ref = stored_model(role) or getattr(config, ROLES[role])
+    return ref if ref is not None else _legacy_model("rag")
+
+
 def model_for(role: str) -> ModelRef:
-    """Interface, sinon .env ; planner et direct suivent le modele de reponse par defaut.
-    Mode local (src/llm/local_mode.py) : le modele Ollama prepare repond pour chaque role de l'interface."""
+    """
+    Roles of the interface: local mode's model (src/llm/local_mode.py), else the
+    model the conversation imposes, else the first model of the user's order that
+    can answer (a key, not retired), else the older settings (.env). The judge and
+    the classifier: their own model of .env.
+    """
     if role in USER_ROLES:
         local = local_mode.served_model()
         if local:
             return ModelRef("ollama", local)
-    ref = stored_model(role) or getattr(config, ROLES[role])
-    return ref if ref is not None else model_for("rag")
+        preferred = _preferred.get()
+        if preferred is not None:
+            return preferred
+        if model_chain.saved() is not None:
+            refs = chain_refs()
+            ready = _ready(refs)
+            if ready or refs:
+                return (ready or refs)[0]
+    return _legacy_model(role)
+
+
+def chain() -> list[dict]:
+    """The order of the models: the one saved by the user, else the one the older settings make."""
+    saved = model_chain.saved()
+    return saved if saved is not None else derived_chain()
+
+
+def derived_chain() -> list[dict]:
+    """
+    Before the user saves an order: the model of the answers, then for each
+    provider with a key (in the older provider order, Ollama last) the model it
+    would answer with. The calls keep exactly that order: a model joins the
+    entry before it only when it is the same model, else it is a new entry.
+    """
+    primary = _legacy_model("rag")
+    result = [{"name": model_chain.default_name(primary.model), "refs": [str(primary)]}]
+    for provider in fallback_order():
+        if provider == primary.provider or key_source(provider) is None:
+            continue
+        backup = backup_model(primary, provider)
+        last = result[-1]
+        if model_chain.canonical(parse_model_ref(last["refs"][0]).model) == model_chain.canonical(backup.model):
+            last["refs"].append(str(backup))
+        else:
+            result.append({"name": model_chain.default_name(backup.model), "refs": [str(backup)]})
+    return result
+
+
+def chain_refs() -> list[ModelRef]:
+    return [parse_model_ref(r) for group in chain() for r in group["refs"]]
+
+
+def _ready(refs: list[ModelRef]) -> list[ModelRef]:
+    """The ones that can be called: a key (or none needed), not retired by their provider."""
+    retired = model_chain.retired()
+    return [r for r in refs if str(r) not in retired and key_source(r.provider) is not None]
 
 
 def stored_reasoning(role) -> Optional[str]:
@@ -242,6 +311,7 @@ _DEFAULT_PAUSE_S = 600
 RATE_PAUSE_S = 60            # per-minute limit without a announced wait
 RATE_PAUSE_MAX_S = 300
 UNAVAILABLE_PAUSE_S = 120    # 5xx, timeout, connection refused
+PAYMENT_PAUSE_S = 6 * 3600   # 402: asked again a few times a day, in case a payment method was added
 _TRY_AGAIN = re.compile(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)s)?", re.IGNORECASE)
 
 
@@ -282,6 +352,11 @@ def backup_model(ref: ModelRef, provider: str) -> ModelRef:
     return ModelRef(provider, next(iter(PROVIDERS[provider].models)))
 
 
+def models_of(provider: str, api_key: Optional[str] = None) -> dict:
+    """The chat models the provider offers now (its own list, read with the key given or in use)."""
+    return model_chain.list_models(provider, api_key or _key_or_none(provider))
+
+
 # Over the model's window (a 400). Not Groq's 413 "Request too large" (a per-minute
 # token limit): the study tools split such a request themselves (src/generation/study.py).
 _TOO_LONG = re.compile(r"context.{0,20}(length|window)|maximum.{0,40}tokens|tokens.{0,40}exceed|"
@@ -293,7 +368,9 @@ def failure_reason(error: Exception) -> Optional[str]:
     Why a provider did not answer, when another one can: "daily" (quota of the
     day), "rate" (per-minute limit, after the SDK's own retries), "unavailable"
     (5xx, timeout, unreachable), "too_long" (the conversation is over its
-    window). None: an error another provider would not fix (key, request).
+    window), "retired" (the model is gone there: 410, or 404 naming the model),
+    "payment" (402: a payment method or a subscription is asked).
+    None: an error another provider would not fix (key, request).
     """
     if is_daily_quota(error):
         return "daily"
@@ -302,6 +379,10 @@ def failure_reason(error: Exception) -> Optional[str]:
     if isinstance(error, (openai.APIConnectionError, openai.InternalServerError)):
         return "unavailable"
     status = getattr(error, "status_code", None)
+    if status == 410 or (status == 404 and re.search(r"model", str(error), re.IGNORECASE)):
+        return "retired"
+    if status == 402:
+        return "payment"
     if isinstance(status, int) and status >= 500:
         return "unavailable"
     if status in (400, 422) and _TOO_LONG.search(str(error)):
@@ -372,16 +453,15 @@ def _skip_reason(ref: ModelRef) -> Optional[str]:
 
 
 def _candidates(role, ref: ModelRef) -> list[ModelRef]:
-    """Le modele du role, puis un modele par fournisseur de repli qui a une cle."""
+    """The role's model, then the user's order of models (those with a key, not retired, not set aside)."""
     if local_mode.enabled():
         return [ref]          # local mode: nothing is ever sent to another provider
-    candidates = [ref] if _available(ref) else []
+    retired = model_chain.retired()
+    candidates = [ref] if _available(ref) and str(ref) not in retired else []
     if _fallback_enabled and role in USER_ROLES:
-        for provider in fallback_order():
-            if provider != ref.provider and key_source(provider) is not None:
-                other = backup_model(ref, provider)
-                if _available(other):
-                    candidates.append(other)
+        for other in _ready(chain_refs()):
+            if other != ref and other not in candidates and _available(other):
+                candidates.append(other)
     return candidates or [ref]
 
 
@@ -416,6 +496,10 @@ def _ollama_running() -> bool:
             running = False
         _ollama_seen = (time.time(), running)
     return running
+
+
+def ollama_running() -> bool:
+    return _ollama_running()
 
 
 def quota_status(role: str = "rag") -> dict:
@@ -526,6 +610,11 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
         logger.warning("%s did not answer (%s); trying the next provider", ref, type(error).__name__)
     elif reason == "too_long":
         logger.warning("the conversation is too long for %s; trying the next provider", ref)
+    elif reason == "retired":
+        model_chain.mark_retired(ref)
+    elif reason == "payment":
+        paused_book[ref] = (now + PAYMENT_PAUSE_S, reason)
+        logger.warning("%s asks for a payment; trying the next provider", ref)
     elif ref == primary:
         raise error                      # erreur ordinaire du modele choisi : pas de bascule
     else:
@@ -654,7 +743,14 @@ def check_provider(provider: str, api_key: Optional[str] = None, model: Optional
     NVIDIA. api_key absente = la cle enregistree (ou celle du .env). Le message
     d'erreur du fournisseur est rendu sans la cle.
     """
-    model = model or next(iter(PROVIDERS[provider].models))
+    if not model:
+        in_order = [r.model for r in chain_refs() if r.provider == provider]
+        model = in_order[0] if in_order else next(iter(PROVIDERS[provider].models), None)
+    if not model:
+        listed = models_of(provider, api_key)["models"]
+        model = listed[0]["id"] if listed else None
+    if not model:
+        return {"ok": False, "model": "", "message": "Add one of this provider's models first."}
     start = time.perf_counter()
     try:
         tester = _make_client(provider, False, api_key).with_options(max_retries=0, timeout=20)
@@ -681,10 +777,19 @@ def _key_or_none(provider: str) -> Optional[str]:
 def _describe_error(error: Exception) -> str:
     if isinstance(error, openai.AuthenticationError):
         return "The provider rejected the API key."
+    if isinstance(error, openai.APITimeoutError):
+        return "The provider did not answer in time: it may be busy, try again in a moment."
     if isinstance(error, openai.APIConnectionError):
         return "The provider cannot be reached."
     if isinstance(error, openai.RateLimitError):
         return "The key works, but its rate limit is reached for now."
+    reason = failure_reason(error)
+    if reason == "payment":
+        return "The key works, but the provider asks for a payment method or a subscription before answering (402)."
+    if reason == "retired":
+        return "This model is no longer offered by the provider: pick another one in its list."
+    if getattr(error, "status_code", None) in (503, 529):
+        return "The provider is overloaded right now: try again in a moment."
     if isinstance(error, openai.APIStatusError):
         detail = error.body.get("message") if isinstance(error.body, dict) else None
         return f"The provider answered {error.status_code}: {detail or error.message}"

@@ -8,9 +8,10 @@ documents the exact shape in /docs.
 
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from src.config import MAX_MESSAGE_CHARS
+from src.llm.providers import parse_model_ref
 
 Mode = Literal["rag", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
@@ -27,6 +28,14 @@ class ChatRequest(BaseModel):
     mode: Mode = "rag"
     thread_id: Optional[str] = Field(default=None, min_length=1, max_length=100)
     search_all: bool = Field(default=False, description="Ignore the conversation's scope for this question")
+    model: Optional[str] = Field(default=None, max_length=200,
+                                 description='"provider:model" this conversation imposes; tried first, '
+                                             "the user's order after it")
+
+    @field_validator("model")
+    @classmethod
+    def _provider_model(cls, value: Optional[str]) -> Optional[str]:
+        return str(parse_model_ref(value)) if value and value.strip() else None
 
 
 # ─── Scope of a conversation ─────────────────────────────
@@ -623,6 +632,8 @@ class ProviderStatus(BaseModel):
     models: list[ModelOption]
     signup_url: Optional[str] = Field(default=None, description="Where to create a key")
     offer: str = Field(default="", description="The free offer, data use included")
+    price: Literal["free", "card", "paid", "local"] = Field(
+        default="free", description="free plan, payment method asked, subscription, or this computer")
 
 
 ReasoningLevel = Literal["low", "medium", "high"]
@@ -691,8 +702,57 @@ class ModelDownloadRequest(BaseModel):
     model: OllamaModelName
 
 
+ModelState = Literal["ready", "no_key", "retired", "off"]    # off: Ollama is not running
+
+
+class ChainModel(BaseModel):
+    """One provider of a model in the order: "provider:model", and whether it can answer now."""
+    ref: str
+    provider: ProviderName
+    model: str
+    state: ModelState
+
+
+class ChainGroup(BaseModel):
+    name: str
+    refs: list[ChainModel]
+
+
+class ChainView(BaseModel):
+    groups: list[ChainGroup]
+    saved: bool = Field(description="False: built from the older settings until the user saves an order")
+
+
+class ChainGroupRequest(BaseModel):
+    name: str = Field(default="", max_length=60)
+    refs: list[Annotated[str, StringConstraints(min_length=3, max_length=200)]] = Field(min_length=1, max_length=20)
+
+
+class ChainRequest(BaseModel):
+    groups: list[ChainGroupRequest] = Field(max_length=50)
+
+
+class ChainAddRequest(BaseModel):
+    provider: ProviderName
+    model: str = Field(min_length=1, max_length=200)
+    name: Optional[str] = Field(default=None, max_length=60)
+
+
+class ListedModel(BaseModel):
+    id: str
+    context_window: Optional[int] = None
+    free: Optional[bool] = None              # OpenRouter says which models cost nothing
+    known: bool = False                      # described in the app (reasoning level, JSON mode)
+
+
+class ProviderModelsView(BaseModel):
+    models: list[ListedModel]
+    error: Optional[str] = None              # the list could not be read: the known models are given
+
+
 class SettingsView(BaseModel):
     providers: list[ProviderStatus]
+    chain: ChainView
     roles: list[RoleModel]
     fallback_order: list[ProviderName]
     fallback_models: dict[str, str] = Field(default={}, description="Backup provider -> model chosen when it "
