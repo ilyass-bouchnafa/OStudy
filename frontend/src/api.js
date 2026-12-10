@@ -43,6 +43,25 @@ export const api = {
   login: (body) => sendJson("POST", "/auth/login", body),
   logout: () => sendJson("POST", "/auth/logout", {}),
   googleSignInUrl: () => `${BASE}/auth/google/start`,
+  // The account from the settings
+  updateProfile: (name) => sendJson("PATCH", "/auth/me", { name }),
+  photoUrl: (version) => `${BASE}/auth/me/photo?v=${encodeURIComponent(version || "")}`,
+  uploadPhoto: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return call(`${BASE}/auth/me/photo`, { method: "PUT", body: form }).then(handle);
+  },
+  removePhoto: () => call(`${BASE}/auth/me/photo`, { method: "DELETE" }).then(handle),
+  changePassword: (current, next) => sendJson("POST", "/auth/password", { current: current || null, new: next }),
+  getSessions: () => call(`${BASE}/auth/sessions`).then(handle),
+  endSession: (id) => call(`${BASE}/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }).then(handle),
+  endOtherSessions: () => sendJson("POST", "/auth/sessions/end-others", {}),
+  deleteAccount: (confirmation) => sendJson("POST", "/auth/delete", { confirmation }),
+  // E-mails: address check, forgotten password
+  sendVerification: (lang) => sendJson("POST", "/auth/verify/send", { lang }),
+  verifyEmail: (token) => sendJson("POST", "/auth/verify", { token }),
+  requestReset: (email, lang) => sendJson("POST", "/auth/reset/request", { email, lang }),
+  resetPassword: (token, password) => sendJson("POST", "/auth/reset", { token, password }),
 
   health: () => call(`${BASE}/health`).then(handle),
 

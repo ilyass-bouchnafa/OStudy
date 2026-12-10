@@ -7,7 +7,8 @@ import { canAddComputerFolders } from "../account";
 import { onboardedKey, ONBOARDED_KEY } from "./Onboarding";
 
 jest.mock("../api", () => ({
-  api: { authMethods: jest.fn(), login: jest.fn(), register: jest.fn(), googleSignInUrl: () => "http://api/auth/google/start" },
+  api: { authMethods: jest.fn(), login: jest.fn(), register: jest.fn(), googleSignInUrl: () => "http://api/auth/google/start",
+         requestReset: jest.fn(), resetPassword: jest.fn() },
 }));
 
 jest.mock("react-markdown", () => ({ children }) => children);
@@ -32,8 +33,8 @@ afterEach(() => {
   jest.resetAllMocks();
 });
 
-const show = async (onSignedIn = jest.fn()) => {
-  await act(async () => { root.render(<I18nProvider><SignIn onSignedIn={onSignedIn} /></I18nProvider>); });
+const show = async (onSignedIn = jest.fn(), props = {}) => {
+  await act(async () => { root.render(<I18nProvider><SignIn onSignedIn={onSignedIn} {...props} /></I18nProvider>); });
   return onSignedIn;
 };
 
@@ -149,4 +150,54 @@ test("each account has its own onboarding, and only the owner adds the computer'
   expect(onboardedKey({ email: "yanis@example.com", computer_owner: false })).toBe(`${ONBOARDED_KEY}:yanis@example.com`);
   expect(canAddComputerFolders({ computer_owner: true })).toBe(true);
   expect(canAddComputerFolders({ computer_owner: false })).toBe(false);
+});
+
+describe("a forgotten password", () => {
+  beforeEach(() => window.localStorage.removeItem("ostudy-lang"));
+  const byText = (text) => [...container.querySelectorAll("button")].find(b => b.textContent === text);
+
+  test("asks for the address, then says an e-mail is on its way whatever the address", async () => {
+    api.authMethods.mockResolvedValue({ password: true, google: true, mail: true, first: false });
+    api.requestReset.mockResolvedValue({ sent: true });
+    await show();
+    await act(async () => byText("Forgot your password?").click());
+    expect(container.querySelector("h1").textContent).toBe("Forgot your password?");
+    expect(container.querySelector('input[autocomplete$="password"]')).toBe(null);
+    expect(container.querySelector(".si-google")).toBe(null);
+    type(container.querySelector('input[type="email"]'), " ines@example.com ");
+    await submit();
+    expect(api.requestReset).toHaveBeenCalledWith("ines@example.com", "en");
+    expect(container.textContent).toContain("If an account uses this address");
+    await act(async () => byText("Back to sign in").click());
+    expect(container.querySelector("h1").textContent).toBe("Welcome back");
+  });
+
+  test("without e-mail on the server, it says so", async () => {
+    api.authMethods.mockResolvedValue({ password: true, google: false, mail: false, first: false });
+    api.requestReset.mockRejectedValue(Object.assign(new Error("not set up"), { code: "mail_off", status: 503 }));
+    await show();
+    await act(async () => byText("Forgot your password?").click());
+    type(container.querySelector('input[type="email"]'), "ines@example.com");
+    await submit();
+    expect(container.textContent).toContain("E-mail sending is not set up on this server yet");
+  });
+
+  test("the link of the e-mail opens the new password, which signs in", async () => {
+    api.authMethods.mockResolvedValue({ password: true, google: false, mail: true, first: false });
+    const account = { email: "ines@example.com" };
+    api.resetPassword.mockResolvedValue(account);
+    const onSignedIn = await show(jest.fn(), { resetToken: "tok-123" });
+    expect(container.querySelector("h1").textContent).toBe("Choose a new password");
+    expect(container.querySelector('input[type="email"]')).toBe(null);
+    type(container.querySelector('input[autocomplete="new-password"]'), "a brand new secret");
+    await submit();
+    expect(api.resetPassword).toHaveBeenCalledWith("tok-123", "a brand new secret");
+    expect(onSignedIn).toHaveBeenCalledWith(account);
+  });
+
+  test("a link that no longer works says so", async () => {
+    api.authMethods.mockResolvedValue({ password: true, google: false, mail: true, first: false });
+    await show(jest.fn(), { notice: "bad_link" });
+    expect(container.textContent).toContain("This link no longer works");
+  });
 });

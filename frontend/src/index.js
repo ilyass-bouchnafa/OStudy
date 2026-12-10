@@ -6,6 +6,7 @@ import "./styles/app-tokens.css";
 import "./styles/states.css";
 import "./styles/onboarding.css";
 import "./styles/settings.css";
+import "./styles/account.css";
 import "./styles/signin.css";
 import "./index.css";
 import AccountGate from "./components/AccountGate";

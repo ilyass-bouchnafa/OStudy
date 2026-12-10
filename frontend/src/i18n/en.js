@@ -17,6 +17,7 @@ const en = {
   "{n} answers served here because another provider's quota was used up": {"one": "{n} answer served here because another provider's quota was used up", "other": "{n} answers served here because another provider's quota was used up"},
   // ── Sources, local mode ──
   "{n} files": {"one": "{n} file", "other": "{n} files"},
+  "{n} sessions signed out.": {"one": "{n} session signed out.", "other": "{n} sessions signed out."},
   "{n} documents directly in this folder": {"one": "{n} document directly in this folder", "other": "{n} documents directly in this folder"},
   "{n} folders: {names}": {"one": "{n} folder: {names}", "other": "{n} folders: {names}"},
   // ── Onboarding ──

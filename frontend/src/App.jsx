@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Languages, LogOut, MessageCircle, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Settings, Sun, Trash2, WifiOff } from "lucide-react";
+import { MessageCircle, MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Settings, Trash2, WifiOff } from "lucide-react";
 import { api, driveUrl } from "./api";
 import { PDF_FORMATS, VIEWABLE_FORMATS, ViewerContext } from "./viewerContext";
 import { withFiles } from "./scopeTree";
@@ -14,6 +14,7 @@ import PdfViewer from "./components/PdfViewer";
 import SettingsPanel from "./components/SettingsPanel";
 import SettingsPage, { partOf } from "./components/SettingsPage";
 import { chooseModel, chosenModel } from "./components/ModelChoice";
+import { LanguageMenu, ProfileMenu } from "./components/AccountMenu";
 import SkillsPanel from "./components/SkillsPanel";
 import { DEFAULT_SKILLS } from "./skills";
 import SyncBadge from "./components/SyncBadge";
@@ -22,7 +23,7 @@ import { BrandLink } from "./components/Brand";
 import { DailyLimit, EmptyState, Notice } from "./components/States";
 import Onboarding, { onboardedKey, shouldOnboard } from "./components/Onboarding";
 import { useTheme } from "./theme";
-import { LANGUAGES, formatTime, useI18n } from "./i18n";
+import { formatTime, useI18n } from "./i18n";
 
 const NARROW = 820;   // below this width the sidebar overlays the chat
 
@@ -61,7 +62,7 @@ const PREVIEW = PREVIEW_STATES ? {
 } : null;
 
 export default function App({ account = null, onSignOut }) {
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const [messages, setMessages]       = useState([]);
   const [loading, setLoading]         = useState(false);
   const [stage, setStage]             = useState(null);   // step of the answer on its way
@@ -677,33 +678,15 @@ export default function App({ account = null, onSignOut }) {
             />
 
             <div className="sidebar-footer">
-              <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
-                <Settings size={14} /> {t("Settings")}
-              </button>
-              <div className="theme-switch" role="radiogroup" aria-label={t("Theme")}>
-                {[["system", Monitor, t("Like the system")], ["light", Sun, t("Light")], ["dark", Moon, t("Dark")]].map(([value, Icon, label]) => (
-                  <button key={value} role="radio" aria-checked={themeChoice === value} aria-label={label} title={label}
-                          className={`theme-option${themeChoice === value ? " theme-option--on" : ""}`}
-                          onClick={() => chooseTheme(value)}>
-                    <Icon size={13} />
-                  </button>
-                ))}
-              </div>
-              <label className="lang-switch" title={t("Language of the interface")}>
-                <Languages size={14} aria-hidden="true" />
-                <span className="os-sr-only">{t("Language of the interface")}</span>
-                <select value={lang} onChange={(e) => setLang(e.target.value)}>
-                  {LANGUAGES.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
-                </select>
-              </label>
-              {account && (
-                <div className="account-row">
-                  <span className="account-email" dir="ltr" title={account.email}>{account.email}</span>
-                  <button className="account-out" onClick={onSignOut} title={t("Sign out")} aria-label={t("Sign out")}>
-                    <LogOut size={13} className="flip-rtl" />
-                  </button>
-                </div>
+              {account ? (
+                <ProfileMenu account={account} onOpenPart={openSettingsPart} onOpenSettings={() => setSettingsOpen(true)}
+                             onSignOut={onSignOut} />
+              ) : (
+                <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
+                  <Settings size={14} /> {t("Settings")}
+                </button>
               )}
+              <LanguageMenu />
             </div>
           </div>
         )}
@@ -713,6 +696,7 @@ export default function App({ account = null, onSignOut }) {
                                       llm={system.llm} onOpenPart={openSettingsPart}
                                       onSourcesChanged={() => { checkHealth(); loadFiles(); }} />}
       {settingsPart && <SettingsPage part={settingsPart} onNavigate={navigateSettings} onClose={closeSettingsPage}
+                                     theme={{ choice: themeChoice, choose: chooseTheme }}
                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }}
                                      onModelChanged={checkHealth} />}
       {skillsOpen && (
@@ -887,38 +871,8 @@ export default function App({ account = null, onSignOut }) {
           color: var(--text-2);
         }
         .sidebar-icon-btn--bottom { margin-top: auto; margin-bottom: 12px; }
-        .sidebar-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
-        .account-row {
-          flex: 1 1 100%; display: flex; align-items: center; gap: 6px; min-width: 0;
-          font-size: 12px; color: var(--text-3);
-        }
-        .account-email { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .account-out {
-          flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm);
-          background: transparent; color: var(--text-3); cursor: pointer;
-        }
-        .account-out:hover { background: var(--canvas-tint); color: var(--text); }
-        .account-out:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-        .lang-switch {
-          flex: 1 1 100%; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
-          border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--canvas-tint); color: var(--text-2);
-        }
-        .lang-switch:focus-within { border-color: var(--accent); }
-        .lang-switch select {
-          flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); cursor: pointer;
-          font: 500 12.5px/1 var(--font-sans); outline: none;
-        }
+        .sidebar-footer { display: flex; align-items: center; gap: 6px; padding: 8px 10px 10px; border-top: 1px solid var(--border); }
         .sidebar-footer .settings-btn { flex: 1; width: auto; }
-        .theme-switch {
-          display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm);
-          background: var(--canvas-tint); border: 1px solid var(--hairline);
-        }
-        .theme-option {
-          display: grid; place-items: center; width: 26px; height: 24px; border: none; border-radius: 6px;
-          background: none; color: var(--ink-3); transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-        }
-        .theme-option:hover { color: var(--ink); }
-        .theme-option--on { background: var(--canvas); color: var(--teal-strong); box-shadow: var(--shadow-xs); }
         .settings-btn {
           display: flex; align-items: center; gap: 8px; width: 100%;
           padding: 7px 8px; border: none; border-radius: 8px; background: none;

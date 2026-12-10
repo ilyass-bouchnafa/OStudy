@@ -15,6 +15,8 @@ const REASONS = (t) => ({
   google_account: t("This account signs in with Google."),
   google_failed: t("Google sign-in did not finish. Try again."),
   google_cancelled: t("Google sign-in was cancelled."),
+  bad_link: t("This link no longer works. Ask for a new one."),
+  mail_off: t("E-mail sending is not set up on this server yet. Ask the person who runs OStudy."),
 });
 
 // Google sends the browser back to #signin=<code> when it did not finish
@@ -40,15 +42,16 @@ function GoogleMark() {
 
 // The sign-in page: Sign in / Create account, Google when the server has its
 // client, an email and a password. Nothing here promises what is not set up.
-export default function SignIn({ onSignedIn, siteUrl = null }) {
+export default function SignIn({ onSignedIn, siteUrl = null, resetToken = null, notice = null, onResetDone = () => {} }) {
   const { t, lang, setLang } = useI18n();
   const [methods, setMethods] = useState(null);           // GET /auth/methods
-  const [mode, setMode] = useState(askedMode);            // in | up
+  const [mode, setMode] = useState(() => (resetToken ? "reset" : askedMode()));   // in | up | forgot | reset
+  const [sent, setSent] = useState(false);                // forgot: the e-mail is on its way
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(() => googleReturn());
+  const [error, setError] = useState(() => googleReturn() || (notice === "bad_link" ? "bad_link" : null));
   const titleRef = useRef(null);
 
   useEffect(() => {
@@ -60,7 +63,10 @@ export default function SignIn({ onSignedIn, siteUrl = null }) {
   }, []);
 
   const signIn = mode === "in";
-  const choose = (next) => { setMode(next); setError(null); titleRef.current?.focus(); };
+  const choose = (next) => {
+    if (mode === "reset") onResetDone();
+    setMode(next); setError(null); setSent(false); titleRef.current?.focus();
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -68,6 +74,16 @@ export default function SignIn({ onSignedIn, siteUrl = null }) {
     setBusy(true);
     setError(null);
     try {
+      if (mode === "forgot") {
+        await api.requestReset(email.trim(), lang);
+        setSent(true);
+        setBusy(false);
+        return;
+      }
+      if (mode === "reset") {
+        onSignedIn(await api.resetPassword(resetToken, password));
+        return;
+      }
       const body = { email: email.trim(), password };
       const account = signIn ? await api.login(body) : await api.register(body);
       onSignedIn(account);
@@ -114,25 +130,32 @@ export default function SignIn({ onSignedIn, siteUrl = null }) {
             <button type="button" role="tab" className="si-tab" aria-selected={signIn} onClick={() => choose("in")}>
               {t("Sign in")}
             </button>
-            <button type="button" role="tab" className="si-tab" aria-selected={!signIn} onClick={() => choose("up")}>
+            <button type="button" role="tab" className="si-tab" aria-selected={mode === "up"} onClick={() => choose("up")}>
               {t("Create account")}
             </button>
           </div>
 
           <div>
             <h1 className="si-title" ref={titleRef} tabIndex={-1}>
-              {signIn ? t("Welcome back") : t("Create your account")}
+              {mode === "forgot" ? t("Forgot your password?") : mode === "reset" ? t("Choose a new password")
+                : signIn ? t("Welcome back") : t("Create your account")}
             </h1>
             <p className="si-sub">
-              {signIn ? t("Sign in to continue with your courses.") : t("Connect your first course folder in a few steps.")}
+              {mode === "forgot" ? t("Type your address: we send you a link to choose a new password.")
+                : mode === "reset" ? t("Every device signed in to your account will be signed out.")
+                : signIn ? t("Sign in to continue with your courses.") : t("Connect your first course folder in a few steps.")}
             </p>
           </div>
 
-          {methods?.first && !signIn && (
+          {notice === "verified" && mode === "in" && (
+            <Notice compact>{t("Your address is confirmed. Sign in to continue.")}</Notice>
+          )}
+
+          {methods?.first && mode === "up" && (
             <Notice compact>{t("The first account on this computer keeps the courses and conversations already here.")}</Notice>
           )}
 
-          {methods?.google && (
+          {methods?.google && (mode === "in" || mode === "up") && (
             <>
               <a className="os-btn os-btn--secondary si-google" href={api.googleSignInUrl()}>
                 <GoogleMark />{t("Continue with Google")}
@@ -142,14 +165,14 @@ export default function SignIn({ onSignedIn, siteUrl = null }) {
           )}
 
           <form className="si-form" onSubmit={submit} noValidate>
-            <label className="si-label">
+            {mode !== "reset" && <label className="si-label">
               {t("Email")}
               <input className="si-field" type="email" autoComplete="email" inputMode="email" dir="ltr"
                      placeholder={t("you@school.edu")} value={email} onChange={e => setEmail(e.target.value)} required
                      aria-invalid={error === "invalid_email" || error === "email_taken" || undefined} />
-            </label>
-            <label className="si-label">
-              {t("Password")}
+            </label>}
+            {mode !== "forgot" && <label className="si-label">
+              {mode === "reset" ? t("New password") : t("Password")}
               <span className="si-password">
                 <input className="si-field" type={shown ? "text" : "password"} dir="ltr"
                        autoComplete={signIn ? "current-password" : "new-password"} minLength={signIn ? undefined : 8}
@@ -162,14 +185,24 @@ export default function SignIn({ onSignedIn, siteUrl = null }) {
                 </button>
               </span>
               {!signIn && <small id="si-password-hint" className="si-hint">{t("At least 8 characters.")}</small>}
-            </label>
+            </label>}
+            {signIn && (
+              <button type="button" className="si-link" onClick={() => choose("forgot")}>{t("Forgot your password?")}</button>
+            )}
+            {sent && (
+              <Notice compact>{t("If an account uses this address, an e-mail with a link is on its way. Check your spam folder too.")}</Notice>
+            )}
 
             {reason && <Notice tone="danger" compact>{reason}</Notice>}
 
             <button className="os-btn os-btn--primary si-submit" type="submit" disabled={busy || !methods}>
               {busy && <Loader2 size={16} className="spin" aria-hidden="true" />}
-              {signIn ? t("Sign in") : t("Create my account")}
+              {mode === "forgot" ? t("Send the link") : mode === "reset" ? t("Save and sign in")
+                : signIn ? t("Sign in") : t("Create my account")}
             </button>
+            {(mode === "forgot" || mode === "reset") && (
+              <button type="button" className="si-link si-link--center" onClick={() => choose("in")}>{t("Back to sign in")}</button>
+            )}
           </form>
         </div>
       </main>

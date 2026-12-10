@@ -115,3 +115,12 @@
   .si-points { display: none; }
   .si-main { padding-block-start: var(--space-16); }
 }
+
+/* "Forgot your password?", "Back to sign in" */
+.si-link {
+  align-self: flex-end; margin-top: -6px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: 500 12.5px/16px var(--font-sans); color: var(--teal-strong);
+}
+.si-link:hover { text-decoration: underline; }
+.si-link:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+.si-link--center { align-self: center; margin-top: 0; }

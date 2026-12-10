@@ -1,30 +1,36 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BarChart3, CircleAlert, Cpu, FolderOpen, Laptop, Loader2, Lock } from "lucide-react";
+import { ArrowLeft, BarChart3, CircleAlert, Cpu, FolderOpen, KeyRound, Laptop, Loader2, Lock, Palette, UserRound } from "lucide-react";
 import { api } from "../api";
 import { rich, t, useT } from "../i18n";
 import SourcesSection from "./SourcesSection";
 import LocalModeSection from "./LocalModeSection";
 import ModelsSection from "./ModelsSection";
+import { AppearanceSection, ProfileSection, SecuritySection } from "./AccountSection";
 import { AdvancedTable, UsageSection } from "./SettingsParts";
 
 // The full settings, one part at a time, at #settings/<part> (the browser's
 // Back returns to the chat). The quick panel links to each part.
 
 export const PARTS = [
-  // Labels read when shown: in the language of the moment
-  { id: "models", get label() { return t("Models"); }, icon: Cpu },
+  // Labels read when shown: in the language of the moment; `group` starts a group in the nav
+  { id: "profile", get label() { return t("Profile"); }, icon: UserRound, get group() { return t("Account"); } },
+  { id: "security", get label() { return t("Security"); }, icon: KeyRound },
+  { id: "appearance", get label() { return t("Appearance"); }, icon: Palette },
+  { id: "models", get group() { return t("App"); }, get label() { return t("Models"); }, icon: Cpu },
   { id: "local", get label() { return t("Local mode"); }, icon: Laptop },
   { id: "sources", get label() { return t("Sources"); }, icon: FolderOpen },
   { id: "usage", get label() { return t("Usage"); }, icon: BarChart3 },
   { id: "advanced", get label() { return t("Advanced"); }, icon: Lock },
 ];
+const DEFAULT_PART = "models";
+const ACCOUNT_PARTS = ["profile", "security", "appearance"];
 export const partOf = (hash) => {
   const match = /^#settings(?:\/([a-z]+))?$/.exec(hash || "");
   if (!match) return null;
-  return PARTS.some(p => p.id === match[1]) ? match[1] : PARTS[0].id;
+  return PARTS.some(p => p.id === match[1]) ? match[1] : DEFAULT_PART;
 };
 
-export default function SettingsPage({ part, onNavigate, onClose, onSourcesChanged, onModelChanged }) {
+export default function SettingsPage({ part, onNavigate, onClose, onSourcesChanged, onModelChanged, theme = null }) {
   const t = useT();
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState(null);
@@ -47,7 +53,7 @@ export default function SettingsPage({ part, onNavigate, onClose, onSourcesChang
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const current = PARTS.find(p => p.id === part) || PARTS[0];
+  const current = PARTS.find(p => p.id === part) || PARTS.find(p => p.id === DEFAULT_PART);
 
   return (
     <div className="sp-page" role="dialog" aria-modal="true" aria-labelledby="sp-title">
@@ -57,18 +63,26 @@ export default function SettingsPage({ part, onNavigate, onClose, onSourcesChang
       </div>
       <div className="sp-layout">
         <nav className="sp-nav" aria-label={t("Settings")}>
-          {PARTS.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`sp-nav-item${id === current.id ? " sp-nav-item--on" : ""}`}
-                    aria-current={id === current.id ? "page" : undefined} onClick={() => onNavigate(id)}>
-              <Icon size={15} /> {label}
-            </button>
+          {PARTS.map(({ id, label, icon: Icon, group }) => (
+            <React.Fragment key={id}>
+              {group && <span className="sp-nav-group">{group}</span>}
+              <button className={`sp-nav-item${id === current.id ? " sp-nav-item--on" : ""}`}
+                      aria-current={id === current.id ? "page" : undefined} onClick={() => onNavigate(id)}>
+                <Icon size={15} /> {label}
+              </button>
+            </React.Fragment>
           ))}
         </nav>
         <main className="sp-main">
           <div className="sp-content">
             <h2>{current.label}</h2>
-            {error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
-            {!settings && !error && <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>}
+            {current.id === "profile" && <ProfileSection />}
+            {current.id === "security" && <SecuritySection />}
+            {current.id === "appearance" && theme && <AppearanceSection theme={theme} />}
+            {!ACCOUNT_PARTS.includes(current.id) && error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
+            {!ACCOUNT_PARTS.includes(current.id) && !settings && !error && (
+              <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>
+            )}
             {settings && current.id === "models" && (
               <ModelsSection settings={settings} onChanged={changed} catalogOpen={catalogOpen} setCatalogOpen={setCatalogOpen} />
             )}
