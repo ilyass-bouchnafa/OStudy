@@ -48,6 +48,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 ROLE_LABELS = {
     "rag": "Answers from your documents",
+    "tutor": "Tutor mode (your course first, then general explanations)",
     "planner": "Search planning (follow-ups, multi-part questions)",
     "direct": "Direct mode (no documents)",
 }

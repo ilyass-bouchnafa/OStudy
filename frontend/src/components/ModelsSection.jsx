@@ -308,7 +308,7 @@ export function ThinkingLevel({ settings, onChanged }) {
     setLevel(value);
     setResult(null);
     try {
-      await api.saveModels({}, { rag: value || null, direct: value || null });
+      await api.saveModels({}, { rag: value || null, tutor: value || null, direct: value || null });
       setResult({ ok: true });
       onChanged();
     } catch (err) {

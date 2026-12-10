@@ -116,7 +116,7 @@ def test_the_answer_says_which_provider_replied(fake_llm, keys):
 
 
 def test_no_fallback_means_a_429_with_a_plain_message(fake_llm, keys, monkeypatch):
-    async def exhausted(question, thread_id, scope=None):
+    async def exhausted(question, thread_id, scope=None, mode="rag"):
         raise llm.QuotaExhausted("used up")
 
     monkeypatch.setattr(main, "ask_async", exhausted)
@@ -275,7 +275,7 @@ def test_no_limit_when_the_setting_is_zero(fake_llm, keys, monkeypatch):
 
 
 def test_the_429_of_a_used_share_says_what_to_do(fake_llm, keys, monkeypatch):
-    async def used(question, thread_id, scope=None):
+    async def used(question, thread_id, scope=None, mode="rag"):
         raise llm.SharedQuotaUsed("used")
 
     monkeypatch.setattr(main, "ask_async", used)

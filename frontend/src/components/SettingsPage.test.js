@@ -180,7 +180,7 @@ test("the thinking level applies to the answers", async () => {
   await show("models");
   change(container.querySelector("#ms-thinking"), "low");
   await flush();
-  expect(api.saveModels).toHaveBeenCalledWith({}, { rag: "low", direct: "low" });
+  expect(api.saveModels).toHaveBeenCalledWith({}, { rag: "low", tutor: "low", direct: "low" });
 });
 
 test("the nav moves between parts, and Escape closes the page", async () => {

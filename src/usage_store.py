@@ -48,7 +48,7 @@ def _connect() -> sqlite3.Connection:
 
 
 # The roles that answer a question of the user (the others prepare the search, judge, check passages)
-ANSWER_ROLES = ("rag", "direct")
+ANSWER_ROLES = ("rag", "tutor", "direct")
 
 
 def record(provider: str, model: str, role: str, usage: dict, headers=None, fallback: bool = False,

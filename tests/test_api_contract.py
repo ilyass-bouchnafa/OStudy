@@ -17,7 +17,7 @@ def client():
 
 
 def _chat_returning(monkeypatch, result=None, error=None):
-    async def fake_ask(question, thread_id, scope=None):
+    async def fake_ask(question, thread_id, scope=None, mode="rag"):
         if error:
             raise error
         return result

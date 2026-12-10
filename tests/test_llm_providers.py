@@ -130,7 +130,7 @@ def test_missing_key_is_a_clear_error_and_a_503(monkeypatch):
 
     import backend.main as main
 
-    async def unconfigured(question, thread_id, scope=None):
+    async def unconfigured(question, thread_id, scope=None, mode="rag"):
         raise ProviderNotConfigured("No API key for OpenRouter: set OPENROUTER_API_KEY.")
 
     monkeypatch.setattr(main, "ask_async", unconfigured)

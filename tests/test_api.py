@@ -25,7 +25,7 @@ async def fake_call_llm(messages, temperature=None, role="rag"):
     return "Le filtre median supprime le bruit [C1].", None
 
 
-async def forbidden_call_llm(messages):
+async def forbidden_call_llm(messages, **options):
     raise AssertionError("le LLM ne doit pas etre appele")
 
 

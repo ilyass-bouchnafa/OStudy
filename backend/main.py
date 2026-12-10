@@ -378,10 +378,12 @@ async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
     followed = {"on_event": on_event} if on_event else {}
     token = llm_client.prefer(parse_model_ref(req.model) if req.model else None)  # checked by ChatRequest
     try:
-        if req.mode == "rag":
+        if req.mode in ("rag", "tutor"):
             scope = None if req.search_all else resolve_scope(get_scope(thread_id))
-            return await ask_async(question=req.message, thread_id=thread_id, scope=scope, **followed)
-        return await ask_direct(req.message, thread_id=thread_id, **followed)
+            return await ask_async(question=req.message, thread_id=thread_id, scope=scope, mode=req.mode, **followed)
+        if req.mode == "direct":
+            return await ask_direct(req.message, thread_id=thread_id, **followed)
+        raise ValueError(f"unknown answer mode {req.mode!r}")
     finally:
         llm_client.reset_preferred(token)
 

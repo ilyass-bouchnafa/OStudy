@@ -19,7 +19,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, Literal, Optional
 
 from langsmith import traceable
 
@@ -128,7 +128,8 @@ def preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[
 
 
 async def generate_answer(question: str, chunks: list[dict], history: list,
-                          language: Optional[str], on_text: Optional[Callable[[str, list], None]] = None) -> Generation:
+                          language: Optional[str], on_text: Optional[Callable[[str, list], None]] = None,
+                          role: str = "rag") -> Generation:
     """
     Etape de generation, partagee par ask_async et par la suite d'injection
     (evaluation/injection.py) : celle-ci teste donc exactement le chemin de
@@ -160,7 +161,8 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
             shown, shown_at = shown_now[0], time.perf_counter()
             on_text(*shown_now)
 
-    raw_answer, usage = await (call_llm(messages, on_text=show) if on_text else call_llm(messages))
+    raw_answer, usage = await (call_llm(messages, role=role, on_text=show) if on_text
+                               else call_llm(messages, role=role))
 
     if is_no_answer(raw_answer):
         message = refusal_message(language)
@@ -320,6 +322,7 @@ async def ask_async(
     scope: Optional[ResolvedScope] = None,
     use_second_chance: bool = SECOND_CHANCE,
     on_event: Optional[Callable[[dict], None]] = None,
+    mode: Literal["rag", "tutor"] = "rag",
 ) -> dict:
     """
     Pipeline RAG complet, version async (utilisee par le backend FastAPI
@@ -340,6 +343,8 @@ async def ask_async(
         inactif = tous les documents. Un refus dans un perimetre le dit.
     use_second_chance : avant un refus de la porte, reformuler la question
         avec les termes des documents et chercher a nouveau (second_chance).
+    mode : "rag" = the course only (refuses otherwise) ; "tutor" = the tutor
+        mode, which answers with its own model and reads the tutor turns too.
     on_event : the answer followed as it is made: {"type": "stage", "stage":
         "searching" | "ranking" | "second_chance" | "writing"}, then
         {"type": "text", "text": ..., "sources": [...]} (the whole answer so far
@@ -364,7 +369,7 @@ async def ask_async(
     # la generation.
     # Messages RAG seulement : une reponse du mode Direct (non sourcee) ne
     # doit jamais servir de base a une reponse tiree des documents.
-    history = get_history(thread_id, modes=("rag",))
+    history = get_history(thread_id, modes=("rag",) if mode == "rag" else ("rag", "tutor"))
     emit({"type": "stage", "stage": "searching"})
 
     # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
@@ -381,8 +386,8 @@ async def ask_async(
         # Dans un perimetre, c'est un refus comme un autre (enregistre).
         message = (refusal_message(plan.language, scoped=True) if scoped
                    else "Aucun document indexe trouve. Lancez d'abord une synchronisation.")
-        message_ids = ([append_message(thread_id, "human", question),
-                        append_message(thread_id, "ai", message, refused=True, scope=scope_summary)]
+        message_ids = ([append_message(thread_id, "human", question, mode=mode),
+                        append_message(thread_id, "ai", message, mode=mode, refused=True, scope=scope_summary)]
                        if scoped else [])
         result = {
             "answer": message,
@@ -436,8 +441,8 @@ async def ask_async(
         # Passages juges sans rapport par la seconde chance : rien a montrer
         unrelated = attempt is not None and not attempt.related and not attempt.error
         suggestions = [] if unrelated else near_topics(final_chunks)
-        message_ids = [append_message(thread_id, "human", question),
-                       append_message(thread_id, "ai", message, refused=True, scope=scope_summary,
+        message_ids = [append_message(thread_id, "human", question, mode=mode),
+                       append_message(thread_id, "ai", message, mode=mode, refused=True, scope=scope_summary,
                                       suggestions=suggestions)]
         result = {
             "answer": message,
@@ -469,14 +474,14 @@ async def ask_async(
     step = time.perf_counter()
     generation = await generate_answer(question, final_chunks, history, plan.language,
                                        on_text=(lambda text, sources: emit({"type": "text", "text": text, "sources": sources}))
-                                       if on_event else None)
+                                       if on_event else None, role=mode)
     timings["generation_ms"] = _elapsed_ms(step)
     if generation.refused and scoped:
         generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
 
     # ETAPE 6 : persistance de l'historique (scope par thread_id)
-    message_ids = [append_message(thread_id, "human", question),
-                   append_message(thread_id, "ai", generation.answer, sources=generation.sources,
+    message_ids = [append_message(thread_id, "human", question, mode=mode),
+                   append_message(thread_id, "ai", generation.answer, mode=mode, sources=generation.sources,
                                   refused=generation.refused, unsourced=generation.unsourced, scope=scope_summary)]
 
     result = {

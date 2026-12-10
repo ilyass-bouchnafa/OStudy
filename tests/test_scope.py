@@ -185,7 +185,7 @@ def test_invalid_scopes_are_rejected(api, library):
 def test_chat_uses_the_saved_scope_unless_asked_to_search_everything(api, library, monkeypatch):
     seen = []
 
-    async def fake_ask(question, thread_id, scope=None):
+    async def fake_ask(question, thread_id, scope=None, mode="rag"):
         seen.append(scope)
         return {"answer": "ok", "sources": [], "refused": False, "unsourced": False, "message_ids": [1, 2],
                 "scope": scope.summary() if scope else None}

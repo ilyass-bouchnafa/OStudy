@@ -13,9 +13,10 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator, model
 from src.config import MAX_MESSAGE_CHARS
 from src.llm.providers import parse_model_ref
 
-Mode = Literal["rag", "direct"]
+# rag = the course only (refuses otherwise); tutor = the course first, then a general explanation
+Mode = Literal["rag", "tutor", "direct"]
 # Messages written by a study tool (quiz, revision sheet, summary) are stored as "study"
-MessageMode = Literal["rag", "direct", "study"]
+MessageMode = Literal["rag", "tutor", "direct", "study"]
 StudyKind = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap"]          # built-in skills that can be named by kind
 Renderer = Literal["quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text"]   # how a skill's result is built and shown
 FileStatus = Literal["indexed", "empty", "error", "excluded", "queued", "indexing"]
@@ -609,7 +610,7 @@ class ErrorResponse(BaseModel):
 
 ProviderName = Literal["groq", "openrouter", "nvidia", "cerebras", "sambanova", "gemini", "mistral", "github",
                        "ollama"]
-UserRole = Literal["rag", "planner", "direct"]
+UserRole = Literal["rag", "tutor", "planner", "direct"]
 ApiKey = Annotated[str, StringConstraints(min_length=8, max_length=512, pattern=r"^\S+$")]
 
 

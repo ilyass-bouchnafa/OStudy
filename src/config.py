@@ -142,6 +142,7 @@ class Settings(BaseSettings):
     # Un modele par role, ecrit "fournisseur:modele" ; vide = le modele de reponse.
     planner_llm: Optional[str] = None   # reecriture des questions, sous-questions
     direct_llm: Optional[str] = None    # mode Direct (sans documents)
+    tutor_llm: Optional[str] = None     # mode Tuteur (le cours d'abord, puis une explication generale)
     # Juge et generation du jeu de test (evaluation/llm.py) : un modele plus fort
     # que celui evalue, avec son propre quota.
     judge_llm: str = "groq:openai/gpt-oss-120b"
@@ -255,7 +256,7 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown provider {value!r} (expected one of: {', '.join(PROVIDERS)})")
         return value
 
-    @field_validator("planner_llm", "direct_llm", "judge_llm", "injection_classifier_llm")
+    @field_validator("planner_llm", "direct_llm", "tutor_llm", "judge_llm", "injection_classifier_llm")
     @classmethod
     def _model_ref(cls, value: Optional[str]) -> Optional[str]:
         return None if value is None else str(parse_model_ref(value))
@@ -266,7 +267,7 @@ class Settings(BaseSettings):
                      "google_drive_folder_id", "conversations_db", "settings_db", "secret_key_file", "ffmpeg_dir",
                      "accounts_db", "google_oauth_client_id", "google_oauth_client_secret",
                      "smtp_host", "smtp_user", "smtp_password", "mail_from",
-                     "planner_llm", "direct_llm",
+                     "planner_llm", "direct_llm", "tutor_llm",
                      mode="before")
     @classmethod
     def _empty_is_none(cls, value):
@@ -367,6 +368,7 @@ LLM_MODEL = settings.llm_model
 RAG_LLM = ModelRef(LLM_PROVIDER, LLM_MODEL)
 PLANNER_LLM = parse_model_ref(settings.planner_llm) if settings.planner_llm else None
 DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else None
+TUTOR_LLM = parse_model_ref(settings.tutor_llm) if settings.tutor_llm else None
 JUDGE_LLM = parse_model_ref(settings.judge_llm)
 LLM_TEMPERATURE = settings.llm_temperature
 LLM_REASONING_EFFORT = settings.llm_reasoning_effort

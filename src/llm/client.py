@@ -47,13 +47,14 @@ logger = logging.getLogger(__name__)
 # Role -> reglage de repli dans src/config.py (None = suit le role "rag")
 ROLES = {
     "rag": "RAG_LLM",
+    "tutor": "TUTOR_LLM",
     "direct": "DIRECT_LLM",
     "planner": "PLANNER_LLM",
     "judge": "JUDGE_LLM",
     "guard": "INJECTION_CLASSIFIER_LLM",
 }
 # Roles reglables depuis l'interface (le juge et le classifieur restent dans .env)
-USER_ROLES = ("rag", "planner", "direct")
+USER_ROLES = ("rag", "tutor", "planner", "direct")
 REASONING_LEVELS = ("low", "medium", "high")
 
 

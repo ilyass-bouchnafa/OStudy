@@ -56,7 +56,7 @@ def test_no_answer_becomes_a_localized_refusal(monkeypatch):
             chunk["rerank_score"] = 5.0
         return chunks
 
-    async def no_answer(messages):
+    async def no_answer(messages, **options):
         return "NO_ANSWER", None
 
     for name, value in {"advanced_retrieve_async": retrieve, "rerank": rerank, "call_llm": no_answer,
@@ -82,7 +82,7 @@ def test_inline_no_answer_is_replaced_by_a_note(raw, expected):
 
 
 def test_partial_answer_never_shows_the_marker(monkeypatch):
-    async def partial(messages):
+    async def partial(messages, **options):
         return "1) Filtre non lineaire [C1].\n2) NO_ANSWER", None
 
     monkeypatch.setattr(llm_chain, "call_llm", partial)
@@ -93,7 +93,7 @@ def test_partial_answer_never_shows_the_marker(monkeypatch):
 
 
 def _generate_with(monkeypatch, content):
-    async def fake(messages):
+    async def fake(messages, **options):
         return content, None
 
     monkeypatch.setattr(llm_chain, "call_llm", fake)
@@ -123,7 +123,7 @@ def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkey
 
 
 def test_a_no_answer_reply_is_flagged_as_refused(monkeypatch):
-    async def no_answer(messages):
+    async def no_answer(messages, **options):
         return "NO_ANSWER", None
 
     monkeypatch.setattr(llm_chain, "call_llm", no_answer)
