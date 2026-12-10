@@ -56,6 +56,27 @@ COLUMNS = [
 ]
 
 
+def model_table(runs: list[dict]) -> list[str]:
+    """The comparison of models: the last run of each model asked for with --model, same columns side by side."""
+    latest = {}
+    for run in runs:
+        if run.get("model"):
+            latest[(run["model"], run["config_name"], run.get("judge", False))] = run
+    if not latest:
+        return []
+    lines = ["", "## Comparatif des modèles (`--model`)", "",
+             "| Modèle | Exécution | Items | Refus F1 | Faux refus | Faithfulness | Correction "
+             "| Latence p50 / p95 (ms) | Erreurs |", "|---|---|---|---|---|---|---|---|---|"]
+    for (model, _, _), run in sorted(latest.items()):
+        s = run["summary"]
+        latency = s.get("latency_ms", {}).get("total_ms") or {}
+        lines.append(f"| `{model}` | `{run['run_id']}` | {s['n_items']} | {_fmt(_get(s, 'refusal', 'refusal_f1'))} "
+                     f"| {_fmt(_get(s, 'refusal', 'false_refusal_rate'))} | {_fmt(_get(s, 'judge', 'faithfulness'))} "
+                     f"| {_fmt(_get(s, 'judge', 'correctness'))} | {_fmt(latency.get('p50'))} / "
+                     f"{_fmt(latency.get('p95'))} | {s['n_errors']} |")
+    return lines
+
+
 def write_report() -> Path:
     runs = load_runs()
     lines = [
@@ -88,6 +109,7 @@ def write_report() -> Path:
     latest = {}
     for run in runs:
         latest[run["config_name"]] = run
+    lines += model_table(runs)
     for name, run in latest.items():
         lines += [
             "",

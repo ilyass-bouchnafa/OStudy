@@ -16,6 +16,7 @@ each question or card, the passage it cites and says:
     python -m evaluation.study_check --skill compare --pair "HDFS vs MapReduce"
     python -m evaluation.study_check --skill exam --count 6     # EXAM_CASES: exam used / suggested / none
     python -m evaluation.study_check --skill mindmap            # 4 documents, every node judged
+    python -m evaluation.study_check --skill summary --docs 2   # full summaries, every sentence judged
     python -m evaluation.study_check --drive-id <id> --drive-id <id>
 
 Cost: one generation call per document (role "rag") and one judge call per
@@ -26,6 +27,7 @@ evaluation/runs/<date>_study_check.json (or _flashcards_check.json).
 import argparse
 import asyncio
 import json
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +35,7 @@ from pathlib import Path
 from evaluation import llm as eval_llm
 from src.generation import study
 from src.ingestion import file_registry
+from src.retrieval import qdrant_store
 from src.retrieval.scope import resolve as resolve_scope
 from src.retrieval.scope import validate as validate_scope
 
@@ -254,6 +257,96 @@ def judge_exam(questions: list[dict]) -> list[dict]:
             | {"unique": True, "reason": verdicts.get(n, {}).get("reason")} for n in range(1, len(questions) + 1)]
 
 
+# ─── Full summaries: every sentence against the pages it cites ───
+
+SUMMARY_JUDGE_SYSTEM = """You check the sentences of a summary written from a student's course documents.
+For each sentence you get the text of the pages it cites and the sentence.
+Judge only from those pages:
+- "supported": true if the pages state what the sentence says (a fair rewording counts; a fact the pages do not give, or a wrong one, does not).
+- "useful": true if the sentence says something about the course worth revising, false for filler (a title, "this chapter covers…" with nothing more).
+Reply with only this JSON object: {"verdicts": [{"n": 1, "supported": true, "useful": true, "reason": "one short sentence"}]}"""
+
+_REFERENCE = re.compile(r"\[([^\[\]]+?), (?:Page|Slide) (\d+)\]")
+_SENTENCE_END = re.compile(r"(?<=[.!?\]])\s+(?=[A-ZÀ-ÝÉ0-9«\"(])")
+SUMMARY_BATCH = 12                        # sentences per judge call
+PAGE_CHARS = 3000                         # text of a cited page given to the judge
+
+
+def summary_sentences(content: str) -> list[dict]:
+    """The sentences and list items of a summary, each with the pages it cites ([file, Page n])."""
+    found = []
+    for line in content.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("#", "|", ">")):
+            continue
+        line = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", line)
+        for sentence in _SENTENCE_END.split(line):
+            refs = [(name, int(page)) for name, page in _REFERENCE.findall(sentence)]
+            text = re.sub(r"\s+([.,;:!?])", r"\1", re.sub(r"\s+", " ", _REFERENCE.sub("", sentence)))
+            text = text.strip(" *_")
+            if len(text) >= 15:
+                found.append({"text": text, "refs": refs})
+    return found
+
+
+def page_texts(drive_ids: list[str]) -> dict:
+    """(file name, page) -> the text of that page, from the index."""
+    pages: dict = {}
+    for chunk in qdrant_store.get_file_chunks(drive_ids):
+        meta = chunk["metadata"]
+        key = (meta["source"], int(meta["page"]))
+        pages[key] = (pages.get(key, "") + "\n" + chunk["text"]).strip()
+    return pages
+
+
+def judge_summary(sentences: list[dict], pages: dict) -> list[dict]:
+    verdicts = []
+    for start in range(0, len(sentences), SUMMARY_BATCH):
+        batch = sentences[start:start + SUMMARY_BATCH]
+        text = "\n\n".join(
+            f"<sentence n=\"{n}\">\n" + "".join(
+                f"<page file=\"{name}\" n=\"{page}\">\n{pages.get((name, page), '(not found)')[:PAGE_CHARS]}\n</page>\n"
+                for name, page in d["refs"]) + f"Sentence: {d['text']}\n</sentence>"
+            for n, d in enumerate(batch, start=1))
+        got = {v.get("n"): v for v in eval_llm.chat_json(SUMMARY_JUDGE_SYSTEM, text).get("verdicts", [])}
+        verdicts += [{key: bool(got.get(n, {}).get(key)) for key in ("supported", "useful")}
+                     | {"unique": True, "reason": got.get(n, {}).get("reason")} for n in range(1, len(batch) + 1)]
+    return verdicts
+
+
+async def check_summary(doc: dict) -> dict:
+    """A full summary (every page read through notes), then each cited sentence judged against its pages.
+    Sentences without a citation are counted apart: they cannot be checked."""
+    scope = resolve_scope(validate_scope([{"type": "file", "id": doc["drive_id"]}]))
+    start = time.perf_counter()
+    try:
+        result = await study.make_study("summary", scope=scope, depth="full")
+        seconds = round(time.perf_counter() - start, 1)
+        sentences = summary_sentences(result.content)
+        cited = [d for d in sentences if d["refs"]]
+        pages = await asyncio.to_thread(page_texts, [doc["drive_id"]])
+        verdicts = await asyncio.to_thread(judge_summary, cited, pages) if cited else []
+    except Exception as e:      # one document failing (quota, provider error) does not lose the others
+        print(f"   error: {type(e).__name__}: {e}", flush=True)
+        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {e}",
+                "asked": 0, "questions": []}
+    return {
+        "file": doc["path"], "drive_id": doc["drive_id"], "seconds": seconds, "coverage": result.coverage,
+        "sentences": len(sentences), "uncited": len(sentences) - len(cited),
+        "asked": len(sentences), "kept": len(cited), "usage": result.usage,
+        "questions": [{"sentence": d["text"], "pages": [f"{n} p.{p}" for n, p in d["refs"]]} | v
+                      for d, v in zip(cited, verdicts, strict=True)],
+    }
+
+
+async def run_summaries(docs: list[dict]) -> list[dict]:
+    results = []
+    for i, doc in enumerate(docs, start=1):
+        print(f"[{i}/{len(docs)}] {doc['path']}", flush=True)
+        results.append(await check_summary(doc))
+    return results
+
+
 def exam_choice(case: dict, used: list[str], suggested: list[str]) -> bool:
     """Was the past exam used, suggested or left out as the case expects?"""
     has = {"used": any(n.startswith(EXAM_EXAM) for n in used),
@@ -325,7 +418,8 @@ async def run_pairs(pairs: list[str]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Checks quiz questions or flashcards against the pages they cite.")
-    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare", "exam", "mindmap"), default="quiz")
+    parser.add_argument("--skill", choices=("quiz", "flashcards", "compare", "exam", "mindmap", "summary"),
+                        default="quiz")
     parser.add_argument("--pair", action="append", help='compare: "A vs B" (default: COMPARE_PAIRS)')
     parser.add_argument("--docs", type=int, default=4, help="documents, one per course folder")
     parser.add_argument("--drive-id", action="append", help="these documents instead")
@@ -338,11 +432,16 @@ def main() -> None:
         documents = asyncio.run(run_pairs(args.pair or COMPARE_PAIRS))
     elif args.skill == "exam":
         documents = asyncio.run(run_exam(args.count))
+    elif args.skill == "summary":
+        documents = asyncio.run(run_summaries(docs))
     else:
         documents = asyncio.run(run(docs, args.count, args.skill))
     summary = summarize(documents)
+    if args.skill == "summary":
+        sentences = sum(d.get("sentences", 0) for d in documents)
+        summary["cited_sentences"] = round(summary["questions"] / sentences, 3) if sentences else None
     suffix = {"flashcards": "flashcards_check", "compare": "compare_check", "exam": "exam_check",
-              "mindmap": "mindmap_check"}.get(args.skill, "study_check")
+              "mindmap": "mindmap_check", "summary": "summary_check"}.get(args.skill, "study_check")
     report = {"run_id": f"{datetime.now():%Y-%m-%d_%H%M}_{suffix}", "judge_model": eval_llm.EVAL_MODEL,
               "summary": summary, "judge_usage": eval_llm.usage, "documents": documents}
     RUNS_DIR.mkdir(exist_ok=True)

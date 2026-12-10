@@ -8,6 +8,8 @@ reproductible dans evaluation/runs/.
     python -m evaluation.run --config baseline             # pipeline complet (LLM)
     python -m evaluation.run --config baseline --judge     # + juge LLM (faithfulness, correction)
     python -m evaluation.run --config baseline --resume evaluation/runs/<fichier>.json
+    python -m evaluation.run --config baseline --judge --types followup,multipart,unanswerable \
+        --model groq:openai/gpt-oss-120b          # comparatif : ce modele repond et prepare la recherche
 
 Configurations (--config) :
     retrieval          recherche hybride + rerank, SANS reecriture, expansion ni
@@ -46,6 +48,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import logging
 import subprocess
 import sys
@@ -429,10 +432,16 @@ def _settings_snapshot() -> dict:
     }
 
 
+def model_slug(spec: str) -> str:
+    """groq:openai/gpt-oss-120b -> groq-openai-gpt-oss-120b (part of a file name)."""
+    return re.sub(r"[^A-Za-z0-9.]+", "-", spec).strip("-")
+
+
 async def run(config_name: str, use_judge: bool, limit: int | None, types: set | None,
-              resume: Path | None, dataset_path: Path = DATASET_PATH) -> Path:
+              resume: Path | None, dataset_path: Path = DATASET_PATH, model: str | None = None) -> Path:
     from src.generation import conversation_store
     from src.llm import client as llm
+    from src.llm.providers import parse_model_ref
 
     # Un repli sur un autre fournisseur changerait le modele mesure : le quota
     # epuise arrete l'execution (DailyQuotaExhausted), il ne bascule pas.
@@ -449,11 +458,17 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
 
     if resume:
         out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))
-    else:
-        run_id = f"{datetime.now():%Y-%m-%d_%H%M}_{config_name}{'_judge' if use_judge else ''}"
+        model = model or report.get("model")
+    # Comparatif des modeles : celui-ci repond (et prepare la recherche) a la place de l'ordre
+    # de l'utilisateur ; sans repli, le modele mesure est bien celui demande.
+    if model:
+        llm.prefer(parse_model_ref(model))
+    if not resume:
+        run_id = (f"{datetime.now():%Y-%m-%d_%H%M}_{config_name}{'_judge' if use_judge else ''}"
+                  f"{'_' + model_slug(model) if model else ''}")
         out_path = RUNS_DIR / f"{run_id}.json"
         report = {
-            "run_id": run_id, "config_name": config_name, "config": config, "judge": use_judge,
+            "run_id": run_id, "config_name": config_name, "config": config, "judge": use_judge, "model": model,
             "started_at": datetime.now().isoformat(timespec="seconds"),
             "settings": _settings_snapshot(),
             "dataset": {"path": _display_path(dataset_path),
@@ -523,10 +538,12 @@ def main() -> int:
     parser.add_argument("--types", help="types a evaluer, separes par des virgules")
     parser.add_argument("--resume", type=Path, help="reprendre une execution interrompue")
     parser.add_argument("--dataset", type=Path, default=DATASET_PATH)
+    parser.add_argument("--model", help="comparatif : fournisseur:modele qui repond, ex. groq:openai/gpt-oss-120b")
     args = parser.parse_args()
 
     out_path = asyncio.run(run(args.config, args.judge, args.limit,
-                               set(args.types.split(",")) if args.types else None, args.resume, args.dataset))
+                               set(args.types.split(",")) if args.types else None, args.resume, args.dataset,
+                               args.model))
     from evaluation.report import write_report
     print(f"Resultats : {out_path}\nRapport   : {write_report()}")
     return 0
