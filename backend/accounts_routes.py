@@ -14,14 +14,27 @@ from __future__ import annotations
 
 import logging
 import secrets
+import shutil
 from typing import Optional
 from urllib.parse import urlencode
 
 import requests
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
-from backend.schemas import AccountView, AuthMethods, ErrorResponse, LoginRequest, RegisterRequest, SignedOut
+from backend.schemas import (
+    AccountView,
+    AuthMethods,
+    DeleteAccountRequest,
+    ErrorResponse,
+    LoginRequest,
+    PasswordChangeRequest,
+    ProfileRequest,
+    RegisterRequest,
+    SessionsEnded,
+    SessionsView,
+    SignedOut,
+)
 from src import accounts, config, workspace
 
 logger = logging.getLogger("ostudy.auth")
@@ -62,19 +75,22 @@ def current_user(request: Request) -> Optional[dict]:
 
 # ─── Cookies ─────────────────────────────────────────────
 
-def _signed_in(response, user: dict) -> None:
-    token = accounts.new_session(user["id"])
+def _signed_in(response, user: dict, request: Optional[Request] = None) -> None:
+    agent = request.headers.get("user-agent") if request is not None else None
+    token = accounts.new_session(user["id"], agent)
     response.set_cookie(SESSION_COOKIE, token, max_age=config.SESSION_DAYS * 86400, httponly=True,
                         samesite="lax", secure=config.COOKIE_SECURE, path="/")
 
 
 def _view(user: dict) -> dict:
-    return {k: user[k] for k in ("email", "name", "password", "google", "computer_owner")}
+    view = {k: user[k] for k in ("email", "name", "password", "google", "computer_owner", "email_verified")}
+    return {**view, "photo": bool(user.get("photo"))}
 
 
 def _refused(e: accounts.AccountError) -> JSONResponse:
     status = {"email_taken": 409, "too_many_attempts": 429, "wrong_credentials": 401,
-              "google_account": 401}.get(e.code, 400)
+              "google_account": 401, "wrong_password": 403, "wrong_confirmation": 403,
+              "computer_owner": 409, "not_found": 404}.get(e.code, 400)
     return JSONResponse({"detail": str(e), "code": e.code}, status_code=status)
 
 
@@ -100,32 +116,142 @@ def me(request: Request):
 
 @router.post("/register", response_model=AccountView, status_code=201,
              responses={400: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
-def register(req: RegisterRequest):
+def register(req: RegisterRequest, request: Request):
     try:
         user = accounts.create_account(req.email, req.password, req.name)
     except accounts.AccountError as e:
         return _refused(e)
     logger.info("Account created (%s)", "computer owner" if user["computer_owner"] else "new workspace")
     response = JSONResponse(_view(user), status_code=201)
-    _signed_in(response, user)
+    _signed_in(response, user, request)
     return response
 
 
 @router.post("/login", response_model=AccountView,
              responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}})
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
     try:
         user = accounts.authenticate(req.email, req.password)
     except accounts.AccountError as e:
         return _refused(e)
     response = JSONResponse(_view(user))
-    _signed_in(response, user)
+    _signed_in(response, user, request)
     return response
 
 
 @router.post("/logout", response_model=SignedOut)
 def logout(request: Request):
     accounts.end_session(request.cookies.get(SESSION_COOKIE))
+    response = JSONResponse({"signed_out": True})
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return response
+
+
+# ─── The account: profile, password, sessions, deletion ──
+
+def _me(request: Request) -> dict:
+    user = current_user(request)
+    if user is None:
+        raise HTTPException(401, detail="Sign in to continue.")
+    return user
+
+
+@router.patch("/me", response_model=AccountView, responses={401: {"model": ErrorResponse}})
+def update_profile(body: ProfileRequest, request: Request):
+    return _view(accounts.rename(_me(request)["id"], body.name))
+
+
+@router.get("/me/photo", include_in_schema=False)
+def photo(request: Request):
+    found = accounts.photo_file(_me(request)["id"])
+    if found is None:
+        raise HTTPException(404, detail="No photo.")
+    path, media_type = found
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.put("/me/photo", response_model=AccountView,
+            responses={400: {"model": ErrorResponse}, 401: {"model": ErrorResponse}})
+async def set_photo(request: Request, file: UploadFile = File(...)):
+    user = _me(request)
+    data = await file.read(accounts.MAX_PHOTO_BYTES + 1)
+    try:
+        return _view(accounts.set_photo(user["id"], data, file.content_type or ""))
+    except accounts.AccountError as e:
+        return _refused(e)
+
+
+@router.delete("/me/photo", response_model=AccountView, responses={401: {"model": ErrorResponse}})
+def remove_photo(request: Request):
+    return _view(accounts.set_photo(_me(request)["id"], None))
+
+
+@router.post("/password", response_model=AccountView,
+             responses={400: {"model": ErrorResponse}, 403: {"model": ErrorResponse}})
+def change_password(body: PasswordChangeRequest, request: Request):
+    """The current password checked, the new one set; the other sessions end."""
+    user = _me(request)
+    try:
+        changed = accounts.change_password(user["id"], body.current, body.new, request.cookies.get(SESSION_COOKIE))
+    except accounts.AccountError as e:
+        return _refused(e)
+    logger.info("Password changed; the other sessions ended")
+    return _view(changed)
+
+
+@router.get("/sessions", response_model=SessionsView, responses={401: {"model": ErrorResponse}})
+def list_sessions(request: Request):
+    user = _me(request)
+    return {"sessions": accounts.sessions(user["id"], request.cookies.get(SESSION_COOKIE))}
+
+
+@router.post("/sessions/end-others", response_model=SessionsEnded, responses={401: {"model": ErrorResponse}})
+def end_other_sessions(request: Request):
+    return {"ended": accounts.end_other_sessions(_me(request)["id"], request.cookies.get(SESSION_COOKIE))}
+
+
+@router.delete("/sessions/{session_id}", response_model=SessionsEnded,
+               responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
+def end_one_session(session_id: str, request: Request):
+    if not accounts.end_session_by_id(_me(request)["id"], session_id):
+        raise HTTPException(404, detail="This session has already ended.")
+    return {"ended": 1}
+
+
+def erase_workspace(workspace_id: str) -> None:
+    """
+    Every piece of data of an account's workspace: its Qdrant collection, then
+    its folder (documents registry, conversations, notes, settings, Drive
+    tokens). Raises before anything is lost when Qdrant cannot be reached.
+    """
+    if workspace_id == workspace.LOCAL or not workspace.valid(workspace_id):
+        raise ValueError("Only an account's own workspace is erased")
+    from src.retrieval import qdrant_store
+    with workspace.using(workspace_id):
+        if qdrant_store.get_client().collection_exists(workspace.collection()):
+            qdrant_store.drop_collection()
+    folder = workspace.USERS_DIR / workspace_id
+    if folder.is_dir():
+        shutil.rmtree(folder)
+
+
+@router.post("/delete", response_model=SignedOut,
+             responses={403: {"model": ErrorResponse}, 409: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+def delete_account(body: DeleteAccountRequest, request: Request):
+    """The account and all its data, after its password (or, for Google, its address) is typed again."""
+    user = _me(request)
+    try:
+        accounts.check_deletion(user["id"], body.confirmation)
+    except accounts.AccountError as e:
+        return _refused(e)
+    try:
+        erase_workspace(user["workspace"])
+    except Exception as e:
+        logger.exception("Workspace of a deleted account not erased")
+        raise HTTPException(503, detail="Your data could not all be removed now (the document index or a file "
+                                        "is busy). Your account is still there: try again in a moment.") from e
+    accounts.delete_account(user["id"])
+    logger.info("Account deleted with its workspace")
     response = JSONResponse({"signed_out": True})
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response
@@ -189,5 +315,5 @@ def google_callback(request: Request, code: Optional[str] = None, state: Optiona
         return _back_to_app("google_failed")
     response = _back_to_app()
     response.delete_cookie(STATE_COOKIE, path="/auth/google")
-    _signed_in(response, user)
+    _signed_in(response, user, request)
     return response

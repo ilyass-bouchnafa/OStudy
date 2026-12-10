@@ -885,6 +885,37 @@ class AccountView(BaseModel):
     password: bool              # signs in with a password
     google: bool                # signs in with Google
     computer_owner: bool        # the first account: the computer's folders, the Drive folder of .env
+    email_verified: bool = False
+    photo: bool = False         # GET /auth/me/photo gives it
+
+
+class ProfileRequest(BaseModel):
+    name: Optional[str] = Field(None, max_length=80)
+
+
+class PasswordChangeRequest(BaseModel):
+    current: Optional[str] = Field(None, max_length=200, description="Not asked of an account without a password")
+    new: str = Field(..., max_length=200)
+
+
+class SessionView(BaseModel):
+    id: str
+    device: str                 # "Firefox on Windows"
+    created_at: float
+    last_used: float
+    current: bool               # the session asking
+
+
+class SessionsView(BaseModel):
+    sessions: list[SessionView]
+
+
+class SessionsEnded(BaseModel):
+    ended: int
+
+
+class DeleteAccountRequest(BaseModel):
+    confirmation: str = Field(..., max_length=254, description="The password, or the address for a Google account")
 
 
 class AuthMethods(BaseModel):

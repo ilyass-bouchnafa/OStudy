@@ -39,7 +39,7 @@ def test_the_first_account_owns_the_computer_and_the_next_ones_get_their_own_wor
     first = register(client)
     assert first.status_code == 201
     assert first.json() == {"email": "ines@example.com", "name": None, "password": True, "google": False,
-                            "computer_owner": True}
+                            "computer_owner": True, "email_verified": False, "photo": False}
     cookie = first.headers["set-cookie"]
     assert accounts_routes.SESSION_COOKIE in cookie and "HttpOnly" in cookie and "samesite=lax" in cookie.lower()
     assert client.get("/auth/me").json()["email"] == "ines@example.com"     # signed in at once
@@ -180,7 +180,8 @@ def test_google_asks_only_for_the_address_and_signs_in(client, google):
     assert query["redirect_uri"][0].endswith("/auth/google/callback")
     assert back.status_code == 303 and back.headers["location"] == "http://localhost:3000/"
     assert client.get("/auth/me").json() == {"email": "ines@example.com", "name": "Inès", "password": False,
-                                             "google": True, "computer_owner": True}
+                                             "google": True, "computer_owner": True,
+                                             "email_verified": True, "photo": False}
     assert google[1]["code"] == "c0de"
 
 

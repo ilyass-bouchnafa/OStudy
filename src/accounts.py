@@ -11,6 +11,9 @@ Accounts and sign-in sessions (data/accounts.db).
   - "Continue with Google": the account is found by its Google id, else by
     its verified address (an account made with a password is then linked to
     Google), else created.
+  - From the settings: name and photo, password change (the other sessions
+    end), the list of sessions and "sign out the others", deletion of the
+    account with its workspace (not for the computer owner's).
   - Each account has a workspace (src/workspace.py). The first account made
     on a server takes "local": the documents, conversations and settings that
     existed before accounts become its own, nothing is moved.
@@ -27,11 +30,16 @@ import time
 import uuid
 from collections import defaultdict, deque
 from contextlib import closing
+from pathlib import Path
 from typing import Optional
 
 from src import config, workspace
 
 DB_PATH = config.ACCOUNTS_DB
+# data/avatars/ next to the database (tests move the database: the photos follow)
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+PHOTO_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+_PHOTO_MAGIC = {"png": (b"\x89PNG\r\n\x1a\n",), "jpg": (b"\xff\xd8\xff",), "webp": (b"RIFF",)}
 
 MIN_PASSWORD = 8
 MAX_PASSWORD = 200
@@ -52,6 +60,10 @@ _cache_lock = threading.Lock()
 _create_lock = threading.Lock()
 
 
+def _photos() -> Path:
+    return DB_PATH.parent / "avatars"
+
+
 class AccountError(ValueError):
     """A refusal the person can act on; `code` lets the interface choose its sentence."""
 
@@ -69,7 +81,20 @@ def _connect() -> sqlite3.Connection:
     conn.execute("""CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)")
+    _add_columns(conn, "users", {"email_verified": "INTEGER NOT NULL DEFAULT 0", "photo": "TEXT"})
+    _add_columns(conn, "sessions", {"agent": "TEXT", "last_used": "REAL"})
     return conn
+
+
+def _add_columns(conn, table: str, columns: dict) -> None:
+    """Databases made before these columns get them (nothing else changes)."""
+    have = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    for name, kind in columns.items():
+        if name not in have:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+    if table == "users" and "email_verified" not in have:
+        conn.execute("UPDATE users SET email_verified = 1 WHERE google_sub IS NOT NULL")
+        conn.commit()
 
 
 # ─── Passwords ───────────────────────────────────────────
@@ -110,16 +135,17 @@ def normalize_email(email: str) -> str:
 
 # ─── Accounts ────────────────────────────────────────────
 
-_FIELDS = "id, email, name, password, google_sub, workspace, created_at"
+_FIELDS = "id, email, name, password, google_sub, workspace, created_at, email_verified, photo"
 
 
 def _public(row) -> Optional[dict]:
     if row is None:
         return None
-    user_id, email, name, password, google_sub, ws, created_at = row
+    user_id, email, name, password, google_sub, ws, created_at, verified, photo = row
     return {"id": user_id, "email": email, "name": name, "workspace": ws,
             "password": password is not None, "google": google_sub is not None,
-            "computer_owner": ws == workspace.LOCAL, "created_at": created_at}
+            "computer_owner": ws == workspace.LOCAL, "created_at": created_at,
+            "email_verified": bool(verified), "photo": photo}
 
 
 def count() -> int:
@@ -137,8 +163,9 @@ def _insert(conn, email: str, name: Optional[str], password: Optional[str], goog
     taken_local = conn.execute("SELECT 1 FROM users WHERE workspace = ?", (workspace.LOCAL,)).fetchone()
     ws = uuid.uuid4().hex[:20] if taken_local else workspace.LOCAL
     user_id = uuid.uuid4().hex
-    conn.execute("INSERT INTO users (id, email, name, password, google_sub, workspace, created_at) "
-                 "VALUES (?, ?, ?, ?, ?, ?, ?)", (user_id, email, name, password, google_sub, ws, time.time()))
+    conn.execute("INSERT INTO users (id, email, name, password, google_sub, workspace, created_at, email_verified) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (user_id, email, name, password, google_sub, ws, time.time(), int(google_sub is not None)))
     return _public(conn.execute(f"SELECT {_FIELDS} FROM users WHERE id = ?", (user_id,)).fetchone())
 
 
@@ -201,7 +228,7 @@ def google_account(sub: str, email: str, email_verified: bool, name: Optional[st
         if row is not None:
             if not email_verified:
                 raise AccountError("email_taken", "An account already uses this address. Sign in with its password.")
-            conn.execute("UPDATE users SET google_sub = ? WHERE id = ?", (sub, row[0]))
+            conn.execute("UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?", (sub, row[0]))
             return _public(conn.execute(f"SELECT {_FIELDS} FROM users WHERE id = ?", (row[0],)).fetchone())
         return _insert(conn, address, (name or "").strip()[:80] or None, None, sub)
 
@@ -212,12 +239,14 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def new_session(user_id: str) -> str:
+def new_session(user_id: str, agent: Optional[str] = None) -> str:
+    """A session token; `agent`: the browser's User-Agent, to name the device in the list of sessions."""
     token = secrets.token_urlsafe(32)
     now = time.time()
     with closing(_connect()) as conn, conn:
-        conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                     (_token_hash(token), user_id, now, now + config.SESSION_DAYS * 86400))
+        conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, agent, last_used) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     (_token_hash(token), user_id, now, now + config.SESSION_DAYS * 86400, (agent or "")[:300], now))
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
     return token
 
@@ -237,8 +266,8 @@ def session_user(token: Optional[str]) -> Optional[dict]:
         if row is None or row[1] < now:
             user = None
         else:
-            conn.execute("UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
-                         (now + config.SESSION_DAYS * 86400, key))
+            conn.execute("UPDATE sessions SET expires_at = ?, last_used = ? WHERE token_hash = ?",
+                         (now + config.SESSION_DAYS * 86400, now, key))
             user = _public(conn.execute(f"SELECT {_FIELDS} FROM users WHERE id = ?", (row[0],)).fetchone())
     with _cache_lock:
         _session_cache[key] = (user, now)
@@ -253,6 +282,153 @@ def end_session(token: Optional[str]) -> None:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (key,))
     with _cache_lock:
         _session_cache.pop(key, None)
+
+
+def _forget_sessions() -> None:
+    """An account changed or sessions ended: the next request reads the database again."""
+    with _cache_lock:
+        _session_cache.clear()
+
+
+def device(agent: Optional[str]) -> str:
+    """ "Firefox on Windows" from a User-Agent (enough to recognize one's own devices)."""
+    agent = agent or ""
+    browser = next((name for key, name in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                                           ("Chrome/", "Chrome"), ("Safari/", "Safari")) if key in agent), None)
+    system = next((name for key, name in (("Windows", "Windows"), ("Android", "Android"), ("iPhone", "iPhone"),
+                                          ("iPad", "iPad"), ("Mac OS", "macOS"), ("Linux", "Linux")) if key in agent), None)
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or system or "Unknown device"
+
+
+def sessions(user_id: str, current_token: Optional[str]) -> list[dict]:
+    """The account's open sessions, the most recently used first; `current`: the one asking."""
+    current = _token_hash(current_token) if current_token else None
+    with closing(_connect()) as conn:
+        rows = conn.execute("SELECT token_hash, created_at, last_used, agent FROM sessions "
+                            "WHERE user_id = ? AND expires_at >= ? ORDER BY COALESCE(last_used, created_at) DESC",
+                            (user_id, time.time())).fetchall()
+    return [{"id": key[:16], "device": device(agent), "created_at": created, "last_used": used or created,
+             "current": key == current} for key, created, used, agent in rows]
+
+
+def end_session_by_id(user_id: str, session_id: str) -> bool:
+    """One session of the list ends (its id: the start of its hash)."""
+    if not re.fullmatch(r"[0-9a-f]{16}", session_id or ""):
+        return False
+    with closing(_connect()) as conn, conn:
+        done = conn.execute("DELETE FROM sessions WHERE user_id = ? AND substr(token_hash, 1, 16) = ?",
+                            (user_id, session_id)).rowcount
+    _forget_sessions()
+    return done > 0
+
+
+def end_other_sessions(user_id: str, current_token: Optional[str]) -> int:
+    """Every session of the account but the one asking ends; how many."""
+    keep = _token_hash(current_token) if current_token else ""
+    with closing(_connect()) as conn, conn:
+        done = conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, keep)).rowcount
+    _forget_sessions()
+    return done
+
+
+# ─── Profile, password, deletion ─────────────────────────
+
+def rename(user_id: str, name: Optional[str]) -> dict:
+    name = (name or "").strip()[:80] or None
+    with closing(_connect()) as conn, conn:
+        conn.execute("UPDATE users SET name = ? WHERE id = ?", (name, user_id))
+    _forget_sessions()
+    return get(user_id)
+
+
+def _photo_kind(data: bytes, content_type: str) -> str:
+    kind = PHOTO_TYPES.get((content_type or "").lower())
+    if kind is None:
+        raise AccountError("bad_photo", "The photo must be a PNG, JPEG or WebP image.")
+    if len(data) > MAX_PHOTO_BYTES:
+        raise AccountError("bad_photo", "The photo can weigh at most 2 MB.")
+    if not data.startswith(_PHOTO_MAGIC[kind]) or (kind == "webp" and data[8:12] != b"WEBP"):
+        raise AccountError("bad_photo", "This file is not the image it claims to be.")
+    return kind
+
+
+def set_photo(user_id: str, data: Optional[bytes], content_type: str = "") -> dict:
+    """The account's photo (None removes it); kept in data/avatars/, one file per account."""
+    old = (get(user_id) or {}).get("photo")
+    name = None
+    if data is not None:
+        kind = _photo_kind(data, content_type)
+        name = f"{user_id}-{secrets.token_hex(4)}.{kind}"          # a new name: browsers do not show an old copy
+        _photos().mkdir(parents=True, exist_ok=True)
+        (_photos() / name).write_bytes(data)
+    with closing(_connect()) as conn, conn:
+        conn.execute("UPDATE users SET photo = ? WHERE id = ?", (name, user_id))
+    if old and old != name:
+        (_photos() / old).unlink(missing_ok=True)
+    _forget_sessions()
+    return get(user_id)
+
+
+def photo_file(user_id: str):
+    """(path, media type) of the account's photo, or None."""
+    name = (get(user_id) or {}).get("photo")
+    if not name or not (_photos() / name).is_file():
+        return None
+    kind = name.rsplit(".", 1)[-1]
+    return _photos() / name, {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}[kind]
+
+
+def change_password(user_id: str, current: Optional[str], new: str, current_token: Optional[str]) -> dict:
+    """
+    The current password is asked (an account that signs in only with Google
+    sets one without it). The other sessions end: a stolen session does not
+    outlive the change.
+    """
+    with closing(_connect()) as conn:
+        row = conn.execute("SELECT password FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None:
+        raise AccountError("not_found", "This account no longer exists.")
+    if row[0] is not None and not check_password(current or "", row[0]):
+        raise AccountError("wrong_password", "The current password is not right.")
+    _check_new_password(new)
+    with closing(_connect()) as conn, conn:
+        conn.execute("UPDATE users SET password = ? WHERE id = ?", (hash_password(new), user_id))
+    end_other_sessions(user_id, current_token)
+    return get(user_id)
+
+
+def check_deletion(user_id: str, confirmation: str) -> dict:
+    """
+    Who may delete the account: its password, or for a Google account its
+    address typed again. The computer owner's account holds the data from
+    before accounts and the computer's folders: not deleted from the app.
+    """
+    with closing(_connect()) as conn:
+        row = conn.execute(f"SELECT {_FIELDS} FROM users WHERE id = ?", (user_id,)).fetchone()
+    user = _public(row)
+    if user is None:
+        raise AccountError("not_found", "This account no longer exists.")
+    if user["computer_owner"]:
+        raise AccountError("computer_owner", "The account that owns this computer's data cannot be deleted here.")
+    if user["password"]:
+        if not check_password(confirmation or "", row[3]):
+            raise AccountError("wrong_password", "The password is not right.")
+    elif (confirmation or "").strip().lower() != user["email"]:
+        raise AccountError("wrong_confirmation", "Type the address of the account to confirm.")
+    return user
+
+
+def delete_account(user_id: str) -> None:
+    """The account, its sessions and its photo (its workspace is erased by the caller first)."""
+    photo = (get(user_id) or {}).get("photo")
+    with closing(_connect()) as conn, conn:
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    if photo:
+        (_photos() / photo).unlink(missing_ok=True)
+    _forget_sessions()
 
 
 def reset_caches() -> None:
