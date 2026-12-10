@@ -139,6 +139,7 @@ class FakeSMTP:
 def smtp(monkeypatch):
     FakeSMTP.instances.clear()
     monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(config, "MAIL_API", None)
     monkeypatch.setattr(config, "SMTP_HOST", "smtp.gmail.com")
     monkeypatch.setattr(config, "SMTP_PORT", 587)
     monkeypatch.setattr(config, "SMTP_USER", "sender@example.com")
@@ -164,3 +165,53 @@ def test_every_language_has_both_emails():
         for lang in ("en", "fr", "es", "ar", "de"):
             subject, body = mailer.compose(kind, lang, "a@example.com", None, "LINK")
             assert subject and "LINK" in body and "a@example.com" in body and "{" not in body
+
+
+class _Reply:
+    def __init__(self, status):
+        self.status_code = status
+
+
+@pytest.fixture
+def api_mail(monkeypatch):
+    """A sending service's web API; the calls are kept instead of being sent."""
+    sent = []
+    monkeypatch.setattr(config, "SMTP_HOST", None)
+    monkeypatch.setattr(config, "MAIL_API_KEY", "service-key")
+    monkeypatch.setattr(config, "MAIL_FROM", "hello@ostudy.example")
+
+    def post(url, json, headers, timeout):
+        sent.append({"url": url, "json": json, "headers": headers})
+        return _Reply(201)
+    monkeypatch.setattr(mailer.requests, "post", post)
+    return sent
+
+
+@pytest.mark.parametrize("service, url, key_header, text_field", [
+    ("brevo", "https://api.brevo.com/v3/smtp/email", "api-key", "textContent"),
+    ("resend", "https://api.resend.com/emails", "Authorization", "text"),
+])
+def test_a_sending_service_takes_the_place_of_smtp(api_mail, monkeypatch, service, url, key_header, text_field):
+    monkeypatch.setattr(config, "MAIL_API", service)
+    assert mailer.configured()
+    mailer.send("ines@example.com", "Confirm", "Open the link:\nhttps://x/#verify=abc")
+    call = api_mail[-1]
+    assert call["url"] == url and "service-key" in call["headers"][key_header]
+    assert call["json"][text_field].endswith("#verify=abc")
+    assert "ines@example.com" in str(call["json"]["to"]) and "hello@ostudy.example" in str(call["json"])
+
+
+def test_a_refused_key_or_sender_says_what_to_check(api_mail, monkeypatch):
+    monkeypatch.setattr(config, "MAIL_API", "resend")
+    monkeypatch.setattr(mailer.requests, "post", lambda *a, **k: _Reply(403))
+    with pytest.raises(mailer.MailError, match="MAIL_API_KEY.*MAIL_FROM"):
+        mailer.send("ines@example.com", "Confirm", "body")
+    monkeypatch.setattr(mailer.requests, "post", lambda *a, **k: _Reply(500))
+    with pytest.raises(mailer.MailError, match="Try again"):
+        mailer.send("ines@example.com", "Confirm", "body")
+
+
+def test_a_service_without_its_key_is_not_set_up(monkeypatch):
+    monkeypatch.setattr(config, "MAIL_API", "brevo")
+    monkeypatch.setattr(config, "MAIL_API_KEY", None)
+    assert not mailer.configured()

@@ -2,9 +2,10 @@
 src/mailer.py
 
 The e-mails of the accounts: checking an address, resetting a forgotten
-password. Sent through the SMTP server of .env (SMTP_*): STARTTLS on port
-587, TLS from the start on 465. Without SMTP_HOST nothing is sent and the
-interface says so.
+password. Sent through the web API of a sending service when one is set
+(MAIL_API: Brevo or Resend, with MAIL_API_KEY), else through the SMTP server
+of .env (SMTP_*): STARTTLS on port 587, TLS from the start on 465. Without
+either nothing is sent and the interface says so.
 
 Each e-mail is written in the language of the interface that asked for it
 (English when unknown), as plain text with its link on a line of its own.
@@ -14,6 +15,8 @@ from __future__ import annotations
 import logging
 import smtplib
 import ssl
+
+import requests
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 
@@ -28,7 +31,13 @@ class MailError(RuntimeError):
     """The e-mail could not be sent: the message says what to check."""
 
 
+# The web APIs of the sending services: where to post, and how the key is given
+API_URLS = {"brevo": "https://api.brevo.com/v3/smtp/email", "resend": "https://api.resend.com/emails"}
+
+
 def configured() -> bool:
+    if config.MAIL_API:
+        return bool(config.MAIL_API_KEY and config.MAIL_FROM)
     return bool(config.SMTP_HOST and config.MAIL_FROM)
 
 
@@ -75,9 +84,41 @@ def compose(kind: str, lang: str, email: str, name: str | None, link: str) -> tu
     return subject, body.format(name=f" {name}" if name else "", email=email, link=link)
 
 
+def _api_request(to: str, subject: str, body: str) -> tuple[dict, dict]:
+    """The headers and the JSON body each service documents for one plain-text e-mail."""
+    if config.MAIL_API == "brevo":
+        return ({"api-key": config.MAIL_API_KEY, "accept": "application/json"},
+                {"sender": {"name": "OStudy", "email": config.MAIL_FROM}, "to": [{"email": to}],
+                 "subject": subject, "textContent": body})
+    return ({"Authorization": f"Bearer {config.MAIL_API_KEY}"},
+            {"from": formataddr(("OStudy", config.MAIL_FROM)), "to": [to], "subject": subject, "text": body})
+
+
+def _send_by_api(to: str, subject: str, body: str) -> None:
+    headers, payload = _api_request(to, subject, body)
+    service = config.MAIL_API.capitalize()
+    try:
+        reply = requests.post(API_URLS[config.MAIL_API], json=payload, headers=headers, timeout=TIMEOUT_S)
+    except requests.RequestException as e:
+        logger.error(f"E-mail not sent: {type(e).__name__}")
+        raise MailError("The e-mail could not be sent now. Try again in a moment.") from e
+    if reply.status_code in (401, 403):
+        logger.error("%s refused the e-mail (%s): check MAIL_API_KEY and that MAIL_FROM is verified there",
+                     service, reply.status_code)
+        raise MailError(f"{service} refused the e-mail: check MAIL_API_KEY, and that the address MAIL_FROM "
+                        "is verified there.")
+    if reply.status_code >= 400:
+        logger.error("%s did not send the e-mail (%s)", service, reply.status_code)
+        raise MailError("The e-mail could not be sent now. Try again in a moment.")
+    logger.info("E-mail sent through %s (%s)", service, subject)
+
+
 def send(to: str, subject: str, body: str) -> None:
     if not configured():
         raise MailError("E-mail sending is not set up on this server.")
+    if config.MAIL_API:
+        _send_by_api(to, subject, body)
+        return
     message = EmailMessage()
     message["From"] = formataddr(("OStudy", config.MAIL_FROM))
     message["To"] = to

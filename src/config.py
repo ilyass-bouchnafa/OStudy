@@ -114,6 +114,11 @@ class Settings(BaseSettings):
     smtp_user: Optional[str] = None
     smtp_password: Optional[SecretStr] = None
     mail_from: Optional[str] = None             # empty = smtp_user
+    # Or through the web API of a sending service, once online: "brevo" or "resend",
+    # with its key; MAIL_FROM must then be an address the service has verified.
+    # Set, it is used in place of SMTP.
+    mail_api: Optional[Literal["brevo", "resend"]] = None
+    mail_api_key: Optional[SecretStr] = None
     # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
     ffmpeg_dir: Optional[str] = None
 
@@ -339,6 +344,8 @@ SMTP_PORT = settings.smtp_port
 SMTP_USER = settings.smtp_user
 SMTP_PASSWORD = _secret(settings.smtp_password)
 MAIL_FROM = settings.mail_from or settings.smtp_user
+MAIL_API = settings.mail_api
+MAIL_API_KEY = _secret(settings.mail_api_key)
 FFMPEG_DIR = settings.ffmpeg_dir
 
 MAX_UPLOAD_MB = settings.max_upload_mb
