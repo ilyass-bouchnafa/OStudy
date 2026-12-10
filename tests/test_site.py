@@ -14,7 +14,7 @@ PAGES = ["index.html", "about.html", "contact.html", "404.html"]
 # Said in the mockups, false or unmeasured (docs/design/maquettes/VERIFICATION.md): never on the site
 FORBIDDEN = [
     "plain words", "invented citations", "and more", "right to left", "no setup",
-    "after every change", "each change is tested", "every sentence points", "[your", "sign in",
+    "after every change", "each change is tested", "every sentence points", "[your",
     "saved and will be sent", "resets in",
 ]
 
@@ -110,6 +110,46 @@ def test_contact_details_are_empty_until_given_and_hidden_meanwhile():
     script = (Path(build_site.SITE) / "site.js").read_text(encoding="utf-8")
     config = re.search(r"const SITE = \{(.*?)\};", script, re.DOTALL).group(1)
     values = dict(re.findall(r'(\w+): "([^"]*)"', config))
-    assert set(values) == {"email", "linkedin", "repo", "photo"}
+    assert set(values) == {"email", "linkedin", "repo", "photo", "x", "facebook", "instagram", "app"}
+    assert all(value == "" for value in values.values())
     contact = (Path(build_site.SITE) / "contact.html").read_text(encoding="utf-8")
     assert 'data-site-missing="email"' in contact and 'type="submit" data-site="email"' in contact
+
+
+def test_every_image_and_pattern_is_there(site):
+    """The pictures of the pages and the tiles and pictures of site.css, all copied by the build."""
+    out, pages = site
+    for name, page in pages.items():
+        for image in page.images:
+            if not image["src"].startswith("data:"):          # the founder's photo, empty until given
+                assert (out / image["src"]).exists(), f"{name}: {image['src']}"
+    css = (out / "site.css").read_text(encoding="utf-8")
+    urls = re.findall(r'url\("([^"]+)"\)', css)
+    assert {"assets/patterns/zellige-sombre.svg", "assets/patterns/zellige-clair.svg"} <= set(urls)
+    for url in urls:
+        assert (out / url).exists(), url
+    for copied in ("assets/brand/ostudy-logo-blanc.svg", "assets/brand/ostudy-logo-large-blanc.svg",
+                   "assets/ostudy-bureau.webp", "assets/demo-cursor.svg"):
+        assert (out / copied).exists(), copied
+
+
+def test_sign_in_shows_only_in_the_copy_the_app_serves(site, tmp_path):
+    """Hosted on its own, the site has no account to open: its "Sign in" stays hidden."""
+    out, pages = site
+    home = (out / "index.html").read_text(encoding="utf-8")
+    links = re.findall(r"<a [^>]*>Sign in</a>", home)
+    assert links and all('data-app="#signin"' in a and " hidden" in a for a in links)
+    assert 'app: "",' in (out / "site.js").read_text(encoding="utf-8")
+
+    in_app = build_site.build(tmp_path / "in-app", "/site/", app=build_site.APP_LINK)
+    assert 'app: "../",' in (in_app / "site.js").read_text(encoding="utf-8")
+    assert '<meta name="ostudy-site"' in (in_app / "index.html").read_text(encoding="utf-8")
+
+
+def test_the_demo_is_a_described_picture_for_screen_readers(site):
+    out, _ = site
+    home = (out / "index.html").read_text(encoding="utf-8")
+    window = re.search(r'<div class="demo-win[^>]*>', home).group(0)
+    assert 'role="img"' in window and 'aria-label="' in window
+    assert '<div aria-hidden="true">' in home.split(window, 1)[1][:40]
+    assert re.search(r'<div class="desk[^>]*aria-hidden="true"', home)

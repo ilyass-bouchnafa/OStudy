@@ -8,6 +8,9 @@ and the logos are copied from the app, so the site and the app never drift.
     python scripts/build_site.py                  # served at the root of a domain
     python scripts/build_site.py --base /ostudy/  # served under a path (GitHub Pages of a project)
     python -m http.server -d build/site 8090      # preview on http://localhost:8090
+
+Each build also writes the copy the app serves as its home page (frontend/public/site/,
+ignored by git): there, "Sign in" and "Get started" lead to the app's sign-in page.
 """
 
 import argparse
@@ -27,11 +30,21 @@ FROM_APP = {
     PUBLIC / "brand" / "ostudy-logo.svg": "assets/brand/ostudy-logo.svg",
     PUBLIC / "brand" / "ostudy-logo-large.svg": "assets/brand/ostudy-logo-large.svg",
     PUBLIC / "brand" / "ostudy-icone.svg": "assets/brand/ostudy-icone.svg",
+    PUBLIC / "brand" / "ostudy-logo-blanc.svg": "assets/brand/ostudy-logo-blanc.svg",
+    PUBLIC / "brand" / "ostudy-logo-large-blanc.svg": "assets/brand/ostudy-logo-large-blanc.svg",
+    PUBLIC / "patterns" / "zellige-sombre.svg": "assets/patterns/zellige-sombre.svg",
+    PUBLIC / "patterns" / "zellige-clair.svg": "assets/patterns/zellige-clair.svg",
     PUBLIC / "favicon.svg": "favicon.svg",
 }
 
 
-def build(out: Path = OUT, base: str = "/") -> Path:
+IN_APP = PUBLIC / "site"
+# Where the app is, seen from its copy of the site (served under /site/)
+APP_LINK = "../"
+
+
+def build(out: Path = OUT, base: str = "/", app: str = "") -> Path:
+    """app: link to the app (its copy of the site); empty for the site hosted on its own."""
     if not base.startswith("/") or not base.endswith("/"):
         raise ValueError("base must start and end with '/', e.g. /ostudy/")
     if out.exists():
@@ -45,6 +58,12 @@ def build(out: Path = OUT, base: str = "/") -> Path:
     not_found.write_text(not_found.read_text(encoding="utf-8").replace('<base href="/">', f'<base href="{base}">'),
                          encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")   # GitHub Pages: serve the files as they are
+    if app:
+        script = out / "site.js"
+        source = script.read_text(encoding="utf-8")
+        if '  app: "",' not in source:
+            raise ValueError("site.js: the app link of SITE is missing")
+        script.write_text(source.replace('  app: "",', f'  app: "{app}",', 1), encoding="utf-8")
     return out
 
 
@@ -55,6 +74,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     out = build(args.out, args.base)
     print(f"Site built in {out}")
+    if PUBLIC.exists():
+        print(f"Home page of the app built in {build(IN_APP, '/site/', app=APP_LINK)}")
     return 0
 
 

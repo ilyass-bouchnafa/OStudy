@@ -39,11 +39,12 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 
 /* ── 3. Logo ────────────────────────────────────────────── */
 
-.os-brand { --reveal-w: 220px; position: relative; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
+/* --brand-h: the height of both logos; the large one takes the compact one's place, at the same height */
+.os-brand { --brand-h: 28px; position: relative; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
 .os-brand:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
-.os-brand-compact { display: block; height: 28px; width: auto; transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out), filter var(--dur-3) var(--ease-out); }
+.os-brand-compact { display: block; height: var(--brand-h); width: auto; transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out), filter var(--dur-3) var(--ease-out); }
 .os-brand-large {
-  position: absolute; left: 50%; top: 50%; width: var(--reveal-w); max-width: none; height: auto; pointer-events: none;
+  position: absolute; left: 50%; top: 50%; height: var(--brand-h); width: auto; max-width: none; pointer-events: none;
   opacity: 0; filter: blur(4px); clip-path: inset(0 50% 0 50%);
   transform: translate(-50%, -50%) translateY(10px) scale(0.96);
   transition: opacity var(--dur-3) var(--ease-out), transform 560ms var(--ease-out), clip-path 640ms var(--ease-out), filter var(--dur-3) var(--ease-out);
@@ -78,8 +79,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 /* ── 5. Accueil : suggestions ───────────────────────────── */
 
 .os-home { display: flex; flex-direction: column; align-items: center; text-align: center; padding: var(--space-16) var(--space-8) var(--space-12); }
-.os-home .os-brand { --reveal-w: 340px; }
-.os-home .os-brand-compact { height: 64px; }
+.os-home .os-brand { --brand-h: 64px; }
 .os-home h1 { margin: var(--space-10) 0 var(--space-2); font: 600 34px/40px var(--font-sans); letter-spacing: -0.028em; color: var(--ink); }
 .os-home > p { margin: 0 0 var(--space-8); max-width: 44ch; font: 400 15px/24px var(--font-sans); color: var(--ink-3); }
 .os-cards { width: 100%; max-width: 700px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); text-align: start; }

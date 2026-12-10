@@ -149,6 +149,8 @@ celerybeat.pid
 .ropeproject
 
 # (no mkdocs here: site/ is the public site, built into build/site/)
+# the app's copy of the site, served as its home page (scripts/build_site.py)
+frontend/public/site/
 
 # mypy
 .mypy_cache/

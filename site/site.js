@@ -6,6 +6,10 @@ const SITE = {
   linkedin: "",       // https://www.linkedin.com/in/...
   repo: "",           // https://github.com/.../ostudy: where to download OStudy
   photo: "",          // assets/founder.jpg (square, at least 336 px)
+  x: "",              // https://x.com/...
+  facebook: "",       // https://www.facebook.com/...
+  instagram: "",      // https://www.instagram.com/...
+  app: "",            // set by scripts/build_site.py in the copy the app serves: the way to its sign-in page
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -100,8 +104,138 @@ function contact() {
   });
 }
 
+// Served by the app as its home page: "Sign in" and "Get started" go to its sign-in page.
+// Hosted on its own, the site keeps its links (to the installation) and shows no "Sign in".
+function appLinks() {
+  if (!SITE.app) return;
+  $$("[data-app]").forEach((el) => { el.href = SITE.app + el.dataset.app; el.hidden = false; });
+}
+
+// The hero's desk under the text (narrow screens): the stage is scaled to the width it has
+function desk() {
+  const box = $(".desk");
+  if (!box) return;
+  const fit = () => box.style.setProperty("--desk-s", String(box.getBoundingClientRect().width / 1344));
+  const wide = window.matchMedia("(min-width: 1101px)");
+  const update = () => { if (wide.matches) box.style.removeProperty("--desk-s"); else fit(); };
+  new ResizeObserver(update).observe(box);
+  wide.addEventListener("change", update);
+}
+
+// "See it in action": the app answering, in 15 s, in a loop. Everything depends on one time t
+// (0 to 15,000 ms), as in the mockup. Paused under the pointer and off screen; with reduced
+// motion, the final state, without the cursor.
+const DEMO_QUESTION = "What is the difference between a process and a thread?";
+const DEMO_WORDS = [["A ", ""], ["process", "tk-b"], [" is a program in execution with its own memory space ", ""], ["1", "os-cite tk-c"],
+  [". A ", ""], ["thread", "tk-b"], [" runs inside a process and shares its memory ", ""], ["2", "os-cite tk-c"],
+  [", which makes it cheaper to create.", ""]];
+const DEMO_LENGTH = 15000;
+const DEMO_STEP = 50;
+
+function demoTokens() {
+  const tokens = [];
+  DEMO_WORDS.forEach(([text, cls]) => {
+    if (cls) tokens.push({ text, cls });
+    else text.split(/(?<= )/).forEach((piece) => tokens.push({ text: piece, cls: "" }));
+  });
+  return tokens;
+}
+
+// The state of the window at time t (same table as demoVals() in the mockup)
+function demoState(t, tokens) {
+  let cursor = [80, 22];
+  if (t >= 600) cursor = [38, 89];
+  if (t >= 4400) cursor = [94.6, 89];
+  if (t >= 6000) cursor = [70, 60];
+  if (t >= 10000) cursor = [43, 46];
+  if (t >= 13600) cursor = [80, 22];
+  const clickAt = [1500, 5200, 10900].find((start) => t >= start && t < start + 500);
+  const nTyped = t < 1800 ? 0 : Math.min(DEMO_QUESTION.length, Math.floor((t - 1800) / 42));
+  const typed = t < 5300 ? DEMO_QUESTION.slice(0, nTyped) : "";
+  const nTokens = t < 6800 ? 0 : Math.min(tokens.length, Math.floor((t - 6800) / 80) + 1);
+  return {
+    cursor, clickAt, typed, nTokens,
+    focus: t >= 1500 && t < 5300,
+    empty: t < 5300,
+    sent: t >= 5300,
+    thinking: t >= 5500 && t < 6800,
+    answer: t >= 6800,
+    writing: t >= 6800 && nTokens < tokens.length,
+    sources: t >= 9600,
+    sourceOn: t >= 11000,
+    fading: t >= 13800,
+  };
+}
+
+function demo() {
+  const win = $("#demo-win");
+  if (!win) return;
+  const part = (name) => $(`[data-demo="${name}"]`, win);
+  const tokens = demoTokens();
+  const words = part("tokens");
+  tokens.forEach(({ text, cls }) => {
+    const span = document.createElement("span");
+    span.textContent = text;
+    if (cls) span.className = cls;
+    span.hidden = true;
+    words.appendChild(span);
+  });
+  const spans = [...words.children];
+  let lastClick = null;
+
+  const render = (t) => {
+    const s = demoState(t, tokens);
+    const cursor = part("cursor");
+    cursor.style.left = `${s.cursor[0]}%`;
+    cursor.style.top = `${s.cursor[1]}%`;
+    if (s.clickAt !== lastClick) {
+      const click = part("click");
+      click.classList.remove("on");
+      if (s.clickAt !== undefined) { void click.offsetWidth; click.classList.add("on"); }
+      lastClick = s.clickAt;
+    }
+    part("typed").textContent = s.typed;
+    part("ph").hidden = Boolean(s.typed);
+    part("input-caret").hidden = !s.focus;
+    part("composer").classList.toggle("is-focus", s.focus);
+    part("send").classList.toggle("os-send--ready", s.typed.length > 0);
+    part("empty").hidden = !s.empty;
+    part("sent").hidden = !s.sent;
+    part("thinking").hidden = !s.thinking;
+    part("answer").hidden = !s.answer;
+    spans.forEach((span, i) => { span.hidden = i >= s.nTokens; });
+    part("caret").hidden = !s.writing;
+    part("sources").hidden = !s.sources;
+    part("src1").setAttribute("aria-current", String(s.sourceOn));
+    part("main").classList.toggle("is-fading", s.fading);
+  };
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    render(11600);
+    return;
+  }
+  let t = 0;
+  let hovered = false;
+  let visible = false;
+  let timer = null;
+  const tick = () => { t = (t + DEMO_STEP) % DEMO_LENGTH; render(t); };
+  const update = () => {
+    const run = visible && !hovered && !document.hidden;
+    if (run && !timer) timer = setInterval(tick, DEMO_STEP);
+    if (!run && timer) { clearInterval(timer); timer = null; }
+  };
+  win.addEventListener("mouseenter", () => { hovered = true; update(); });
+  win.addEventListener("mouseleave", () => { hovered = false; update(); });
+  document.addEventListener("visibilitychange", update);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(win);
+  render(0);
+}
+
 $$("[data-year]").forEach((el) => { el.textContent = new Date().getFullYear(); });
+appLinks();
 fillConfig();
+desk();
+demo();
 glow();
 quiz();
 contact();

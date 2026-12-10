@@ -836,7 +836,6 @@ export default function App({ account = null, onSignOut }) {
         }
         .sidebar--closed .sidebar-header { justify-content: center; }
         .sidebar-logo { display: flex; align-items: center; min-width: 0; padding-inline-start: 4px; }
-        .sidebar-logo .os-brand { --reveal-w: 118px; }
         .sidebar-toggle, .sidebar-icon-btn {
           width: 28px; height: 28px;
           display: flex; align-items: center; justify-content: center;
