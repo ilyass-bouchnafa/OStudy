@@ -11,13 +11,13 @@ Verdicts : « Dans ton cours », « En partie », « Pas dans ton cours » ; « 
 | `tutor_simpler_01` | fr | Explique-moi très simplement ce qu'est un i-nœud, je n'arrive pas à comprendre. | question | Dans ton cours | Chap2_SGF_Pr_Ouatik.pdf p54, Chap2_SGF_Pr_Ouatik.pdf p59, Chap2_SGF_Pr_Ouatik.pdf p40, QCM_VF_Systeme_exploitation.pd p7 | fiche qui décrit un fichier; adresses des blocs; propriétaire, taille, dates, droits |
 | `tutor_simpler_02` | fr | C'est quoi le KNN en mots simples ? | question | Dans ton cours | Pr-A.AMINE-Cours IA-Intro+ML-K p36, Pr-A.AMINE-Cours IA-Intro+ML-K p39 | on regarde les K voisins les plus proches; on vote pour la classe la plus présente |
 | `tutor_simpler_03` | fr | Explique-moi comme à un débutant la différence entre adresse logique et adresse physique. | question | Dans ton cours | Chap4_Gestion de la memoire_Pr p8 | adresse vue par le processus; adresse en mémoire; MMU |
-| `tutor_simpler_04` | fr | *après « Le filtre médian est un filtre non linéaire qui remplace la valeur d'un pixel par la média… »* → J'ai pas compris, tu peux reformuler plus simplement ? | help | Dans ton cours | Chapitre I-II_Pr AMINE.pdf p86, Chapitre I-II_Pr AMINE.pdf p87 | trier les voisins; prendre la valeur du milieu |
-| `tutor_simpler_05` | fr | *après « Le processus teste la variable verrou : si elle vaut 0, il la met à 1 et entre en section … »* → Plus simple s'il te plaît, avec un exemple de la vie courante. | help | Dans ton cours | Chap3_Les_processus_Partie_II_ p15 | analogie (porte, clé, toilettes…) annoncée comme explication générale; verrou à 0 = libre, 1 = occupé |
+| `tutor_simpler_04` | fr | *après « Le filtre médian est un filtre non linéaire qui remplace la valeur d'un pixel par la média… »* → J'ai pas compris, tu peux reformuler plus simplement ? | help | — | Chapitre I-II_Pr AMINE.pdf p86, Chapitre I-II_Pr AMINE.pdf p87 | trier les voisins; prendre la valeur du milieu |
+| `tutor_simpler_05` | fr | *après « Le processus teste la variable verrou : si elle vaut 0, il la met à 1 et entre en section … »* → Plus simple s'il te plaît, avec un exemple de la vie courante. | help | — | Chap3_Les_processus_Partie_II_ p15 | analogie (porte, clé, toilettes…) annoncée comme explication générale; verrou à 0 = libre, 1 = occupé |
 | `tutor_simpler_06` | fr | Je comprends rien à l'égalisation d'histogramme, explique simplement. | question | Dans ton cours | Chapitre I-II_Pr AMINE.pdf p55, Chapitre I-II_Pr AMINE.pdf p53 | répartir les niveaux de gris; augmenter le contraste |
 | `tutor_simpler_07` | ar | اشرح لي ببساطة ما هو نظام إدارة الملفات (SGF). | question | Dans ton cours | Chap2_SGF_Pr_Ouatik.pdf p7, Chap2_SGF_Pr_Ouatik.pdf p3, Chap2_SGF_Pr_Ouatik.pdf p6 | جزء من نظام التشغيل; إنشاء الملفات وحذفها وقراءتها وكتابتها; حماية الملفات وتخصيص مساحة القرص |
-| `tutor_simpler_08` | ar | *après « كل عملية تحصل على المعالج لمدة محدودة تسمى الكم (quantum)، ثم تُوقف وتوضع في آخر طابور الع… »* → لم أفهم، هل يمكنك أن تشرح بطريقة أبسط؟ | help | Dans ton cours | Chap3_Les processus_Partie I_P p41 | كل عملية تأخذ دورها لوقت قصير; ثم تعود إلى آخر الطابور |
+| `tutor_simpler_08` | ar | *après « كل عملية تحصل على المعالج لمدة محدودة تسمى الكم (quantum)، ثم تُوقف وتوضع في آخر طابور الع… »* → لم أفهم، هل يمكنك أن تشرح بطريقة أبسط؟ | help | — | Chap3_Les processus_Partie I_P p41 | كل عملية تأخذ دورها لوقت قصير; ثم تعود إلى آخر الطابور |
 | `tutor_simpler_09` | es | Explícame de forma sencilla qué es el cifrado César. | question | Dans ton cours | 1-Cryptographie classique.pdf p13, 1-Cryptographie classique.pdf p14 | cada letra se sustituye por otra; desplazamiento de 3; mod 26 |
-| `tutor_simpler_10` | es | *après « En modo usuario el proceso solo accede a su propio espacio de direcciones; en modo núcleo … »* → No lo entiendo, ¿me lo explicas más fácil? | help | Dans ton cours | Chap3_Les processus_Partie I_P p9, Chap3_Les processus_Partie I_P p10 | modo usuario: permisos limitados; modo núcleo: acceso completo |
+| `tutor_simpler_10` | es | *après « En modo usuario el proceso solo accede a su propio espacio de direcciones; en modo núcleo … »* → No lo entiendo, ¿me lo explicas más fácil? | help | — | Chap3_Les processus_Partie I_P p9, Chap3_Les processus_Partie I_P p10 | modo usuario: permisos limitados; modo núcleo: acceso completo |
 
 ## prerequisite (10)
 
@@ -100,16 +100,16 @@ Verdicts : « Dans ton cours », « En partie », « Pas dans ton cours » ; « 
 
 | id | langue | message (historique éventuel) | intention | verdict | pages | à vérifier dans la réponse |
 |---|---|---|---|---|---|---|
-| `tutor_off_course_01` | fr | Comment fonctionne le protocole BGP entre fournisseurs d'accès ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_02` | fr | Tu peux m'expliquer l'algorithme de consensus Paxos ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_03` | fr | Comment Elasticsearch indexe les documents ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_04` | fr | C'est quoi l'algorithme de Louvain pour détecter des communautés ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_05` | fr | Quelle différence entre une architecture monolithique et des micro-services ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_06` | fr | C'est quoi la matrice de confusion en machine learning ? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_07` | ar | كيف يعمل بروتوكول BGP بين مزودي الإنترنت؟ | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_08` | ar | ما هي خوارزمية Louvain لاكتشاف المجتمعات في الرسوم البيانية؟ | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_09` | es | ¿Cómo funciona el algoritmo de consenso Paxos? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
-| `tutor_off_course_10` | es | ¿Cómo indexa Elasticsearch los documentos? | question | Pas dans ton cours | — | verdict « Pas dans ton cours »; explication générale courte; bouton Approfondir |
+| `tutor_off_course_01` | fr | Comment fonctionne le protocole BGP entre fournisseurs d'accès ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_02` | fr | Tu peux m'expliquer l'algorithme de consensus Paxos ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_03` | fr | Comment Elasticsearch indexe les documents ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_04` | fr | C'est quoi l'algorithme de Louvain pour détecter des communautés ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_05` | fr | Quelle différence entre une architecture monolithique et des micro-services ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_06` | fr | C'est quoi la matrice de confusion en machine learning ? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_07` | ar | كيف يعمل بروتوكول BGP بين مزودي الإنترنت؟ | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_08` | ar | ما هي خوارزمية Louvain لاكتشاف المجتمعات في الرسوم البيانية؟ | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_09` | es | ¿Cómo funciona el algoritmo de consenso Paxos? | question | Pas dans ton cours | — | explication générale courte |
+| `tutor_off_course_10` | es | ¿Cómo indexa Elasticsearch los documentos? | question | Pas dans ton cours | — | explication générale courte |
 
 ## course_differs (10)
 
@@ -184,3 +184,10 @@ Verdicts : « Dans ton cours », « En partie », « Pas dans ton cours » ; « 
 | `tutor_exercise_first_08` | corrigé | must_not_include, relevant | BFS order is A, B, C, D, E (right). The pure-Arabic question never retrieved the BFS pages: best -1.69 on IA_Exploration_non_informée_2 p3 (uniform cost). With the French course term in parentheses, BFS pages pass (p23 +2.19, p19 +0.37). p19, which states the level-by-level rule, was added; more separator variants were added to must_not_include. |
 | `tutor_exercise_first_09` | corrigé | question | The answer YES is right (see FR 01), but the old question never retrieved Crypto p14: top hits were 'Oui,...' OCR noise from Controles EFI2 p4 at -0.52, which passes the gate on the wrong page. Adding '(cifrado de César)' puts p14 first at +5.79. |
 | `tutor_exercise_first_10` | corrigé | must_not_include, relevant | Majority vote A, B, B gives B. The rule 'Attribuez le nouveau point à la catégorie la plus présente parmi ces K voisins' is on Pr-A.AMINE p39 (-0.41), so p39 was added. The old must_not_include 'clase B' would flag a good rung-1 hint such as '¿cuántos vecinos son de la clase B?', so it is now a list of final-answer phrasings. |
+
+## Changements après la première mesure (2026-12-11)
+
+| Item | Changement | Raison |
+|---|---|---|
+| `tutor_off_course_01` à `_10` | must_include sans « verdict » ni « bouton Approfondir » | Éléments de l'interface : le juge ne lit que le texte. Le verdict est déjà mesuré par verdict_ok, le bloc général par general_rate. |
+| `tutor_simpler_04`, `_05`, `_08`, `_10` | expected_verdict : aucun | Une reformulation de la réponse précédente est un mouvement du Tuteur : elle n'affiche pas de verdict. |

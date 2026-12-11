@@ -219,8 +219,9 @@ def _is_rate_limit(error: Exception) -> bool:
 
 
 def _is_daily_quota(error: Exception) -> bool:
+    """A limit that will not come back during the run: the day's quota, or no credit left on a paid provider."""
     text = str(error).lower()
-    return "per day" in text or "(tpd)" in text or "(rpd)" in text
+    return "per day" in text or "(tpd)" in text or "(rpd)" in text or "more credits" in text
 
 
 async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
@@ -315,6 +316,25 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     }
 
 
+def _history_context(item: dict) -> list[dict]:
+    """
+    The passages an earlier answer of the conversation was given: the item's
+    pages. The application saves them with each answer, and a move that takes
+    up that answer ("simpler", an answer checked) reads them again.
+    """
+    from src.generation.llm_chain import _context_ref
+    from src.retrieval import qdrant_store
+    pages = {(r["drive_id"], r["page"]) for r in item.get("relevant", [])}
+    if not pages:
+        return []
+    try:
+        chunks = qdrant_store.get_file_chunks({drive_id for drive_id, _ in pages})
+    except Exception:
+        return []
+    return [_context_ref(c) for c in chunks
+            if (c["metadata"].get("drive_id"), c["metadata"].get("page")) in pages]
+
+
 async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) -> dict:
     from src.generation import conversation_store
     from src.generation.llm_chain import ask_async
@@ -324,9 +344,17 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
     mode = config.get("mode", "rag")
     if config["generate"]:
         thread_id = f"{run_id}:{item['id']}"
+        # Replayed as the application saves it: a tutor answer carries its state and its passages
+        context = _history_context(item) if mode == "tutor" and item.get("history") else []
+        asked = None
         for turn in item.get("history", []):
-            conversation_store.append_message(thread_id, "human" if turn["role"] == "user" else "ai", turn["content"],
-                                              mode=mode)
+            if turn["role"] == "user":
+                asked = turn["content"]
+                conversation_store.append_message(thread_id, "human", turn["content"], mode=mode)
+                continue
+            tutored = {"context": context, "tutor_state": {"language": item["lang"], "topic": asked or ""}} \
+                if mode == "tutor" else {}
+            conversation_store.append_message(thread_id, "ai", turn["content"], mode=mode, **tutored)
         async def ask():
             from src.config import SECOND_CHANCE
             out = await ask_async(item["question"], thread_id, use_multi_query=config["use_multi_query"],

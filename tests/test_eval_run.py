@@ -213,6 +213,38 @@ def test_resume_retries_items_that_failed(tmp_runs, monkeypatch):
     assert report["summary"]["n_errors"] == 0 and len(report["items"]) == 3
 
 
+def test_no_credit_left_stops_the_run_like_the_daily_quota():
+    assert runner._is_daily_quota(RuntimeError("Error code: 402 - This request requires more credits"))
+    assert not runner._is_daily_quota(RuntimeError("Error code: 500 - upstream error"))
+
+
+def test_a_tutor_history_is_replayed_with_the_state_and_passages_the_application_saves(monkeypatch, tmp_path):
+    from src.generation import conversation_store
+    from src.retrieval import qdrant_store
+    monkeypatch.setattr(conversation_store, "DB_PATH", tmp_path / "run.conversations.db")
+    conversation_store.init_db()
+    def page(uid, p):
+        return {"text": "t", "metadata": {"chunk_uid": uid, "drive_id": "A", "page": p}}
+
+    monkeypatch.setattr(qdrant_store, "get_file_chunks", lambda ids: [page("A_p12_c0", 12), page("A_p13_c0", 13)])
+    seen = {}
+
+    async def ask_async(question, thread_id, **kwargs):
+        seen["turn"] = conversation_store.last_tutor_turn(thread_id)
+        raise RuntimeError("stop")
+
+    from src.generation import llm_chain
+    monkeypatch.setattr(llm_chain, "ask_async", ask_async)
+    item = {**TUTOR_ITEM, "type": "simpler", "question": "Plus simple ?",
+            "history": [{"role": "user", "content": "Le filtre median ?"},
+                        {"role": "assistant", "content": "Il prend la valeur du milieu."}]}
+    with pytest.raises(RuntimeError):
+        asyncio.run(runner.evaluate_item(item, {**runner.CONFIGS["tutor"], "generate": True}, "run", False))
+    assert seen["turn"]["context"] == [{"chunk_uid": "A_p12_c0", "drive_id": "A", "page": 12}]
+    assert seen["turn"]["state"] == {"language": "fr", "topic": "Le filtre median ?"}
+    assert seen["turn"]["question"] == "Le filtre median ?"
+
+
 def test_daily_quota_is_not_retried():
     calls = []
 
