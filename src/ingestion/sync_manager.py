@@ -38,7 +38,7 @@ from src.retrieval.qdrant_store import (
     delete_stale_chunks,
 )
 
-from src import workspace
+from src import learner_store, workspace
 from src.config import DRIVE_CACHE_DIR
 
 logger = logging.getLogger(__name__)
@@ -129,6 +129,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
     chunks = chunk_pages(pages)
     score_chunks(chunks)  # score anti-injection, stocke avec le chunk
     index_chunks(chunks)
+    learner_store.record_notions(chunks)    # the notion of each passage, for the student's progress
     file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest(),
                          extraction_version=EXTRACTION_VERSION)
     return [c["metadata"]["chunk_uid"] for c in chunks]

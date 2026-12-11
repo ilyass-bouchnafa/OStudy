@@ -35,7 +35,7 @@ from contextlib import contextmanager
 from langchain.schema import HumanMessage, AIMessage, BaseMessage
 
 from src.config import CONVERSATIONS_DB
-from src import workspace
+from src import learner_store, workspace
 
 # Surchargeable (CONVERSATIONS_DB) : l'evaluation et les tests utilisent leur
 # propre base pour ne jamais polluer ni lire les conversations reelles.
@@ -213,12 +213,13 @@ def get_messages(thread_id: str) -> List[Dict]:
             (thread_id,),
         ).fetchall()
         answers = _quiz_answers(conn, thread_id)
+    marks = learner_store.flashcard_marks(thread_id)
     return [
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
          "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
          "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None,
-         "study": public_study(json.loads(r[11]), answers.get(r[0])) if r[11] else None,
+         "study": _with_marks(public_study(json.loads(r[11]), answers.get(r[0])), marks.get(r[0])) if r[11] else None,
          "segments": json.loads(r[12]) if r[12] else None, "verdict": r[13], "policy": r[14],
          "tutor_state": json.loads(r[15]) if r[15] else None}
         for r in rows
@@ -242,14 +243,41 @@ def answer_quiz(thread_id: str, message_id: int, question: int, choice: int) -> 
         if not 0 <= question < len(questions) or not 0 <= choice < len(questions[question]["choices"]):
             return None
         expected = questions[question]["answer"]
-        conn.execute("INSERT OR IGNORE INTO quiz_answers (message_id, question, thread_id, choice, correct, created_at) "
-                     "VALUES (?, ?, ?, ?, ?, ?)", (message_id, question, thread_id, choice, int(choice == expected),
-                                                  time.time()))
+        first = conn.execute("INSERT OR IGNORE INTO quiz_answers (message_id, question, thread_id, choice, correct, "
+                             "created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                             (message_id, question, thread_id, choice, int(choice == expected), time.time())).rowcount
         conn.commit()
         picked, correct = conn.execute("SELECT choice, correct FROM quiz_answers WHERE message_id = ? AND question = ?",
                                        (message_id, question)).fetchone()
+    if first:       # the first answer only is an event of the student (src/learner_store.py)
+        learner_store.record_event("quiz", thread_id=thread_id, message_id=message_id, item=question,
+                                   source=questions[question].get("source"), correct=bool(correct),
+                                   choices=len(questions[question]["choices"]))
     return {"question": question, "picked": picked, "correct": bool(correct), "answer": expected,
             "explanation": questions[question].get("explanation", "")}
+
+
+def mark_flashcard(thread_id: str, message_id: int, card: int, mark: Optional[str]) -> bool:
+    """
+    "I knew it" / "To review" on a card of the conversation's flashcards
+    (None: the mark removed), kept as an event of the student. False: no
+    such card in this conversation.
+    """
+    with _connect() as conn:
+        row = conn.execute("SELECT study_json FROM messages WHERE id = ? AND thread_id = ? AND role = 'ai'",
+                           (message_id, thread_id)).fetchone()
+    study = json.loads(row[0]) if row and row[0] else None
+    cards = (study or {}).get("cards") or []
+    if not study or study.get("kind") != "flashcards" or not 0 <= card < len(cards):
+        return False
+    learner_store.record_event("flashcard", thread_id=thread_id, message_id=message_id, item=card,
+                               source=cards[card].get("source"), correct=None if mark is None else mark == "knew")
+    return True
+
+
+def _with_marks(study: dict, marks: Optional[dict]) -> dict:
+    """Flashcards reopened with the student's marks ({card: "knew" | "review"})."""
+    return {**study, "marks": {str(card): mark for card, mark in marks.items()}} if marks else study
 
 
 def _quiz_answers(conn, thread_id: str) -> Dict[int, Dict[int, tuple]]:
@@ -397,6 +425,7 @@ def delete_messages(thread_id: str, ids: List[int]) -> int:
         conn.execute(f"DELETE FROM quiz_answers WHERE thread_id = ? AND message_id IN ({placeholders})",
                      (thread_id, *ids))
         conn.commit()
+    learner_store.forget_conversation(thread_id, list(ids))
     return deleted
 
 
@@ -458,6 +487,7 @@ def clear_thread(thread_id: str):
         conn.execute("DELETE FROM quiz_answers WHERE thread_id = ?", (thread_id,))
         conn.execute("DELETE FROM thread_scopes WHERE thread_id = ?", (thread_id,))
         conn.commit()
+    learner_store.forget_conversation(thread_id)
 
 
 def list_threads() -> List[Dict]:

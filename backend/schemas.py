@@ -278,6 +278,8 @@ class Study(BaseModel):
     passages_total: int = Field(description="Passages available (more than used: spread over the documents)")
     coverage: Optional[Coverage] = Field(default=None, description="Which part of the course was read")
     count: Optional[int] = Field(default=None, description="Items asked (quiz, flashcards, exam), for the next part")
+    marks: Optional[dict[str, Literal["knew", "review"]]] = Field(
+        default=None, description="Flashcards: the student's mark on each card, by its index")
     graded: bool = Field(default=False, description="A quiz checked by the server (the tutor's \"test me\"): "
                                                     "answers sent to /study/answer")
 
@@ -383,7 +385,40 @@ class LearnerExport(BaseModel):
     questionnaire: QuestionnaireView
     answers: list[ProfileItem]
     forgotten: list[Forgotten] = Field(description="Deductions the student removed: never made again")
+    progress: list[dict] = Field(description="Per document, the mastery of each notion")
     deducing: Deducing
+
+
+class FlashcardMarkRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    message_id: int
+    card: int = Field(ge=0)
+    mark: Optional[Literal["knew", "review"]] = Field(description="None: the mark removed")
+
+
+class FlashcardMarkResponse(BaseModel):
+    card: int
+    mark: Optional[Literal["knew", "review"]]
+
+
+class NotionProgress(BaseModel):
+    notion: str
+    mastery: Optional[float] = Field(description="Bayesian Knowledge Tracing, once 2 answers checked by the server "
+                                                 "rest on it; None before")
+    answers: int = Field(description="Answers to the tutor's \"test me\" on this notion")
+    correct: int
+    cards_known: int
+    cards_to_review: int
+
+
+class DocumentProgress(BaseModel):
+    drive_id: str
+    name: str
+    notions: list[NotionProgress]
+
+
+class ProgressView(BaseModel):
+    documents: list[DocumentProgress]
 
 
 class QuizAnswerRequest(BaseModel):

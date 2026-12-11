@@ -7,11 +7,16 @@ change, forget, confirm a deduction, export, erase everything) and the
 switch that lets OStudy deduce answers from the conversations.
 """
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 
 from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, ProfileAnswerRequest, ProfileQuestion, ProfileView,
-                             QuestionnaireView, SkipRequest)
+                             ProgressView, QuestionnaireView, SkipRequest)
 from src import learner_store
+from src.ingestion import file_registry
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/learner", tags=["learner"])
 
@@ -71,6 +76,25 @@ def set_deducing(req: DeducingRequest):
     if not learner_store.set_inference(req.on):
         raise HTTPException(409, detail="Deducing stays off under 15 or when the age is not given.")
     return profile()
+
+
+@router.get("/progress", response_model=ProgressView)
+def progress():
+    """
+    "My progress": per document, its notions, the mastery of each and the
+    answers it rests on. Documents indexed before the notions were kept are
+    read once from the index first (the index unreachable: what is known).
+    """
+    names = {f["drive_id"]: f["name"] for f in file_registry.list_files() if f["status"] == "indexed"}
+    missing = set(names) - learner_store.documents_with_notions()
+    if missing:
+        try:
+            from src.retrieval import qdrant_store
+            learner_store.record_notions(qdrant_store.get_file_chunks(missing))
+        except Exception:
+            logger.warning("Notions of %d documents not read from the index", len(missing), exc_info=True)
+    documents = [{**d, "name": names[d["drive_id"]]} for d in learner_store.progress() if d["drive_id"] in names]
+    return {"documents": documents}
 
 
 @router.get("/export", response_model=LearnerExport)

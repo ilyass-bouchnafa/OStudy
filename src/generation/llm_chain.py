@@ -16,7 +16,6 @@ Assemble toutes les corrections :
 
 import asyncio
 import logging
-import re
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -25,6 +24,7 @@ from typing import Callable, Literal, Optional
 from langsmith import traceable
 
 from src import learner_store
+from src.notions import notion_of
 from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
 from src.generation import tutor
@@ -459,18 +459,8 @@ async def second_chance(plan, final_chunks: list[dict], drive_ids=None):
 
 
 def _heading(chunk: dict) -> str:
-    """
-    Topic of a passage: its section title, else its first line when it reads
-    like a slide title (most PDF chunks have no section title), else the file.
-    """
-    meta = chunk["metadata"]
-    title = (meta.get("section_title") or "").strip()
-    if title:
-        return title
-    first = chunk["text"].strip().split("\n", 1)[0].strip()
-    if 3 <= len(first) <= 70 and re.match(r"[^\W\d_]", first) and not first[0].islower():
-        return first
-    return meta["source"].rsplit(".", 1)[0]
+    """Topic of a passage (src/notions.py)."""
+    return notion_of(chunk["text"], chunk["metadata"])
 
 
 def near_topics(chunks: list[dict]) -> list[dict]:

@@ -13,6 +13,13 @@ was deduced, and is never overwritten by a deduction. A deduction the
 student removed is never deduced again (tombstone). Age decides whether
 deducing is allowed at all: under 15 or unknown, never; 15 to 17, off until
 the student turns it on; 18 and over, on until turned off.
+
+Also the student's events (learner_events): the first answer to each question
+of the tutor's "test me" quiz, checked by the server, and the marks put on
+flashcards. They are the source of truth: the mastery of each notion
+(mastery) is a projection, rebuilt by replaying them with Bayesian
+Knowledge Tracing. A notion is the section of a passage (src/notions.py),
+per document; chunk_notion keeps it for every passage indexed.
 """
 
 import json
@@ -23,6 +30,7 @@ from typing import Optional
 
 from src import workspace
 from src.config import ROOT_DIR
+from src.notions import notion_of, notion_of_source
 
 DB_PATH = ROOT_DIR / "data" / "learner.db"
 
@@ -105,6 +113,37 @@ def _create(conn) -> None:
             value TEXT NOT NULL,
             count INTEGER NOT NULL,
             PRIMARY KEY (question_id, value)
+        );
+        CREATE TABLE IF NOT EXISTS learner_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK (kind IN ('quiz', 'flashcard')),
+            thread_id TEXT NOT NULL,
+            message_id INTEGER NOT NULL,
+            item INTEGER NOT NULL,
+            correct INTEGER,
+            choices INTEGER,
+            chunk_uid TEXT,
+            drive_id TEXT,
+            page INTEGER,
+            notion TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS learner_events_thread ON learner_events (thread_id, message_id);
+        CREATE TABLE IF NOT EXISTS chunk_notion (
+            chunk_uid TEXT PRIMARY KEY,
+            drive_id TEXT,
+            page INTEGER,
+            notion TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS chunk_notion_page ON chunk_notion (drive_id, page);
+        CREATE TABLE IF NOT EXISTS mastery (
+            drive_id TEXT NOT NULL,
+            notion TEXT NOT NULL,
+            p_known REAL NOT NULL,
+            graded INTEGER NOT NULL,
+            correct INTEGER NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (drive_id, notion)
         );
         CREATE TABLE IF NOT EXISTS learner_settings (
             key TEXT PRIMARY KEY,
@@ -407,11 +446,185 @@ def observe(hint: Optional[dict] = None, move: Optional[str] = None, *, thread_i
                                                            message_id=message_id) else None
 
 
+# ─── Notions, events, mastery ──────────────────────────
+
+# Bayesian Knowledge Tracing: known at first, learnt at each step, a slip, a guess (1 / choices of the
+# question). Fixed values, not settings.
+P_KNOWN_FIRST = 0.3
+P_LEARN = 0.1
+P_SLIP = 0.1
+# The mastery of a notion counts from this many answers checked by the server; before, the questionnaire decides
+EVIDENCE_NEEDED = 2
+WEAK, STRONG = 0.4, 0.8
+
+
+def record_notions(chunks: list[dict]) -> None:
+    """The notion of each passage indexed (sync, then the catch-up of documents indexed before)."""
+    rows = [(c["metadata"]["chunk_uid"], c["metadata"].get("drive_id"), c["metadata"].get("page"),
+             notion_of(c.get("text") or "", c["metadata"])) for c in chunks if c["metadata"].get("chunk_uid")]
+    if not rows:
+        return
+    with _connect() as conn:
+        conn.executemany("INSERT OR REPLACE INTO chunk_notion (chunk_uid, drive_id, page, notion) VALUES (?, ?, ?, ?)",
+                         rows)
+        conn.commit()
+
+
+def documents_with_notions() -> set:
+    with _connect() as conn:
+        return {r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM chunk_notion")}
+
+
+def notions_of(drive_id: str) -> list[str]:
+    """The notions of a document, in reading order (first page they appear on)."""
+    with _connect() as conn:
+        return [r[0] for r in conn.execute("SELECT notion, MIN(page) AS first FROM chunk_notion WHERE drive_id = ? "
+                                           "GROUP BY notion ORDER BY first, notion", (drive_id,))]
+
+
+def _notion(conn, source: dict) -> str:
+    """By the passage, else by its page (a new reading changes the passages' ids), else from the source itself."""
+    if source.get("chunk_uid"):
+        row = conn.execute("SELECT notion FROM chunk_notion WHERE chunk_uid = ?", (source["chunk_uid"],)).fetchone()
+        if row:
+            return row[0]
+    if source.get("drive_id") and source.get("page") is not None:
+        row = conn.execute("SELECT notion FROM chunk_notion WHERE drive_id = ? AND page = ? ORDER BY chunk_uid LIMIT 1",
+                           (source["drive_id"], source["page"])).fetchone()
+        if row:
+            return row[0]
+    return notion_of_source(source)
+
+
+def bkt(p_known: float, correct: bool, choices: int) -> float:
+    """One answer: what is known once it is seen (Bayes), then what may be learnt after it."""
+    guess = 1 / max(choices, 2)
+    if correct:
+        seen = p_known * (1 - P_SLIP) / (p_known * (1 - P_SLIP) + (1 - p_known) * guess)
+    else:
+        seen = p_known * P_SLIP / (p_known * P_SLIP + (1 - p_known) * (1 - guess))
+    return seen + (1 - seen) * P_LEARN
+
+
+def _rebuild(conn, keys: Optional[set] = None) -> None:
+    """The mastery of these notions (all when None), replayed from their events in order."""
+    rows = conn.execute("SELECT drive_id, notion, correct, choices, created_at FROM learner_events "
+                        "WHERE kind = 'quiz' AND correct IS NOT NULL ORDER BY id").fetchall()
+    states: dict = {}
+    for drive_id, notion, correct, choices, at in rows:
+        key = (drive_id or "", notion)
+        if keys is not None and key not in keys:
+            continue
+        p_known, graded, right, _ = states.get(key, (P_KNOWN_FIRST, 0, 0, at))
+        states[key] = (bkt(p_known, bool(correct), choices or 4), graded + 1, right + int(bool(correct)), at)
+    if keys is None:
+        conn.execute("DELETE FROM mastery")
+    else:
+        conn.executemany("DELETE FROM mastery WHERE drive_id = ? AND notion = ?", list(keys))
+    conn.executemany("INSERT INTO mastery (drive_id, notion, p_known, graded, correct, updated_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     [(d, n, round(p, 6), g, c, at) for (d, n), (p, g, c, at) in states.items()])
+
+
+def rebuild_mastery() -> None:
+    with _connect() as conn:
+        _rebuild(conn)
+        conn.commit()
+
+
+def record_event(kind: str, *, thread_id: str, message_id: int, item: int, source: Optional[dict],
+                 correct: Optional[bool] = None, choices: Optional[int] = None) -> None:
+    """
+    An answer of the student: "quiz" (the first answer to a question of
+    "test me", checked by the server: counted in the mastery), "flashcard"
+    (a mark, correct = knew, None = mark removed: a signal, not counted).
+    """
+    source = source or {}
+    with _connect() as conn:
+        notion = _notion(conn, source)
+        conn.execute("INSERT INTO learner_events (kind, thread_id, message_id, item, correct, choices, chunk_uid, "
+                     "drive_id, page, notion, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (kind, thread_id, message_id, item, None if correct is None else int(correct), choices,
+                      source.get("chunk_uid"), source.get("drive_id"), source.get("page"), notion, time.time()))
+        if kind == "quiz":
+            _rebuild(conn, {(source.get("drive_id") or "", notion)})
+        conn.commit()
+
+
+def flashcard_marks(thread_id: str) -> dict[int, dict[int, str]]:
+    """The last mark of each card of the conversation's flashcards: {message_id: {card: "knew" | "review"}}."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT message_id, item, correct FROM learner_events WHERE kind = 'flashcard' "
+                            "AND thread_id = ? ORDER BY id", (thread_id,)).fetchall()
+    marks: dict[int, dict[int, str]] = {}
+    for message_id, item, correct in rows:
+        cards = marks.setdefault(message_id, {})
+        if correct is None:
+            cards.pop(item, None)
+        else:
+            cards[item] = "knew" if correct else "review"
+    return {m: cards for m, cards in marks.items() if cards}
+
+
+def mastery_of(drive_id: Optional[str], notion: str) -> Optional[float]:
+    """The mastery of a notion, once it rests on enough answers (EVIDENCE_NEEDED); None before."""
+    with _connect() as conn:
+        row = conn.execute("SELECT p_known, graded FROM mastery WHERE drive_id = ? AND notion = ?",
+                           (drive_id or "", notion)).fetchone()
+    return row[0] if row and row[1] >= EVIDENCE_NEEDED else None
+
+
+def progress() -> list[dict]:
+    """Per document: its notions (every one indexed, then those met only in events), mastery and answers."""
+    with _connect() as conn:
+        mastery = {(d, n): (p, g, c) for d, n, p, g, c in
+                   conn.execute("SELECT drive_id, notion, p_known, graded, correct FROM mastery")}
+        cards = {(d, n): (k, r) for d, n, k, r in conn.execute(
+            "SELECT drive_id, notion, SUM(correct = 1), SUM(correct = 0) FROM ("
+            "  SELECT drive_id, notion, correct FROM learner_events e WHERE kind = 'flashcard' AND id = ("
+            "    SELECT MAX(id) FROM learner_events WHERE kind = 'flashcard' AND message_id = e.message_id "
+            "    AND item = e.item)) GROUP BY drive_id, notion")}
+        documents = [r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM chunk_notion WHERE drive_id IS NOT NULL")]
+    documents += sorted({d for d, _ in [*mastery, *cards] if d and d not in documents})
+    result = []
+    for drive_id in documents:
+        names = notions_of(drive_id)
+        names += [n for d, n in sorted({*mastery, *cards}) if d == drive_id and n not in names]
+        notions = []
+        for notion in names:
+            p, graded, right = mastery.get((drive_id, notion), (None, 0, 0))
+            knew, review = cards.get((drive_id, notion), (0, 0))
+            notions.append({"notion": notion, "mastery": p if graded >= EVIDENCE_NEEDED else None, "answers": graded,
+                            "correct": right, "cards_known": knew or 0, "cards_to_review": review or 0})
+        result.append({"drive_id": drive_id, "notions": notions})
+    return result
+
+
+def forget_conversation(thread_id: str, message_ids: Optional[list[int]] = None) -> None:
+    """
+    A conversation deleted (or some of its messages): its events go, the
+    mastery is replayed without them, and what was deduced from its
+    messages goes too (what the student declared stays).
+    """
+    with _connect() as conn:
+        if message_ids is None:
+            conn.execute("DELETE FROM learner_events WHERE thread_id = ?", (thread_id,))
+            conn.execute("DELETE FROM profile_answers WHERE source = 'inferred' AND evidence_thread_id = ?", (thread_id,))
+        else:
+            marks = ",".join("?" * len(message_ids))
+            conn.execute(f"DELETE FROM learner_events WHERE thread_id = ? AND message_id IN ({marks})",
+                         (thread_id, *message_ids))
+            conn.execute(f"DELETE FROM profile_answers WHERE source = 'inferred' AND evidence_thread_id = ? "
+                         f"AND evidence_message_id IN ({marks})", (thread_id, *message_ids))
+        _rebuild(conn)
+        conn.commit()
+
+
 # ─── Export, erase ──────────────────────────
 
 def export() -> dict:
     """Everything kept about the student, as JSON."""
-    return {"questionnaire": questionnaire(), "answers": items(), "forgotten": tombstones(),
+    return {"questionnaire": questionnaire(), "answers": items(), "forgotten": tombstones(), "progress": progress(),
             "deducing": {"allowed": inference_allowed(), "locked": inference_locked(), "choice": inference_choice()}}
 
 
@@ -419,7 +632,7 @@ def erase_all() -> None:
     """"Erase everything": the file is emptied (the questionnaire will be asked again)."""
     with _connect() as conn:
         for table in ("profile_answers", "questionnaire_state", "memory_tombstones", "deduction_counts",
-                      "learner_settings"):
+                      "learner_settings", "learner_events", "mastery"):
             conn.execute(f"DELETE FROM {table}")
         conn.commit()
         conn.execute("VACUUM")
