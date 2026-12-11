@@ -312,6 +312,7 @@ export default function App({ account = null, onSignOut }) {
         tutor_state: result.tutor_state || null, // tutor: the exercise in progress (hint ladder)
         ...(result.study ? { study: result.study } : {}),   // tutor, "test me": the quiz, answers on the server
         learned: result.learned || null,  // tutor: what was just deduced about the student, announced once
+        suggest_test: Boolean(result.suggest_test),   // tutor: "test me" put forward
         mode: result.mode || sendMode,
       });
     } catch (err) {
@@ -464,11 +465,16 @@ export default function App({ account = null, onSignOut }) {
   const handleMove = useCallback((move, label) => handleSend(label, "tutor", { move }), [handleSend]);
   // "Test me": the choice is checked by the server, which then gives the answer and its explanation
   // Under a tutor answer: what it deduced about the student, kept, changed (settings) or forgotten
-  const learnedActions = useCallback((learned) => ({
+  const learnedActions = (learned) => ({
     onConfirm: () => api.confirmAnswer(learned.question),
     onForget: () => api.forgetAnswer(learned.question),
     onChange: () => openSettingsPart("memory"),
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+
+  // A flashcard mark, kept on the server; on failure it stays on screen only (nothing to undo)
+  const handleFlashcardMark = useCallback((message, card, mark) => {
+    api.markFlashcard(threadId, message.dbId, card, mark).catch(() => {});
+  }, [threadId]);
 
   const handleQuizAnswer = useCallback(async (message, question, choice) => {
     try {
@@ -809,6 +815,7 @@ export default function App({ account = null, onSignOut }) {
               onMove={handleMove}
               onQuizAnswer={handleQuizAnswer}
               onLearned={learnedActions}
+              onFlashcardMark={handleFlashcardMark}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}
               onStudy={handleStudy}

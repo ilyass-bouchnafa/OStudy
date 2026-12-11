@@ -348,3 +348,16 @@ test("what the tutor just deduced is announced under its answer, only with its a
   expect(container.querySelector("[data-testid=learned]").textContent).toContain("Your goal: An exam soon");
   expect(onLearned).toHaveBeenCalledWith({ question: "goal", value: "exam_soon" });
 });
+
+test("when the server puts it forward, test me comes first, highlighted, with a word why", () => {
+  const message = { id: "a1", dbId: 3, role: "assistant", mode: "tutor", content: "César décale.",
+                    segments: [{ kind: "course", text: "César décale." }], suggest_test: true };
+  act(() => root.render(<MessageBubble message={message} onMove={() => {}} />));
+  const buttons = [...container.querySelectorAll(".move-btn")];
+  expect(buttons[0].textContent).toContain("Test me");
+  expect(buttons[0].classList.contains("move-btn--suggested")).toBe(true);
+  expect(container.querySelector("[data-testid=suggest-test]")).not.toBeNull();
+  act(() => root.render(<MessageBubble message={{ ...message, suggest_test: false }} onMove={() => {}} />));
+  expect(container.querySelector(".move-btn--suggested")).toBeNull();
+  expect([...container.querySelectorAll(".move-btn")][0].textContent).toContain("Simpler");
+});

@@ -193,6 +193,11 @@ export const api = {
   exportLearner: () => call(`${BASE}/learner/export`).then(handle),
   eraseLearner: () => sendJson("POST", "/learner/erase", {}),
 
+  learnerProgress: () => call(`${BASE}/learner/progress`).then(handle),
+  // "I knew it" / "To review" on a flashcard (null: removed), kept as a signal of progress
+  markFlashcard: (threadId, messageId, card, mark) =>
+    sendJson("POST", "/study/flashcard", { thread_id: threadId, message_id: messageId, card, mark }),
+
   // "Test me" of the tutor: the answer is checked by the server, first answer only
   answerQuiz: (threadId, messageId, question, choice) =>
     sendJson("POST", "/study/answer", { thread_id: threadId, message_id: messageId, question, choice }),

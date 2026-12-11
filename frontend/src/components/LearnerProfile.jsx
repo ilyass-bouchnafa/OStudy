@@ -237,3 +237,57 @@ export function MemorySection({ onOpenThread }) {
     </>
   );
 }
+
+// Settings, "My progress": per document, its notions, the mastery of each (once two answers to "test me"
+// rest on it) and the answers and cards behind it.
+export function ProgressSection() {
+  const t = useT();
+  const [documents, setDocuments] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    api.learnerProgress().then(r => setDocuments(r.documents)).catch(err => setError(err.message));
+  }, []);
+
+  if (!documents) {
+    return error ? <Notice tone="danger" title={t("Could not be loaded")}>{error}</Notice>
+      : <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>;
+  }
+  const tried = (n) => Boolean(n.answers || n.cards_known || n.cards_to_review);
+  return (
+    <>
+      <p className="sp-lead">
+        {t("What your answers to “Test me” say about each notion of your documents. A bar appears after two answers on a notion.")}
+      </p>
+      {!documents.length && <p className="st-note">{t("No document read yet.")}</p>}
+      {documents.map(doc => {
+        const active = doc.notions.filter(tried);
+        return (
+          <details key={doc.drive_id} className="st-card lp-doc" open={active.length > 0} data-testid={`progress-${doc.drive_id}`}>
+            <summary>
+              <span className="st-card-title">{doc.name}</span>
+              <span className="st-note">{t("{n} notions tested", { n: active.length })} · {t("{n} notions", { n: doc.notions.length })}</span>
+            </summary>
+            <ul className="lp-notions">
+              {doc.notions.map(n => (
+                <li key={n.notion} className={`lp-notion${tried(n) ? "" : " lp-notion--untried"}`}>
+                  <span className="lp-notion-name" dir="auto">{n.notion}</span>
+                  {n.mastery != null ? (
+                    <span className="lp-bar" role="meter" aria-valuemin={0} aria-valuemax={100}
+                          aria-valuenow={Math.round(n.mastery * 100)} aria-label={t("Mastery of {notion}", { notion: n.notion })}>
+                      <span style={{ inlineSize: `${Math.round(n.mastery * 100)}%` }} />
+                    </span>
+                  ) : <span className="lp-bar lp-bar--empty" aria-hidden="true" />}
+                  <span className="st-note lp-notion-meta">
+                    {n.answers > 0 ? t("{correct} right out of {n}", { correct: n.correct, n: n.answers }) : t("Not tested yet")}
+                    {(n.cards_known > 0 || n.cards_to_review > 0)
+                      && ` · ${t("{knew} known · {review} to review", { knew: n.cards_known, review: n.cards_to_review })}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </>
+  );
+}

@@ -15,6 +15,8 @@ const en = {
   "{n} sources": {"one": "{n} source", "other": "{n} sources"},
   // ── Settings parts ──
   "{n} answers served here because another provider's quota was used up": {"one": "{n} answer served here because another provider's quota was used up", "other": "{n} answers served here because another provider's quota was used up"},
+  "{n} notions tested": {"one": "{n} notion tested", "other": "{n} notions tested"},
+  "{n} notions": {"one": "{n} notion", "other": "{n} notions"},
   // ── Sources, local mode ──
   "{n} files": {"one": "{n} file", "other": "{n} files"},
   "{n} calls": {"one": "{n} call", "other": "{n} calls"},

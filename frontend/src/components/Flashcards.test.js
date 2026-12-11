@@ -79,3 +79,16 @@ test("the deck exports for Anki with the page of each answer", () => {
   expect(clicked).toHaveBeenCalled();
   clicked.mockRestore();
 });
+
+test("marks come back as they were kept, and each new one is sent", () => {
+  const onMark = jest.fn();
+  act(() => root.render(<Flashcards cards={CARDS} renderSource={() => null} marks={{ 1: "knew" }} onMark={onMark} />));
+  expect(cards()[1].classList.contains("fc-card--knew")).toBe(true);
+  expect(container.textContent).toContain("1 known · 0 to review");
+  click(cards()[0]);
+  click(cards()[0].querySelector(".fc-mark--review"));
+  expect(onMark).toHaveBeenCalledWith(0, "review");
+  click(cards()[1]);
+  click(cards()[1].querySelector(".fc-mark--knew"));                // clicked again: the mark is removed
+  expect(onMark).toHaveBeenLastCalledWith(1, null);
+});

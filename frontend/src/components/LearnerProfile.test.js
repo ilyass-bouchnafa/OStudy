@@ -114,3 +114,22 @@ test("a deduction is announced under its answer: kept, or forgotten and gone", a
   expect(actions.onForget).toHaveBeenCalled();
   expect(container.querySelector("[data-testid=learned]")).toBeNull();
 });
+
+test("my progress: each document's notions, a bar once two answers rest on one, the cards behind it", async () => {
+  const { ProgressSection } = require("./LearnerProfile");
+  api.learnerProgress = jest.fn(() => Promise.resolve({ documents: [
+    { drive_id: "algo", name: "Algo.pdf", notions: [
+      { notion: "Tri rapide", mastery: 0.81, answers: 2, correct: 2, cards_known: 1, cards_to_review: 0 },
+      { notion: "Graphes", mastery: null, answers: 0, correct: 0, cards_known: 0, cards_to_review: 0 }] },
+    { drive_id: "crypto", name: "Crypto.pdf", notions: [
+      { notion: "César", mastery: null, answers: 0, correct: 0, cards_known: 0, cards_to_review: 0 }] }] }));
+  await act(async () => root.render(<ProgressSection />));
+  const algo = container.querySelector("[data-testid=progress-algo]");
+  expect(algo.open).toBe(true);
+  expect(algo.querySelector("[role=meter]").getAttribute("aria-valuenow")).toBe("81");
+  expect(algo.querySelectorAll("[role=meter]")).toHaveLength(1);
+  expect(algo.textContent).toContain("2 right out of 2 · 1 known · 0 to review");
+  expect(algo.textContent).toContain("Not tested yet");
+  expect(algo.textContent).toContain("1 notion tested");
+  expect(container.querySelector("[data-testid=progress-crypto]").open).toBe(false);
+});

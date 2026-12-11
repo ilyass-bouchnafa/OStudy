@@ -60,13 +60,14 @@ function Card({ card, n, flipped, mark, onFlip, onMark, renderSource }) {
   );
 }
 
-export default function Flashcards({ cards, renderSource, name = "flashcards" }) {
+// marks: the student's marks kept on the server ({"0": "knew"}); onMark(card, mark | null) sends one
+export default function Flashcards({ cards, renderSource, name = "flashcards", marks: kept = null, onMark = null }) {
   const t = useT();
   const all = useMemo(() => cards.map((_, i) => i), [cards]);
   const [deck, setDeck] = useState(all);          // indices of the cards gone through
   const [page, setPage] = useState(0);
   const [flipped, setFlipped] = useState({});
-  const [marks, setMarks] = useState({});         // card index -> "knew" | "review"
+  const [marks, setMarks] = useState(() => Object.fromEntries(Object.entries(kept || {}).map(([i, m]) => [Number(i), m])));
 
   const pages = Math.max(1, Math.ceil(deck.length / PER_PAGE));
   const shown = deck.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
@@ -88,7 +89,7 @@ export default function Flashcards({ cards, renderSource, name = "flashcards" })
         {shown.map(i => (
           <Card key={i} card={cards[i]} n={i + 1} flipped={Boolean(flipped[i])} mark={marks[i]}
                 onFlip={() => setFlipped(f => ({ ...f, [i]: !f[i] }))}
-                onMark={(value) => setMarks(m => ({ ...m, [i]: value || undefined }))}
+                onMark={(value) => { setMarks(m => ({ ...m, [i]: value || undefined })); onMark?.(i, value || null); }}
                 renderSource={renderSource} />
         ))}
       </div>

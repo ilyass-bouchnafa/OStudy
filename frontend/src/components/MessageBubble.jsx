@@ -291,10 +291,16 @@ function MoveButtons({ message, onMove, disabled }) {
   useT();
   const state = message.tutor_state;
   const exercise = Boolean(state?.exercise_id) && !state.solved;
+  // The notion looks known, or an exam is near (decided by the server): "test me" comes first, put forward
+  const suggested = Boolean(message.suggest_test);
+  const moves = MOVES.filter(m => !m.exercise || exercise);
+  const ordered = suggested ? [...moves.filter(m => m.id === "test_me"), ...moves.filter(m => m.id !== "test_me")] : moves;
   return (
     <div className="moves" role="group" aria-label={t("Continue")}>
-      {MOVES.filter(m => !m.exercise || exercise).map(m => (
-        <button key={m.id} className="move-btn" onClick={() => onMove(m.id, m.label())} disabled={disabled}>
+      {suggested && <span className="move-suggest" data-testid="suggest-test">{t("A good moment to check what you know.")}</span>}
+      {ordered.map(m => (
+        <button key={m.id} className={`move-btn${suggested && m.id === "test_me" ? " move-btn--suggested" : ""}`}
+                onClick={() => onMove(m.id, m.label())} disabled={disabled}>
           {React.createElement(m.icon, { size: 12, "aria-hidden": true })} {m.label()}
         </button>
       ))}
@@ -423,7 +429,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onLearned, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onLearned, onFlashcardMark, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -560,6 +566,8 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
                            renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
+                        marks={message.study.marks}
+                        onMark={onFlashcardMark && message.dbId ? (card, mark) => onFlashcardMark(message, card, mark) : null}
                         name={fileName(message.study.topic)} />
           ) : message.segments?.length ? (
             <div className="tutor-answer">
@@ -755,6 +763,9 @@ ${scope.notice}` : "")}>
         .move-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border: 1px solid var(--teal-line); border-radius: var(--radius-full); background: var(--surface); color: var(--teal-strong); font: 500 12.5px/1 var(--font-sans); cursor: pointer; transition: background var(--dur-2) var(--ease-out); }
         .move-btn:hover:not(:disabled) { background: var(--teal-soft); }
         .move-btn:disabled { opacity: 0.55; cursor: default; }
+        .move-btn--suggested { background: var(--teal-strong); border-color: var(--teal-strong); color: var(--on-teal); }
+        .move-btn--suggested:hover:not(:disabled) { background: var(--teal-strong); filter: brightness(1.08); }
+        .move-suggest { flex-basis: 100%; font-size: 12.5px; color: var(--teal-strong); }
         .general-label { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--space-2); font-size: 12px; font-weight: 600; color: var(--blue); }
         .ask-direct { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
         .ask-direct-hint { font-size: 12px; color: var(--ink-3); }

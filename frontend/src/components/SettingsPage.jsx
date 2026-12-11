@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BarChart3, Brain, CircleAlert, Cpu, FolderOpen, KeyRound, Laptop, Loader2, Lock, Palette, UserRound } from "lucide-react";
+import { ArrowLeft, BarChart3, Brain, TrendingUp, CircleAlert, Cpu, FolderOpen, KeyRound, Laptop, Loader2, Lock, Palette, UserRound } from "lucide-react";
 import { api } from "../api";
 import { rich, t, useT } from "../i18n";
 import SourcesSection from "./SourcesSection";
@@ -8,7 +8,7 @@ import ModelsSection from "./ModelsSection";
 import { AppearanceSection, ProfileSection, SecuritySection } from "./AccountSection";
 import { AdvancedTable } from "./SettingsParts";
 import UsageCharts from "./UsageCharts";
-import { MemorySection } from "./LearnerProfile";
+import { MemorySection, ProgressSection } from "./LearnerProfile";
 
 // The full settings, one part at a time, at #settings/<part> (the browser's
 // Back returns to the chat). The quick panel links to each part.
@@ -19,6 +19,7 @@ export const PARTS = [
   { id: "security", get label() { return t("Security"); }, icon: KeyRound },
   { id: "appearance", get label() { return t("Appearance"); }, icon: Palette },
   { id: "memory", get label() { return t("What OStudy knows about you"); }, icon: Brain },
+  { id: "progress", get label() { return t("My progress"); }, icon: TrendingUp },
   { id: "models", get group() { return t("App"); }, get label() { return t("Models"); }, icon: Cpu },
   { id: "local", get label() { return t("Local mode"); }, icon: Laptop },
   { id: "sources", get label() { return t("Sources"); }, icon: FolderOpen },
@@ -26,7 +27,7 @@ export const PARTS = [
   { id: "advanced", get label() { return t("Advanced"); }, icon: Lock },
 ];
 const DEFAULT_PART = "models";
-const ACCOUNT_PARTS = ["profile", "security", "appearance", "memory"];
+const ACCOUNT_PARTS = ["profile", "security", "appearance", "memory", "progress"];
 export const partOf = (hash) => {
   const match = /^#settings(?:\/([a-z]+))?$/.exec(hash || "");
   if (!match) return null;
@@ -84,6 +85,7 @@ export default function SettingsPage({ part, onNavigate, onClose, onSourcesChang
             {current.id === "security" && <SecuritySection />}
             {current.id === "appearance" && theme && <AppearanceSection theme={theme} />}
             {current.id === "memory" && <MemorySection onOpenThread={onOpenThread} />}
+            {current.id === "progress" && <ProgressSection />}
             {!ACCOUNT_PARTS.includes(current.id) && error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
             {!ACCOUNT_PARTS.includes(current.id) && !settings && !error && (
               <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>
