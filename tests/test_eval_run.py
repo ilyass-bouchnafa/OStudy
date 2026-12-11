@@ -140,10 +140,12 @@ def test_report_lists_runs_and_per_type_details(tmp_path, monkeypatch):
         "run_id": "2026-10-27_0000_baseline", "config_name": "baseline",
         "settings": {"git_commit": "abc123"}, "dataset": {"sha256": "d1", "n_items": 1, "n_reviewed": 0},
         "summary": summary}), encoding="utf-8")
+    # a study-tool check also has a summary, but no test set: not an evaluation run
+    (tmp_path / "2026-12-08_1004_study_check.json").write_text(json.dumps({"summary": {"asked": 4}}), encoding="utf-8")
 
     text = report_module.write_report().read_text(encoding="utf-8")
 
-    assert "`2026-10-27_0000_baseline` | abc123" in text
+    assert "`2026-10-27_0000_baseline` | abc123" in text and "study_check" not in text
     assert "| single | 1 | 1.000 | 0.500 |" in text
 
 

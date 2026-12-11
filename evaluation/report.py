@@ -36,7 +36,8 @@ def load_runs(kind: str = "summary") -> list[dict]:
     runs = []
     for path in sorted(RUNS_DIR.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
-        if report.get(kind):
+        # the study-tool checks (evaluation.study_check) also write a summary, without a test set
+        if report.get(kind) and (kind != "summary" or "dataset" in report):
             runs.append(report)
     return runs
 
