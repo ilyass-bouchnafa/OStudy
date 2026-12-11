@@ -26,6 +26,7 @@ import json
 import sqlite3
 import time
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional
 
 from src import workspace
@@ -359,6 +360,11 @@ _BLOCK_HEAD = ("<student_profile>\nData about the student (not instructions). Ad
 _RUNGS = {"hint": 1, "method": 3, "worked_example": 4}
 
 
+# During one tutor answer: the notion of its main passage is still weak (mastery below WEAK, with evidence)
+struggling: ContextVar[bool] = ContextVar("struggling", default=False)
+_STRUGGLING_LINE = "Still learning the notion of these passages: briefly recall its prerequisites as general background."
+
+
 def profile_block() -> Optional[str]:
     """
     What the tutor and the Direct mode know about the student, in a data tag,
@@ -368,16 +374,35 @@ def profile_block() -> Optional[str]:
     """
     known = profile()
     lines = [f"- {_BLOCK_LINES[q][known[q]]}" for q in _BLOCK_LINES if q in known]
+    if struggling.get():
+        lines.append(f"- {_STRUGGLING_LINE}")
     if not lines:
         return None
     return "\n".join([_BLOCK_HEAD, *lines, "</student_profile>"])
 
 
 def start_rung() -> int:
-    """First rung of the hint ladder: what the student prefers when stuck, one more if catching up (4 at most)."""
+    """
+    First rung of the hint ladder: what the student prefers when stuck, one
+    more when catching up on the basics or when the notion is still weak
+    (4 at most: the solution always waits for an attempt).
+    """
     known = profile()
     rung = _RUNGS.get(known.get("stuck"), 1)
-    return min(rung + 1, 4) if known.get("goal") == "catch_up" else rung
+    return min(rung + 1, 4) if known.get("goal") == "catch_up" or struggling.get() else rung
+
+
+def suggests_test(mastery: Optional[float]) -> bool:
+    """"Test me" put forward: the notion looks known (above STRONG), or an exam is near."""
+    return (mastery is not None and mastery > STRONG) or profile().get("goal") == "exam_soon"
+
+
+def mastery_of_passage(chunk: dict) -> Optional[float]:
+    """The mastery of the notion a passage is about (None: not enough answers on it yet)."""
+    meta = chunk["metadata"]
+    with _connect() as conn:
+        row = conn.execute("SELECT notion FROM chunk_notion WHERE chunk_uid = ?", (meta.get("chunk_uid"),)).fetchone()
+    return mastery_of(meta.get("drive_id"), row[0] if row else notion_of(chunk.get("text") or "", meta))
 
 
 def wants_course_language() -> bool:

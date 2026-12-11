@@ -518,17 +518,36 @@ async def ask_async(question: str, thread_id: str, *, learn: bool = False, **opt
     the student from this message, to announce once, or None.
     """
     heard: dict = {}
-    token = _heard.set(heard)
+    token, weak = _heard.set(heard), learner_store.struggling.set(False)
     try:
         result = await _answer(question, thread_id, **options)
     finally:
         _heard.reset(token)
+        learner_store.struggling.reset(weak)
+    suggest = (options.get("mode") == "tutor" and bool(result.get("sources"))
+               and result.get("policy") not in (tutor.QUIZ, tutor.LOOKUP)
+               and learner_store.suggests_test(heard.get("mastery")))
     learned = None
     if learn and options.get("mode") == "tutor":
         ids = result.get("message_ids") or []
         learned = learner_store.observe(heard.get("hint"), options.get("move"), thread_id=thread_id,
                                         message_id=ids[0] if ids else None)
-    return {**result, "learned": learned}
+    return {**result, "learned": learned, "suggest_test": suggest}
+
+
+def _note_focus(chunks: list[dict]) -> None:
+    """
+    Tutor mode: the mastery of the notion of the main passage, read once per
+    answer. Below WEAK (with evidence): a more helpful first rung and a
+    reminder of prerequisites (in the profile block); above STRONG, "test
+    me" is put forward.
+    """
+    heard = _heard.get()
+    if heard is None or not chunks or "mastery" in heard:
+        return
+    heard["mastery"] = mastery = learner_store.mastery_of_passage(chunks[0])
+    if mastery is not None and mastery < learner_store.WEAK:
+        learner_store.struggling.set(True)
 
 
 async def _answer(
@@ -621,6 +640,7 @@ async def _answer(
                                      scope_summary=scope_summary, timings=timings, start=start, emit=emit)
         emit({"type": "stage", "stage": "searching"})
         chunks = await _move_passages(previous_turn, drive_ids, _topic_of(previous, previous_turn))
+        _note_focus(chunks)
         timings["retrieval_ms"] = _elapsed_ms(start)
         return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=move,
                                  chunks=chunks, history=history, plan=None, scope_summary=scope_summary,
@@ -637,6 +657,8 @@ async def _answer(
     timings["retrieval_ms"] = _elapsed_ms(start)
     if plan.profile_hint and _heard.get() is not None:
         _heard.get()["hint"] = plan.profile_hint
+    if mode == "tutor":
+        _note_focus(candidates)
 
     if mode == "tutor":
         # An exercise, a request for help, an answer of the student: a pedagogical move

@@ -420,6 +420,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
         "tutor_state": result.get("tutor_state"),
         "study": result.get("study"),
         "learned": result.get("learned"),
+        "suggest_test": bool(result.get("suggest_test")),
     }
 
 

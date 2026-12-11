@@ -171,3 +171,48 @@ def test_my_progress_lists_each_document_s_notions_reading_the_index_once_for_ol
     assert client.get("/learner/export").json()["progress"]
     client.post("/learner/erase")
     assert _events() == [] and _mastery_table() == []
+
+
+# ─── What the mastery changes in the tutor ──────────────────────────
+
+def _answers_on_cesar(*results):
+    learner.record_notions([COURSE])
+    for correct in results:
+        learner.record_event("quiz", thread_id="old", message_id=1, item=0, correct=correct, choices=3,
+                             source={"file": "Crypto.pdf", "drive_id": "crypto", "page": 12, "chunk_uid": "crypto-12"})
+
+
+def test_a_weak_notion_starts_one_rung_higher_and_asks_for_its_prerequisites(course, fake_llm):
+    _answers_on_cesar(False, False)                         # 0.154362, then lower: below 0.4
+    assert learner.mastery_of("crypto", "César") < learner.WEAK
+    say(fake_llm, _plan("exercise"), "<general>Rappel.</general><ask>À toi ?</ask>")
+    result = asyncio.run(llm_chain.ask_async("Code OUI avec d=10.", "t", mode="tutor"))
+    assert result["tutor_state"]["rung"] == 2 and result["suggest_test"] is False
+    system = fake_llm.requests[-1]["messages"][0]["content"]
+    assert "Still learning the notion of these passages" in system
+    # Not carried over to the next answer, nor to the Course mode
+    say(fake_llm, {"standalone_question": "César ?", "language": "fr"}, "César [C1].")
+    asyncio.run(llm_chain.ask_async("César ?", "t2"))
+    assert "Still learning" not in str(fake_llm.requests[-1]["messages"])
+
+
+def test_one_answer_is_not_enough_to_change_anything(course, fake_llm):
+    _answers_on_cesar(False)
+    say(fake_llm, _plan("exercise"), "<general>Rappel.</general><ask>À toi ?</ask>")
+    result = asyncio.run(llm_chain.ask_async("Code OUI avec d=10.", "t", mode="tutor"))
+    assert result["tutor_state"]["rung"] == 1 and "Still learning" not in str(fake_llm.requests[-1]["messages"])
+
+
+def test_test_me_is_put_forward_when_the_notion_looks_known_or_an_exam_is_near(course, fake_llm):
+    ask = lambda mode="tutor": asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode=mode))  # noqa: E731
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    assert ask()["suggest_test"] is False
+    _answers_on_cesar(True, True)                           # 0.811377: above 0.8
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    assert ask()["suggest_test"] is True
+    say(fake_llm, {"standalone_question": "César ?", "language": "fr"}, "César [C1].")
+    assert ask("rag")["suggest_test"] is False               # the Course mode has no "test me"
+    learner.erase_all()
+    learner.declare("goal", "exam_soon")
+    say(fake_llm, _plan("question"), "<course>César [C1].</course>")
+    assert ask()["suggest_test"] is True

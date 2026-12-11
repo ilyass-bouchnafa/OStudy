@@ -154,6 +154,8 @@ class ChatResponse(BaseModel):
     policy: Optional[TutorPolicy] = Field(default=None, description="Tutor mode: how the answer was made")
     segments: Optional[list[Segment]] = Field(default=None, description="Tutor mode: the course and general blocks")
     tutor_state: Optional[TutorState] = Field(default=None, description="Tutor mode: the exercise in progress")
+    suggest_test: bool = Field(default=False, description="Tutor mode: \"test me\" put forward (the notion looks "
+                                                         "known, or an exam is near)")
     learned: Optional["Learned"] = Field(default=None, description="Tutor mode: what was just deduced about the "
                                                                     "student, to announce once (OK / change / forget)")
     study: Optional["Study"] = Field(default=None, description="Tutor mode, \"test me\": the quiz, without its answers")
