@@ -356,6 +356,7 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
       - "test_me": a short quiz on the previous answer's topic, the exercise kept;
       - "simpler" / "example": the previous answer again, the exercise kept;
       - "next_hint", or intent "help" during an exercise: one rung up;
+      - intent "help" after an explanation, no exercise in progress: that explanation again;
       - intent "answer": the student's answer, checked (one more attempt);
       - intent "exercise" or "help" otherwise: a new exercise, at the start rung.
     """
@@ -371,6 +372,9 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
             return HINT, TutorState(**{**climb(previous).to_dict(), "language": language})
         if move == "next_hint":                 # no exercise left to hint at: the last answer, more simply
             return REPHRASE, TutorState(language=language, topic=previous.topic if previous else "")
+    if intent == "help" and previous and previous.topic and not previous.active:
+        # Typed instead of the "simpler" button, after an explanation: that explanation again
+        return REPHRASE, TutorState(**{**previous.to_dict(), "language": language})
     if intent == "answer":
         if previous and previous.active:
             return CHECK, TutorState(**{**previous.to_dict(), "language": language,

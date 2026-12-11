@@ -668,7 +668,9 @@ async def _answer(
                                         language=plan.language, start_rung=learner_store.start_rung())
         if policy is not None:
             same_exercise = previous is not None and previous.active and state.exercise_id == previous.exercise_id
-            chunks = (await _move_passages(previous_turn, drive_ids, None) if same_exercise else [])
+            chunks = (await _move_passages(previous_turn, drive_ids, _topic_of(previous, previous_turn))
+                      if policy == tutor.REPHRASE
+                      else await _move_passages(previous_turn, drive_ids, None) if same_exercise else [])
             if not chunks and candidates:
                 parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
                 chunks = _interleave([part.chunks for part in parts if part.covered], TOP_K_RERANKED)

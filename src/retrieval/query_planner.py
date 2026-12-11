@@ -123,7 +123,10 @@ _INTENT_FIELD = (
     '"exercise" (il donne un exercice ou un enonce a resoudre), "help" (il est bloque ou demande une autre '
     'explication : plus simple, un exemple, un indice), "answer" (il repond a une question que le tuteur vient de '
     'lui poser), "in_course" (il demande seulement si une notion est dans son cours), "memory" (il demande ce que '
-    "l'application sait de lui)"
+    "l'application sait de lui). Si le dernier message de l'assistant pose une question a l'etudiant et que CE "
+    'message y repond (souvent court, sans point d\'interrogation : « Un arbre binaire. », « 42 secondes. »), c\'est '
+    '"answer", meme si la reponse est fausse. Un nouvel enonce a resoudre est "exercise", pas "help". Pour '
+    '"in_course", standalone_question est la notion seule, sans « est-ce dans mon cours » (ex. « le tri rapide »)'
 )
 
 _PROFILE_FIELD = (

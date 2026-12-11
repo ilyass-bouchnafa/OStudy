@@ -54,6 +54,14 @@ def test_asking_for_help_during_an_exercise_climbs_like_the_button():
     assert policy == HINT and helped.rung == 2 and helped.exercise_id == state.exercise_id
 
 
+def test_help_typed_after_an_explanation_explains_it_again_instead_of_starting_an_exercise():
+    explained = tutor.TutorState(language="fr", topic="Le filtre médian")
+    policy, state = plan_move(explained, intent="help", question="J'ai pas compris")
+    assert policy == REPHRASE and state.topic == "Le filtre médian" and not state.exercise_id
+    # Nothing explained before: help on what the student brings, as an exercise
+    assert plan_move(None, intent="help", question="Je bloque sur : code OUI avec d=10.")[0] == HINT
+
+
 def test_a_new_exercise_starts_again_at_the_first_rung():
     _, first = plan_move(None, intent="exercise", question="Ex 1")
     _, first = plan_move(first, intent=None, move="next_hint")
@@ -213,6 +221,18 @@ def test_passages_gone_or_out_of_the_scope_are_searched_again(course, fake_llm):
     result = asyncio.run(llm_chain.ask_async("Plus simple", "t", mode="tutor", move="simpler"))
     assert result["policy"] == "rephrase" and len(course["searched"]) > searches
     assert result["segments"][0]["kind"] == "course"
+
+
+def test_help_typed_after_an_answer_rephrases_it_from_its_passages(course, fake_llm):
+    say(fake_llm, _plan("question"), "<course>César décale [C1].</course>")
+    asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode="tutor"))
+    say(fake_llm, {"standalone_question": "Je n'ai pas compris César", "language": "fr", "intent": "help"},
+        "<course>On décale chaque lettre [C1].</course>")
+    result = asyncio.run(llm_chain.ask_async("J'ai pas compris", "t", mode="tutor"))
+
+    assert result["policy"] == "rephrase" and result["verdict"] is None
+    assert not result["tutor_state"]["exercise_id"] and result["sources"][0]["page"] == 12
+    assert "Explain your previous answer again, more simply" in _move_requests(fake_llm)[-1]["messages"][0]["content"]
 
 
 def test_the_solution_waits_for_an_attempt_then_comes_after_one(course, fake_llm):
