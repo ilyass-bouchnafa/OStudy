@@ -180,3 +180,20 @@ def test_the_api_announces_a_deduction_with_the_message_it_came_from(course, fak
         "<course>César [C1].</course>")
     assert asyncio.run(llm_chain.ask_async("César ?", "t3", mode="tutor"))["learned"] is None
     assert "level" not in learner_store.profile()
+
+
+def test_deducing_adds_no_call_to_the_model(course, fake_llm):  # noqa: F811
+    import backend.main as main
+    from fastapi.testclient import TestClient
+    client = TestClient(main.app)
+
+    def calls(hint):
+        fake_llm.requests.clear()
+        say(fake_llm, {**_plan("question"), "profile_hint": hint}, "<course>César [C1].</course>")
+        client.post("/chat", json={"message": "César ?", "thread_id": "t", "mode": "tutor"})
+        return len(fake_llm.requests)
+
+    without = calls(None)
+    learner_store.declare("age", "18_plus")
+    assert calls({"question": "goal", "value": "exam_soon"}) == without == 2    # the planner, then the answer
+    assert learner_store.profile()["goal"] == "exam_soon"
