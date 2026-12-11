@@ -616,6 +616,11 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
     if resume:
         out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))
         model = model or report.get("model")
+        # A resume may run on another host of the same models (a quota ran out): kept with the results
+        report.setdefault("resumes", []).append({
+            "at": datetime.now().isoformat(timespec="seconds"),
+            "llm": model or str(llm.model_for("rag")), "judge_llm": str(llm.model_for("judge")),
+        })
     # Comparatif des modeles : celui-ci repond (et prepare la recherche) a la place de l'ordre
     # de l'utilisateur ; sans repli, le modele mesure est bien celui demande.
     if model:

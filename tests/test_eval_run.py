@@ -180,10 +180,13 @@ def test_daily_quota_stops_the_run_and_resume_finishes_it(tmp_runs, monkeypatch)
     assert report["complete"] is False and "quota" in report["stopped_reason"]
 
     monkeypatch.setattr(runner, "evaluate_item", _fake_item())
-    asyncio.run(runner.run("baseline", False, None, None, path, dataset_path=tmp_runs))
+    asyncio.run(runner.run("baseline", False, None, None, path, dataset_path=tmp_runs,
+                           model="openrouter:openai/gpt-oss-20b"))
     report = json.loads(path.read_text(encoding="utf-8"))
     assert [i["id"] for i in report["items"]] == ["q1", "q2", "q3"]
     assert report["complete"] is True and "stopped_reason" not in report
+    # The host that finished the run is kept with the results
+    assert [r["llm"] for r in report["resumes"]] == ["openrouter:openai/gpt-oss-20b"]
 
 
 def test_judge_daily_quota_also_stops_the_run(tmp_runs, monkeypatch):
