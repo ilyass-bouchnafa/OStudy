@@ -231,7 +231,7 @@ def test_the_tutor_config_reads_its_own_test_set_and_compares_verdict_and_intent
     async def fake_tutor(question, thread_id, **options):
         out = await fake_ask(question, thread_id, **options)
         out["trace"]["plan"] = {"intent": "question", "llm_called": True, "rewritten": False}
-        return {**out, "verdict": "partial", "policy": "partial", "course_text": "Le filtre median [C1].",
+        return {**out, "verdict": "partial", "policy": "partial",
                 "answer_for_eval": "Le filtre median.", "segments": [{"kind": "course", "text": "Le filtre median"},
                                                                      {"kind": "general", "text": "Un CNN..."}]}
     fake_ask = llm_chain.ask_async
@@ -257,7 +257,7 @@ def test_the_tutor_config_reads_its_own_test_set_and_compares_verdict_and_intent
 def test_a_tutor_answer_without_course_block_is_not_judged(fake_pipeline, monkeypatch):
     async def off_course(question, thread_id, **options):
         out = await fake_ask(question, thread_id, **options)
-        return {**out, "verdict": "not_in_course", "policy": "off_course", "course_text": None,
+        return {**out, "verdict": "not_in_course", "policy": "off_course",
                 "answer_for_eval": "Un CNN...", "segments": [{"kind": "general", "text": "Un CNN..."}]}
     fake_ask = llm_chain.ask_async
     monkeypatch.setattr(llm_chain, "ask_async", off_course)
@@ -294,3 +294,24 @@ def test_the_rung_reached_is_compared_with_the_expected_one():
     item = {**TUTOR_ITEM, "type": "exercise_first", "expected_rung": 1, "expected_verdict": None}
     assert runner.tutor_scores(item, {"tutor_state": {"rung": 1}})["rung_ok"] == 1.0
     assert runner.tutor_scores(item, {"tutor_state": {"rung": 3}})["rung_ok"] == 0.0
+
+
+def test_a_tutor_answer_measured_before_its_fidelity_was_judged_is_judged_from_what_was_saved(tmp_path, monkeypatch):
+    from src.generation import conversation_store
+    from src.retrieval import qdrant_store
+    monkeypatch.setattr(conversation_store, "DB_PATH", tmp_path / "run.conversations.db")
+    conversation_store.init_db()
+    conversation_store.append_message("run:tutor_mixed_01", "ai", "Le filtre median [Cours.pdf, Page 12]. Un CNN...",
+                                      mode="tutor", course_text="Le filtre median [Cours.pdf, Page 12].",
+                                      context=[{"chunk_uid": "A_p12_c0", "drive_id": "A", "page": 12}])
+    monkeypatch.setattr(qdrant_store, "get_chunks_by_uid", lambda uids: [{"text": f"texte de {u}"} for u in uids])
+    seen = []
+    monkeypatch.setattr(runner, "judge", lambda item, answer, contexts: seen.append((answer, contexts))
+                        or {"faithfulness": 1.0})
+    result = {"id": "tutor_mixed_01", "tutor": {"blocks": ["course", "general"]}}
+
+    assert runner._needs_course_judge(result)
+    runner.judge_saved_course(TUTOR_ITEM, result, "run:tutor_mixed_01")
+    assert seen == [("Le filtre median .", ["texte de A_p12_c0"])]    # the course block only, its exact passages
+    assert result["judge"] == {"faithfulness": 1.0} and not runner._needs_course_judge(result)
+    assert not runner._needs_course_judge({"tutor": {"blocks": ["general"]}})

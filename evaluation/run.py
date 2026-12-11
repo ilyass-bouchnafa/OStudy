@@ -371,7 +371,7 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         # Reponse sans aucune citation valide (refus exclus), signalee a l'utilisateur
         result["citations"]["unsourced"] = None if result["refused"] else float(out.get("unsourced", False))
         # Tuteur : le juge lit le bloc tire du cours seul ; sans bloc cours, rien a lui soumettre
-        judged = (out.get("answer_for_eval") if out.get("course_text") else None) if mode == "tutor" else answer
+        judged = (out.get("answer_for_eval") if _has_course(out.get("segments")) else None) if mode == "tutor" else answer
         if use_judge and judged:
             from evaluation import llm as judge_llm
             before = dict(judge_llm.usage)
@@ -379,6 +379,38 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
             # Tokens du juge (quota separe, gpt-oss-120b) : pour planifier les prochaines executions
             result["judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
     return result
+
+
+def _has_course(segments) -> bool:
+    return any(s.get("kind") == "course" for s in segments or [])
+
+
+def _needs_course_judge(result: dict) -> bool:
+    """A tutor answer with a course block, measured before its fidelity was judged."""
+    return bool(result.get("tutor")) and "course" in result["tutor"].get("blocks", []) and "judge" not in result
+
+
+def judge_saved_course(item: dict, result: dict, thread_id: str) -> None:
+    """
+    The fidelity of a tutor answer already measured, judged again without
+    generating it again: its course block and the exact passages the model
+    was given are read from the run's own conversations.
+    """
+    from evaluation import llm as judge_llm
+    from src.generation import conversation_store
+    from src.generation.citation_guard import strip_citations_for_eval
+    from src.retrieval.qdrant_store import get_chunks_by_uid
+
+    with conversation_store._connect() as conn:
+        row = conn.execute("SELECT course_text, context_uids_json FROM messages WHERE thread_id = ? AND role = 'ai' "
+                           "ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
+    if not row or not row[0]:
+        return
+    uids = [ref["chunk_uid"] for ref in json.loads(row[1] or "[]") if ref.get("chunk_uid")]
+    contexts = [c["text"] for c in get_chunks_by_uid(uids)]
+    before = dict(judge_llm.usage)
+    result["judge"] = judge(item, strip_citations_for_eval(row[0]), contexts)
+    result["judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
 
 
 def tutor_scores(item: dict, out: dict) -> dict:
@@ -617,9 +649,25 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
             r["citations"]["uncited_rate"] = m.uncited_rate(r.get("raw_answer") or r["answer"])
     report.pop("stopped_reason", None)
 
-    done = {r["id"] for r in report["items"]}
+    done = {r["id"]: r for r in report["items"]}
     for n, item in enumerate(items, start=1):
         if item["id"] in done:
+            # Measured before the course block of tutor answers was judged: judged now, from what was saved
+            result = done[item["id"]]
+            if not (use_judge and _needs_course_judge(result)):
+                continue
+            try:
+                await asyncio.to_thread(judge_saved_course, item, result, f"{report['run_id']}:{item['id']}")
+            except Exception as e:
+                if _is_daily_quota(e):
+                    report["stopped_reason"] = f"quota journalier du juge epuise avant {item['id']} : {e}"[:400]
+                    logger.error(f"Quota JOURNALIER du juge epuise : arret. Reprendre avec --resume {out_path}")
+                    break
+                logger.error(f"{item['id']}: fidelite non jugee : {type(e).__name__}: {e}")
+                continue
+            report["summary"] = summarize(report["items"])
+            out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+            logger.info(f"[{n}/{len(items)}] {item['id']} fidelite jugee")
             continue
         try:
             try:
