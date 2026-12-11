@@ -815,6 +815,7 @@ export default function App({ account = null, onSignOut }) {
               onMove={handleMove}
               onQuizAnswer={handleQuizAnswer}
               onLearned={learnedActions}
+              onOpenMemory={() => openSettingsPart("memory")}
               onFlashcardMark={handleFlashcardMark}
               onEditQuestion={handleEditQuestion}
               onRate={handleRate}

@@ -120,6 +120,35 @@ export function LearnedNotice({ learned, onConfirm, onForget, onChange }) {
   );
 }
 
+// Under the tutor's answer to "what do you know about me?": what is kept now, and the way to the page
+export function MemoryRecap({ onOpen }) {
+  const t = useT();
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.learnerProfile().then(view => live && setItems(view.items)).catch(() => live && setItems([]));
+    return () => { live = false; };
+  }, []);
+  if (!items) return null;
+  return (
+    <div className="lp-recap" data-testid="memory-recap">
+      {items.length > 0 && (
+        <ul>
+          {items.map(item => (
+            <li key={item.question}>
+              <span>{QUESTIONS[item.question].title()} : {answerLabel(item.question, item.value)}</span>
+              <span className={`st-badge${item.source === "inferred" ? " st-badge--warn" : ""}`}>
+                {item.source === "inferred" ? t("Deduced") : t("Your answer")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {onOpen && <button className="lp-link" onClick={onOpen}>{t("Open what OStudy knows about you")}</button>}
+    </div>
+  );
+}
+
 const day = (seconds, lang) => new Date(seconds * 1000).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
 
 // Settings, "What OStudy knows about you": each answer with its source and date, the switch for deducing,
@@ -129,6 +158,7 @@ export function MemorySection({ onOpenThread }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [erasing, setErasing] = useState(false);
+  const [forgetting, setForgetting] = useState(null);   // a deduction with its message: forget it alone, or both
 
   const load = useCallback(async () => {
     try {
@@ -200,7 +230,20 @@ export function MemorySection({ onOpenThread }) {
                   {item.source === "inferred" && !item.confirmed && (
                     <button className="lp-link" onClick={() => act(() => api.confirmAnswer(question))}>{t("OK")}</button>
                   )}
-                  <button className="lp-link" onClick={() => act(() => api.forgetAnswer(question))}>{t("Forget")}</button>
+                  {forgetting === question ? (
+                    <span className="lp-forget" role="group" aria-label={t("Forget")}>
+                      <button className="lp-link" onClick={() => { setForgetting(null); act(() => api.forgetAnswer(question)); }}>
+                        {t("Forget only this")}
+                      </button>
+                      <button className="lp-link" onClick={() => { setForgetting(null); act(() => api.forgetAnswer(question, true)); }}>
+                        {t("Also delete the message")}
+                      </button>
+                      <button className="lp-link" onClick={() => setForgetting(null)}>{t("Cancel")}</button>
+                    </span>
+                  ) : (
+                    <button className="lp-link" onClick={() => (item.source === "inferred" && item.evidence
+                      ? setForgetting(question) : act(() => api.forgetAnswer(question)))}>{t("Forget")}</button>
+                  )}
                 </div>
               )}
             </li>

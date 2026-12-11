@@ -188,7 +188,9 @@ export const api = {
   skipAllQuestions: () => sendJson("POST", "/learner/questionnaire/skip-all", {}),
   learnerProfile: () => call(`${BASE}/learner/profile`).then(handle),
   confirmAnswer: (question) => sendJson("POST", `/learner/answers/${question}/confirm`, {}),
-  forgetAnswer: (question) => call(`${BASE}/learner/answers/${question}`, { method: "DELETE" }).then(handle),
+  // withMessage: the question it was deduced from, and its answer, are deleted too
+  forgetAnswer: (question, withMessage = false) =>
+    call(`${BASE}/learner/answers/${question}${withMessage ? "?with_message=true" : ""}`, { method: "DELETE" }).then(handle),
   setDeducing: (on) => sendJson("PUT", "/learner/deducing", { on }),
   exportLearner: () => call(`${BASE}/learner/export`).then(handle),
   eraseLearner: () => sendJson("POST", "/learner/erase", {}),

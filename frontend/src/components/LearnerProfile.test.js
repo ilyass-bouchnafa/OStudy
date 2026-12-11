@@ -57,6 +57,7 @@ describe("What OStudy knows about you", () => {
     await click(button("OK", length));
     expect(api.confirmAnswer).toHaveBeenCalledWith("length");
     await click(button("Forget", container.querySelector("[data-testid=memory-length]")));
+    await click(button("Forget only this", container.querySelector("[data-testid=memory-length]")));
     expect(api.forgetAnswer).toHaveBeenCalledWith("length");
     expect(container.querySelector("[data-testid=memory-length] select").value).toBe("");
     expect(container.querySelector("[data-testid=memory-length]").textContent).toContain("Not answered");
@@ -132,4 +133,36 @@ test("my progress: each document's notions, a bar once two answers rest on one, 
   expect(algo.textContent).toContain("Not tested yet");
   expect(algo.textContent).toContain("1 notion tested");
   expect(container.querySelector("[data-testid=progress-crypto]").open).toBe(false);
+});
+
+test("what do you know about me: what is kept now, and the way to the page", async () => {
+  const { MemoryRecap } = require("./LearnerProfile");
+  api.learnerProfile = jest.fn(() => Promise.resolve({ items: [
+    { question: "goal", value: "exam_soon", source: "inferred", evidence: null },
+    { question: "length", value: "short", source: "declared", evidence: null }] }));
+  const onOpen = jest.fn();
+  await act(async () => root.render(<MemoryRecap onOpen={onOpen} />));
+  const recap = container.querySelector("[data-testid=memory-recap]");
+  expect(recap.querySelectorAll("li")).toHaveLength(2);
+  expect(recap.textContent).toContain("Deduced");
+  expect(recap.textContent).toContain("Your answer");
+  act(() => [...recap.querySelectorAll("button")].pop().click());
+  expect(onOpen).toHaveBeenCalled();
+});
+
+test("forgetting a deduction offers to delete the message it came from", async () => {
+  const { MemorySection } = require("./LearnerProfile");
+  const view = { items: [{ question: "goal", value: "exam_soon", source: "inferred", confirmed: false, active: true,
+                           updated_at: 1765000000, evidence: { thread_id: "t", message_id: 4 } }],
+                 deducing: { allowed: true, locked: false, choice: true } };
+  api.learnerProfile = jest.fn(() => Promise.resolve(view));
+  api.forgetAnswer = jest.fn(() => Promise.resolve({ ...view, items: [] }));
+  await act(async () => root.render(<MemorySection />));
+  const row = () => container.querySelector("[data-testid=memory-goal]");
+  const press = async (label) => act(async () =>
+    [...row().querySelectorAll("button")].find(b => b.textContent.trim() === label).click());
+  await press("Forget");
+  expect(api.forgetAnswer).not.toHaveBeenCalled();
+  await press("Also delete the message");
+  expect(api.forgetAnswer).toHaveBeenCalledWith("goal", true);
 });
