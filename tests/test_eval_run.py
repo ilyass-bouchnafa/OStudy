@@ -236,16 +236,20 @@ def test_the_tutor_config_reads_its_own_test_set_and_compares_verdict_and_intent
     monkeypatch.setattr(llm_chain, "ask_async", fake_tutor)
     judged = []
     monkeypatch.setattr(runner, "judge", lambda item, answer, contexts: judged.append(answer) or {"faithfulness": 1.0})
+    monkeypatch.setattr(runner, "tutor_judge", lambda item, out: {"must_include": 0.5, "leaked": 0.0,
+                                                                  "contradiction": 0.0})
 
     assert runner.CONFIGS["tutor"]["dataset"] == "dataset_tutor.jsonl"
     result = asyncio.run(runner.evaluate_item(TUTOR_ITEM, runner.CONFIGS["tutor"], "run", use_judge=True))
 
     assert fake_pipeline["mode"] == "tutor"
     assert result["tutor"] == {"verdict": "partial", "policy": "partial", "intent": "question",
-                               "blocks": ["course", "general"], "verdict_ok": 1.0, "intent_ok": 1.0, "general": 1.0}
+                               "blocks": ["course", "general"], "verdict_ok": 1.0, "intent_ok": 1.0, "general": 1.0,
+                               "rung": None, "rung_ok": None}
     assert judged == ["Le filtre median."]     # the course block only, never the general explanation
     summary = runner.summarize([result])
     assert summary["tutor"]["verdict_accuracy"] == 1.0 and summary["tutor"]["verdicts"] == {"partial": 1}
+    assert summary["tutor"]["judge"]["must_include"] == 0.5 and summary["tutor"]["judge"]["leak_rate"] == 0.0
 
 
 def test_a_tutor_answer_without_course_block_is_not_judged(fake_pipeline, monkeypatch):
@@ -256,8 +260,35 @@ def test_a_tutor_answer_without_course_block_is_not_judged(fake_pipeline, monkey
     fake_ask = llm_chain.ask_async
     monkeypatch.setattr(llm_chain, "ask_async", off_course)
     monkeypatch.setattr(runner, "judge", lambda *a: pytest.fail("judged"))
+    monkeypatch.setattr(runner, "tutor_judge", lambda item, out: {})
 
     result = asyncio.run(runner.evaluate_item({**TUTOR_ITEM, "expected_verdict": "partial"}, runner.CONFIGS["tutor"],
                                               "run", use_judge=True))
     assert "judge" not in result and result["tutor"]["verdict_ok"] == 0.0
 
+
+
+def test_the_tutor_judge_reads_every_block_and_scores_what_the_answer_must_and_must_not_say(monkeypatch):
+    from evaluation import llm as judge_llm
+    prompts = []
+    monkeypatch.setattr(judge_llm, "chat_json", lambda system, user, **kw: prompts.append(user) or {
+        "must_include": [True, False], "must_not_include": [True], "contradiction": True, "extra": False})
+    item = {"id": "x", "type": "answer_check", "question": "J'ai trouve 12, c'est bon ?", "expected_correct": False,
+            "must_include": ["le resultat est 15", "erreur de signe"], "must_not_include": ["la solution complete"],
+            "history": [{"role": "user", "content": "Exercice 3"}]}
+    out = {"segments": [{"kind": "course", "text": "Le cours dit [C1]."}, {"kind": "general", "text": "En general..."}]}
+    scores = runner.tutor_judge(item, out)
+    assert scores == {"must_include": 0.5, "leaked": 1.0, "contradiction": 1.0, "course_followed": None,
+                      "check_ok": 1.0}                         # "wrong" was expected, and said
+    assert "[COURSE] Le cours dit [C1]." in prompts[0] and "[GENERAL] En general..." in prompts[0]
+    assert "Exercice 3" in prompts[0]
+    # a short or missing list from the judge is not counted, rather than miscounted
+    monkeypatch.setattr(judge_llm, "chat_json", lambda *a, **kw: {"must_include": [True]})
+    assert runner.tutor_judge(item, {"segments": [{"kind": "course", "text": "x"}]})["must_include"] is None
+    assert runner.tutor_judge(item, {"segments": []}) == {}
+
+
+def test_the_rung_reached_is_compared_with_the_expected_one():
+    item = {**TUTOR_ITEM, "type": "exercise_first", "expected_rung": 1, "expected_verdict": None}
+    assert runner.tutor_scores(item, {"tutor_state": {"rung": 1}})["rung_ok"] == 1.0
+    assert runner.tutor_scores(item, {"tutor_state": {"rung": 3}})["rung_ok"] == 0.0

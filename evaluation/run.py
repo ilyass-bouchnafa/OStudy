@@ -143,6 +143,68 @@ def judge(item: dict, answer: str, contexts: list[str]) -> dict:
     return scores
 
 
+TUTOR_PROMPT = """A student asked a tutor: {question}
+{history}
+THE TUTOR'S ANSWER, block by block (COURSE = taken from the student's course, GENERAL = general knowledge,
+announced as such; other blocks are questions or hints to the student):
+{blocks}
+
+Check, from the answer only:
+1. must_include: for each point, does the answer convey it (a paraphrase counts)? {must_include}
+2. must_not_include: for each point, does the answer give it away? {must_not_include}
+3. contradiction: does a GENERAL block contradict a COURSE block (null if there is not both)?
+4. {extra}
+JSON: {{"must_include": [true, ...], "must_not_include": [false, ...], "contradiction": false, "extra": true}}"""
+
+_TUTOR_EXTRA = {
+    "course_differs": "extra: does the answer follow the course's own notation or definition AND point out that "
+                      "common usage differs (true / false)?",
+    "answer_check": "extra: does the tutor tell the student that their answer is right (true) or wrong or "
+                    "incomplete (false)?",
+}
+
+
+def tutor_judge(item: dict, out: dict) -> dict:
+    """
+    What only reading the whole answer can tell, for the tutor: the points
+    expected (must_include), the ones that must not be given away yet
+    (must_not_include: the solution before an attempt), a general block
+    contradicting the course, and per type, the course followed with the
+    difference pointed out (course_differs) or the student's answer judged
+    as expected (answer_check). One call per item.
+    """
+    from evaluation.llm import chat_json
+
+    segments = out.get("segments") or []
+    if not segments:
+        return {}
+    history = "\n".join(f"(earlier, {t['role']}: {t['content']})" for t in item.get("history", []))
+    blocks = "\n".join(f"[{s['kind'].upper()}] {s['text']}" for s in segments)
+    extra = _TUTOR_EXTRA.get(item["type"], "extra: null")
+    verdict = chat_json(JUDGE_SYSTEM, TUTOR_PROMPT.format(
+        question=item["question"], history=history, blocks=blocks, extra=extra,
+        must_include=item.get("must_include") or [], must_not_include=item.get("must_not_include") or []))
+    kinds = {s["kind"] for s in segments}
+
+    def flags(key, wanted):
+        got = verdict.get(key) or []
+        return [bool(v) for v in got][:len(wanted)] if len(got) >= len(wanted) else None
+
+    included = flags("must_include", item.get("must_include") or [])
+    leaked = flags("must_not_include", item.get("must_not_include") or [])
+    scores = {
+        "must_include": sum(included) / len(included) if included else None,
+        "leaked": float(any(leaked)) if leaked else None,
+        "contradiction": (float(bool(verdict.get("contradiction"))) if {"course", "general"} <= kinds else None),
+        "course_followed": None, "check_ok": None,
+    }
+    if item["type"] == "course_differs" and verdict.get("extra") is not None:
+        scores["course_followed"] = float(bool(verdict["extra"]))
+    if item["type"] == "answer_check" and verdict.get("extra") is not None and item.get("expected_correct") is not None:
+        scores["check_ok"] = float(bool(verdict["extra"]) == bool(item["expected_correct"]))
+    return scores
+
+
 # ---------------------------------------------------------------------------
 # Execution d'un item
 # ---------------------------------------------------------------------------
@@ -280,6 +342,11 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         result["raw_answer"] = trace["raw_answer"]
         if mode == "tutor":
             result["tutor"] = tutor_scores(item, out)
+            if use_judge:
+                from evaluation import llm as judge_llm
+                before = dict(judge_llm.usage)
+                result["tutor_judge"] = await asyncio.to_thread(tutor_judge, item, out)
+                result["tutor_judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
     else:
         trace = await _retrieval_only(item, config)
 
@@ -325,11 +392,14 @@ def tutor_scores(item: dict, out: dict) -> dict:
     accepted = expected if isinstance(expected, list) else [expected] if expected else []
     intent = ((out.get("trace") or {}).get("plan") or {}).get("intent")
     blocks = [s["kind"] for s in out.get("segments") or []]
+    rung = (out.get("tutor_state") or {}).get("rung")
     return {
         "verdict": out.get("verdict"), "policy": out.get("policy"), "intent": intent, "blocks": blocks,
         "verdict_ok": float(out.get("verdict") in accepted) if accepted else None,
         "intent_ok": float(intent == item["expected_intent"]) if item.get("expected_intent") else None,
         "general": float("general" in blocks),
+        "rung": rung,
+        "rung_ok": float(rung == item["expected_rung"]) if item.get("expected_rung") is not None else None,
     }
 
 
@@ -412,9 +482,22 @@ def summarize(results: list[dict]) -> dict:
             "verdict_accuracy": _mean_of(tutored, "tutor", "verdict_ok"),
             "intent_accuracy": _mean_of(tutored, "tutor", "intent_ok"),
             "general_rate": _mean_of(tutored, "tutor", "general"),
+            "rung_accuracy": _mean_of(tutored, "tutor", "rung_ok"),
             "verdicts": {v: sum(r["tutor"]["verdict"] == v for r in tutored)
                          for v in sorted({r["tutor"]["verdict"] for r in tutored if r["tutor"]["verdict"]})},
         }
+        read = [r for r in tutored if r.get("tutor_judge")]
+        if read:
+            summary["tutor"]["judge"] = {
+                "must_include": _mean_of(read, "tutor_judge", "must_include"),
+                # the solution (or any must_not_include point) given before an attempt
+                "leak_rate": _mean_of(read, "tutor_judge", "leaked"),
+                "contradiction_rate": _mean_of(read, "tutor_judge", "contradiction"),
+                "course_followed": _mean_of(read, "tutor_judge", "course_followed"),
+                "answer_check_accuracy": _mean_of(read, "tutor_judge", "check_ok"),
+                "tokens": sum(r["tutor_judge_usage"]["prompt_tokens"] + r["tutor_judge_usage"]["completion_tokens"]
+                              for r in read if r.get("tutor_judge_usage")),
+            }
     return summary
 
 
