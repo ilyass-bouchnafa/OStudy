@@ -429,6 +429,18 @@ def delete_messages(thread_id: str, ids: List[int]) -> int:
     return deleted
 
 
+def delete_turn(thread_id: str, question_id: int) -> int:
+    """A question of the student and the answer that follows it in the same conversation."""
+    with _connect() as conn:
+        asked = conn.execute("SELECT 1 FROM messages WHERE id = ? AND thread_id = ? AND role = 'human'",
+                             (question_id, thread_id)).fetchone()
+        answer = conn.execute("SELECT id, role FROM messages WHERE thread_id = ? AND id > ? ORDER BY id LIMIT 1",
+                              (thread_id, question_id)).fetchone()
+    if not asked:
+        return 0
+    return delete_messages(thread_id, [question_id, *([answer[0]] if answer and answer[1] == "ai" else [])])
+
+
 def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
                 modes: Optional[Iterable[str]] = None,
                 course_text_of: Iterable[str] = ()) -> List[BaseMessage]:

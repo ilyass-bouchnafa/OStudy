@@ -197,3 +197,37 @@ def test_deducing_adds_no_call_to_the_model(course, fake_llm):  # noqa: F811
     learner_store.declare("age", "18_plus")
     assert calls({"question": "goal", "value": "exam_soon"}) == without == 2    # the planner, then the answer
     assert learner_store.profile()["goal"] == "exam_soon"
+
+
+def test_what_do_you_know_about_me_is_answered_by_the_code_and_points_to_the_page(course, fake_llm):  # noqa: F811
+    say(fake_llm, {**_plan("question"), "intent": "memory"}, "should not be asked")
+    before = len(fake_llm.requests)
+    result = asyncio.run(llm_chain.ask_async("Que sais-tu de moi ?", "t", mode="tutor"))
+    assert len(fake_llm.requests) - before == 1                      # the planner only
+    assert result["policy"] == "memory" and result["sources"] == [] and "rien" in result["answer"]
+    learner_store.declare("length", "short")
+    say(fake_llm, {**_plan("question"), "intent": "memory"}, "should not be asked")
+    result = asyncio.run(llm_chain.ask_async("Que sais-tu de moi ?", "t", mode="tutor"))
+    assert "Ce que OStudy sait de vous" in result["answer"] and "rien" not in result["answer"]
+    from src.generation import conversation_store
+    assert conversation_store.get_messages("t")[-1]["policy"] == "memory"
+
+
+def test_forgetting_a_deduction_may_take_the_question_and_answer_it_came_from():
+    from fastapi.testclient import TestClient
+
+    import backend.main as main
+    from src.generation import conversation_store as store
+    learner_store.declare("age", "18_plus")
+    asked = store.append_message("t", "human", "J'ai un exam demain", mode="tutor")
+    store.append_message("t", "ai", "Courage !", mode="tutor")
+    kept = store.append_message("t", "human", "Et César ?", mode="tutor")
+    learner_store.infer("goal", "exam_soon", thread_id="t", message_id=asked)
+    learner_store.infer("length", "short", thread_id="t", message_id=kept)
+    client = TestClient(main.app)
+
+    client.delete("/learner/answers/length")                         # forget only: the message stays
+    assert [m["content"] for m in store.get_messages("t")] == ["J'ai un exam demain", "Courage !", "Et César ?"]
+    client.delete("/learner/answers/goal?with_message=true")
+    assert [m["content"] for m in store.get_messages("t")] == ["Et César ?"]
+    assert {t["question"] for t in learner_store.tombstones()} == {"goal", "length"}

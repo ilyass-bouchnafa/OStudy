@@ -657,6 +657,8 @@ async def _answer(
     timings["retrieval_ms"] = _elapsed_ms(start)
     if plan.profile_hint and _heard.get() is not None:
         _heard.get()["hint"] = plan.profile_hint
+    if mode == "tutor" and plan.intent == "memory":
+        return _tutor_memory(question, thread_id, plan=plan, scope_summary=scope_summary, timings=timings, start=start)
     if mode == "tutor":
         _note_focus(candidates)
 
@@ -987,6 +989,26 @@ async def _tutor_quiz(question: str, thread_id: str, *, topic: Optional[str], st
         "message_ids": message_ids, "scope": scope_summary, "suggestions": [], "parts": None, "verdict": None,
         "policy": tutor.QUIZ, "segments": None, "tutor_state": state.to_dict(),
         "study": public_study(study), "usage": made.usage,
+    }
+
+
+def _tutor_memory(question: str, thread_id: str, *, plan, scope_summary, timings: dict, start: float) -> dict:
+    """
+    Tutor mode, "what do you know about me?": no model call past the planner;
+    the answer points to the memory page, and the interface lists under it
+    what is kept, as it is now.
+    """
+    text = tutor.memory_answer(plan.language, known=bool(learner_store.items()))
+    state = tutor.TutorState(language=plan.language).to_dict()
+    message_ids = [append_message(thread_id, "human", question, mode="tutor"),
+                   append_message(thread_id, "ai", text, mode="tutor", scope=scope_summary, policy=tutor.MEMORY,
+                                  tutor_state=state)]
+    timings["total_ms"] = _elapsed_ms(start)
+    return {
+        "answer": text, "answer_for_eval": text, "sources": [], "raw_contexts": [],
+        "dominant_doc_language": "unknown", "refused_by_gate": False, "refused": False, "unsourced": False,
+        "message_ids": message_ids, "scope": scope_summary, "suggestions": [], "parts": None, "verdict": None,
+        "policy": tutor.MEMORY, "segments": None, "tutor_state": state, "usage": None,
     }
 
 

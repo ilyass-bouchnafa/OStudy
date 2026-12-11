@@ -49,7 +49,8 @@ CHECK = "check"                          # la reponse de l'eleve, corrigee
 REPHRASE = "rephrase"                    # la reponse precedente, plus simple ou par un exemple
 LOOKUP = "lookup"                        # « est-ce dans mon cours ? » : oui ou non, avec les pages
 QUIZ = "quiz"                            # « Teste-moi » : un QCM corrige par le serveur
-POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS, HINT, CHECK, REPHRASE, LOOKUP, QUIZ)
+MEMORY = "memory"                        # « que sais-tu de moi ? » : la page de la memoire, ecrit par le code
+POLICIES = (COURSE, PARTIAL, OFF_COURSE, OUTSIDE_SELECTION, NO_DOCUMENTS, HINT, CHECK, REPHRASE, LOOKUP, QUIZ, MEMORY)
 MOVE_POLICIES = (HINT, CHECK, REPHRASE)
 
 VERDICTS = ("in_course", "partial", "not_in_course", "not_in_selection", "no_documents")
@@ -535,6 +536,31 @@ def lookup_verdict(covered: bool, *, scoped: bool, has_passages: bool) -> str:
     if scoped:
         return "not_in_selection"
     return "not_in_course" if has_passages else "no_documents"
+
+
+# "What do you know about me?": written by the code; the interface lists what is kept under it
+MEMORY_ANSWERS = {
+    "fr": {"some": "Voici ce que je garde sur toi, d'après tes réponses et tes messages. Tu peux tout voir, modifier "
+                   "ou effacer dans les Réglages, « Ce que OStudy sait de vous ».",
+           "none": "Je ne garde rien sur toi pour l'instant. Tu peux répondre à quelques questions dans les Réglages, "
+                   "« Ce que OStudy sait de vous »."},
+    "en": {"some": "Here is what I keep about you, from your answers and your messages. You can see, change or erase "
+                   "all of it in Settings, \"What OStudy knows about you\".",
+           "none": "I keep nothing about you for now. You can answer a few questions in Settings, \"What OStudy knows "
+                   "about you\"."},
+    "ar": {"some": "إليك ما أحتفظ به عنك، من إجاباتك ورسائلك. يمكنك رؤيته كله أو تعديله أو مسحه في الإعدادات، "
+                   "«ما يعرفه OStudy عنك».",
+           "none": "لا أحتفظ بشيء عنك حاليًا. يمكنك الإجابة عن بضعة أسئلة في الإعدادات، «ما يعرفه OStudy عنك»."},
+    "es": {"some": "Esto es lo que guardo sobre ti, según tus respuestas y tus mensajes. Puedes verlo, cambiarlo o "
+                   "borrarlo todo en Ajustes, «Lo que OStudy sabe de ti».",
+           "none": "Por ahora no guardo nada sobre ti. Puedes responder a unas preguntas en Ajustes, «Lo que OStudy "
+                   "sabe de ti»."},
+}
+
+
+def memory_answer(language: Optional[str], known: bool) -> str:
+    answers = MEMORY_ANSWERS.get((language or "fr")[:2].lower(), MEMORY_ANSWERS["fr"])
+    return answers["some" if known else "none"]
 
 
 def lookup_answer(verdict: str, language: Optional[str], ids: list[str] = ()) -> str:

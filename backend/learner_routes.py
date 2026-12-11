@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException
 from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, ProfileAnswerRequest, ProfileQuestion, ProfileView,
                              ProgressView, QuestionnaireView, SkipRequest)
 from src import learner_store
+from src.generation.conversation_store import delete_turn
 from src.ingestion import file_registry
 
 logger = logging.getLogger(__name__)
@@ -53,9 +54,16 @@ def answer(req: ProfileAnswerRequest):
 
 
 @router.delete("/answers/{question}", response_model=ProfileView)
-def forget(question: ProfileQuestion):
-    """Removed; a deduced value is never deduced again."""
+def forget(question: ProfileQuestion, with_message: bool = False):
+    """
+    Removed; a deduced value is never deduced again. with_message: the
+    message it was deduced from goes too (that question and its answer).
+    """
+    evidence = next((i["evidence"] for i in learner_store.items()
+                     if i["question"] == question and i["source"] == "inferred" and i["evidence"]), None)
     learner_store.forget(question)
+    if with_message and evidence and evidence["thread_id"]:
+        delete_turn(evidence["thread_id"], evidence["message_id"])
     return profile()
 
 

@@ -116,7 +116,7 @@ class Suggestion(BaseModel):
 
 Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
 TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents",
-                      "hint", "check", "rephrase", "lookup", "quiz"]
+                      "hint", "check", "rephrase", "lookup", "quiz", "memory"]
 
 
 class Segment(BaseModel):
