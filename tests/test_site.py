@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import build_site  # noqa: E402
 import site_text  # noqa: E402
 
-PAGES = ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]
+PAGES = ["index.html", "guide.html", "about.html", "contact.html", "privacy.html", "404.html"]
 
 # Said in the mockups, false or unmeasured (docs/design/maquettes/VERIFICATION.md): never on the site
 FORBIDDEN = [
@@ -163,7 +163,7 @@ def test_the_footer_of_the_mockup_is_on_every_page_and_each_missing_link_is_list
     """Platform, Resources, Company, the social links and the legal bar stay, as in the mockup.
     A link with no page yet points to "#" and says what it waits for (data-todo or data-site)."""
     out, _ = site
-    for name in ("index.html", "about.html", "contact.html", "privacy.html"):
+    for name in ("index.html", "guide.html", "about.html", "contact.html", "privacy.html"):
         page = (out / name).read_text(encoding="utf-8")
         footer = page[page.index('<footer class="site-footer zel">'):page.index("</footer>")]
         for title in ("Platform", "Resources", "Company"):

@@ -329,6 +329,21 @@ function demo() {
   render(0);
 }
 
+// Guide: the section being read is marked in the table of contents.
+function guideContents() {
+  const links = $$(".guide-toc a");
+  if (!links.length) return;
+  const sections = links.map((a) => document.getElementById(a.getAttribute("href").slice(1)));
+  const mark = () => {
+    const line = window.innerHeight / 3;
+    let on = 0;
+    sections.forEach((section, i) => { if (section.getBoundingClientRect().top <= line) on = i; });
+    links.forEach((a, i) => { if (i === on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
 translatePage();
 $$("[data-year]").forEach((el) => { el.textContent = new Date().getFullYear(); });
 languageMenu();
@@ -339,3 +354,4 @@ demo();
 glow();
 quiz();
 contact();
+guideContents();

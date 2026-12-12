@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-PAGES = ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]
+PAGES = ["index.html", "guide.html", "about.html", "contact.html", "privacy.html", "404.html"]
 LANGUAGES = ["fr", "ar", "es"]
 ATTRIBUTES = ("alt", "aria-label", "placeholder", "title")
 # Inside these, nothing is translated (code, the brand, numbers that read the same everywhere)
