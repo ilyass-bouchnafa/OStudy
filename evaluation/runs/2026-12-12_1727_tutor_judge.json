@@ -14,7 +14,7 @@
  "started_at": "2026-12-12T17:27:08",
  "settings": {
   "qdrant_points": null,
-  "git_commit": "5bb0660",
+  "git_commit": "da4153c",
   "src_uncommitted_changes": false,
   "qdrant_collection": "driverag_v2",
   "llm_model": "openai/gpt-oss-20b",

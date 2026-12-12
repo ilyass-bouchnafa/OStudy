@@ -11,7 +11,7 @@
  "started_at": "2026-12-08T08:49:41",
  "settings": {
   "qdrant_points": 1770,
-  "git_commit": "4536f1c",
+  "git_commit": "8a7d4fc",
   "src_uncommitted_changes": false,
   "qdrant_collection": "driverag_v2",
   "llm_model": "meta-llama/llama-3.3-70b-instruct",

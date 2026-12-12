@@ -9,7 +9,7 @@
  "judge": false,
  "started_at": "2026-10-31T00:23:37",
  "settings": {
-  "git_commit": "cedafca",
+  "git_commit": "3308179",
   "src_uncommitted_changes": false,
   "qdrant_collection": "driverag_exp_c2_e5s",
   "llm_model": "openai/gpt-oss-20b",

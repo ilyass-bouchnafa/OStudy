@@ -9,7 +9,7 @@
  "judge": false,
  "started_at": "2026-10-30T01:51:03",
  "settings": {
-  "git_commit": "50f5dff",
+  "git_commit": "0bd4d6d",
   "src_uncommitted_changes": false,
   "qdrant_collection": "driverag_exp_c2",
   "llm_model": "openai/gpt-oss-20b",

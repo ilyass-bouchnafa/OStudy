@@ -9,7 +9,7 @@
  "judge": true,
  "started_at": "2026-10-27T00:54:35",
  "settings": {
-  "git_commit": "4ae163f",
+  "git_commit": "7688637",
   "src_uncommitted_changes": false,
   "llm_model": "openai/gpt-oss-20b",
   "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
