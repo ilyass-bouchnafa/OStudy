@@ -96,7 +96,7 @@ def _reconcile_registry() -> None:
         logger.info(f"Registry rebuilt from Qdrant: {len(files)} files")
     elif not n_points and file_registry.count_indexed():
         file_registry.clear()
-        logger.warning("Qdrant vide mais registre non vide : registre reinitialise")
+        logger.warning("Qdrant is empty but the registry is not: registry reset")
 
 
 def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] = None) -> list:
@@ -235,7 +235,7 @@ def start_background_sync(force_all: bool = False, source_id: Optional[str] = No
         try:
             _sync_until_done(state, force_all)
         except Exception as e:
-            logger.error(f"Erreur sync en arriere-plan: {e}")
+            logger.error(f"Background sync failed: {e}")
             _record_result({"new": 0, "updated": 0, "skipped": 0, "deleted": 0,
                             "errors": [str(e)], "already_running": False})
 
@@ -564,7 +564,7 @@ def start_auto_sync(interval_seconds: int = 1800):
     _auto_sync_running = True
 
     def _sync_loop():
-        logger.info(f"Auto-sync demarre (intervalle={interval_seconds}s)")
+        logger.info(f"Auto-sync started (interval={interval_seconds}s)")
         while _auto_sync_running:
             time.sleep(interval_seconds)
             if not _auto_sync_running:
@@ -574,17 +574,17 @@ def start_auto_sync(interval_seconds: int = 1800):
                     with workspace.using(ws):
                         smart_sync()  # saves its last result and time itself
                 except Exception as e:
-                    logger.error(f"Erreur auto-sync ({ws}): {e}")
+                    logger.error(f"Auto-sync failed ({ws}): {e}")
 
     _auto_sync_thread = threading.Thread(target=_sync_loop, daemon=True)
     _auto_sync_thread.start()
-    logger.info("Thread auto-sync demarre")
+    logger.info("Auto-sync thread started")
 
 
 def stop_auto_sync():
     global _auto_sync_running
     _auto_sync_running = False
-    logger.info("Auto-sync arrete")
+    logger.info("Auto-sync stopped")
 
 
 def get_auto_sync_status() -> dict:

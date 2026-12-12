@@ -237,7 +237,7 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
         # (a silent [] meant 0 chunks and a re-download at every sync)
         # ---------------------------------------------------------
         else:
-            raise ValueError(f"Format non supporte : {file_format!r} ({file_name})")
+            raise ValueError(f"Unsupported format: {file_format!r} ({file_name})")
 
     finally:
 

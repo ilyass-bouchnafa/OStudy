@@ -233,5 +233,5 @@ def chunk_pages(pages: List[dict]) -> List[dict]:
             })
 
     logger.info(f"chunker v{CHUNKER_VERSION}: {len(chunks)} chunks "
-                f"({sum(1 for c in chunks if c['metadata']['section_title'])} avec titre de section)")
+                f"({sum(1 for c in chunks if c['metadata']['section_title'])} with a section title)")
     return chunks

@@ -70,7 +70,7 @@ def injection_score(text: str) -> Optional[float]:
         completion = llm.chat_sync("guard", [{"role": "user", "content": text}], max_retries=10)
         return round(float(completion.content), 4)
     except Exception as e:
-        logger.warning(f"classifieur d'injection indisponible ({type(e).__name__}) : chunk non score")
+        logger.warning(f"injection classifier unavailable ({type(e).__name__}): chunk not scored")
         return None
 
 
@@ -100,7 +100,7 @@ def filter_chunks(chunks: list[dict]) -> tuple[list[dict], list[dict]]:
         (dropped if is_suspicious(chunk["text"], score) else kept).append(chunk)
     for chunk in dropped:
         meta = chunk.get("metadata", {})
-        logger.warning(f"chunk ecarte (tentative d'injection, score {meta.get('injection_score')}) : "
+        logger.warning(f"chunk dropped (injection attempt, score {meta.get('injection_score')}): "
                        f"{meta.get('source')} p.{meta.get('page')}")
     return kept, dropped
 

@@ -35,7 +35,7 @@ def build_chunk_uid(drive_id: str, page: int, chunk_index: int) -> str:
     """
     if not drive_id:
         raise ValueError(
-            "drive_id manquant : un chunk ne peut pas etre identifie de "
-            "facon stable sans l'id Drive du fichier source."
+            "drive_id is missing: a chunk cannot be identified for good "
+            "without the Drive id of its source file."
         )
     return f"{drive_id}_p{page}_c{chunk_index}"

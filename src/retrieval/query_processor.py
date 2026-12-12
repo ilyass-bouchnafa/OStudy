@@ -67,7 +67,7 @@ async def advanced_retrieve_async(
         per_sub = await asyncio.gather(*(asyncio.to_thread(hybrid_search, sub, k, True, drive_ids) for sub in plan.sub_questions))
         groups = list(zip(plan.sub_questions, per_sub, strict=True))
         fused = reciprocal_rank_fusion(list(per_sub), top_n=k * len(per_sub))
-        logger.info(f"advanced_retrieve: {len(groups)} sous-questions, {len(fused)} chunks")
+        logger.info(f"advanced_retrieve: {len(groups)} sub-questions, {len(fused)} chunks")
         return RetrievalResult(chunks=fused, plan=plan, groups=groups)
 
     searches = [asyncio.to_thread(hybrid_search, plan.standalone_question, k, True, drive_ids)]
@@ -77,6 +77,6 @@ async def advanced_retrieve_async(
     results_per_variant = await asyncio.gather(*searches)
 
     fused = reciprocal_rank_fusion(list(results_per_variant), top_n=k)
-    logger.info(f"advanced_retrieve: {len(searches)} recherches, {len(fused)} chunks fusionnes"
-                f"{' (question reecrite)' if plan.rewritten else ''}")
+    logger.info(f"advanced_retrieve: {len(searches)} searches, {len(fused)} chunks merged"
+                f"{' (question rewritten)' if plan.rewritten else ''}")
     return RetrievalResult(chunks=fused, plan=plan)

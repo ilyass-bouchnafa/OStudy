@@ -117,15 +117,15 @@ def ensure_collection():
         params = (info.config.params.sparse_vectors or {}).get(SPARSE_VECTOR_NAME)
         if params is None or params.modifier != Modifier.IDF:
             raise RuntimeError(
-                f"La collection Qdrant '{name}' utilise l'ancien format BM25 "
-                "(sans Modifier.IDF). Reindexer : python -m src.ingestion.reindex"
+                f"The Qdrant collection '{name}' uses the old BM25 format "
+                "(without Modifier.IDF). Reindex: python -m src.ingestion.reindex"
             )
         stored_dim = info.config.params.vectors[DENSE_VECTOR_NAME].size
         if stored_dim != embedding_dimension():
             raise RuntimeError(
-                f"La collection Qdrant '{name}' contient des vecteurs de dimension {stored_dim}, "
-                f"mais le modele {EMBEDDING_MODEL} produit {embedding_dimension()} dimensions. "
-                "Reindexer (python -m src.ingestion.reindex) ou utiliser une autre collection (QDRANT_COLLECTION)."
+                f"The Qdrant collection '{name}' holds vectors of dimension {stored_dim}, "
+                f"but the model {EMBEDDING_MODEL} gives {embedding_dimension()} dimensions. "
+                "Reindex (python -m src.ingestion.reindex) or use another collection (QDRANT_COLLECTION)."
             )
         indexed_fields = set(info.payload_schema or {})
     else:
@@ -138,7 +138,7 @@ def ensure_collection():
                 SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF),
             },
         )
-        logger.info(f"qdrant: collection '{name}' creee")
+        logger.info(f"qdrant: collection '{name}' created")
         indexed_fields = set()
 
     # Payload index: the deletions filtered by drive_id / chunk_uid (sync,
@@ -153,7 +153,7 @@ def ensure_collection():
                     name, field_name=field, field_schema=PayloadSchemaType.KEYWORD, wait=False
                 )
             except Exception as e:
-                logger.warning(f"qdrant: index de payload '{field}' non cree ({e})")
+                logger.warning(f"qdrant: payload index '{field}' not created ({e})")
     _set_ready(name, True)
 
 
@@ -162,7 +162,7 @@ def drop_collection():
     name = _collection()
     get_client().delete_collection(name)
     _set_ready(name, False)
-    logger.info(f"qdrant: collection '{name}' supprimee")
+    logger.info(f"qdrant: collection '{name}' deleted")
 
 
 def count_points() -> int:
@@ -239,7 +239,7 @@ def index_chunks(chunks: List[dict]):
 
     if points:
         client.upsert(collection_name=_collection(), points=points)
-    logger.info(f"qdrant: {len(points)} chunks indexes")
+    logger.info(f"qdrant: {len(points)} chunks indexed")
 
 
 def hybrid_search(query: str, k: int = 30, use_sparse: bool = True,
