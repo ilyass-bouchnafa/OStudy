@@ -151,6 +151,18 @@ def test_a_question_outside_the_scope_is_refused_and_says_so(library, pipeline):
     assert result["answer"] == llm_chain.SCOPED_REFUSAL_MESSAGES["fr"]
 
 
+def test_a_first_question_is_refused_in_its_own_language(library, pipeline, monkeypatch):
+    """No planner call on a first question: the refusal still follows the language it is written in."""
+    async def unrelated(question, k, drive_ids=None, **options):
+        return RetrievalResult(chunks=[make_chunk("bd_c0", "Un index accelere la recherche SQL.", drive_id="bd1")],
+                               plan=QueryPlan(standalone_question=question))
+
+    monkeypatch.setattr(llm_chain, "advanced_retrieve_async", unrelated)
+    resolved = scope.resolve(scope.validate([{"type": "file", "id": "bd1"}]))
+    result = asyncio.run(llm_chain.ask_async("What is the purpose of a process and how does it work?", "t1", scope=resolved))
+    assert result["refused"] and result["answer"] == llm_chain.SCOPED_REFUSAL_MESSAGES["en"]
+
+
 def test_a_scope_with_nothing_indexed_refuses_without_calling_the_model(library, pipeline, monkeypatch):
     async def nothing(question, k, drive_ids=None, **options):
         return RetrievalResult(chunks=[], plan=QueryPlan(standalone_question=question, language="en"))

@@ -128,12 +128,14 @@ _INTENT_FIELD = (
     '"in_course", standalone_question est la notion seule, sans « est-ce dans mon cours » (ex. « le tri rapide »)'
 )
 
+# "answers_in" is the questionnaire's "language": under that name, the model wrote
+# its value over the language of the question ("language": "course", 53 plans of 57)
 _PROFILE_FIELD = (
     '"profile_hint": si, dans CE message, l\'etudiant dit explicitement une de ces choses sur lui, '
     '{"question": ..., "value": ...} ; sinon null. "level" : "middle_school" (college), "high_school" (lycee, '
     'terminale), "undergraduate" (licence, bac+1 a bac+3), "graduate_or_vocational" (master, bac+4 et plus, '
     'formation pro) ; "goal" : "exam_soon" (un examen bientot), "catch_up" (rattraper des bases) ; "length" : '
-    '"short" (il demande des reponses plus courtes), "detailed" (il demande plus de details) ; "language" : '
+    '"short" (il demande des reponses plus courtes), "detailed" (il demande plus de details) ; "answers_in" : '
     '"course" (il veut les reponses dans la langue du cours). Rien d\'autre : jamais l\'age, la sante, la famille, '
     "les emotions ou les notes"
 )
@@ -222,7 +224,8 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
         data = _salvage(e)
         if data is None:
             logger.warning(f"query planning failed, raw question used: {e}")
-            return QueryPlan(standalone_question=question, llm_called=True, error=f"{type(e).__name__}: {e}")
+            return QueryPlan(standalone_question=question, language=question_language(question), llm_called=True,
+                             error=f"{type(e).__name__}: {e}")
         logger.info("invalid planning JSON, fields recovered from failed_generation")
 
     standalone = data.get("standalone_question")
@@ -230,7 +233,8 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
     passage = data.get("hypothetical_passage") if use_hyde else None
     return QueryPlan(
         standalone_question=standalone,
-        language=data.get("language") if isinstance(data.get("language"), str) else None,
+        language=(question_language(question, lead=2) or _clean_language(data.get("language"))
+                  or question_language(question)),
         queries=_clean_queries(data.get("queries"), standalone) if use_multi_query else [],
         hypothetical_passage=passage.strip() if isinstance(passage, str) and passage.strip() else None,
         rewritten=bool(history_text) and _normalized(standalone) != _normalized(question),
@@ -242,12 +246,49 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
     )
 
 
+_LANGUAGE_RE = re.compile(r"^([a-z]{2})(?:[-_][a-z]{2,4})?$")
+
+
+def _clean_language(raw) -> Optional[str]:
+    """An ISO 639-1 code ("fr", "en-US" -> "en"); any other word = None."""
+    match = _LANGUAGE_RE.match(raw.strip().lower()) if isinstance(raw, str) else None
+    return match.group(1) if match else None
+
+
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
+# Words found in one of these languages only
+_LANGUAGE_WORDS = {
+    "fr": {"le", "les", "des", "est", "une", "un", "du", "dans", "pour", "quelle", "quel", "quels", "quelles", "c", "qu",
+           "comment", "pourquoi", "et", "sont", "avec", "sur", "je", "ce", "moi", "explique", "au", "aux"},
+    "en": {"the", "is", "are", "of", "and", "what", "how", "why", "which", "does", "do", "to", "in", "with", "they",
+           "this", "explain", "between", "my", "i", "it", "for", "when"},
+    "es": {"el", "los", "las", "es", "una", "del", "qué", "cómo", "cuál", "cuáles", "por", "para", "y", "son", "con",
+           "explica", "entre", "mi", "cuando", "al"},
+}
+
+
+def question_language(question: str, lead: int = 1) -> Optional[str]:
+    """
+    Language of a question from its script and its function words; None when they
+    do not tell (fewer than `lead` words more than the next language). Read before
+    the model's answer when it is clear: the planner, whose prompt is in French,
+    gave "fr" to questions in English.
+    """
+    if len(_ARABIC_RE.findall(question)) * 2 > sum(c.isalpha() for c in question):
+        return "ar"
+    words = re.findall(r"[^\W\d_]+", question.lower())
+    scores = sorted(((sum(w in known for w in words), lang) for lang, known in _LANGUAGE_WORDS.items()), reverse=True)
+    return scores[0][1] if scores[0][0] - scores[1][0] >= lead else None
+
+
 def _clean_profile_hint(raw) -> Optional[dict]:
     """A closed answer of the questionnaire that may be deduced; anything else = None."""
     from src.learner_store import DEDUCED_FROM_WORDS, QUESTIONS
     if not isinstance(raw, dict):
         return None
     question, value = raw.get("question"), raw.get("value")
+    if question == "answers_in":
+        question = "language"
     if question not in DEDUCED_FROM_WORDS or value not in QUESTIONS[question]:
         return None
     return {"question": question, "value": value}

@@ -25,7 +25,7 @@ from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TO
                         USE_MULTI_QUERY)
 from src.generation import tutor
 from src.generation.llm_call import call_llm
-from src.retrieval.query_planner import QueryPlan
+from src.retrieval.query_planner import QueryPlan, question_language
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
 from src.retrieval.scope import ResolvedScope
@@ -66,6 +66,14 @@ SCOPED_REFUSAL_MESSAGES = {
 # were refused (-3.1, -2.7) are shown, passages far below are unrelated noise.
 NEAR_MARGIN = 1.5
 MAX_SUGGESTIONS = 3
+
+
+EMPTY_INDEX_MESSAGES = {
+    "fr": "Aucun document indexé pour le moment. Lancez d'abord une synchronisation.",
+    "en": "No document is indexed yet. Start a sync first.",
+    "ar": "لا توجد مستندات مفهرسة بعد. ابدأ المزامنة أولًا.",
+    "es": "Todavía no hay documentos indexados. Inicia primero una sincronización.",
+}
 
 
 def refusal_message(language: str | None, scoped: bool = False) -> str:
@@ -125,8 +133,8 @@ def preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[
         return None
     end = max(raw.rfind(" "), raw.rfind("\n"))
     safe = raw[:end + 1]
-    bracket = safe.rfind("[")
-    if bracket > safe.rfind("]"):
+    bracket = max(safe.rfind("["), safe.rfind("【"))
+    if bracket > max(safe.rfind("]"), safe.rfind("】")):
         safe = safe[:bracket]       # citation still open: "[C1, "
     if not safe.strip():
         return None
@@ -149,9 +157,11 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
       4. URLs absent from the excerpts kept removed (safety net);
       5. answer without any valid citation -> marked `unsourced`.
     """
+    # No plan, no imposed language: the model follows the question's, and so do the fixed texts
+    said_in = language or question_language(question)
     kept, dropped = filter_chunks(chunks)
     if not kept:
-        message = refusal_message(language)
+        message = refusal_message(said_in)
         return Generation(message, message, [], None, [], [], dropped, None, refused=True)
 
     messages, id_to_chunk = build_messages(question, kept, history, language)
@@ -163,7 +173,7 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         nonlocal shown, shown_at
         if time.perf_counter() - shown_at < PREVIEW_EVERY_S:
             return
-        shown_now = preview(raw, id_to_chunk, trusted, language)
+        shown_now = preview(raw, id_to_chunk, trusted, said_in)
         if shown_now is not None and shown_now[0] != shown:
             shown, shown_at = shown_now[0], time.perf_counter()
             on_text(*shown_now)
@@ -172,10 +182,10 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
                                else call_llm(messages, role=role))
 
     if is_no_answer(raw_answer):
-        message = refusal_message(language)
+        message = refusal_message(said_in)
         return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage, refused=True)
 
-    content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(language)))
+    content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(said_in)))
     clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
         answer=strip_untrusted_urls(clean_answer, trusted),
@@ -218,8 +228,8 @@ def _tutor_preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Op
     """What can be shown of a tutor answer still being written (same rules as preview), with its blocks."""
     end = max(raw.rfind(" "), raw.rfind("\n"))
     safe = raw[:end + 1]
-    bracket = safe.rfind("[")
-    if bracket > safe.rfind("]"):
+    bracket = max(safe.rfind("["), safe.rfind("【"))
+    if bracket > max(safe.rfind("]"), safe.rfind("】")):
         safe = safe[:bracket]
     if not safe.strip():
         return None
@@ -686,8 +696,9 @@ async def _answer(
     if not candidates:
         # Empty index: no LLM call, and the same result format as the nominal case.
         # Within a scope, it is a refusal like any other (saved).
-        message = (refusal_message(plan.language, scoped=True) if scoped
-                   else "Aucun document indexe trouve. Lancez d'abord une synchronisation.")
+        said_in = plan.language or question_language(question)
+        message = (refusal_message(said_in, scoped=True) if scoped
+                   else EMPTY_INDEX_MESSAGES.get(said_in, EMPTY_INDEX_MESSAGES["fr"]))
         message_ids = ([append_message(thread_id, "human", question, mode=mode),
                         append_message(thread_id, "ai", message, mode=mode, refused=True, scope=scope_summary)]
                        if scoped else [])
@@ -760,7 +771,7 @@ async def _answer(
             candidates, final_chunks = retried.chunks, retried_final
 
     if not (any(part.covered for part in parts) if parts is not None else passes_gate(final_chunks)):
-        message = refusal_message(plan.language, scoped=scoped)
+        message = refusal_message(plan.language or question_language(question), scoped=scoped)
         # Passages judged unrelated by the second chance: nothing to show
         unrelated = attempt is not None and not attempt.related and not attempt.error
         suggestions = [] if unrelated else near_topics(final_chunks)
@@ -830,7 +841,8 @@ async def _answer(
                                            if on_event else None)
     timings["generation_ms"] = _elapsed_ms(step)
     if generation.refused and scoped:
-        generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
+        generation.answer = generation.answer_for_eval = refusal_message(
+            plan.language or question_language(question), scoped=True)
 
     # STEP 6: the history is saved (scoped by thread_id)
     tutor_state = tutor.TutorState(language=plan.language, topic=plan.standalone_question or question).to_dict() if parts is not None else None

@@ -207,3 +207,24 @@ def test_arabic_and_spanish_multipart_questions_are_detected(question):
 @pytest.mark.parametrize("question", ["ما هي شفرة قيصر؟", "¿Qué es el cifrado César?", "Il y a combien de blocs ?"])
 def test_single_arabic_and_spanish_questions_are_not_split(question):
     assert not query_planner.looks_multipart(question)
+
+
+@pytest.mark.parametrize("raw, question, expected", [
+    ("course", "Compute the average waiting time with First Come First Served.", "en"),
+    ("course", "¿Cuál es la diferencia entre un proceso y un hilo?", "es"),
+    ("course", "ما هي شفرة قيصر؟", "ar"),
+    (None, "Quelle est la différence entre un processus et un thread ?", "fr"),
+    ("fr", "Compute the average waiting time for three processes that arrive at time 0.", "en"),
+    ("en-US", "PCB or TCB ?", "en"),
+    ("course", "PCB ?", None),
+])
+def test_a_language_that_is_not_one_is_read_from_the_question(groq, raw, question, expected):
+    groq({"standalone_question": question, "language": raw, "intent": "question"})
+    assert asyncio.run(plan_query(question, None, False, False, tutor=True)).language == expected
+
+
+def test_the_language_asked_for_the_answers_has_its_own_name(groq):
+    client = groq({"standalone_question": "q", "profile_hint": {"question": "answers_in", "value": "course"}})
+    plan = asyncio.run(plan_query("Réponds dans la langue du cours", None, False, False, tutor=True))
+    assert plan.profile_hint == {"question": "language", "value": "course"}
+    assert client.prompts[0].count("\"language\"") == 1

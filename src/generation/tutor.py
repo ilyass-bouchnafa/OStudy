@@ -177,7 +177,8 @@ def build_general_messages(question: str, history: list, language: Optional[str]
 # ─── The model's answer -> blocks ────────────────────────
 
 # The two tags, and the French spellings a model sometimes writes instead
-_TAG_RE = re.compile(r"<\s*(/?)\s*(course|cours|general|g[ée]n[ée]rale?|ask)\s*>", re.IGNORECASE)
+# A tag in bold or in code ("**<course>**") loses its marks with it
+_TAG_RE = re.compile(r"(?P<mark>\*{1,3}|`+|)<\s*(/?)\s*(course|cours|general|g[ée]n[ée]rale?|ask)\s*>(?P=mark)", re.IGNORECASE)
 # A tag still being written at the end of a streamed answer: "<gen", "</cour"
 _OPEN_TAG_RE = re.compile(r"<\s*/?\s*[a-z]*$", re.IGNORECASE)
 _SENTENCE_RE = re.compile(r"[^.!?؟\n]+(?:[.!?؟]+|\n+|$)\s*")
@@ -196,7 +197,7 @@ def split_blocks(raw: str) -> list[tuple[str, str]]:
         text = raw[position:match.start()]
         if text.strip():
             blocks.append((kind, text))
-        closing, name = match.group(1), match.group(2).lower()
+        closing, name = match.group(2), match.group(3).lower()
         kind = ("loose" if closing else "course" if name.startswith("cour") else "ask" if name == "ask"
                 else "general")
         position = match.end()

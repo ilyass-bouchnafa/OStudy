@@ -23,8 +23,9 @@ from typing import List, Dict, Tuple
 
 # A citation [C1] or a group [C1, C3] / [C1; C3] (frequent with LLMs), spaces
 # allowed inside the brackets: gpt-oss sometimes writes "[ C4 ]", which was
-# shown raw to the user.
-_CITATION_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
+# shown raw to the user. gpt-oss-120b also writes its own brackets, "【C1】" or
+# "【C1†L3-5】": not read, a sourced answer was marked "Unsourced".
+_CITATION_RE = re.compile(r"[\[【]\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*(?:†[^\[\]【】]*)?[\]】]")
 # Length of the passage returned with each source (highlighted in the viewer)
 EXCERPT_CHARS = 1500
 
@@ -199,7 +200,7 @@ def strip_citations_for_eval(answer: str) -> str:
     clean = _CITATION_LABEL_RE.sub("", answer)
     return re.sub(r"[ \t]{2,}", " ", clean).strip()
 
-_CX_RE = re.compile(r"\s*\[\s*C\d+(?:\s*[,;]\s*C\d+)*\s*\]")
+_CX_RE = re.compile(r"\s*" + _CITATION_RE.pattern)
 
 def strip_cx_for_eval(raw_answer: str) -> str:
     """

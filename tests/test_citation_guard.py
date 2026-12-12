@@ -94,3 +94,10 @@ def test_bare_ids_after_a_source_word_are_bracketed(raw, expected):
 def test_bare_ids_end_up_as_readable_references(id_to_chunk):
     answer, sources = resolve_citations(bracket_bare_ids("Liste (extraits du document C1)."), id_to_chunk)
     assert "C1" not in answer and sources
+
+
+@pytest.mark.parametrize("raw", ["A lock prevents it【C1】.", "A lock prevents it 【C1†L3-5】.", "A lock prevents it【C1, C9】."])
+def test_the_brackets_of_gpt_oss_are_citations_too(id_to_chunk, raw):
+    answer, sources = resolve_citations(raw, id_to_chunk)
+    assert "【" not in answer and len(sources) == 1
+    assert strip_cx_for_eval(raw) == "A lock prevents it."

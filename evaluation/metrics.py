@@ -127,9 +127,9 @@ def refusal_scores(items: list[dict]) -> dict:
 # ---------------------------------------------------------------------------
 
 # Same forms as src/generation/citation_guard.py, spaces included ("[ C4 ]")
-_CITATION_GROUP_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
+_CITATION_GROUP_RE = re.compile(r"[\[【]\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*(?:†[^\[\]【】]*)?[\]】]")
 # Raw citation [C1] / [C1, C3] OR already resolved [File.pdf, Page 12]
-_ANY_CITATION = r"\[(?:\s*C\d+(?:\s*[,;]\s*C\d+)*\s*|[^\[\]]+?,\s*(?:Page|Slide)\s*\d+)\]"
+_ANY_CITATION = r"[\[【](?:\s*C\d+(?:\s*[,;]\s*C\d+)*\s*(?:†[^\[\]【】]*)?|[^\[\]]+?,\s*(?:Page|Slide)\s*\d+)[\]】]"
 _ANY_CITATION_RE = re.compile(_ANY_CITATION)
 # Citations placed AFTER the punctuation ("... individus. [C2]"): moved back
 # before the full stop, otherwise the split detaches them from their sentence.

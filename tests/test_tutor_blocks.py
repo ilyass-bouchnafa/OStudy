@@ -109,3 +109,10 @@ def test_the_policy_is_chosen_by_the_code(covered, scoped, anyway, passages, exp
 def test_the_course_mode_prompt_never_mentions_the_tutor():
     from src.generation.prompts import system_prompt
     assert "<general>" not in system_prompt("fr") and "NOT_IN_COURSE" not in system_prompt("fr")
+
+
+def test_a_tag_written_in_bold_leaves_no_marks_behind():
+    raw = "**<course>**\n**Process**: a program in execution [C1].\n**</course>**\n**<general>** Like a recipe being cooked.**</general>**"
+    assert [(kind, text.strip()) for kind, text in tutor.split_blocks(raw)] == [
+        ("course", "**Process**: a program in execution [C1]."), ("general", "Like a recipe being cooked.")]
+    assert tutor.split_blocks("<course>**Process** [C1]</course>") == [("course", "**Process** [C1]")]
