@@ -117,7 +117,7 @@ describe("typing @", () => {
     expect(options()).toHaveLength(7);
     type("@cartes");
     expect(options()).toEqual([expect.stringContaining("Flashcards")]);
-    type("@r");                                        // révision, résumé
+    type("@r");                                        // revision, summary
     expect(options()).toHaveLength(2);
     expect(options()[0]).toContain("Revision sheet");
     expect(options()[1]).toContain("Summary");

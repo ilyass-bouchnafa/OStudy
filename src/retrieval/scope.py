@@ -1,18 +1,17 @@
 """
 src/retrieval/scope.py
 
-Perimetre de recherche d'une conversation :
-une liste d'elements {type, id, name} choisis dans DOCUMENTS ;
-  - "file"   : un fichier (id = drive_id) ;
-  - "folder" : un dossier (id = son chemin, ex. "S1/IA") ; il est VIVANT :
-               ses fichiers sont lus dans le registre au moment de la question.
-Liste vide = tous les documents. Sinon la recherche porte UNIQUEMENT sur les
-fichiers du perimetre (filtre de charge utile Qdrant sur drive_id).
+Search scope of a conversation:
+a list of items {type, id, name} chosen in DOCUMENTS;
+  - "file"  : a file (id = drive_id);
+  - "folder": a folder (id = its path, e.g. "S1/IA"); it is LIVE: its files
+              are read in the registry when the question is asked.
+Empty list = all the documents. Otherwise the search covers ONLY the files of
+the scope (Qdrant payload filter on drive_id).
 
-Un element qui ne peut pas servir (fichier retire, supprime, sans texte ou
-encore en indexation) est signale ; si plus aucun fichier ne peut servir,
-la recherche porte sur tous les documents et la reponse le dit.
-Le type "source" (un dossier Drive, un dossier du PC) viendra avec 5.6.
+An item that cannot be used (file removed, deleted, without text or still
+being indexed) is reported; if no file at all can be used, the search covers
+all the documents and the answer says so.
 """
 
 from dataclasses import dataclass, field
@@ -21,18 +20,17 @@ from typing import Optional
 from src.ingestion import file_registry, import_queue
 
 MAX_ITEMS = 200
-TYPES = ("file", "folder")
 READY, PENDING, UNAVAILABLE = "ready", "pending", "unavailable"
 
 
 class InvalidScope(ValueError):
-    """Un element du perimetre ne designe aucun fichier ni dossier connu."""
+    """An item of the scope designates no known file or folder."""
 
 
 @dataclass
 class ResolvedScope:
-    items: list[dict] = field(default_factory=list)     # elements avec status et file_count
-    drive_ids: Optional[frozenset] = None               # None = tous les documents
+    items: list[dict] = field(default_factory=list)     # items with status and file_count
+    drive_ids: Optional[frozenset] = None               # None = all the documents
     notice: Optional[str] = None
 
     @property
@@ -40,7 +38,7 @@ class ResolvedScope:
         return self.drive_ids is not None
 
     def summary(self) -> Optional[dict]:
-        """Ce que la reponse et l'historique retiennent du perimetre (None = tous les documents)."""
+        """What the answer and the history keep of the scope (None = all the documents)."""
         if not self.items:
             return None
         return {"items": [{k: i[k] for k in ("type", "id", "name")} for i in self.items],
@@ -52,7 +50,7 @@ def _under(path: str, folder: str) -> bool:
 
 
 def folders_of(files: list[dict]) -> set:
-    """Tous les dossiers (et sous-dossiers) qui contiennent au moins un fichier."""
+    """All the folders (and subfolders) that hold at least one file."""
     folders = set()
     for f in files:
         parts = f["path"].split("/")[:-1]
@@ -63,10 +61,9 @@ def folders_of(files: list[dict]) -> set:
 
 def validate(items: list[dict]) -> list[dict]:
     """
-    Elements a enregistrer : doublons retires, chaque element doit exister
-    (fichier du registre ou en cours d'import, dossier contenant des fichiers).
-    Le nom est pris dans le registre : il reste affichable si le fichier
-    disparait ensuite.
+    Items to save: duplicates removed, each item must exist (file of the
+    registry or being imported, folder holding files). The name is taken from
+    the registry: it can still be displayed if the file disappears later.
     """
     if len(items) > MAX_ITEMS:
         raise InvalidScope(f"{MAX_ITEMS} documents or folders at most")
@@ -92,7 +89,7 @@ def validate(items: list[dict]) -> list[dict]:
 
 
 def resolve(items: list[dict]) -> ResolvedScope:
-    """Fichiers interrogeables du perimetre, au moment de la question."""
+    """Files of the scope that can be searched, when the question is asked."""
     if not items:
         return ResolvedScope()
     registry = file_registry.list_files()

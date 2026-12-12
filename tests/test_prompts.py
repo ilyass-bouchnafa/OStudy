@@ -22,7 +22,7 @@ def test_v2_messages_use_xml_and_clean_the_history():
     messages, mapping = prompts.build_messages("Et ses avantages ?", CHUNKS, history, "fr")
     assert messages[-1].content.startswith("<documents>\n<document id=\"C1\"")
     assert messages[-1].content.endswith("<question>Et ses avantages ?</question>")
-    assert "[TI.pdf, Page 12]" not in messages[2].content   # le modele imitait ce format interdit
+    assert "[TI.pdf, Page 12]" not in messages[2].content   # the model imitated this forbidden format
     assert list(mapping) == ["C1"]
 
 
@@ -70,7 +70,7 @@ def test_no_answer_becomes_a_localized_refusal(monkeypatch):
 
 
 @pytest.mark.parametrize("raw, expected", [
-    # formes reelles du volet v2 de l'A/B (multipart_05, _04, _08)
+    # real forms from the v2 part of the A/B (multipart_05, _04, _08)
     ("1) Les semaphores... [C1].\n\n2) NO_ANSWER", "1) Les semaphores... [C1].\n\n2) Partie absente."),
     ("**2) La commande find :**\nNO_ANSWER", "**2) La commande find :**\nPartie absente."),
     ("Les documents fournis ne couvrent pas cette partie. NO_ANSWER",
@@ -89,7 +89,7 @@ def test_partial_answer_never_shows_the_marker(monkeypatch):
     generation = asyncio.run(llm_chain.generate_answer("Q ?", list(CHUNKS), [], "fr"))
     assert "NO_ANSWER" not in generation.answer + generation.answer_for_eval
     assert generation.answer.endswith("2) Tes documents ne couvrent pas cette partie.")
-    assert generation.sources  # reponse partielle, pas un refus
+    assert generation.sources  # partial answer, not a refusal
 
 
 def _generate_with(monkeypatch, content):
@@ -102,9 +102,9 @@ def _generate_with(monkeypatch, content):
 
 def test_answer_without_any_valid_citation_is_flagged_unsourced(monkeypatch):
     assert _generate_with(monkeypatch, "Le filtre median est non lineaire.").unsourced
-    assert _generate_with(monkeypatch, "Le filtre median est non lineaire [C7].").unsourced  # id invente
+    assert _generate_with(monkeypatch, "Le filtre median est non lineaire [C7].").unsourced  # made-up id
     assert not _generate_with(monkeypatch, "Le filtre median est non lineaire [C1].").unsourced
-    assert not _generate_with(monkeypatch, "NO_ANSWER").unsourced  # un refus n'est pas une reponse non sourcee
+    assert not _generate_with(monkeypatch, "NO_ANSWER").unsourced  # a refusal is not an unsourced answer
 
 
 def test_call_llm_sends_roles_and_parameters_and_reports_reasoning_tokens(monkeypatch, fake_llm):

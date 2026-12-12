@@ -1,17 +1,17 @@
 """
 backend/main.py
 
-API FastAPI de OStudy. Modeles de requete et de reponse : backend/schemas.py.
+FastAPI API of OStudy. Request and response models: backend/schemas.py.
 
-Concurrence : FastAPI execute les `async def` SUR la boucle d'evenements.
-Tout appel bloquant (Drive, Whisper, extraction, cross-encoder) y gele
-TOUTES les requetes, /health compris. Regle suivie ici :
-  - routes purement bloquantes -> `def` (FastAPI les execute dans un
-    threadpool) : /upload, /transcribe, /files, /health...
-  - /chat reste async ; le travail CPU y passe par asyncio.to_thread et
-    les appels LLM sont async ;
-  - /sync lance le sync dans un thread et repond 202 tout de suite ; la
-    progression se lit sur GET /sync/status.
+Concurrency: FastAPI runs `async def` handlers ON the event loop. Any
+blocking call (Drive, Whisper, extraction, cross-encoder) freezes ALL the
+requests there, /health included. Rule followed here:
+  - purely blocking routes -> `def` (FastAPI runs them in a threadpool):
+    /upload, /transcribe, /files, /health...
+  - /chat stays async; its CPU work goes through asyncio.to_thread and the
+    LLM calls are async;
+  - /sync starts the sync in a thread and answers 202 right away; the
+    progress is read on GET /sync/status.
 """
 
 import asyncio
@@ -129,24 +129,24 @@ from src.transcription.whisper_service import transcribe_audio
 
 logger = logging.getLogger("ostudy.api")
 
-# Whisper appelle ffmpeg par le PATH
+# Whisper calls ffmpeg through the PATH
 if FFMPEG_DIR and os.path.isdir(FFMPEG_DIR):
     os.environ["PATH"] = FFMPEG_DIR + os.pathsep + os.environ.get("PATH", "")
 
 
-# ─── Erreurs ─────────────────────────────────────────────
-# Le client ne recoit jamais le texte d'une exception (chemins, URL internes,
-# details des fournisseurs) : un message stable, et pour une erreur inconnue
-# un identifiant a retrouver dans le journal du serveur.
+# ─── Errors ──────────────────────────────────────────────
+# The client never receives the text of an exception (paths, internal URLs,
+# provider details): a stable message, and for an unknown error an identifier
+# to look up in the server's log.
 
 def _http_error(action: str, exc: Exception) -> HTTPException:
-    """A appeler dans un bloc except. Erreurs connues -> code et message utiles."""
+    """To be called in an except block. Known errors -> a useful status and message."""
     if isinstance(exc, DriveAuthRequired):
-        return HTTPException(503, detail=str(exc))   # message ecrit par nous : la commande a lancer
+        return HTTPException(503, detail=str(exc))   # our own message: the command to run
     if isinstance(exc, PermissionError):
         return HTTPException(403, detail=str(exc))
     if isinstance(exc, ProviderNotConfigured):
-        return HTTPException(503, detail=str(exc))   # message ecrit par nous : la variable a definir
+        return HTTPException(503, detail=str(exc))   # our own message: the variable to define
     if isinstance(exc, SharedQuotaUsed):
         return HTTPException(429, detail="Your account used its share of the server's keys for today. Add your "
                                          "own key in Settings → Models, or try again tomorrow.")
@@ -168,10 +168,10 @@ def _http_error(action: str, exc: Exception) -> HTTPException:
     return HTTPException(500, detail=f"{action} failed. See the server log (error {error_id}).")
 
 
-# ─── Demarrage ───────────────────────────────────────────
+# ─── Startup ─────────────────────────────────────────────
 
 def _preload_models() -> None:
-    """Embedder et reranker charges avant la premiere question (quelques secondes sur CPU)."""
+    """Embedder and reranker loaded before the first question (a few seconds on CPU)."""
     try:
         get_embedder()
         get_reranker()
@@ -186,7 +186,7 @@ async def lifespan(app: FastAPI):
     workspace.set_strict(True)
     start_auto_sync(interval_seconds=1800)
     if PRELOAD_MODELS:
-        # Thread : le serveur repond (/health) pendant le chargement
+        # Thread: the server answers (/health) while they load
         threading.Thread(target=_preload_models, name="preload-models", daemon=True).start()
     yield
     stop_auto_sync()
@@ -203,7 +203,7 @@ app.include_router(learner_router)
 
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 MAX_AUDIO_BYTES = MAX_AUDIO_MB * 1024 * 1024
-# Le corps multipart contient, en plus du fichier, la frontiere et les en-tetes
+# Besides the file, the multipart body holds the boundary and the headers
 _MULTIPART_OVERHEAD = 64 * 1024
 
 
@@ -214,9 +214,9 @@ def _body_limit(path: str):
 @app.middleware("http")
 async def limit_body_size(request: Request, call_next):
     """
-    Refuse un fichier trop gros AVANT que le serveur lise le corps : sans
-    cela, Starlette ecrit tout le fichier sur disque puis le handler le lit
-    en memoire, quelle que soit sa taille.
+    Refuses a file that is too large BEFORE the server reads the body:
+    otherwise Starlette writes the whole file to disk, then the handler reads
+    it into memory, whatever its size.
     """
     limit = _body_limit(request.url.path)
     if limit is not None and request.method == "POST":
@@ -233,7 +233,7 @@ def _too_large(limit: int) -> str:
 
 
 def _read_limited(upload: UploadFile, limit: int) -> bytes:
-    """Lit au plus limit + 1 octets : un fichier plus gros est refuse sans etre charge en entier."""
+    """Reads at most limit + 1 bytes: a larger file is refused without being loaded entirely."""
     data = upload.file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(status_code=413, detail=_too_large(limit))
@@ -271,8 +271,8 @@ async def request_context(request: Request, call_next):
         logging_setup.request_id.reset(token)
 
 
-# Ajoute APRES les autres : le dernier middleware ajoute est le plus externe,
-# et une reponse 413 doit elle aussi porter les en-tetes CORS.
+# Added AFTER the others: the last middleware added is the outermost one, and
+# a 413 response must carry the CORS headers too.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
@@ -303,9 +303,9 @@ def health(request: Request):
 @app.post("/drive/connect", response_model=DriveConnect, status_code=202, responses={503: {"model": ErrorResponse}})
 def drive_connect():
     """
-    "Reconnect Google Drive" : la page de consentement de Google s'ouvre dans le
-    navigateur de cette machine (meme autorisation que la commande
-    `python -m src.ingestion.auth`) ; l'etat se lit ensuite dans /health (drive).
+    "Reconnect Google Drive": Google's consent page opens in this computer's
+    browser (same authorization as the command `python -m src.ingestion.auth`);
+    the state is then read in /health (drive).
     """
     if not os.path.exists(drive_auth.CREDENTIALS_FILE):
         raise HTTPException(503, detail=f"No OAuth client: save it as {drive_auth.CREDENTIALS_FILE} first.")
@@ -315,11 +315,9 @@ def drive_connect():
 @app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
     """
-    thread_id : genere par le frontend a chaque nouvelle conversation et
-    garde ensuite ; l'historique vit dans SQLite, scope par thread_id, donc
-    une conversation se retrouve apres un refresh ou un redemarrage. En
-    mono-utilisateur local, il suffit comme cle d'isolation ; en
-    multi-utilisateur, il devra etre lie a l'utilisateur.
+    thread_id: generated by the frontend for each new conversation and kept
+    afterwards; the history lives in SQLite, scoped by thread_id, so a
+    conversation is found again after a refresh or a restart.
     """
     thread_id = req.thread_id or str(uuid.uuid4())
     try:
@@ -336,12 +334,12 @@ DISCONNECT_CHECK_S = 0.3
                                            "description": "One JSON object per line"}})
 async def chat_stream(req: ChatRequest, request: Request):
     """
-    Meme reponse que /chat, suivie pendant qu'elle se fait, une ligne JSON par
-    evenement : {"type": "stage", "stage": ...} (searching, ranking,
-    second_chance, writing), {"type": "text", "text": ...} (toute la reponse
-    jusque-la, citations deja resolues), puis {"type": "done", ...} (les champs
-    de /chat) ou {"type": "error", "status": ..., "message": ...}. Le client
-    qui se deconnecte arrete la reponse : rien n'est enregistre.
+    Same answer as /chat, followed while it is being written, one JSON line per
+    event: {"type": "stage", "stage": ...} (searching, ranking, second_chance,
+    writing), {"type": "text", "text": ...} (the whole answer so far, citations
+    already resolved), then {"type": "done", ...} (the fields of /chat) or
+    {"type": "error", "status": ..., "message": ...}. A client that disconnects
+    stops the answer: nothing is saved.
     """
     thread_id = req.thread_id or str(uuid.uuid4())
     events: asyncio.Queue = asyncio.Queue()
@@ -404,7 +402,7 @@ def _chat_payload(req: ChatRequest, thread_id: str, result: dict) -> dict:
     return {
         "answer": result.get("answer", ""),
         "sources": result.get("sources", []),
-        "refused": result.get("refused", False),   # porte de refus ou NO_ANSWER
+        "refused": result.get("refused", False),   # refusal gate or NO_ANSWER
         "unsourced": result.get("unsourced", False),
         "message_ids": result.get("message_ids", []),
         "mode": req.mode,
@@ -449,7 +447,7 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 
 @app.post("/export/docx", responses={200: {"content": {DOCX_TYPE: {}}, "description": "The Word document"}})
 def export_docx(req: ExportRequest):
-    """Un resultat (reponse, fiche, tableau...) en document Word : titres, listes, tableaux et pages citees."""
+    """A result (answer, sheet, table...) as a Word document: headings, lists, tables and cited pages."""
     data = markdown_to_docx(req.title, req.content, [s.model_dump() for s in req.sources])
     name = " ".join("".join(c if c.isalnum() or c in "-_" else " " for c in req.title).split())[:80] or "OStudy"
     return Response(content=data, media_type=DOCX_TYPE,
@@ -459,10 +457,10 @@ def export_docx(req: ExportRequest):
 @app.post("/study", response_model=StudyResponse, responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
 async def study(req: StudyRequest):
     """
-    Lance une skill (quiz, fiche, resume, ou une skill de l'utilisateur) sur
-    ce qui est tape apres son etiquette ou sur les documents de la
-    conversation ; chaque element cite sa page. Enregistre dans la
-    conversation (mode "study", jamais relu comme historique RAG).
+    Runs a skill (quiz, sheet, summary, or one of the user's) on what is typed
+    after its label or on the conversation's documents; every item cites its
+    page. Saved in the conversation (mode "study", never read back as RAG
+    history).
     """
     skill = skill_library.get_skill(req.skill or req.kind)
     if skill is None:
@@ -493,7 +491,7 @@ def study_flashcard(req: FlashcardMarkRequest):
 
 @app.post("/study/plan", response_model=ReadingPlan, responses={422: {"model": ErrorResponse}})
 async def study_reading_plan(req: ReadingPlanRequest):
-    """Les morceaux qu'une lecture complete (resume, fiche, carte) prend en notes, et ceux deja lus."""
+    """The pieces a full reading (summary, sheet, map) takes notes on, and the ones already read."""
     scope = resolve_scope(get_scope(req.thread_id))
     try:
         return await full_plan((req.topic or "").strip() or None, scope)
@@ -503,7 +501,7 @@ async def study_reading_plan(req: ReadingPlanRequest):
 
 @app.post("/study/read", response_model=ReadPiece, responses={422: {"model": ErrorResponse}})
 async def study_read_piece(req: ReadPieceRequest):
-    """Prend les notes d'un morceau du plan (un appel au modele), gardees pour les lectures suivantes."""
+    """Takes the notes of one piece of the plan (one model call), kept for later readings."""
     scope = resolve_scope(get_scope(req.thread_id))
     try:
         return await read_piece((req.topic or "").strip() or None, scope, req.key)
@@ -515,7 +513,7 @@ async def study_read_piece(req: ReadPieceRequest):
 
 @app.post("/skills/try", response_model=StudyResponse, responses={422: {"model": ErrorResponse}})
 async def try_skill(req: SkillTry):
-    """Essai d'une skill avant de l'enregistrer, dans la conversation ouverte ; rien n'est enregistre."""
+    """Tries a skill before saving it, in the open conversation; nothing is saved."""
     try:
         draft = skill_library.draft_skill(req.name, req.description, req.instructions, req.input_mode, req.length)
     except skill_library.SkillError as e:
@@ -535,7 +533,7 @@ _FALLBACK_REASONS = {
 
 
 def _fallback_notice(usage: dict):
-    """Reponse servie par un autre fournisseur que celui choisi (quota, limite, panne) : on le dit, avec la cause."""
+    """Answer served by another provider than the chosen one (quota, limit, outage): said, with the cause."""
     if not usage.get("fallback_from"):
         return None
     used, wanted = parse_model_ref(usage["model"]), parse_model_ref(usage["fallback_from"])
@@ -546,7 +544,10 @@ def _fallback_notice(usage: dict):
 
 @app.get("/files", response_model=list[FileEntry])
 def get_files():
-    """Fichiers connus : imports en cours (queued / indexing), puis le registre : indexed / empty (aucun texte) / error (+ last_error) / excluded."""
+    """
+    Known files: imports in progress (queued / indexing), then the registry: indexed / empty (no text) / error (+
+    last_error) / excluded.
+    """
     removing = sync_manager.removing_sources()      # removed during a sync, purged when it ends
     return import_queue.pending_files() + [f for f in file_registry.list_files() if f.get("source_id") not in removing]
 
@@ -554,17 +555,17 @@ def get_files():
 @app.post("/sync", response_model=SyncStarted, status_code=202)
 def sync_drive():
     """
-    Lance un sync manuel en arriere-plan et repond immediatement (202).
-    Resultat et progression : GET /sync/status (champs syncing,
-    last_result, last_time).
+    Starts a manual sync in the background and answers immediately (202).
+    Result and progress: GET /sync/status (fields syncing, last_result,
+    last_time).
     """
     started = start_background_sync()
     return SyncStarted(started=started, already_running=not started)
 
 
 # ─── Sources ─────────────────────────────────────────────
-# Les dossiers lus en plus du dossier Drive principal (src/ingestion/sources.py).
-# Un ajout lance un sync en arriere-plan : les fichiers arrivent dans /files.
+# The folders read besides the main Drive folder (src/ingestion/sources.py).
+# Adding one starts a sync in the background: the files show up in /files.
 
 def _source_view(source: sources.Source, counts: dict, progress: dict | None = None) -> dict:
     return {**source.to_dict(), "files": counts.get(source.id, 0), "progress": (progress or {}).get(source.id),
@@ -573,7 +574,7 @@ def _source_view(source: sources.Source, counts: dict, progress: dict | None = N
 
 @app.get("/sources", response_model=list[SourceInfo])
 def list_sources():
-    """Les sources, et pendant un sync ce qu'il fait pour chacune (fichier en cours, en attente, faits)."""
+    """The sources, and during a sync what it does for each one (current file, waiting, done)."""
     counts, progress = file_registry.source_counts(), sync_manager.progress()
     return [_source_view(s, counts, progress) for s in sources.all_sources()]
 
@@ -581,7 +582,7 @@ def list_sources():
 @app.post("/sources/drive", response_model=SourceInfo, status_code=201,
           responses={400: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
 def add_drive_source(req: DriveSourceRequest):
-    """Un dossier Google Drive (lien ou identifiant), lu avec le compte connecte."""
+    """A Google Drive folder (link or identifier), read with the connected account."""
     try:
         source = sources.add_drive_folder(req.link, req.name, req.account)
     except sources.SourceError as e:
@@ -594,7 +595,7 @@ def add_drive_source(req: DriveSourceRequest):
 
 @app.post("/sources/local", response_model=SourceInfo, status_code=201, responses={400: {"model": ErrorResponse}})
 def add_local_source(req: LocalSourceRequest):
-    """Un dossier de l'ordinateur ou tourne le serveur, lu sur place (rien n'est copie)."""
+    """A folder of the computer the server runs on, read in place (nothing is copied)."""
     try:
         source = sources.add_local_folder(req.path, req.name)
     except sources.ComputerOwnerOnly as e:
@@ -606,8 +607,8 @@ def add_local_source(req: LocalSourceRequest):
 
 
 # ─── Google accounts ─────────────────────────────────────
-# Plusieurs comptes Google (ecole, personnel) : chaque dossier Drive est lu avec
-# le sien. Le compte principal est celui du dossier du .env (token.json).
+# Several Google accounts (school, personal): each Drive folder is read with
+# its own. The main account is the one of the .env folder (token.json).
 
 @app.get("/accounts", response_model=GoogleAccounts)
 def list_google_accounts():
@@ -622,8 +623,8 @@ def list_google_accounts():
 @app.post("/accounts/connect", response_model=DriveConnect, status_code=202, responses={503: {"model": ErrorResponse}})
 def connect_google_account():
     """
-    "Connecter un autre compte Google" : la page de Google s'ouvre dans le
-    navigateur de cette machine et demande quel compte ; suivi par GET /accounts.
+    "Connect another Google account": Google's page opens in this computer's
+    browser and asks which account; followed through GET /accounts.
     """
     if not os.path.exists(drive_auth.CREDENTIALS_FILE):
         raise HTTPException(503, detail=f"No OAuth client: save it as {drive_auth.CREDENTIALS_FILE} first.")
@@ -633,7 +634,7 @@ def connect_google_account():
 @app.delete("/accounts/{account}", response_model=AccountRemoved,
             responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
 def remove_google_account(account: str):
-    """Retire un compte (son jeton est efface) ; refuse tant que des dossiers Drive sont lus avec lui."""
+    """Removes an account (its token is deleted); refused while Drive folders are read with it."""
     if account == "main":
         raise HTTPException(400, detail="The main account is the one of the Drive folder set in .env.")
     if not any(a["id"] == account for a in google_accounts.all_accounts()):
@@ -648,7 +649,7 @@ def remove_google_account(account: str):
 @app.get("/accounts/{account}/folders", response_model=DriveFolders,
          responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
 def list_drive_folders(account: str, parent: str = "root"):
-    """Les dossiers d'un compte pour en choisir un : root (Mon Drive), shared (partages avec moi) ou un id."""
+    """The folders of an account, to choose one: root (My Drive), shared (shared with me) or an id."""
     if not google_accounts.exists(account):
         raise HTTPException(404, detail="Unknown account.")
     try:
@@ -665,7 +666,7 @@ def list_drive_folders(account: str, parent: str = "root"):
 
 @app.get("/sources/browse", response_model=FolderBrowse, responses={400: {"model": ErrorResponse}})
 def browse_folders(path: str | None = None):
-    """Les sous-dossiers d'un dossier de l'ordinateur du serveur (le dossier personnel par defaut)."""
+    """The subfolders of a folder on the server's computer (the home folder by default)."""
     try:
         return sources.browse(path)
     except sources.ComputerOwnerOnly as e:
@@ -678,9 +679,9 @@ def browse_folders(path: str | None = None):
             responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
 def delete_source(source_id: str):
     """
-    Retire une source ajoutee et ses passages de l'index (le dossier lui-meme
-    n'est pas touche). Pendant un sync : retiree de la liste tout de suite,
-    ses passages a la fin du sync (later).
+    Removes an added source and its passages from the index (the folder itself
+    is not touched). During a sync: removed from the list right away, its
+    passages at the end of the sync (later).
     """
     if sources.get_source(source_id) is None:
         raise HTTPException(404, detail="Unknown source.")
@@ -694,9 +695,9 @@ def delete_source(source_id: str):
 @app.post("/sources/pick-folder", response_model=FolderPicked, responses={400: {"model": ErrorResponse}})
 def pick_local_folder():
     """
-    Ouvre la fenetre "Choisir un dossier" du systeme sur l'ordinateur du
-    serveur et attend le choix. available False : pas de fenetre possible
-    (Docker, serveur distant), l'interface propose son navigateur de dossiers.
+    Opens the system's "Choose a folder" window on the server's computer and
+    waits for the choice. available False: no window possible (Docker, remote
+    server), the interface offers its own folder browser.
     """
     try:
         return {"available": True, "path": sources.pick_folder()}
@@ -721,9 +722,9 @@ ALLOWED_UPLOADS = (".pdf", ".docx", ".txt", ".md", ".pptx")
                      429: {"model": ErrorResponse}})
 def upload_file(file: UploadFile = File(...)):
     """
-    Importe UN fichier (l'interface en envoie plusieurs en parallele) : meme
-    contenu deja present -> "duplicate", rien n'est envoye ; sinon envoi dans
-    le dossier Drive indexe et indexation en arriere-plan ("queued", suivre
+    Imports ONE file (the interface sends several in parallel): same content
+    already there -> "duplicate", nothing is sent; otherwise sent to the
+    indexed Drive folder and indexed in the background ("queued", follow
     GET /imports).
     """
     file_name = Path(file.filename or "").name
@@ -742,13 +743,13 @@ def upload_file(file: UploadFile = File(...)):
 
 @app.get("/imports", response_model=list[ImportJob])
 def list_imports():
-    """Imports recents (les plus recents d'abord) et leur etat."""
+    """Recent imports (most recent first) and their state."""
     return import_queue.list_jobs()
 
 
 @app.post("/clear", response_model=ClearResponse)
 def clear_conversation(req: ClearRequest):
-    """Efface l'historique d'un seul thread."""
+    """Deletes the history of a single thread."""
     try:
         clear_memory(req.thread_id)
     except Exception as e:
@@ -759,9 +760,9 @@ def clear_conversation(req: ClearRequest):
 @app.post("/transcribe", response_model=Transcription, responses={413: {"model": ErrorResponse}})
 def transcribe(audio: UploadFile = File(...)):
     """
-    Transcription avec auto-detection de langue (biais FR/EN en cas
-    d'ambiguite, voir whisper_service.py). Le modele Whisper est mis en
-    cache : seul le premier appel le charge.
+    Transcription with language auto-detection (FR/EN bias when ambiguous, see
+    whisper_service.py). The Whisper model is cached: only the first call
+    loads it.
     """
     data = _read_limited(audio, MAX_AUDIO_BYTES)
     try:
@@ -772,16 +773,16 @@ def transcribe(audio: UploadFile = File(...)):
 
 @app.get("/threads", response_model=list[ThreadSummary])
 def list_conversation_threads():
-    """Conversations passees, les plus recentes d'abord."""
+    """Past conversations, most recent first."""
     return list_threads()
 
 
 @app.get("/history/{thread_id}", response_model=list[HistoryMessage])
 def get_thread_history(thread_id: str):
     """
-    Tout le fil (pas la limite LLM), les deux modes, avec l'id de chaque
-    message (suppression), et pour les reponses leur mode, leurs sources et
-    leurs indicateurs : une conversation rouverte s'affiche comme a l'origine.
+    The whole thread (not the LLM's limit), every mode, with the id of each
+    message (deletion), and for the answers their mode, their sources and their
+    indicators: a reopened conversation looks as it did originally.
     """
     return [{**m, "role": "user" if m["role"] == "human" else "assistant"} for m in get_messages(thread_id)]
 
@@ -794,15 +795,15 @@ def _scope_view(items: list) -> dict:
 
 @app.get("/threads/{thread_id}/scope", response_model=ScopeView)
 def get_thread_scope(thread_id: str = PathParam(min_length=1, max_length=100)):
-    """Documents choisis pour une conversation, et ce qui peut servir maintenant (items vide = tous)."""
+    """Documents chosen for a conversation, and what can be used now (items empty = all)."""
     return _scope_view(get_scope(thread_id))
 
 
 @app.put("/threads/{thread_id}/scope", response_model=ScopeView, responses={422: {"model": ErrorResponse}})
 def set_thread_scope(req: ScopeRequest, thread_id: str = PathParam(min_length=1, max_length=100)):
     """
-    Limite la recherche de la conversation a ces documents ou dossiers
-    (items vide = tous les documents). S'applique a la question suivante.
+    Limits the conversation's search to these documents or folders (items
+    empty = all the documents). Applies from the next question.
     """
     try:
         items = validate_scope([item.model_dump() for item in req.items])
@@ -815,8 +816,8 @@ def set_thread_scope(req: ScopeRequest, thread_id: str = PathParam(min_length=1,
 @app.post("/messages/delete", response_model=DeleteMessagesResponse)
 def delete_conversation_messages(req: DeleteMessagesRequest):
     """
-    Supprime des messages d'une conversation (l'interface envoie une
-    question et sa reponse) : ils ne sont plus renvoyes au LLM comme historique.
+    Deletes messages of a conversation (the interface sends a question and its
+    answer): they are no longer sent to the LLM as history.
     """
     return {"deleted": delete_messages(req.thread_id, req.ids)}
 
@@ -824,9 +825,9 @@ def delete_conversation_messages(req: DeleteMessagesRequest):
 @app.put("/messages/{message_id}/feedback", response_model=Feedback, responses={404: {"model": ErrorResponse}})
 def rate_answer(message_id: int, req: FeedbackRequest):
     """
-    Avis sur une reponse (up / down, commentaire facultatif ; rating null le
-    retire). Les avis negatifs deviennent des questions candidates au jeu de
-    test (python -m evaluation.candidates), relues avant d'y entrer.
+    Feedback on an answer (up / down, optional comment; rating null removes
+    it). Negative feedback becomes candidate questions for the test set
+    (python -m evaluation.candidates), reviewed before joining it.
     """
     saved = set_feedback(req.thread_id, message_id, req.rating, req.comment)
     if saved is None:
@@ -838,8 +839,8 @@ def rate_answer(message_id: int, req: FeedbackRequest):
             responses={404: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
 def exclude_indexed_file(drive_id: str):
     """
-    Retire un fichier de l'index et l'exclut des syncs suivants (il reste
-    sur Drive). 409 pendant un sync, 404 si le fichier est inconnu.
+    Removes a file from the index and excludes it from the next syncs (it stays
+    on Drive). 409 during a sync, 404 if the file is unknown.
     """
     try:
         if not exclude_file(drive_id):
@@ -849,12 +850,12 @@ def exclude_indexed_file(drive_id: str):
     return {"status": "excluded", "drive_id": drive_id}
 
 
-# Formats servis en PDF a la visionneuse : les PDF et les documents Google, que
-# Drive exporte en PDF (c'est ce PDF qui est indexe et mis en cache). Les autres
-# formats passent par /files/{id}/view (src/document_view.py).
+# Formats served as PDF to the viewer: the PDFs and the Google documents, which
+# Drive exports to PDF (that PDF is what is indexed and cached). The other
+# formats go through /files/{id}/view (src/document_view.py).
 VIEWABLE_FORMATS = {"pdf", "gdoc", "gslides"}
 _MIME_OF_FORMAT = {fmt: mime for mime, fmt in SUPPORTED_MIME_TYPES.items()}
-_VIEW_CACHE: dict = {}          # (drive_id, modified_time) -> vue ; quelques documents recents
+_VIEW_CACHE: dict = {}          # (drive_id, modified_time) -> view; a few recent documents
 _VIEW_CACHE_SIZE = 8
 
 
@@ -876,8 +877,8 @@ def _file_bytes(drive_id: str, meta: dict) -> bytes:
          responses={404: {"model": ErrorResponse}, 415: {"model": ErrorResponse}})
 def file_view(drive_id: str):
     """
-    Contenu d'un fichier pour la visionneuse : HTML filtre (DOCX), diapositives
-    (PPTX), texte (TXT, MD) ; pour un PDF, kind "pdf" (le fichier est lu par
+    Content of a file for the viewer: filtered HTML (DOCX), slides (PPTX), text
+    (TXT, MD); for a PDF, kind "pdf" (the file is read through
     /files/{id}/content).
     """
     meta = _registered_file(drive_id)
@@ -902,9 +903,9 @@ def file_view(drive_id: str):
                     404: {"model": ErrorResponse}, 415: {"model": ErrorResponse}})
 def file_content(drive_id: str):
     """
-    Le fichier, en PDF, pour la visionneuse integree. Seulement un fichier
-    connu du registre (jamais un chemin), lu dans le cache local du Drive ;
-    telecharge une fois s'il n'y est pas encore.
+    The file, as PDF, for the built-in viewer. Only a file known to the registry
+    (never a path), read in the local Drive cache; downloaded once if it is not
+    there yet.
     """
     meta = _registered_file(drive_id)
     if meta["format"] not in VIEWABLE_FORMATS:
@@ -924,7 +925,7 @@ def file_content(drive_id: str):
 
 @app.put("/files/{drive_id}/exam", response_model=FileEntry, responses={404: {"model": ErrorResponse}})
 def mark_exam(drive_id: str, req: ExamMark):
-    """Marque un fichier comme ancien examen (ou non) ; None : d'apres son nom ou son dossier."""
+    """Marks a file as a past exam (or not); None: from its name or its folder."""
     if file_registry.get_file(drive_id) is None:
         raise HTTPException(status_code=404, detail="Unknown file")
     file_registry.set_exam(drive_id, req.exam)
@@ -933,7 +934,7 @@ def mark_exam(drive_id: str, req: ExamMark):
 
 @app.put("/files/{drive_id}/exam-course", response_model=FileEntry, responses={404: {"model": ErrorResponse}})
 def link_exam_course(drive_id: str, req: ExamCourse):
-    """Le cours d'un examen : un dossier, un fichier, aucun, ou "auto" (le dossier ou il est range)."""
+    """The course of an exam: a folder, a file, none, or "auto" (the folder it is in)."""
     files = file_registry.list_files()
     if not any(f["drive_id"] == drive_id for f in files):
         raise HTTPException(status_code=404, detail="Unknown file")
@@ -948,7 +949,7 @@ def link_exam_course(drive_id: str, req: ExamCourse):
 @app.get("/files/{drive_id}/exam-course/suggestion", response_model=CourseSuggestion,
          responses={404: {"model": ErrorResponse}})
 async def suggest_exam_course(drive_id: str):
-    """Le dossier dont le vocabulaire est le plus proche de celui de l'examen (une suggestion)."""
+    """The folder whose vocabulary is the closest to the exam's (a suggestion)."""
     if file_registry.get_file(drive_id) is None:
         raise HTTPException(status_code=404, detail="Unknown file")
     found = await asyncio.to_thread(suggest_course, drive_id)
@@ -957,7 +958,7 @@ async def suggest_exam_course(drive_id: str):
 
 @app.post("/files/{drive_id}/restore", response_model=FileAction, responses={404: {"model": ErrorResponse}})
 def restore_indexed_file(drive_id: str):
-    """Leve l'exclusion ; un sync en arriere-plan reindexe le fichier."""
+    """Lifts the exclusion; a sync in the background reindexes the file."""
     if not restore_file(drive_id):
         raise HTTPException(status_code=404, detail="File is not excluded")
     return {"status": "restored", "drive_id": drive_id}

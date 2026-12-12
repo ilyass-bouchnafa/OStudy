@@ -1,10 +1,10 @@
 """
 evaluation/legacy_questions.py
 
-Les 20 questions de l'ancienne evaluation RAGAS (supprimee). Ce n'est plus
-une source de verite : c'est une ENTREE de evaluation/build_dataset.py, qui
-les a reprises (items legacy_01 a legacy_20) dans evaluation/dataset.jsonl,
-avec des pages etiquetees. Le jeu de test fait foi.
+20 hand-written questions of an earlier evaluation. No longer a source of
+truth: an INPUT of evaluation/build_dataset.py, which took them over (items
+legacy_01 to legacy_20) in evaluation/dataset.jsonl, with labelled pages. The
+test set is authoritative.
 """
 
 TEST_QUESTIONS = [

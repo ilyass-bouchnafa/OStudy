@@ -47,7 +47,7 @@ def test_threads_are_listed_most_recent_first(monkeypatch):
 
 
 def test_history_order_does_not_depend_on_identical_timestamps(monkeypatch):
-    # Sous Windows, question et reponse ecrites dans la meme milliseconde
+    # On Windows, question and answer written within the same millisecond
     monkeypatch.setattr(store.time, "time", lambda: 1000.0)
     for i in range(6):
         store.append_message("t1", "human" if i % 2 == 0 else "ai", f"m{i}")
@@ -67,7 +67,7 @@ def test_messages_have_ids_and_a_turn_can_be_deleted():
     assert [m["id"] for m in store.get_messages("t1")] == ids
 
     assert store.delete_messages("t1", ids[:2]) == 2
-    assert [m.content for m in store.get_history("t1")] == ["q2", "r2"]   # plus renvoye au LLM
+    assert [m.content for m in store.get_history("t1")] == ["q2", "r2"]   # no longer sent to the LLM
 
 
 def test_deleting_ignores_ids_of_another_thread():

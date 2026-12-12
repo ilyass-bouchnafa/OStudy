@@ -1,13 +1,13 @@
 """
 src/usage_store.py
 
-Consommation des LLM, pour le tableau de la page Parametres : requetes et
-tokens par jour, fournisseur, modele et role, et dernier etat des quotas
-quand le fournisseur l'annonce dans ses en-tetes (Groq : x-ratelimit-*,
-requetes restantes du jour et tokens restants de la minute).
+Use of the LLMs, for the table of the Settings page: requests and tokens per
+day, provider, model and role, and last known state of the quotas when the
+provider announces it in its headers (Groq: x-ratelimit-*, requests left for
+the day and tokens left for the minute).
 
-Meme base que les reglages (settings_store.DB_PATH), rangee par owner_id.
-Un echec d'ecriture ne fait jamais echouer l'appel au LLM.
+Same database as the settings (settings_store.DB_PATH), stored per owner_id. A
+write failure never makes the LLM call fail.
 """
 
 import json
@@ -111,7 +111,7 @@ def _int(value: Optional[str]) -> Optional[int]:
 
 
 def rate_limits(owner_id: Optional[str] = None) -> list[dict]:
-    """Dernier etat connu des quotas, par modele (seulement chez les fournisseurs qui l'annoncent)."""
+    """Last known state of the quotas, per model (only for the providers that announce it)."""
     owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn:
         rows = conn.execute("SELECT provider, model, headers, observed_at FROM rate_limits WHERE owner_id = ? "

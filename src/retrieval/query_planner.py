@@ -1,35 +1,34 @@
 """
 src/retrieval/query_planner.py
 
-Prepare la recherche en UN appel LLM.
+Prepares the search in ONE LLM call.
 
-Probleme mesure (baseline du 27/10/2026) : les questions de suivi ("Et ses
-inconvenients ?") obtenaient un Recall@10 de 0,556, contre 0,918 pour les
-questions autonomes. La recherche recevait la question brute, sans
-l'historique : rien a chercher dans "Et ses inconvenients ?". Le reranker,
-lui aussi, jugeait la pertinence par rapport a cette question vide.
+Measured problem (baseline of 2026-10-27): follow-up questions ("Et ses
+inconvenients ?") got a Recall@10 of 0.556, against 0.918 for standalone
+questions. The search received the raw question, without the history: there
+is nothing to look for in "Et ses inconvenients ?". The reranker, too,
+judged the relevance against that empty question.
 
-Un seul appel structure (sortie JSON) remplace les deux appels separes
-d'avant (reformulations multi-query + passage HyDE) et ajoute la
-condensation de l'historique :
-  - standalone_question : la question rendue autonome (references resolues
-    avec l'historique) ; c'est elle qui est cherchee ET donnee au reranker ;
-  - language : langue de la question (servira a imposer la langue de reponse
-    par le code) ;
-  - queries : reformulations courtes pour la recherche (si multi-query) ;
-  - hypothetical_passage : passage "de cours" qui repondrait a la question
-    (si HyDE) -- utilise en recherche DENSE uniquement : 100 mots inventes
-    n'ont rien a faire dans un index lexical BM25 ;
-  - sub_questions : une question a plusieurs parties ("C'est quoi
-    un SE, une memoire et un CPU ? et par quel algorithme...") decoupee en
-    sous-questions autonomes, cherchees et rerankees chacune de son cote ;
-    demandee seulement si looks_multipart() se declenche.
+A single structured call (JSON output) covers the rewriting, the query
+variants and the HyDE passage:
+  - standalone_question: the question made standalone (references resolved
+    with the history); it is the one searched AND given to the reranker;
+  - language: language of the question (the code imposes the language of the
+    answer from it);
+  - queries: short variants for the search (if multi-query);
+  - hypothetical_passage: a "course" passage that would answer the question
+    (if HyDE), used in DENSE search only: 100 invented words have no place in
+    a BM25 lexical index;
+  - sub_questions: a question with several parts ("C'est quoi un SE, une
+    memoire et un CPU ? et par quel algorithme...") split into standalone
+    sub-questions, each searched and reranked on its own; asked only when
+    looks_multipart() triggers.
 
-Aucun appel quand il n'y a ni historique ni expansion demandee. JSON
-invalide : les champs sont recuperes dans la sortie refusee (_salvage). En
-cas d'echec (reseau, rien de recuperable), repli sur la question telle quelle : la
-recherche fonctionne toujours, en mode degrade ; l'erreur est conservee
-dans le plan (visible dans la trace d'evaluation).
+No call when there is neither a history nor an expansion requested. Invalid
+JSON: the fields are recovered from the refused output (_salvage). On failure
+(network, nothing recoverable), fallback to the question as it is: the search
+always works, in degraded mode; the error is kept in the plan (visible in the
+evaluation trace).
 """
 
 import json
@@ -53,14 +52,14 @@ class QueryPlan:
     language: Optional[str] = None
     queries: list[str] = field(default_factory=list)
     hypothetical_passage: Optional[str] = None
-    rewritten: bool = False          # la question a ete reecrite grace a l'historique
+    rewritten: bool = False          # the question was rewritten with the history
     llm_called: bool = False
     error: Optional[str] = None
-    salvaged: bool = False           # JSON invalide, champs recuperes (voir _salvage)
-    sub_questions: list[str] = field(default_factory=list)  # >= 2, sinon vide
-    intent: Optional[str] = None     # mode Tuteur seulement (INTENTS) ; None = pas demande ou illisible
-    # Mode Tuteur : ce que l'eleve dit explicitement de lui, {"question", "value"} pris dans les choix fermes
-    # du questionnaire (src/learner_store.py) ; None = rien
+    salvaged: bool = False           # invalid JSON, fields recovered (see _salvage)
+    sub_questions: list[str] = field(default_factory=list)  # >= 2, else empty
+    intent: Optional[str] = None     # Tutor mode only (INTENTS); None = not asked or unreadable
+    # Tutor mode: what the student explicitly says about themselves, {"question", "value"} taken from the closed
+    # choices of the questionnaire (src/learner_store.py); None = nothing
     profile_hint: Optional[dict] = None
 
     def to_dict(self) -> dict:
@@ -69,10 +68,10 @@ class QueryPlan:
 
 def render_history(history) -> str:
     """
-    Derniers tours de l'historique, en texte. Accepte des messages langchain
-    (attribut type : human / ai) ou des dicts {"role": user|assistant}.
-    Les reponses sont tronquees : seul le sujet compte pour resoudre une
-    reference, pas la reponse complete.
+    Last turns of the history, as text. Accepts langchain messages (type
+    attribute: human / ai) or dicts {"role": user|assistant}.
+    The answers are truncated: only the topic matters to resolve a reference,
+    not the full answer.
     """
     lines = []
     for message in list(history)[-2 * HISTORY_TURNS:]:
@@ -90,14 +89,14 @@ def render_history(history) -> str:
 _INTERROGATIVE = (r"(?:quel(?:le)?s?|comment|pourquoi|que|qu['’]|quand|o[uù]|combien|par quel(?:le)?s?|en quoi|"
                   r"what|how|why|which|who|when|where|"
                   r"qu[ée]|c[óo]mo|por qu[ée]|cu[áa]l(?:es)?|cu[áa]ndo|d[óo]nde|cu[áa]nt[oa]s?|qui[ée]n(?:es)?)")
-# Interrogatifs arabes, apres la conjonction "و" collee ou non ("وما هو", "و كيف")
+# Arabic question words, after the conjunction "و" attached or not ("وما هو", "و كيف")
 _ARABIC_INTERROGATIVE = r"(?:ما|ماذا|كيف|لماذا|متى|أين|هل|كم|أي|ما هو|ما هي)"
 _MULTIPART = [
-    re.compile(r"[?؟].*[?؟]", re.DOTALL),                              # deux points d'interrogation (dont arabe)
-    # Une question puis une 2e demande sans "?" : "C'est quoi une memoire ? les
-    # types de memoire etudies avec explication". Non decoupee, le reranker
-    # note la phrase entiere sous le seuil de refus alors que les bonnes pages
-    # sont trouvees.
+    re.compile(r"[?؟].*[?؟]", re.DOTALL),                              # two question marks (Arabic one included)
+    # A question, then a second request without "?": "C'est quoi une memoire ? les
+    # types de memoire etudies avec explication". When it is not split, the
+    # reranker scores the whole sentence below the refusal threshold although the
+    # right pages are found.
     re.compile(r"[?؟]\s*\S+(?:\s+\S+){2,}"),
     re.compile(r"(?:^|\s)1\s*[).].*(?:^|\s)2\s*[).]", re.DOTALL),     # 1) ... 2)
     re.compile(rf"\s(?:et|and|y)\s+{_INTERROGATIVE}\b", re.IGNORECASE),  # "..., et quels sont", "and how", "y cómo"
@@ -107,16 +106,16 @@ _MULTIPART = [
 
 def looks_multipart(question: str) -> bool:
     """
-    Detecteur sans LLM des questions a plusieurs parties : decide seulement
-    s'il faut appeler le planificateur pour decouper. Mesure (jeu de 82
-    questions) : 8/8 multipart detectees ; 14/74 autres declenchees, presque
-    toutes de vraies questions doubles ("Quel role joue le SE et quelles sont
-    ses trois fonctions ?") ; le planificateur ne decoupe pas les autres.
+    LLM-free detector of questions with several parts: only decides whether the
+    planner must be called to split them. Measured (82-question set): 8/8
+    multipart detected; 14/74 others triggered, almost all of them real double
+    questions ("Quel role joue le SE et quelles sont ses trois fonctions ?");
+    the planner does not split the others.
     """
     return any(pattern.search(question) for pattern in _MULTIPART)
 
 
-# Ce que veut l'eleve en mode Tuteur (le routeur du Tuteur choisit sa politique d'apres elle)
+# What the student wants in Tutor mode (the tutor's router chooses its policy from it)
 INTENTS = ("question", "exercise", "help", "answer", "in_course", "memory")
 _INTENT_FIELD = (
     '"intent": ce que veut l\'etudiant, UNE valeur parmi : "question" (comprendre une notion, une definition), '
@@ -198,9 +197,9 @@ def _clean_sub_questions(raw) -> list[str]:
 async def plan_query(question: str, history=None, use_multi_query: bool = True,
                      use_hyde: bool = True, decompose: bool = False, tutor: bool = False) -> QueryPlan:
     """
-    decompose : demander des sous-questions (question detectee multi-parties).
-    tutor : mode Tuteur, le plan donne aussi l'intention de l'eleve ; appele a
-    chaque message, le premier compris (il est souvent l'exercice lui-meme).
+    decompose: ask for sub-questions (question detected as multi-part).
+    tutor: Tutor mode, the plan also gives the student's intent; called for each
+    message, the first one included (it is often the exercise itself).
     """
     history_text = render_history(history) if history else ""
     if not tutor and not history_text and not use_multi_query and not use_hyde and not decompose:
@@ -215,16 +214,16 @@ async def plan_query(question: str, history=None, use_multi_query: bool = True,
             json_mode=True,
             reasoning_effort="low",
             max_tokens=PLANNER_MAX_TOKENS,
-            temperature=0,   # reecriture stable d'une execution a l'autre
+            temperature=0,   # same rewriting from one run to the next
             max_retries=2,
         )
         data = _parse_plan(completion.content)
-    except Exception as e:  # repli : la recherche doit fonctionner meme sans LLM
+    except Exception as e:  # fallback: the search must work even without an LLM
         data = _salvage(e)
         if data is None:
-            logger.warning(f"planification de requete en echec, question brute utilisee : {e}")
+            logger.warning(f"query planning failed, raw question used: {e}")
             return QueryPlan(standalone_question=question, llm_called=True, error=f"{type(e).__name__}: {e}")
-        logger.info("JSON de planification invalide, champs recuperes dans failed_generation")
+        logger.info("invalid planning JSON, fields recovered from failed_generation")
 
     standalone = data.get("standalone_question")
     standalone = standalone.strip() if isinstance(standalone, str) and standalone.strip() else question
@@ -255,7 +254,7 @@ def _clean_profile_hint(raw) -> Optional[dict]:
 
 
 def _clean_intent(raw) -> Optional[str]:
-    """Une valeur de INTENTS ; toute autre reponse = None (le Tuteur la traite comme une question)."""
+    """One of INTENTS; any other answer = None (the tutor treats it as a question)."""
     value = raw.strip().lower() if isinstance(raw, str) else None
     return value if value in INTENTS else None
 
@@ -269,9 +268,9 @@ def _decode(json_string_body: str) -> str:
 
 def _parse_plan(text: str) -> dict:
     """
-    Sortie du planificateur. Avec le mode JSON, le fournisseur garantit un
-    objet ; sans (modele qui ne le gere pas), le texte peut etre mal ferme :
-    memes recuperations que pour une sortie refusee.
+    Output of the planner. In JSON mode, the provider guarantees an object;
+    without it (a model that does not support it), the text may be badly closed:
+    same recovery as for a refused output.
     """
     try:
         return parse_json_object(text)
@@ -284,12 +283,11 @@ def _parse_plan(text: str) -> dict:
 
 def _salvage(error: Exception) -> Optional[dict]:
     """
-    Groq refuse une sortie JSON mal formee (400 json_validate_failed) mais
-    la renvoie dans `failed_generation`. Mesure (A/B prompt du 31/10/2026) :
-    gpt-oss-20b ferme parfois le long passage HyDE par '"]' ou '.}}' ; tout
-    ce qui precede est valide. Sur followup_11, cela arrivait aux DEUX
-    executions : question de suivi non reecrite -> mauvais passages -> refus
-    a tort.
+    Groq refuses a malformed JSON output (400 json_validate_failed) but returns
+    it in `failed_generation`. Measured (prompt A/B of 2026-10-31): gpt-oss-20b
+    sometimes closes the long HyDE passage with '"]' or '.}}'; everything before
+    it is valid. On followup_11 it happened in BOTH runs: follow-up question not
+    rewritten -> wrong passages -> wrongful refusal.
     """
     body = getattr(error, "body", None)
     if not isinstance(body, dict):
@@ -300,8 +298,8 @@ def _salvage(error: Exception) -> Optional[dict]:
 
 def _salvage_text(generation: str) -> Optional[dict]:
     """
-    Champs d'un JSON mal forme, recuperes chacun separement ; sans
-    standalone_question recuperable, c'est un echec (None).
+    Fields of a malformed JSON, each recovered separately; without a
+    recoverable standalone_question, it is a failure (None).
     """
     try:
         data = json.loads(generation)
@@ -323,5 +321,5 @@ def _salvage_text(generation: str) -> Optional[dict]:
 
 
 def _normalized(text: str) -> str:
-    """Pour comparer deux questions sans compter les espaces insecables ni la ponctuation."""
+    """To compare two questions regardless of non-breaking spaces and punctuation."""
     return re.sub(r"[\W_]+", " ", text.lower()).strip()

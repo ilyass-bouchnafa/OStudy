@@ -5,7 +5,7 @@ from tests.conftest import make_chunk
 
 
 class FakeCrossEncoder:
-    """Score = valeur numerique placee dans le texte du chunk."""
+    """Score = numeric value placed in the text of the chunk."""
 
     def predict(self, pairs):
         return [float(text) for _, text in pairs]
@@ -23,7 +23,7 @@ def _chunks(*scores):
 def test_chunks_are_sorted_and_filtered_relative_to_the_best_score(monkeypatch):
     monkeypatch.setattr(reranker, "RELATIVE_MARGIN", 2.5)
     result = reranker.rerank("q", _chunks(-1.0, 3.0, 0.4, 0.6))
-    # meilleur = 3.0, marge 2.5 -> seuil 0.5
+    # best = 3.0, margin 2.5 -> threshold 0.5
     assert [c["rerank_score"] for c in result] == [3.0, 0.6]
 
 
@@ -55,8 +55,8 @@ def test_sub_question_groups_are_reranked_separately_and_interleaved():
     from src.retrieval.query_planner import QueryPlan
     from src.retrieval.query_processor import RetrievalResult
 
-    # partie A : un passage tres bien note ; partie B : des scores bien plus bas,
-    # qu'un rerank commun contre la question entiere aurait ecartes
+    # part A: a passage with a very good score; part B: much lower scores, which a
+    # common rerank against the whole question would have dropped
     def uids(groups, top_k):
         retrieval = RetrievalResult(chunks=[c for _, g in groups for c in g], plan=QueryPlan("q"), groups=groups)
         return [c["metadata"]["chunk_uid"] for c in rerank_retrieval(retrieval, top_k)]
@@ -65,6 +65,6 @@ def test_sub_question_groups_are_reranked_separately_and_interleaved():
     part_b = [make_chunk("b1", "-2.0"), make_chunk("b2", "-3.0")]
     assert uids([("partie A", part_a), ("partie B", part_b)], top_k=3) == ["a1", "b1", "a2"]
 
-    # un passage pertinent pour les deux parties n'apparait qu'une fois
+    # a passage relevant to both parts appears only once
     shared = [("A", [make_chunk("x", "1.0"), make_chunk("a", "0.5")]), ("B", [make_chunk("x", "1.0"), make_chunk("b", "0.2")])]
     assert uids(shared, top_k=10) == ["x", "a", "b"]

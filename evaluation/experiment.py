@@ -1,21 +1,21 @@
 """
 evaluation/experiment.py
 
-Une experience de retrieval = une collection Qdrant dediee + une evaluation.
+One retrieval experiment = a dedicated Qdrant collection + an evaluation.
 
     python -m evaluation.experiment c2_e5s EMBEDDING_MODEL=intfloat/multilingual-e5-small
     python -m evaluation.experiment c2_e5s_h EMBEDDING_MODEL=intfloat/multilingual-e5-small CONTEXTUAL_HEADER=1
 
-1. QDRANT_COLLECTION=driverag_exp_<nom> + les reglages donnes (variables
-   d'environnement lues par src/config.py) ;
-2. indexation complete dans cette collection (completee par un sync
-   incremental si elle existe deja, par exemple apres une interruption :
-   jamais de suppression, l'index de production n'est pas touche) ;
-3. evaluation --config retrieval (deterministe, sans LLM) dans le meme
-   environnement ; les reglages sont enregistres dans le resultat.
+1. QDRANT_COLLECTION=driverag_exp_<name> + the given settings (environment
+   variables read by src/config.py);
+2. full indexing in that collection (completed by an incremental sync if it
+   already exists, for instance after an interruption: never any deletion, the
+   production index is not touched);
+3. evaluation --config retrieval (deterministic, without an LLM) in the same
+   environment; the settings are saved in the result.
 
-Chaque etape tourne dans un processus separe : la configuration est lue a
-l'import, elle doit etre fixee avant.
+Each step runs in a separate process: the configuration is read at import time,
+it has to be set before.
 """
 
 import json
@@ -41,13 +41,13 @@ def main() -> int:
     name, overrides = sys.argv[1], dict(arg.split("=", 1) for arg in sys.argv[2:])
     collection = PREFIX + name
     env = {**os.environ, **overrides, "QDRANT_COLLECTION": collection, "PYTHONIOENCODING": "utf-8"}
-    print(f"Experience {name} : collection {collection}, reglages {overrides or '(defaut)'}")
+    print(f"Experiment {name}: collection {collection}, settings {overrides or '(default)'}")
 
     if _collection_exists(collection):
-        # Peut etre PARTIELLE (indexation interrompue) : sync incremental pour
-        # completer -- le registre propre a la collection sait quels fichiers
-        # sont faits. Evaluer un index incomplet donnerait de faux chiffres.
-        print("Collection existante : completion par sync incremental")
+        # May be PARTIAL (interrupted indexing): incremental sync to complete it; the
+        # registry of the collection knows which files are done. Evaluating an incomplete
+        # index would give wrong figures.
+        print("Existing collection: completed by an incremental sync")
         code = subprocess.call([sys.executable, "-c", _INCREMENTAL_SYNC], env=env)
     else:
         code = subprocess.call([sys.executable, "-m", "src.ingestion.reindex"], env=env)

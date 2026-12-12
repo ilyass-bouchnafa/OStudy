@@ -14,7 +14,7 @@ def _ref(drive_id, page, uid, score=1.0):
 
 @pytest.fixture
 def fake_pipeline(tmp_path, monkeypatch):
-    """ask_async factice qui enregistre l'historique vu ; base de conversations temporaire."""
+    """Fake ask_async that records the history it sees; temporary conversations database."""
     monkeypatch.setattr(conversation_store, "DB_PATH", tmp_path / "conv.db")
     conversation_store.init_db()
     seen = {}
@@ -54,11 +54,11 @@ UNANSWERABLE = {"id": "unanswerable_01", "type": "unanswerable", "lang": "fr",
 def test_full_item_measures_retrieval_refusal_and_citations(fake_pipeline):
     result = asyncio.run(runner.evaluate_item(ANSWERABLE, runner.CONFIGS["baseline"], "run", use_judge=False))
 
-    assert result["retrieval"]["mrr"] == 0.5             # page A en 2e position avant rerank
-    assert result["retrieval_reranked"]["mrr"] == 1.0    # 1re apres rerank
+    assert result["retrieval"]["mrr"] == 0.5             # page A comes second before the rerank
+    assert result["retrieval_reranked"]["mrr"] == 1.0    # first after the rerank
     assert result["refused"] is False
     assert result["citations"]["invalid_rate"] == 0.0
-    assert result["citations"]["cited_relevant"] == 0.5  # C1 -> A p.12 (pertinente), C2 -> B p.3
+    assert result["citations"]["cited_relevant"] == 0.5  # C1 -> A p.12 (relevant), C2 -> B p.3
     assert result["best_rerank_score"] == 4.2
 
 
@@ -176,7 +176,7 @@ def test_daily_quota_stops_the_run_and_resume_finishes_it(tmp_runs, monkeypatch)
     monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", runner.DailyQuotaExhausted("TPD")))
     path = asyncio.run(runner.run("baseline", False, None, None, None, dataset_path=tmp_runs))
     report = json.loads(path.read_text(encoding="utf-8"))
-    assert [i["id"] for i in report["items"]] == ["q1"]          # pas d'erreurs en cascade
+    assert [i["id"] for i in report["items"]] == ["q1"]          # no cascade of errors
     assert report["complete"] is False and "quota" in report["stopped_reason"]
 
     monkeypatch.setattr(runner, "evaluate_item", _fake_item())
@@ -190,9 +190,9 @@ def test_daily_quota_stops_the_run_and_resume_finishes_it(tmp_runs, monkeypatch)
 
 
 def test_judge_daily_quota_also_stops_the_run(tmp_runs, monkeypatch):
-    # Le juge appelle le SDK groq hors de _with_retry : son erreur de quota
-    # journalier arrive brute ; elle doit arreter l'execution, pas marquer
-    # tous les items suivants en erreur (quota du generateur gaspille)
+    # The judge is called outside _with_retry: its daily quota error arrives raw;
+    # it must stop the run, not mark all the next items as errors (wasted quota of
+    # the generator)
     tpd = RuntimeError("Error code: 429 - Rate limit reached for model `openai/gpt-oss-120b` "
                        "on tokens per day (TPD): Limit 200000")
     monkeypatch.setattr(runner, "evaluate_item", _fake_item("q2", tpd))
@@ -350,3 +350,17 @@ def test_a_tutor_answer_measured_before_its_fidelity_was_judged_is_judged_from_w
     assert seen == [("Le filtre median .", ["texte de A_p12_c0"])]    # the course block only, its exact passages
     assert result["judge"] == {"faithfulness": 1.0} and not runner._needs_course_judge(result)
     assert not runner._needs_course_judge({"tutor": {"blocks": ["general"]}})
+
+
+def test_passages_read_again_without_a_score_are_still_measured(fake_pipeline, monkeypatch):
+    """A tutor move takes up the previous answer's passages, which are not ranked again."""
+    scored = llm_chain.ask_async
+
+    async def unranked(*args, **kwargs):
+        result = await scored(*args, **kwargs)
+        result["trace"]["final_chunks"] = [_ref("A", 12, "a", None), _ref("B", 3, "b", None)]
+        return result
+
+    monkeypatch.setattr(llm_chain, "ask_async", unranked)
+    result = asyncio.run(runner.evaluate_item(ANSWERABLE, runner.CONFIGS["baseline"], "run", use_judge=False))
+    assert "error" not in result and result["best_rerank_score"] is None

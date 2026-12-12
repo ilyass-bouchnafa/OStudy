@@ -1,34 +1,34 @@
 """
 src/llm/providers.py
 
-Registre des fournisseurs de LLM et de leurs modeles. Tous exposent
-une API compatible OpenAI (meme SDK, base_url differente) ; ce qui change de
-l'un a l'autre est decrit ici sous forme de CAPACITES, et le client
-(src/llm/client.py) omet un parametre que le modele ne gere pas au lieu
-d'echouer.
+Registry of the LLM providers and their models. They all expose an
+OpenAI-compatible API (same SDK, different base_url); what differs from one to
+the next is described here as CAPABILITIES, and the client (src/llm/client.py)
+leaves out a parameter the model does not support instead of failing.
 
-Capacites relevees dans la documentation des fournisseurs (02/12/2026) :
-  - Groq : reasoning_effort et response_format json_object pour gpt-oss ;
-  - OpenRouter : effort de raisonnement passe dans un objet "reasoning" ;
-  - NVIDIA NIM (API hebergee) : reasoning_effort documente seulement pour un
-    NIM deploye soi-meme, mode JSON non documente -> consideres absents ;
-  - Ollama : reasoning_effort et mode JSON documentes sur /v1.
-Ajoutes le 09/12/2026 (offres et conditions lues ce jour-la) : Cerebras et
-SambaNova (gpt-oss-120b), Google Gemini (reasoning_effort documente sur sa
-route OpenAI), Mistral (mode JSON documente), GitHub Models. Ce qui n'a pas pu
-etre verifie sans cle (mode JSON, usage en fin de flux) est considere absent.
-Un modele absent du registre reste utilisable, avec les capacites minimales
-(ni raisonnement reglable ni mode JSON : la sortie JSON est alors demandee
-par le prompt et extraite du texte) ; sa fenetre, quand le fournisseur la
-donne dans sa liste de modeles, est retenue dans LEARNED
-(src/llm/model_chain.py). Les modeles listes ici ne sont que des suggestions :
-l'ecran Modeles lit la liste du fournisseur lui-meme.
-Offres relues le 10/12/2026 avec les cles de l'utilisateur : SambaNova et
-Cerebras demandent un moyen de paiement, Mistral un abonnement (402) ; NVIDIA
-a retire gpt-oss et llama-3.3 de son API hebergee (410).
+Capabilities read in the providers' documentation (2026-12-02):
+  - Groq: reasoning_effort and response_format json_object for gpt-oss;
+  - OpenRouter: reasoning effort passed in a "reasoning" object;
+  - NVIDIA NIM (hosted API): reasoning_effort documented only for a
+    self-hosted NIM, JSON mode not documented -> considered absent;
+  - Ollama: reasoning_effort and JSON mode documented on /v1.
+Added on 2026-12-09 (offers and terms read that day): Cerebras and SambaNova
+(gpt-oss-120b), Google Gemini (reasoning_effort documented on its OpenAI
+route), Mistral (JSON mode documented), GitHub Models. What could not be
+checked without a key (JSON mode, usage at the end of the stream) is
+considered absent.
+A model absent from the registry can still be used, with the minimal
+capabilities (no adjustable reasoning, no JSON mode: the JSON output is then
+asked for in the prompt and extracted from the text); its window, when the
+provider gives it in its list of models, is kept in LEARNED
+(src/llm/model_chain.py). The models listed here are only suggestions: the
+Models screen reads the provider's own list.
+Offers read again on 2026-12-10: SambaNova and Cerebras ask for a payment
+method, Mistral for a subscription (402); NVIDIA removed gpt-oss and llama-3.3
+from its hosted API (410).
 
-Ce module ne depend pas de la configuration : src/config.py s'en sert pour
-valider les references "fournisseur:modele" au demarrage.
+This module does not depend on the configuration: src/config.py uses it to
+validate the "provider:model" references at startup.
 """
 
 from dataclasses import dataclass, field
@@ -37,9 +37,9 @@ from typing import Literal, Optional
 
 @dataclass(frozen=True)
 class Capabilities:
-    reasoning_effort: bool = False   # low / medium / high accepte
+    reasoning_effort: bool = False   # accepts low / medium / high
     json_mode: bool = False          # response_format {"type": "json_object"}
-    context_window: int = 8192       # tokens (entree + sortie)
+    context_window: int = 8192       # tokens (input + output)
     streaming: bool = True
 
 
@@ -51,9 +51,9 @@ class Provider:
     name: str
     label: str
     base_url: str
-    # Reglage qui porte la cle API ; None = pas de cle (Ollama, local)
+    # Setting that holds the API key; None = no key (Ollama, local)
     api_key_setting: Optional[str]
-    # Forme du parametre d'effort de raisonnement attendue par l'API
+    # Form of the reasoning effort parameter the API expects
     reasoning_style: Literal["reasoning_effort", "reasoning_object"] = "reasoning_effort"
     models: dict[str, Capabilities] = field(default_factory=dict)
     # Where to get a key, and what the free offer is (data use included), shown in Settings
@@ -84,7 +84,7 @@ PROVIDERS: dict[str, Provider] = {
             "openai/gpt-oss-20b": _GPT_OSS,
             "openai/gpt-oss-120b": _GPT_OSS,
             "llama-3.3-70b-versatile": Capabilities(json_mode=True, context_window=131_072),
-            # Classifieur d'injection : repond par un score, fenetre de 512 tokens
+            # Injection classifier: answers with a score, 512-token window
             "meta-llama/llama-prompt-guard-2-86m": Capabilities(context_window=512, streaming=False),
         },
     ),
@@ -158,12 +158,12 @@ PROVIDERS: dict[str, Provider] = {
         },
     ),
     "ollama": Provider(
-        # URL par defaut ; OLLAMA_BASE_URL la remplace (autre machine, Docker)
+        # Default URL; OLLAMA_BASE_URL replaces it (another computer, Docker)
         "ollama", "Ollama (local)", "http://localhost:11434/v1", None,
         signup_url="https://ollama.com/download",
         offer="On this computer: free and private, slower.", price="local", no_training=True,
         models={
-            # Fenetre maximale du modele ; celle utilisee depend du serveur Ollama
+            # Maximum window of the model; the one in use depends on the Ollama server
             "gpt-oss:20b": _GPT_OSS,
             "llama3.1:8b": Capabilities(json_mode=True, context_window=131_072),
             "qwen3:8b": Capabilities(json_mode=True, context_window=40_960),
@@ -174,7 +174,7 @@ PROVIDERS: dict[str, Provider] = {
 
 @dataclass(frozen=True)
 class ModelRef:
-    """Un modele chez un fournisseur, ecrit "fournisseur:modele" dans les reglages."""
+    """A model at a provider, written "provider:model" in the settings."""
 
     provider: str
     model: str
@@ -194,8 +194,8 @@ class ModelRef:
 
 def parse_model_ref(spec: str) -> ModelRef:
     """
-    "groq:openai/gpt-oss-20b" -> ModelRef. Coupe au PREMIER ":" : les noms
-    Ollama en contiennent un ("ollama:gpt-oss:20b").
+    "groq:openai/gpt-oss-20b" -> ModelRef. Split at the FIRST ":": Ollama's names
+    contain one ("ollama:gpt-oss:20b").
     """
     provider, separator, model = spec.strip().partition(":")
     if not separator or not model.strip():
@@ -205,9 +205,9 @@ def parse_model_ref(spec: str) -> ModelRef:
     return ModelRef(provider, model.strip())
 
 
-# Meme modele chez plusieurs fournisseurs : c'est lui qu'on prend en priorite
-# quand un fournisseur a epuise son quota du jour (src/llm/client.py), pour que
-# la reponse reste comparable. Sans equivalent, le premier modele du fournisseur.
+# Same model at several providers: it is the one tried first when a provider
+# has used up its daily quota (src/llm/client.py), so that the answer stays
+# comparable. Without an equivalent, the provider's first model.
 EQUIVALENT_MODELS: list[dict[str, str]] = [
     {"groq": "openai/gpt-oss-20b", "openrouter": "openai/gpt-oss-20b", "ollama": "gpt-oss:20b"},
     {"groq": "openai/gpt-oss-120b", "openrouter": "openai/gpt-oss-120b",
@@ -217,15 +217,10 @@ EQUIVALENT_MODELS: list[dict[str, str]] = [
 
 
 def same_model(ref: ModelRef, provider: str) -> Optional[ModelRef]:
-    """Le modele de `ref` chez `provider`, s'il le propose."""
+    """The model of `ref` at `provider`, if it offers it."""
     if ref.provider == provider:
         return ref
     for group in EQUIVALENT_MODELS:
         if group.get(ref.provider) == ref.model and provider in group:
             return ModelRef(provider, group[provider])
     return None
-
-
-def equivalent_model(ref: ModelRef, provider: str) -> ModelRef:
-    """Le modele de `ref` chez `provider`, sinon le modele par defaut de ce fournisseur."""
-    return same_model(ref, provider) or ModelRef(provider, next(iter(PROVIDERS[provider].models)))

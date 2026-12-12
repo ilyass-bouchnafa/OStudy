@@ -1,6 +1,6 @@
 """
-Avis sur les reponses : stockage avec la question et les tours precedents,
-retrait, route de l'API, et export des avis negatifs en questions candidates.
+Feedback on the answers: stored with the question and the previous turns,
+removal, API route, and export of the negative ones as candidate questions.
 """
 
 import json

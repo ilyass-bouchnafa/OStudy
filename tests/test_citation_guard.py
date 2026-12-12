@@ -72,18 +72,18 @@ def test_slides_are_cited_as_slides():
 
 
 def test_citations_with_spaces_inside_the_brackets_are_resolved(id_to_chunk):
-    # forme produite par gpt-oss (A/B prompt du 31/10/2026), affichee brute avant
+    # form produced by gpt-oss (prompt A/B of 2026-10-31), shown raw before
     answer, sources = resolve_citations("Deux filtres [ C1 ][ C2 ].", id_to_chunk)
     assert answer == "Deux filtres [TI.pdf, Page 12][TI.pdf, Page 13]."
     assert strip_cx_for_eval("Il lisse l'image [ C1 ].") == "Il lisse l'image."
 
 
 @pytest.mark.parametrize("raw, expected", [
-    # formes reelles : evaluation du 01/12 et conversation de l'utilisateur
+    # real forms: evaluation of 2026-12-01 and a real conversation
     ("Algorithmes (extraits du document C1)", "Algorithmes (extraits du document [C1])"),
     ("*Source : C1, C2*", "*Source : [C1][C2]*"),
     ("presentes dans les documents : C6 (capteurs)", "presentes dans les documents : [C6] (capteurs)"),
-    # "C1" sans mot introducteur : peut etre un nom du cours, laisse tel quel
+    # "C1" without an introductory word: may be a name from the course, left as it is
     ("Le condensateur C1 se charge.", "Le condensateur C1 se charge."),
     ("Deja cite [C2].", "Deja cite [C2]."),
 ])

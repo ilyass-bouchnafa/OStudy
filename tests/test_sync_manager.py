@@ -1,7 +1,7 @@
 """
-Tests du sync : vrai ingest_drive_file (extraction factice -> vrai chunker)
-et vrai registre de fichiers (isole par conftest) ; Drive et Qdrant sont
-remplaces par des faux qui enregistrent les appels dans l'ordre.
+Tests of the sync: real ingest_drive_file (fake extraction -> real chunker) and
+real file registry (isolated by conftest); Drive and Qdrant are replaced with
+fakes that record the calls in order.
 """
 
 import threading
@@ -31,16 +31,16 @@ def fake(monkeypatch):
     def extract(file_bytes, name, fmt):
         drive_id = file_bytes.decode()
         state["extracted"].append(drive_id)
-        if drive_id in state["ocr"]:   # page sans texte, lue par OCR
+        if drive_id in state["ocr"]:   # page without text, read by OCR
             return [{"text": f"Cours scanne {drive_id}.", "page": 1, "source": name, "total_pages": 1, "ocr": True}]
         if drive_id in state["empty"]:
-            return []  # PDF scanne : aucun texte
+            return []  # scanned PDF: no text
         return [{"text": f"Contenu du cours {drive_id}.", "page": 1, "source": name, "total_pages": 1}]
 
     monkeypatch.setattr(gdrive_loader, "list_files_recursive", lambda folder: [dict(f) for f in state["drive"]])
     monkeypatch.setattr(config, "GOOGLE_DRIVE_FOLDER_ID", "main-folder")
     monkeypatch.setattr(sync_manager, "download_file", download)
-    monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", "")  # pas de cache disque dans ces tests
+    monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", "")  # no disk cache in these tests
     monkeypatch.setattr(sync_manager, "extract_text_from_bytes", extract)
     monkeypatch.setattr(sync_manager, "index_chunks",
                         lambda chunks: chunks and calls.append(("index", chunks[0]["metadata"]["drive_id"])))
@@ -87,7 +87,7 @@ def test_failed_download_keeps_the_old_version_and_is_retried(fake):
     assert file_registry.list_files()[0]["status"] == "error"
 
     fake["fail_download"] = set()
-    assert sync_manager.smart_sync()["updated"] == 1  # retente, puis reussi
+    assert sync_manager.smart_sync()["updated"] == 1  # tried again, then successful
 
 
 def test_file_without_text_is_not_downloaded_again(fake):
@@ -96,7 +96,7 @@ def test_file_without_text_is_not_downloaded_again(fake):
 
     assert sync_manager.smart_sync()["new"] == 1
     assert file_registry.list_files()[0]["status"] == "empty"
-    assert sync_manager.smart_sync()["skipped"] == 1  # avant : retelecharge a chaque sync
+    assert sync_manager.smart_sync()["skipped"] == 1  # before: downloaded again at each sync
 
 
 def test_files_removed_from_drive_are_removed_from_index_and_registry(fake):
@@ -136,7 +136,7 @@ def test_registry_is_rebuilt_from_qdrant_when_empty(fake):
 
     stats = sync_manager.smart_sync()
 
-    assert stats["skipped"] == 1  # pas de retelechargement de tout le Drive
+    assert stats["skipped"] == 1  # the whole Drive is not downloaded again
     assert file_registry.list_files()[0]["n_chunks"] == 7
 
 
@@ -145,7 +145,7 @@ def test_registry_is_reset_when_qdrant_is_empty(fake):
     fake["points"] = 0
     fake["drive"] = [_drive_file("a")]
 
-    assert sync_manager.smart_sync()["new"] == 1  # reindexe au lieu d'etre saute
+    assert sync_manager.smart_sync()["new"] == 1  # reindexed instead of being skipped
 
 
 def test_concurrent_sync_is_refused(fake, monkeypatch):
@@ -211,17 +211,17 @@ def test_download_cache_hits_until_the_file_changes(tmp_path, monkeypatch):
 
     v1 = _drive_file("a", "2026-10-30T10:00:00.000Z")
     assert sync_manager.download_cached(v1) == b"v1"
-    assert sync_manager.download_cached(v1) == b"v1"          # cache : pas de 2e telechargement
+    assert sync_manager.download_cached(v1) == b"v1"          # cache: no second download
     assert downloads == ["a"]
 
-    v2 = _drive_file("a", "2026-10-31T09:00:00.000Z")         # fichier modifie
+    v2 = _drive_file("a", "2026-10-31T09:00:00.000Z")         # modified file
     assert sync_manager.download_cached(v2) == b"v2"
-    assert len(list(tmp_path.glob("a_*.bin"))) == 1           # l'ancienne version est purgee
+    assert len(list(tmp_path.glob("a_*.bin"))) == 1           # the old version is purged
 
 
 def test_excluded_file_is_removed_from_the_index_and_not_synced_again(fake):
     _already_indexed("keep", "drop")
-    fake["drive"] = [_drive_file("keep"), _drive_file("drop", "t2")]   # modifie sur Drive
+    fake["drive"] = [_drive_file("keep"), _drive_file("drop", "t2")]   # modified on Drive
 
     assert sync_manager.exclude_file("drop") is True
     stats = sync_manager.smart_sync()

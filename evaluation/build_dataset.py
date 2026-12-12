@@ -1,31 +1,28 @@
 """
 evaluation/build_dataset.py
 
-Construit le jeu de test evaluation/dataset.jsonl.
+Builds the test set evaluation/dataset.jsonl.
 
-    python -m evaluation.build_dataset            # genere (reprend si interrompu)
-    python -m evaluation.build_dataset --review   # regenere seulement la fiche de relecture
+    python -m evaluation.build_dataset            # generates (resumes if interrupted)
+    python -m evaluation.build_dataset --review   # only writes the review sheet again
 
-Methode
--------
-1. Generation ANCREE : on tire des chunks de l'index (graine fixe, repartis
-   entre les fichiers) et un LLM fort ecrit une question + une reponse de
-   reference a partir de l'extrait. La page source donne l'etiquette
-   "relevant" sans annotation manuelle.
-2. Types : single (FR), single en anglais sur des cours en francais,
-   followup (historique + reference implicite), multipart (deux pages),
-   unanswerable (sujets absents du corpus), legacy (les 20 questions de
-   l'ancienne evaluation RAGAS).
-3. POOLING (a la TREC) : une reponse peut aussi se trouver sur d'autres pages
-   (doublons entre fichiers, recouvrements de cours). Les meilleures pages
-   trouvees par le systeme sont jugees par le LLM ; celles qui contiennent
-   la reponse sont ajoutees aux etiquettes (via="pooling"). Pour les
-   questions sans reponse, une page jugee pertinente leve un drapeau
-   "possibly_answerable" a verifier a la main.
-4. Relecture humaine : evaluation/dataset_review.md liste chaque item avec
-   son extrait source ; on corrige dataset.jsonl puis on passe
-   "reviewed": true. Les generations brutes ne sont pas la verite terrain
-   tant qu'elles n'ont pas ete relues.
+Method
+------
+1. GROUNDED generation: chunks are drawn from the index (fixed seed, spread
+   over the files) and a strong LLM writes a question + a reference answer from
+   the excerpt. The source page gives the "relevant" label without manual
+   annotation.
+2. Types: single (FR), single in English on French courses, followup (history +
+   implicit reference), multipart (two pages), unanswerable (topics absent from
+   the corpus), legacy (20 earlier hand-written questions).
+3. POOLING (TREC style): an answer may also be found on other pages (duplicates
+   between files, overlapping courses). The best pages found by the system are
+   judged by the LLM; those that hold the answer are added to the labels
+   (via="pooling"). For unanswerable questions, a page judged relevant raises a
+   "possibly_answerable" flag, to be checked by hand.
+4. Human review: evaluation/dataset_review.md lists each item with its source
+   excerpt; dataset.jsonl is corrected, then "reviewed": true is set. The raw
+   generations are not the ground truth as long as they have not been reviewed.
 """
 
 import argparse
@@ -123,17 +120,17 @@ Format : {{"supporting": [numeros des extraits qui contiennent la reponse]}}"""
 
 
 # ---------------------------------------------------------------------------
-# Acces a l'index
+# Access to the index
 # ---------------------------------------------------------------------------
 
 def load_chunks() -> list[dict]:
-    """Tous les chunks de l'index (texte + metadonnees)."""
+    """All the chunks of the index (text + metadata)."""
     from src.retrieval.qdrant_store import get_all_chunks
     return get_all_chunks()
 
 
 def sample_chunks(chunks: list[dict], n: int, rng: random.Random, used: set) -> list[dict]:
-    """n chunks substantiels, en alternant les fichiers ; une page n'est tiree qu'une fois."""
+    """n substantial chunks, alternating the files; a page is drawn only once."""
     by_file = defaultdict(list)
     for chunk in chunks:
         if len(chunk["text"]) >= MIN_CHUNK_CHARS:
@@ -164,7 +161,7 @@ def _excerpt(chunk: dict) -> str:
 
 
 def pool_relevant(question: str, reference: str | None, known: list[dict]) -> list[dict]:
-    """Pages supplementaires contenant la reponse, parmi les meilleures trouvees par le systeme."""
+    """Additional pages that hold the answer, among the best ones found by the system."""
     from src.retrieval.qdrant_store import hybrid_search
     from src.retrieval.reranker import rerank
 
@@ -192,12 +189,12 @@ def pool_relevant(question: str, reference: str | None, known: list[dict]) -> li
 
 
 # ---------------------------------------------------------------------------
-# Generateurs par type
+# Generators per type
 # ---------------------------------------------------------------------------
 
-# Formulations qui trahissent une question ecrite "depuis l'extrait" au lieu
-# d'une vraie question d'etudiant. Le prompt l'interdit, mais le modele le
-# fait quand meme : on le verifie dans le code et on relance une fois.
+# Wordings that betray a question written "from the excerpt" instead of a real
+# student's question. The prompt forbids it, but the model does it anyway: it is
+# checked in the code, with one retry.
 _FORBIDDEN = ("extrait", "excerpt", "document", "passage", "ce cours", "ce chapitre", "le texte",
               "this course", "this chapter", "the text", "slide")
 
@@ -207,7 +204,7 @@ def _bad_question(text: str) -> bool:
 
 
 def _generate(prompt: str, question_keys: tuple[str, ...]) -> dict | None:
-    """Generation avec validation des questions ; None si l'extrait est inexploitable."""
+    """Generation with validation of the questions; None if the excerpt cannot be used."""
     for attempt in range(2):
         out = chat_json(_GEN_SYSTEM, prompt if attempt == 0 else prompt + (
             "\n\nATTENTION : ta proposition precedente mentionnait l'extrait, le document ou le cours. "
@@ -216,7 +213,7 @@ def _generate(prompt: str, question_keys: tuple[str, ...]) -> dict | None:
             return None
         if not any(_bad_question(out[k]) for k in question_keys):
             return out
-    logger.info("question rejetee deux fois (formulation liee a l'extrait)")
+    logger.info("question rejected twice (worded from the excerpt)")
     return None
 
 
@@ -264,7 +261,7 @@ def _legacy_items() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Orchestration (reprise sur interruption : un item ecrit = un item acquis)
+# Orchestration (resumes after an interruption: an item written is an item kept)
 # ---------------------------------------------------------------------------
 
 def _existing() -> dict:
@@ -280,17 +277,17 @@ def _append(item: dict) -> None:
 
 
 def _finalize(item: dict) -> dict:
-    """Pooling des etiquettes puis valeurs par defaut communes."""
+    """Pooling of the labels, then common default values."""
     flags = []
-    # Une question de suivi est volontairement ambigue seule : le pooling des
-    # etiquettes se fait sur sa forme complete (question precedente + suivi).
+    # A follow-up question is ambiguous on its own, on purpose: the pooling of the
+    # labels uses its complete form (previous question + follow-up).
     full_question = " ".join([t["content"] for t in item.get("history", []) if t["role"] == "user"]
                              + [item["question"]])
     extra = pool_relevant(full_question, item.get("reference_answer"), item["relevant"])
     if item["type"] == "unanswerable":
         if extra:
             flags.append("possibly_answerable")
-        item["pooled_candidates"] = extra  # garde pour la relecture, PAS des etiquettes
+        item["pooled_candidates"] = extra  # kept for the review, NOT labels
     else:
         item["relevant"] = item["relevant"] + extra
         if not item["relevant"]:
@@ -304,11 +301,11 @@ def _finalize(item: dict) -> dict:
 def build(seed: int = SEED) -> None:
     rng = random.Random(seed)
     done = _existing()
-    logger.info(f"{len(done)} items deja presents, generation avec {EVAL_MODEL}")
+    logger.info(f"{len(done)} items already there, generating with {EVAL_MODEL}")
     chunks = load_chunks()
     used: set = set()
-    # Les tirages sont faits pour TOUS les types, meme deja generes, pour que la
-    # reprise apres interruption retombe exactement sur les memes extraits.
+    # The draws are made for ALL the types, even those already generated, so that
+    # resuming after an interruption lands on exactly the same excerpts.
     plan = []
 
     for lang, key in (("fr", "single"), ("en", "single_en")):
@@ -331,11 +328,11 @@ def build(seed: int = SEED) -> None:
             continue
         try:
             fields = generate()
-        except Exception as e:  # une generation ratee ne doit pas arreter les autres
-            logger.warning(f"{item_id}: echec de generation ({e})")
+        except Exception as e:  # a failed generation must not stop the others
+            logger.warning(f"{item_id}: generation failed ({e})")
             continue
         if fields is None:
-            logger.info(f"{item_id}: extrait inexploitable, ignore")
+            logger.info(f"{item_id}: excerpt cannot be used, skipped")
             continue
         item = {"id": item_id, "type": item_type, "lang": lang, **fields,
                 "source_excerpt": _excerpt(chunk)[:600]}
@@ -359,11 +356,11 @@ def build(seed: int = SEED) -> None:
             _append(_finalize(item))
             logger.info(f"{item['id']} ok (pooling)")
 
-    logger.info(f"Termine. Tokens consommes : {usage}")
+    logger.info(f"Done. Tokens used: {usage}")
 
 
 # ---------------------------------------------------------------------------
-# Fiche de relecture
+# Review sheet
 # ---------------------------------------------------------------------------
 
 def write_review_sheet() -> None:
@@ -405,13 +402,13 @@ def main() -> int:
         stream.reconfigure(errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--review", action="store_true", help="regenerer seulement la fiche de relecture")
+    parser.add_argument("--review", action="store_true", help="only write the review sheet again")
     parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args()
     if not args.review:
         build(args.seed)
     write_review_sheet()
-    print(f"Fiche de relecture : {REVIEW_PATH}")
+    print(f"Review sheet: {REVIEW_PATH}")
     return 0
 
 

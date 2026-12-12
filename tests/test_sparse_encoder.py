@@ -6,7 +6,7 @@ def test_tokenizer_keeps_accents_arabic_and_numbers():
 
 
 def test_token_index_is_stable_and_unsigned_32_bits():
-    # Valeur figee : un changement de hachage invaliderait tout l'index Qdrant
+    # Frozen value: a change of hash would invalidate the whole Qdrant index
     assert token_index("filtre") == 4187250252
     assert 0 <= token_index("مرشح") < 2**32
 

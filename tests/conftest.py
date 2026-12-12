@@ -4,8 +4,8 @@ import os
 import tempfile
 from types import SimpleNamespace
 
-# Avant tout import de src.* : llm_chain cree (et migre) la base des
-# conversations a l'import ; les tests ne doivent jamais toucher la vraie.
+# Before any import of src.*: llm_chain creates (and migrates) the conversations
+# database at import time; the tests must never touch the real one.
 os.environ["CONVERSATIONS_DB"] = os.path.join(tempfile.mkdtemp(prefix="ostudy_tests_"), "conversations.db")
 os.environ["ACCOUNTS_DB"] = os.path.join(tempfile.mkdtemp(prefix="ostudy_tests_"), "accounts.db")
 
@@ -58,7 +58,7 @@ def signed_in_as_computer_owner(request):
 
 @pytest.fixture(autouse=True)
 def isolated_conversations(tmp_path, monkeypatch):
-    """Aucun test n'ecrit dans la vraie base data/conversations.db."""
+    """No test writes to the real database data/conversations.db."""
     from src.generation import conversation_store
     monkeypatch.setattr(conversation_store, "DB_PATH", tmp_path / "conversations.db")
     conversation_store.init_db()
@@ -66,7 +66,7 @@ def isolated_conversations(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
-    """Aucun test ne lit ni n'ecrit les vrais reglages (cles API) ni la vraie cle de chiffrement."""
+    """No test reads or writes the real settings (API keys) nor the real encryption key."""
     from src import settings_store
     monkeypatch.setattr(settings_store, "DB_PATH", tmp_path / "settings.db")
     monkeypatch.setattr(settings_store, "KEY_PATH", tmp_path / "secret.key")
@@ -82,7 +82,7 @@ def isolated_google_accounts(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_file_registry(tmp_path, monkeypatch):
-    """Aucun test n'ecrit dans le vrai registre data/file_registry.db."""
+    """No test writes to the real registry data/file_registry.db."""
     monkeypatch.setattr(file_registry, "DB_PATH", tmp_path / "file_registry.db")
 
 
@@ -95,14 +95,14 @@ def isolated_learner(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_digests(tmp_path, monkeypatch):
-    """Aucun test n'ecrit dans les vraies notes de cours data/digests.db."""
+    """No test writes to the real course notes data/digests.db."""
     from src.generation import digest_store
     monkeypatch.setattr(digest_store, "DB_PATH", tmp_path / "digests.db")
 
 
 @pytest.fixture(autouse=True)
 def isolated_imports(tmp_path, monkeypatch):
-    """File d'import vide et cache Drive temporaire : aucun test n'ecrit dans data/drive_cache."""
+    """Empty import queue and temporary Drive cache: no test writes to data/drive_cache."""
     from src.ingestion import import_queue, sync_manager
 
     monkeypatch.setattr(sync_manager, "DRIVE_CACHE_DIR", str(tmp_path / "drive_cache"))
@@ -114,17 +114,17 @@ def isolated_imports(tmp_path, monkeypatch):
 
 class FakeLLM:
     """
-    Faux fournisseur de LLM, branche sous le client commun (src/llm/client.py) :
-    enregistre chaque requete et renvoie les reponses prevues, dans l'ordre (la
-    derniere se repete). Une reponse peut etre un texte, un dict (envoye en
-    JSON) ou une exception (levee).
+    Fake LLM provider, plugged under the common client (src/llm/client.py):
+    records each request and returns the planned answers, in order (the last one
+    repeats). An answer can be a text, a dict (sent as JSON) or an exception
+    (raised).
     """
 
     def __init__(self):
         self.requests: list[dict] = []
         self.replies: list = ["ok"]
-        self.provider_replies: dict[str, object] = {}   # reponse fixe d'un fournisseur (bascule)
-        self.headers: dict[str, str] = {}               # en-tetes renvoyes (quotas)
+        self.provider_replies: dict[str, object] = {}   # fixed answer of a provider (fallback)
+        self.headers: dict[str, str] = {}               # headers returned (quotas)
         self.finish_reason = "stop"                     # "length": cut at its cap
 
     def reply(self, *replies):
@@ -207,7 +207,7 @@ class FakeLLM:
 
 @pytest.fixture(autouse=True)
 def no_real_llm(monkeypatch):
-    """Aucun test n'appelle un vrai fournisseur : il faut passer par fake_llm."""
+    """No test calls a real provider: it has to go through fake_llm."""
     from src.llm import client
 
     def refuse(provider, asynchronous, api_key=None):
@@ -259,13 +259,13 @@ def fake_llm(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_injection_classifier(monkeypatch):
-    """Aucun test n'appelle le classifieur d'injection (Groq) a l'ingestion."""
+    """No test calls the injection classifier (Groq) at ingestion."""
     from src.generation import injection_guard
     monkeypatch.setattr(injection_guard, "INJECTION_CLASSIFIER", False)
 
 
 def make_chunk(uid: str, text: str = "texte", **meta) -> dict:
-    """Chunk au format produit par qdrant_store.hybrid_search()."""
+    """Chunk in the format produced by qdrant_store.hybrid_search()."""
     metadata = {
         "chunk_uid": uid,
         "source": meta.pop("source", "cours.pdf"),

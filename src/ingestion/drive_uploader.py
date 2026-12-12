@@ -47,9 +47,8 @@ def upload_file_to_drive(
             fields="id, name, webViewLink, modifiedTime"
         ).execute()
     except HttpError as e:
-        # Scope drive.file : l'application n'ecrit que les fichiers qu'elle
-        # cree ; Google peut refuser d'en ajouter dans un dossier qu'elle
-        # n'a pas cree elle-meme.
+        # Scope drive.file: the application only writes the files it creates; Google may
+        # refuse to add some to a folder it did not create itself.
         if e.resp.status == 403:
             raise PermissionError(
                 "Google Drive refused to add the file to the indexed folder (403): "

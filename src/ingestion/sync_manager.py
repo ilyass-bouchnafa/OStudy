@@ -1,17 +1,16 @@
 """
 src/ingestion/sync_manager.py
 
-Corrige deux points lies a la migration Qdrant + collision de noms :
+Keeps the index aligned with the sources of the user (Google Drive folders and
+folders of the computer).
 
-1. L'ancien get_indexed_file_timestamps() indexait par `file_name`
-   (nom de fichier). C'est exactement la collision documentee : deux
-   fichiers Drive de meme nom dans des dossiers differents se
-   melangeaient. Desormais on indexe par `drive_id` (identifiant Drive
-   stable, jamais reutilise -- voir src/ingestion/chunk_identity.py).
+1. Files are indexed by `drive_id` (stable Drive identifier, never reused, see
+   src/ingestion/chunk_identity.py), not by name: two files with the same name in
+   different folders are never mixed up.
 
-2. Plus aucune statistique BM25 a maintenir : les index sparse sont des
-   hachages stables et Qdrant applique l'IDF cote serveur (voir
-   src/retrieval/sparse_encoder.py). Un sync se contente d'indexer.
+2. No BM25 statistics to maintain: the sparse indices are stable hashes and
+   Qdrant applies the IDF on the server side (see
+   src/retrieval/sparse_encoder.py). A sync only has to index.
 """
 
 import hashlib
@@ -46,10 +45,10 @@ logger = logging.getLogger(__name__)
 
 def download_cached(file: dict) -> bytes:
     """
-    Telechargement Drive avec cache local (DRIVE_CACHE_DIR), cle = drive_id +
-    modifiedTime : un fichier inchange n'est jamais retelecharge, meme quand
-    on reindexe tout (experiences de chunking ou d'embedder). Les anciennes
-    versions d'un fichier sont supprimees du cache.
+    Drive download with a local cache (DRIVE_CACHE_DIR), key = drive_id +
+    modifiedTime: an unchanged file is never downloaded again, even when
+    everything is reindexed (chunking or embedder experiments). The old versions
+    of a file are deleted from the cache.
     """
     path = cache_path(file["id"], file.get("modifiedTime", ""))
     if path is not None and path.exists():
@@ -60,7 +59,7 @@ def download_cached(file: dict) -> bytes:
 
 
 def cache_path(drive_id: str, modified_time: str) -> Optional[Path]:
-    """Fichier du cache local pour cette version (None si le cache est desactive)."""
+    """File of the local cache for this version (None if the cache is disabled)."""
     if not DRIVE_CACHE_DIR:
         return None
     version = re.sub(r"[^0-9A-Za-z]", "", modified_time or "")
@@ -68,7 +67,7 @@ def cache_path(drive_id: str, modified_time: str) -> Optional[Path]:
 
 
 def store_in_cache(drive_id: str, modified_time: str, data: bytes) -> bool:
-    """Met une version en cache (les anciennes versions du fichier sont supprimees). False sans cache."""
+    """Caches a version (the old versions of the file are deleted). False without a cache."""
     path = cache_path(drive_id, modified_time)
     if path is None:
         return False
@@ -82,19 +81,19 @@ def store_in_cache(drive_id: str, modified_time: str, data: bytes) -> bool:
 
 def _reconcile_registry() -> None:
     """
-    Garde le registre de fichiers aligne sur Qdrant (la source de verite
-    des chunks) dans les deux cas ou ils divergent :
-      - registre vide mais Qdrant rempli (premier lancement apres la mise
-        en place du registre) -> reconstruit depuis les payloads, une fois ;
-      - registre annoncant des fichiers indexes mais Qdrant vide (collection
-        supprimee ou volume perdu) -> registre vide, tout sera reindexe.
+    Keeps the file registry aligned with Qdrant (the source of truth of the
+    chunks) in the two cases where they diverge:
+      - empty registry but filled Qdrant (first start after the registry was
+        introduced) -> rebuilt from the payloads, once;
+      - registry announcing indexed files but empty Qdrant (collection deleted or
+        volume lost) -> registry emptied, everything will be indexed again.
     """
     n_points = count_points()
     if n_points and file_registry.is_empty():
         files = scan_file_states()
         for meta in files.values():
             file_registry.record(meta, n_chunks=meta["n_chunks"])
-        logger.info(f"Registre reconstruit depuis Qdrant : {len(files)} fichiers")
+        logger.info(f"Registry rebuilt from Qdrant: {len(files)} files")
     elif not n_points and file_registry.count_indexed():
         file_registry.clear()
         logger.warning("Qdrant vide mais registre non vide : registre reinitialise")
@@ -102,18 +101,18 @@ def _reconcile_registry() -> None:
 
 def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] = None) -> list:
     """
-    Extraction -> chunking -> indexation Qdrant d'UN fichier Drive.
+    Extraction -> chunking -> Qdrant indexing of ONE Drive file.
 
-    Point d'entree unique de l'ingestion, partage par smart_sync() et par
-    les imports depuis l'interface (import_queue.py) : un fichier uploade suit
-    exactement le meme chemin qu'un fichier synchronise (meme drive_id,
-    meme chunk_uid, meme store), donc le sync suivant le reconnait et le
-    saute au lieu de le reindexer.
+    Single entry point of the ingestion, shared by smart_sync() and by the
+    imports from the interface (import_queue.py): an uploaded file follows
+    exactly the same path as a synchronized one (same drive_id, same chunk_uid,
+    same store), so the next sync recognizes it and skips it instead of indexing
+    it again.
 
-    file_meta doit contenir : id, name, path, format, modifiedTime.
-    Le resultat (nombre de chunks, ou fichier vide) est enregistre dans le
-    registre de fichiers. Retourne les chunk_uid indexes.
-    pages : pages deja extraites (relecture par le sync), sinon extraites ici.
+    file_meta must contain: id, name, path, format, modifiedTime.
+    The result (number of chunks, or empty file) is saved in the file registry.
+    Returns the indexed chunk_uid.
+    pages: pages already extracted (read again by the sync), else extracted here.
     """
     if pages is None:
         pages = extract_text_from_bytes(file_bytes, file_meta["name"], file_meta["format"])
@@ -127,7 +126,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
             page["source_id"] = file_meta["source_id"]
 
     chunks = chunk_pages(pages)
-    score_chunks(chunks)  # score anti-injection, stocke avec le chunk
+    score_chunks(chunks)  # anti-injection score, stored with the chunk
     index_chunks(chunks)
     learner_store.record_notions(chunks)    # the notion of each passage, for the student's progress
     file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest(),
@@ -135,9 +134,8 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
     return [c["metadata"]["chunk_uid"] for c in chunks]
 
 
-# Un seul sync a la fois : l'auto-sync, /sync et /upload partagent l'index.
-# Deux syncs concurrents reindexaient et supprimaient les memes fichiers en
-# parallele.
+# One sync at a time: the auto-sync, /sync and /upload share the index. Two
+# concurrent syncs reindexed and deleted the same files in parallel.
 # Each account (src/workspace.py) has its own: two accounts sync at the same time,
 # each in its own collection. _sync_lock is the local workspace's.
 _sync_lock = threading.Lock()
@@ -180,18 +178,18 @@ def _state() -> _SyncState:
 
 def smart_sync(force_all: bool = False) -> dict:
     """
-    Synchronisation intelligente avec Google Drive, scopee par drive_id :
-    indexe les fichiers nouveaux, reindexe les fichiers modifies (ou tous
-    si force_all), saute les autres, et retire de l'index les fichiers qui
-    ne sont plus dans le dossier Drive.
+    Smart synchronization with Google Drive, scoped by drive_id: indexes the new
+    files, reindexes the modified ones (or all of them with force_all), skips the
+    others, and removes from the index the files that are no longer in the Drive
+    folder.
 
-    Non bloquant : si un sync tourne deja, retourne immediatement avec
+    Non-blocking: if a sync is already running, returns immediately with
     already_running=True.
     """
     state = _state()
     with _again_lock:
         if not state.lock.acquire(blocking=False):
-            logger.info("Sync deja en cours, demande ignoree")
+            logger.info("Sync already running, request ignored")
             return {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": True}
     return _sync_until_done(state, force_all)
 
@@ -217,14 +215,13 @@ def _sync_until_done(state: _SyncState, force_all: bool) -> dict:
 
 def start_background_sync(force_all: bool = False, source_id: Optional[str] = None) -> bool:
     """
-    Lance un sync dans un thread et rend la main tout de suite (utilise par
-    POST /sync : un sync dure des minutes, une requete HTTP ne doit pas
-    l'attendre). Retourne False si un sync tourne deja.
+    Starts a sync in a thread and returns right away (used by POST /sync: a sync
+    takes minutes, an HTTP request must not wait for it). Returns False if a sync
+    is already running.
 
-    Le verrou est pris ICI, avant de creer le thread : deux appels
-    simultanes ne peuvent pas lancer deux syncs. Si un sync tourne, il est
-    relance a sa fin ; source_id (une source qui vient d'etre ajoutee)
-    s'affiche alors « en attente » d'ici la.
+    The lock is taken HERE, before creating the thread: two simultaneous calls
+    cannot start two syncs. If a sync is running, it is started again when it
+    ends; source_id (a source just added) is then shown as "waiting" until then.
     """
     state = _state()
     with _again_lock:
@@ -260,14 +257,14 @@ def _run_sync(force_all: bool) -> dict:
     read; then each source is read in turn. A source that cannot be read
     does not stop the others.
     """
-    logger.info("Demarrage de la synchronisation intelligente...")
+    logger.info("Smart sync starting...")
     stats = {"new": 0, "updated": 0, "skipped": 0, "deleted": 0, "errors": [], "already_running": False}
     _progress_start()
     try:
         try:
             _reconcile_registry()
         except Exception as e:
-            logger.error(f"Echec avant synchronisation (Qdrant): {e}")
+            logger.error(f"Failure before the sync (Qdrant): {e}")
             stats["errors"].append(str(e))
             return stats
 
@@ -279,9 +276,9 @@ def _run_sync(force_all: bool) -> dict:
         for source in all_sources:
             try:
                 listed = [f for f in sources.list_files(source) if f["id"] not in claimed]
-                logger.info(f"{source.name}: {len(listed)} fichiers trouves")
+                logger.info(f"{source.name}: {len(listed)} files found")
             except Exception as e:
-                logger.error(f"Echec du listing de {source.name}: {e}")
+                logger.error(f"Listing of {source.name} failed: {e}")
                 message = str(e) if source.main else f"{source.name}: {e}"
                 stats["errors"].append(message)
                 _source_progress(source.id, state="error", error=str(e))
@@ -297,7 +294,7 @@ def _run_sync(force_all: bool) -> dict:
             _sync_source(source, listed, work, stats)
 
         _purge_removed()
-        logger.info(f"Sync termine: {stats}")
+        logger.info(f"Sync done: {stats}")
         return stats
     finally:
         _progress_end()
@@ -305,18 +302,18 @@ def _run_sync(force_all: bool) -> dict:
 
 def _plan(listed: list, force_all: bool) -> tuple:
     """([(file, unchanged)] to read, number of files left as they are)."""
-    # Fichiers a ne pas retraiter s'ils n'ont pas change (indexes ou vides) ;
-    # les fichiers en erreur n'y figurent pas et sont donc retentes.
+    # Files not to process again if they have not changed (indexed or empty); the
+    # files in error are not among them, and are therefore tried again.
     up_to_date = file_registry.sync_state()
     excluded = file_registry.excluded_ids()
     from src.ingestion import import_queue
-    importing = import_queue.pending_ids()   # envoyes depuis l'interface, indexes par la file d'import
-    # PDF lus avant les regles de lecture actuelles (OCR des pages sans texte)
+    importing = import_queue.pending_ids()   # sent from the interface, indexed by the import queue
+    # PDFs read before the current reading rules (OCR of the pages without text)
     older_rules = file_registry.read_with_older_rules(EXTRACTION_VERSION, PDF_FORMATS)
     work, skipped = [], 0
     for file in listed:
         drive_id = file["id"]
-        if drive_id in excluded or drive_id in importing:   # retire par l'utilisateur, ou import en cours
+        if drive_id in excluded or drive_id in importing:   # removed by the user, or being imported
             skipped += 1
             continue
         stored_timestamp = up_to_date.get(drive_id)
@@ -334,7 +331,7 @@ def _sync_source(source, listed: list, work: list, stats: dict) -> None:
         _source_progress(source.id, state="reading")
     for file, unchanged in work:
         if source.id in removing_sources():          # removed by the user during this sync
-            logger.info(f"{source.name} retiree pendant le sync : arret de sa lecture")
+            logger.info(f"{source.name} removed during the sync: no longer read")
             return
         drive_id = file["id"]
         action = "updated" if drive_id in file_registry.known_ids() else "new"
@@ -354,14 +351,14 @@ def _sync_source(source, listed: list, work: list, stats: dict) -> None:
                     continue
             chunk_uids = ingest_drive_file(file, file_bytes, pages=pages)
 
-            # Indexer d'abord, supprimer ensuite : si le telechargement ou
-            # l'extraction echoue, l'ancienne version reste interrogeable.
+            # Index first, delete afterwards: if the download or the extraction fails, the
+            # previous version can still be searched.
             if action == "updated":
                 delete_stale_chunks(drive_id, keep_uids=chunk_uids)
 
             stats[action] += 1
             _file_progress(source.id, drive_id, "indexed" if chunk_uids else "empty")
-            logger.info(f"{file['name']} indexe ({len(chunk_uids)} chunks)")
+            logger.info(f"{file['name']} indexed ({len(chunk_uids)} chunks)")
 
         except Exception as e:
             error_msg = f"Erreur sur {file['name']}: {str(e)}"
@@ -372,10 +369,10 @@ def _sync_source(source, listed: list, work: list, stats: dict) -> None:
 
     if source.id in removing_sources():
         return
-    # Fichiers supprimes (ou sortis du dossier) : on les retire de l'index,
-    # sinon ils restent cites indefiniment. Garde-fou : un listing vide alors
-    # que la source avait des fichiers ressemble plus a une erreur
-    # (mauvais dossier, droits, disque debranche) qu'a un dossier vide.
+    # Files deleted (or moved out of the folder): removed from the index, otherwise
+    # they would be cited forever. Safeguard: an empty listing while the source had
+    # files looks more like an error (wrong folder, permissions, disk unplugged) than
+    # like an empty folder.
     removed = known - {f["id"] for f in listed}
     if removed and not listed:
         msg = (f"{source.name}: listing vide, suppression de {len(removed)} fichiers indexes annulee par securite"
@@ -491,7 +488,7 @@ def _purge_removed() -> None:
         try:
             sources.purge(source_id)
         except Exception as e:
-            logger.error(f"Retrait de la source {source_id} : {e}")
+            logger.error(f"Removal of the source {source_id}: {e}")
             continue
         with _removing_lock:
             state.removing.discard(source_id)
@@ -520,14 +517,14 @@ def remove_source(source_id: str) -> dict:
 
 
 class SyncInProgress(RuntimeError):
-    """Un sync est en cours : il pourrait reindexer le fichier pendant sa suppression."""
+    """A sync is running: it could index the file again while it is being removed."""
 
 
 def exclude_file(drive_id: str) -> bool:
     """
-    Retire un fichier de l'index (chunks Qdrant) et l'exclut des syncs
-    suivants. Le fichier reste sur Drive. Refuse pendant un sync.
-    False si le fichier est inconnu du registre.
+    Removes a file from the index (Qdrant chunks) and excludes it from the next
+    syncs. The file stays on Drive. Refused during a sync. False if the file is
+    unknown to the registry.
     """
     lock = _state().lock
     if not lock.acquire(blocking=False):
@@ -542,7 +539,7 @@ def exclude_file(drive_id: str) -> bool:
 
 
 def restore_file(drive_id: str) -> bool:
-    """Leve l'exclusion et lance un sync en arriere-plan pour reindexer le fichier."""
+    """Lifts the exclusion and starts a sync in the background to index the file again."""
     if not file_registry.restore(drive_id):
         return False
     start_background_sync()
@@ -550,7 +547,7 @@ def restore_file(drive_id: str) -> bool:
 
 
 # =========================================================
-# AUTO SYNC (THREAD DE FOND)
+# AUTO SYNC (BACKGROUND THREAD)
 # =========================================================
 
 _auto_sync_thread: Optional[threading.Thread] = None
@@ -561,7 +558,7 @@ def start_auto_sync(interval_seconds: int = 1800):
     global _auto_sync_running, _auto_sync_thread
 
     if _auto_sync_running:
-        logger.info("Auto-sync deja en cours")
+        logger.info("Auto-sync already running")
         return
 
     _auto_sync_running = True
@@ -575,7 +572,7 @@ def start_auto_sync(interval_seconds: int = 1800):
             for ws in workspace.known():       # every account's sources, each in its workspace
                 try:
                     with workspace.using(ws):
-                        smart_sync()  # enregistre lui-meme dernier resultat et heure
+                        smart_sync()  # saves its last result and time itself
                 except Exception as e:
                     logger.error(f"Erreur auto-sync ({ws}): {e}")
 

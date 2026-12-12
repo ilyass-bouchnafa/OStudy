@@ -209,8 +209,8 @@ def get_usage(days: int = Query(7, ge=1, le=90)):
 
 
 # ─── Local mode ──────────────────────────────────────────
-# Toutes les reponses ecrites par un modele Ollama de cet ordinateur, aucun
-# autre fournisseur appele (src/llm/local_mode.py).
+# Every answer written by an Ollama model on this computer, no other provider
+# called (src/llm/local_mode.py).
 
 @router.get("/local", response_model=LocalModeView)
 def get_local_mode():
@@ -220,8 +220,8 @@ def get_local_mode():
 @router.put("/local", response_model=LocalModeView, responses={409: {"description": "Ollama or the model is missing"}})
 def set_local_mode(body: LocalModeRequest):
     """
-    En un clic : verifie Ollama et le modele, prepare le modele avec un contexte
-    suffisant, puis toutes les reponses sont locales. 409 : ce qui manque.
+    In one click: checks Ollama and the model, prepares the model with a
+    sufficient context, then every answer is local. 409: what is missing.
     """
     try:
         if body.enabled:
@@ -260,7 +260,7 @@ def add_local_model(body: LocalModelRequest):
 @router.post("/local/pull", response_model=LocalModeView, status_code=202,
              responses={409: {"description": "Ollama is not running"}})
 def download_local_model(body: ModelDownloadRequest):
-    """Telecharge un modele avec Ollama en arriere-plan ; progression dans GET /settings/local (pull)."""
+    """Downloads a model with Ollama in the background; progress in GET /settings/local (pull)."""
     try:
         local_mode.start_pull(body.model)
     except local_mode.LocalModeError as e:

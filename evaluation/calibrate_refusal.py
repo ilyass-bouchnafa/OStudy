@@ -1,26 +1,26 @@
 """
 evaluation/calibrate_refusal.py
 
-Choisit le seuil du refus decide par le code (REFUSAL_THRESHOLD)
-a partir d'une execution d'evaluation qui contient le meilleur score du
-reranker de CHAQUE question, avec et sans reponse :
+Chooses the threshold of the refusal decided by the code (REFUSAL_THRESHOLD)
+from an evaluation run that holds the reranker's best score of EACH question,
+answerable or not:
 
-    python -m evaluation.calibrate_refusal evaluation/runs/<execution>.json
+    python -m evaluation.calibrate_refusal evaluation/runs/<run>.json
 
-Regle evaluee : "refuser si best_rerank_score < seuil". Positif = question
-sans reponse (unanswerable). Pour chaque seuil candidat (milieux entre deux
-scores observes) :
-    precision  = refus justifies / refus
-    rappel     = questions sans reponse refusees / questions sans reponse
-    faux refus = questions AVEC reponse refusees / questions avec reponse
+Rule evaluated: "refuse if best_rerank_score < threshold". Positive =
+unanswerable question. For each candidate threshold (midpoints between two
+observed scores):
+    precision      = justified refusals / refusals
+    recall         = unanswerable questions refused / unanswerable questions
+    false refusals = ANSWERABLE questions refused / answerable questions
 
-Seuil recommande : meilleur F1 parmi ceux dont le taux de faux refus reste
-sous MAX_FALSE_REFUSAL. Par defaut 0 % : la baseline montre que le prompt
-refuse deja 100 % des questions sans reponse, donc la porte ne corrige pas
-d'erreur, elle economise un appel LLM et plusieurs secondes. Refuser a tort
-une question qui a une reponse serait pire que laisser le prompt refuser
-lui-meme les questions restantes. Avec 11 questions sans reponse, le seuil
-est indicatif : le relire a chaque nouveau reranker, embedder ou chunking.
+Recommended threshold: best F1 among those whose false refusal rate stays under
+MAX_FALSE_REFUSAL. 0% by default: the baseline shows that the prompt already
+refuses 100% of the unanswerable questions, so the gate does not fix errors, it
+saves an LLM call and several seconds. Wrongly refusing a question that has an
+answer would be worse than letting the prompt refuse the remaining ones itself.
+With 11 unanswerable questions, the threshold is indicative: to be computed
+again for each new reranker, embedder or chunking.
 """
 
 import json
@@ -58,7 +58,7 @@ def calibrate(answerable: list[float], unanswerable: list[float],
     table = [evaluate_threshold(t, answerable, unanswerable) for t in candidates]
     allowed = [row for row in table if row["false_refusal_rate"] is not None
                and row["false_refusal_rate"] <= max_false_refusal]
-    # A F1 egal, le seuil le plus BAS (moins de risque de faux refus)
+    # With equal F1, the LOWEST threshold (less risk of a false refusal)
     best = max(allowed, key=lambda row: (row["f1"], -row["threshold"]), default=None)
     return best, table
 
@@ -70,18 +70,18 @@ def main() -> int:
     report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     answerable, unanswerable = scores_by_class(report)
     if not unanswerable:
-        print("Aucune question sans reponse dans cette execution : impossible de calibrer.")
+        print("No unanswerable question in this run: cannot calibrate.")
         return 1
     best, table = calibrate(answerable, unanswerable)
-    print(f"{len(answerable)} questions avec reponse, {len(unanswerable)} sans reponse "
+    print(f"{len(answerable)} answerable questions, {len(unanswerable)} unanswerable "
           f"(collection {report['settings'].get('qdrant_collection')}, reranker {report['settings'].get('reranker_model')})")
-    print(f"Score max des questions SANS reponse : {max(unanswerable):.2f} ; "
-          f"score min des questions AVEC reponse : {min(answerable):.2f}")
+    print(f"Max score of the UNANSWERABLE questions: {max(unanswerable):.2f}; "
+          f"min score of the ANSWERABLE questions: {min(answerable):.2f}")
     for row in table:
         if row["f1"] and row["false_refusal_rate"] <= 2 * MAX_FALSE_REFUSAL:
-            mark = "  <== recommande" if row is best else ""
-            print(f"  seuil {row['threshold']:6.2f} | F1 {row['f1']:.2f} | rappel {row['recall']:.2f} | "
-                  f"faux refus {row['false_refusal_rate']:.1%}{mark}")
+            mark = "  <== recommended" if row is best else ""
+            print(f"  threshold {row['threshold']:6.2f} | F1 {row['f1']:.2f} | recall {row['recall']:.2f} | "
+                  f"false refusals {row['false_refusal_rate']:.1%}{mark}")
     if best:
         print(f"\nREFUSAL_THRESHOLD={best['threshold']:.2f}")
     return 0

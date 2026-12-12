@@ -45,7 +45,7 @@ def test_the_report_puts_the_last_run_of_each_model_side_by_side(tmp_path, monke
 
     text = report_module.write_report().read_text(encoding="utf-8")
 
-    table = text[text.index("## Comparatif des modèles"):]
+    table = text[text.index("## Comparison of models"):]
     assert "`groq:a` | `2026-12-10_1000_baseline_judge_a`" in table and "0.950" in table
     assert "`gemini:b`" in table and "`2026-12-10_0900_baseline_judge_a`" not in table
 

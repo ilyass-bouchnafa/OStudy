@@ -1,19 +1,18 @@
 """
 src/ingestion/reindex.py
 
-Reindexation complete : supprime la collection Qdrant puis resynchronise
-tout le dossier Drive.
+Full reindexing: deletes the Qdrant collection, then synchronizes the whole
+Drive folder again.
 
-A lancer apres un changement de format d'index (format BM25, modele
-d'embedding, chunking...) :
+To run after a change of index format (BM25 format, embedding model,
+chunking...):
 
     python -m src.ingestion.reindex
 
-Drive reste la source de verite : la collection est entierement
-reconstructible. Avant toute suppression, on verifie l'acces a Drive ET on
-fait un essai a blanc complet (telechargement, extraction, chunking) sur un
-fichier : une reindexation qui echouerait sur tous les fichiers ne doit pas
-commencer par vider l'index.
+Drive stays the source of truth: the collection can be rebuilt entirely. Before
+any deletion, the access to Drive is checked AND a complete dry run (download,
+extraction, chunking) is done on one file: a reindexing that would fail on
+every file must not start by emptying the index.
 """
 
 import logging
@@ -29,24 +28,24 @@ from src.retrieval.qdrant_store import drop_collection, get_client
 
 
 def _preflight(files: list[dict]) -> None:
-    """Essai a blanc sur le premier fichier ; leve une exception en cas d'echec."""
+    """Dry run on the first file; raises an exception on failure."""
     if not files:
-        raise RuntimeError("Aucun fichier supporte dans le dossier Drive : reindexation annulee.")
+        raise RuntimeError("No supported file in the Drive folder: reindexing cancelled.")
     sample = files[0]
     pages = extract_text_from_bytes(download_file(sample["id"], sample["name"], sample["mimeType"]),
                                     sample["name"], sample["format"])
     chunks = chunk_pages(pages)
-    print(f"Essai a blanc OK sur '{sample['name']}' : {len(pages)} pages, {len(chunks)} chunks")
+    print(f"Dry run OK on '{sample['name']}': {len(pages)} pages, {len(chunks)} chunks")
 
 
 def main() -> int:
-    # Console Windows redirigee = cp1252 : ne jamais planter sur un nom de fichier
+    # Redirected Windows console = cp1252: never crash on a file name
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     files = list_files_recursive(GOOGLE_DRIVE_FOLDER_ID)
-    print(f"Drive accessible : {len(files)} fichiers supportes")
+    print(f"Drive reachable: {len(files)} supported files")
     _preflight(files)
 
     if get_client().collection_exists(QDRANT_COLLECTION):
@@ -54,7 +53,7 @@ def main() -> int:
     file_registry.clear()
 
     stats = smart_sync(force_all=True)
-    print(f"Reindexation terminee : {stats['new']} fichiers indexes, {len(stats['errors'])} erreurs")
+    print(f"Reindexing done: {stats['new']} files indexed, {len(stats['errors'])} errors")
     for error in stats["errors"]:
         print(f"  - {error}")
     return 1 if stats["errors"] else 0

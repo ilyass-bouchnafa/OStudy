@@ -6,10 +6,10 @@ const PASSAGE = "Le filtre médian remplace chaque pixel par la médiane des val
 test("items of the cited passage are highlighted, the rest of the page is not", () => {
   const items = [
     "Chapitre 3 — Filtrage",                                   // titre : hors passage
-    "Le filtre médian remplace chaque pixel",                   // dans le passage
-    "par la ",                                                  // court, entre deux items du passage
+    "Le filtre médian remplace chaque pixel",                   // in the passage
+    "par la ",                                                  // short, between two items of the passage
     "médiane des valeurs de son voisinage.",
-    "Il élimine le bruit impul-",                               // coupé par une césure : toujours dans le passage
+    "Il élimine le bruit impul-",                               // cut by a hyphen: still in the passage
     "sionnel sans flouter les contours.",
     "Exercice 2 : appliquer le filtre moyenneur",              // hors passage
   ];

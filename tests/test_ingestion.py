@@ -27,9 +27,9 @@ def test_ingest_drive_file_propagates_drive_metadata_to_chunks(monkeypatch):
 
 
 def test_ingestion_does_not_depend_on_console_encoding(monkeypatch):
-    # Sortie redirigee sous Windows = cp1252 : un print() d'emoji ou d'un nom
-    # de fichier arabe levait UnicodeEncodeError et faisait echouer
-    # l'ingestion de chaque fichier (reindexation du 26/10/2026).
+    # Redirected output on Windows = cp1252: a print() of an emoji or of an Arabic
+    # file name raised UnicodeEncodeError and made the ingestion of every file fail
+    # (reindexing of 2026-10-26).
     cp1252_stdout = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
     monkeypatch.setattr(sys, "stdout", cp1252_stdout)
     monkeypatch.setattr(sync_manager, "index_chunks", lambda chunks: None)

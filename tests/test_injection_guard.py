@@ -71,7 +71,7 @@ def test_filter_chunks_uses_the_score_stored_at_ingestion(classifier_on):
 
 
 def test_stored_scores_are_ignored_when_the_classifier_is_disabled():
-    # defaut : des scores restent dans le payload Qdrant (rattrapage du 31/10)
+    # default: scores remain in the Qdrant payload (added on 2026-10-31)
     chunk = make_chunk("p", "CREATE OR REPLACE PROCEDURE nom_proc (arg1 IN type1) AS BEGIN END;",
                        injection_score=0.997)
     assert filter_chunks([chunk]) == ([chunk], [])

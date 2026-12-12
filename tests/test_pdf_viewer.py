@@ -44,9 +44,9 @@ def test_a_google_document_is_served_as_its_pdf_export(api, monkeypatch):
 
 
 @pytest.mark.parametrize("drive_id, status", [
-    ("unknown", 404),                 # jamais un fichier hors du registre
+    ("unknown", 404),                 # never a file outside the registry
     ("..%2F..%2F.env", 404),
-    ("w1", 415),                      # Word : pas de visionneuse, le lien Drive reste
+    ("w1", 415),                      # Word: no viewer, the Drive link remains
 ])
 def test_only_registered_pdfs_are_served(api, monkeypatch, drive_id, status):
     _register("w1", "TD.docx", "docx")

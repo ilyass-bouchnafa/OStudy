@@ -1,8 +1,7 @@
 """
-Tests de l'API FastAPI, sans Drive, Qdrant ni LLM (tout est remplace par
-des faux). Le point central : aucun travail bloquant ne doit
-tourner sur la boucle d'evenements, sinon une requete lente gele toutes
-les autres.
+Tests of the FastAPI API, without Drive, Qdrant or an LLM (all replaced with
+fakes). The central point: no blocking work may run on the event loop,
+otherwise a slow request freezes all the others.
 """
 
 import asyncio
@@ -31,7 +30,7 @@ async def forbidden_call_llm(messages, **options):
 
 @pytest.fixture
 def fake_rag(monkeypatch):
-    """Pipeline RAG reel (ask_async) avec retrieval, reranker, LLM et historique factices."""
+    """Real RAG pipeline (ask_async) with fake retrieval, reranker, LLM and history."""
     calls = {"rerank_thread": None}
 
     async def fake_retrieve(question, k, **options):
@@ -39,7 +38,7 @@ def fake_rag(monkeypatch):
 
     def slow_rerank(question, chunks, top_k):
         calls["rerank_thread"] = threading.get_ident()
-        time.sleep(1.5)  # cross-encoder lent sur CPU
+        time.sleep(1.5)  # cross-encoder slow on CPU
         return chunks
 
     monkeypatch.setattr(llm_chain, "advanced_retrieve_async", fake_retrieve)
@@ -57,8 +56,8 @@ def test_health_answers_while_a_chat_is_reranking(fake_rag):
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             start = time.perf_counter()
             chat = asyncio.create_task(client.post("/chat", json={"message": "filtre median ?", "thread_id": "t"}))
-            # Mesure depuis le lancement de /chat : si le reranking (1,5 s)
-            # bloque la boucle, ce sleep lui-meme ne reprend qu'apres lui.
+            # Measured from the start of /chat: if the reranking (1.5 s) blocks the
+            # loop, this very sleep only resumes after it.
             await asyncio.sleep(0.3)
             health = await client.get("/health")
             health_done = time.perf_counter() - start
@@ -159,7 +158,7 @@ def test_expansion_can_be_disabled_without_any_llm_call(monkeypatch, fake_llm):
 
 @pytest.fixture
 def scored_rag(fake_rag, monkeypatch):
-    """Reranker factice qui attribue un score donne au meilleur passage."""
+    """Fake reranker that gives a chosen score to the best passage."""
     def install(score, language=None):
         async def retrieve(question, k, **options):
             return RetrievalResult([make_chunk("u1", "Le filtre median...", source="TI.pdf", page=12)],

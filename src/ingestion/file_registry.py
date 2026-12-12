@@ -1,29 +1,27 @@
 """
 src/ingestion/file_registry.py
 
-Registre des fichiers Drive indexes (SQLite, data/file_registry.db).
+Registry of the indexed Drive files (SQLite, data/file_registry.db).
 
-Pourquoi un registre plutot que relire Qdrant ?
--------------------------------------------------
-L'etat de sync ({drive_id: modifiedTime}) et la liste des fichiers etaient
-reconstruits en scannant TOUS les chunks Qdrant (texte compris), trois fois
-par sync et a chaque appel de /health (toutes les 15 s depuis le frontend).
-Le registre donne ces informations en une requete SQL, et memorise aussi ce
-que Qdrant ne peut pas savoir :
-  - les fichiers qui ne produisent aucun chunk (PDF scanne sans texte) :
-    status "empty" -> plus retelecharges a chaque sync tant qu'ils ne
-    changent pas ;
-  - les fichiers en erreur, avec le message (status "error") -> retentes
-    au sync suivant ;
-  - les fichiers EXCLUS par l'utilisateur (supprimes depuis l'interface) :
-    table a part, ignores par le sync jusqu'a leur restauration (sinon le
-    sync automatique les reindexerait depuis Drive dans les 30 minutes) ;
-  - les anciens examens : reconnus a leur nom ou dossier (exam, annale,
-    controle, DS, QCM...), ou marques par l'utilisateur (table exam_marks,
-    gardee quand le fichier est reindexe).
+Why a registry rather than reading Qdrant again?
+------------------------------------------------
+The sync state ({drive_id: modifiedTime}) and the list of files used to be
+rebuilt by scanning ALL the Qdrant chunks (text included), three times per sync
+and at each call of /health (every 15 s from the frontend). The registry gives
+them in one SQL query, and also remembers what Qdrant cannot know:
+  - the files that produce no chunk (scanned PDF without text): status "empty"
+    -> no longer downloaded at each sync as long as they do not change;
+  - the files in error, with the message (status "error") -> tried again at the
+    next sync;
+  - the files EXCLUDED by the user (removed from the interface): a separate
+    table, ignored by the sync until they are restored (otherwise the automatic
+    sync would index them again from Drive within 30 minutes);
+  - the past exams: recognized by their name or folder (exam, annale, controle,
+    DS, QCM...), or marked by the user (table exam_marks, kept when the file is
+    reindexed).
 
-Qdrant reste la source de verite des chunks ; le registre est un index de
-fichiers, resynchronise depuis Qdrant s'il est vide (voir
+Qdrant stays the source of truth of the chunks; the registry is an index of
+files, synchronized again from Qdrant when it is empty (see
 sync_manager._reconcile_registry).
 """
 
@@ -38,9 +36,9 @@ from typing import Dict, List, Optional
 from src import workspace
 from src.config import QDRANT_COLLECTION
 
-# Un registre par collection Qdrant : les experiences de recherche indexent
-# dans des collections separees (QDRANT_COLLECTION=driverag_exp_...) sans
-# toucher a l'etat de sync de la collection de production.
+# One registry per Qdrant collection: the search experiments index into separate
+# collections (QDRANT_COLLECTION=driverag_exp_...) without touching the sync
+# state of the production collection.
 _REGISTRY_NAME = "file_registry.db" if QDRANT_COLLECTION == "driverag" else f"file_registry_{QDRANT_COLLECTION}.db"
 DB_PATH = Path(__file__).parent.parent.parent / "data" / _REGISTRY_NAME
 
@@ -70,21 +68,21 @@ def _connect():
                 updated_at REAL NOT NULL
             )
         """)
-        # Empreinte SHA-256 du contenu (doublons a l'import) : colonne ajoutee
-        # apres coup, migree ici sur les bases existantes
+        # SHA-256 fingerprint of the content (duplicates at import): column added later,
+        # migrated here on existing databases
         columns = {row[1] for row in conn.execute("PRAGMA table_info(files)")}
         if "content_hash" not in columns:
             conn.execute("ALTER TABLE files ADD COLUMN content_hash TEXT")
-        # Version des regles de lecture (file_router.EXTRACTION_VERSION) : un
-        # fichier lu par une version plus ancienne est relu au sync suivant.
-        # Les fichiers deja indexes avant cette colonne ont ete lus en version 1.
+        # Version of the reading rules (file_router.EXTRACTION_VERSION): a file read by
+        # an older version is read again at the next sync.
+        # The files indexed before this column existed were read in version 1.
         if "extraction_version" not in columns:
             conn.execute("ALTER TABLE files ADD COLUMN extraction_version INTEGER NOT NULL DEFAULT 1")
         # Source of each file (src/ingestion/sources.py); the files indexed before
         # there were several sources all come from the main Drive folder
         if "source_id" not in columns:
             conn.execute(f"ALTER TABLE files ADD COLUMN source_id TEXT NOT NULL DEFAULT '{MAIN_SOURCE}'")
-        # Table a part : la contrainte CHECK de la table files ne connait pas ce statut
+        # A separate table: the CHECK constraint of the files table does not know this status
         conn.execute("""
             CREATE TABLE IF NOT EXISTS excluded_files (
                 drive_id TEXT PRIMARY KEY,
@@ -104,10 +102,10 @@ def _connect():
         # The Google account a Drive folder is read with (src/ingestion/google_accounts.py)
         if "account" not in {row[1] for row in conn.execute("PRAGMA table_info(sources)")}:
             conn.execute("ALTER TABLE sources ADD COLUMN account TEXT NOT NULL DEFAULT 'main'")
-        # Marque de l'utilisateur : 1 = examen, 0 = pas un examen (le nom se trompe)
+        # Mark of the user: 1 = exam, 0 = not an exam (the name is misleading)
         conn.execute("CREATE TABLE IF NOT EXISTS exam_marks (drive_id TEXT PRIMARY KEY, exam INTEGER NOT NULL)")
-        # Le cours d'un examen, choisi par l'utilisateur : kind "folder" (target = chemin), "file"
-        # (target = drive_id) ou "none" ; sans ligne, le dossier ou l'examen est range
+        # The course of an exam, chosen by the user: kind "folder" (target = path), "file"
+        # (target = drive_id) or "none"; without a row, the folder the exam is in
         conn.execute("CREATE TABLE IF NOT EXISTS exam_courses (drive_id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT)")
         yield conn
         conn.commit()
@@ -117,10 +115,10 @@ def _connect():
 
 def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None, extraction_version: int = 1) -> None:
     """
-    Enregistre une ingestion reussie (file_meta au format de gdrive_loader :
-    id, name, path, format, modifiedTime). 0 chunk = fichier "empty".
-    content_hash : empreinte du contenu indexe (gardee si absente).
-    extraction_version : version des regles de lecture utilisees (1 si inconnue).
+    Saves a successful ingestion (file_meta in the format of gdrive_loader: id,
+    name, path, format, modifiedTime). 0 chunk = "empty" file.
+    content_hash: fingerprint of the indexed content (kept if absent).
+    extraction_version: version of the reading rules used (1 if unknown).
     """
     status = INDEXED if n_chunks else EMPTY
     with _connect() as conn:
@@ -145,9 +143,9 @@ def record(file_meta: dict, n_chunks: int, content_hash: Optional[str] = None, e
 
 def record_error(file_meta: dict, error: str) -> None:
     """
-    Enregistre un echec d'ingestion. Le fichier sera retente au prochain
-    sync ; si une version precedente etait indexee, ses chunks restent dans
-    Qdrant et son nombre de chunks est conserve.
+    Saves an ingestion failure. The file will be tried again at the next sync; if
+    a previous version was indexed, its chunks stay in Qdrant and its number of
+    chunks is kept.
     """
     with _connect() as conn:
         conn.execute(
@@ -175,9 +173,9 @@ def clear() -> None:
 
 def sync_state() -> Dict[str, str]:
     """
-    {drive_id: modified_time} des fichiers a NE PAS retraiter s'ils n'ont
-    pas change : indexes ou vides. Les fichiers en erreur en sont exclus,
-    donc retentes au prochain sync.
+    {drive_id: modified_time} of the files NOT to process again if they have not
+    changed: indexed or empty. The files in error are left out, hence tried again
+    at the next sync.
     """
     with _connect() as conn:
         rows = conn.execute("SELECT drive_id, modified_time FROM files WHERE status != 'error'").fetchall()
@@ -185,7 +183,7 @@ def sync_state() -> Dict[str, str]:
 
 
 def read_with_older_rules(version: int, formats) -> set:
-    """Fichiers indexes ou vides, de ces formats, lus avec des regles de lecture plus anciennes que version."""
+    """Indexed or empty files, of these formats, read with reading rules older than version."""
     marks = ",".join("?" * len(formats))
     with _connect() as conn:
         rows = conn.execute(f"SELECT drive_id FROM files WHERE status != 'error' AND format IN ({marks}) "
@@ -194,13 +192,13 @@ def read_with_older_rules(version: int, formats) -> set:
 
 
 def set_extraction_version(drive_id: str, version: int) -> None:
-    """Relu avec les regles actuelles sans que rien ne change : il n'est plus relu."""
+    """Read again with the current rules without any change: it is not read again."""
     with _connect() as conn:
         conn.execute("UPDATE files SET extraction_version = ? WHERE drive_id = ?", (version, drive_id))
 
 
 def exclude(drive_id: str) -> bool:
-    """Le fichier sort du registre et n'est plus synchronise. False s'il etait inconnu."""
+    """The file leaves the registry and is no longer synchronized. False if it was unknown."""
     with _connect() as conn:
         row = conn.execute("SELECT name, path, format, source_id FROM files WHERE drive_id = ?", (drive_id,)).fetchone()
         if row is None:
@@ -212,7 +210,7 @@ def exclude(drive_id: str) -> bool:
 
 
 def restore(drive_id: str) -> bool:
-    """Le fichier redevient synchronisable (reindexe au prochain sync). False s'il n'etait pas exclu."""
+    """The file can be synchronized again (reindexed at the next sync). False if it was not excluded."""
     with _connect() as conn:
         return conn.execute("DELETE FROM excluded_files WHERE drive_id = ?", (drive_id,)).rowcount > 0
 
@@ -223,7 +221,7 @@ def excluded_ids() -> set:
 
 
 def known_ids(source_id: Optional[str] = None) -> set:
-    """Tous les fichiers connus (d'une source si donnee), quel que soit leur statut (detection des suppressions)."""
+    """All the known files (of one source if given), whatever their status (detection of deletions)."""
     with _connect() as conn:
         if source_id is None:
             return {row[0] for row in conn.execute("SELECT drive_id FROM files")}
@@ -246,8 +244,10 @@ def source_counts() -> Dict[str, int]:
 
 
 def list_files() -> List[dict]:
-    """Fichiers connus, tries par chemin, pour /files ; les exclus a la fin (status "excluded").
-    exam : ancien examen (marque de l'utilisateur, sinon son nom) ; exam_marked : la marque (None = d'apres le nom)."""
+    """
+    Known files, sorted by path, for /files; the excluded ones at the end (status "excluded").
+    exam: past exam (the user's mark, else its name); exam_marked: the mark (None = from the name).
+    """
     with _connect() as conn:
         rows = conn.execute(
             "SELECT drive_id, name, path, format, status, n_chunks, last_error, source_id FROM files ORDER BY path"
@@ -270,9 +270,9 @@ def list_files() -> List[dict]:
     return files
 
 
-# ─── Anciens examens ─────────────────────────────────────
+# ─── Past exams ──────────────────────────────────────────
 
-# Mots d'un nom de fichier ou de dossier qui disent "examen" (sans accents, en minuscules)
+# Words of a file or folder name that mean "exam" (without accents, lowercase)
 EXAM_WORDS = {"exam", "exams", "examen", "examens", "annale", "annales", "controle", "controles", "ds", "qcm",
               "rattrapage", "partiel", "partiels", "final-exam", "midterm"}
 
@@ -289,7 +289,7 @@ def _exam_marks(conn) -> Dict[str, bool]:
 
 
 def set_exam(drive_id: str, exam: Optional[bool]) -> None:
-    """Marque un fichier comme examen (True), pas un examen (False), ou d'apres son nom (None)."""
+    """Marks a file as an exam (True), not an exam (False), or from its name (None)."""
     with _connect() as conn:
         if exam is None:
             conn.execute("DELETE FROM exam_marks WHERE drive_id = ?", (drive_id,))
@@ -351,13 +351,13 @@ def exams_for(course_ids: set, files: Optional[List[dict]] = None) -> set:
 
 
 def exam_ids(among: Optional[set] = None) -> set:
-    """Les anciens examens indexes (parmi among si donne)."""
+    """The indexed past exams (among the given files, if any)."""
     return {f["drive_id"] for f in list_files()
             if f["exam"] and f["status"] == INDEXED and (among is None or f["drive_id"] in among)}
 
 
 def get_file(drive_id: str) -> Optional[dict]:
-    """Un fichier du registre (hors exclus), pour le servir a la visionneuse ; None s'il est inconnu."""
+    """A file of the registry (excluded ones left out), to serve it to the viewer; None if it is unknown."""
     with _connect() as conn:
         row = conn.execute("SELECT drive_id, name, path, format, modified_time, status, source_id FROM files "
                            "WHERE drive_id = ?", (drive_id,)).fetchone()
@@ -366,7 +366,7 @@ def get_file(drive_id: str) -> Optional[dict]:
 
 
 def find_by_hash(content_hash: str) -> Optional[dict]:
-    """Un fichier deja indexe (ou vide) ayant exactement ce contenu, pour signaler un doublon."""
+    """A file already indexed (or empty) with exactly this content, to report a duplicate."""
     with _connect() as conn:
         row = conn.execute("SELECT drive_id, name, path FROM files WHERE content_hash = ? AND status != 'error' "
                            "ORDER BY path LIMIT 1", (content_hash,)).fetchone()
@@ -374,7 +374,7 @@ def find_by_hash(content_hash: str) -> Optional[dict]:
 
 
 def missing_hashes() -> List[dict]:
-    """Fichiers indexes avant l'empreinte du contenu (a completer depuis le cache local)."""
+    """Files indexed before the content fingerprint existed (to complete from the local cache)."""
     with _connect() as conn:
         rows = conn.execute("SELECT drive_id, modified_time FROM files WHERE content_hash IS NULL "
                             "AND status != 'error'").fetchall()
@@ -387,7 +387,7 @@ def set_hash(drive_id: str, content_hash: str) -> None:
 
 
 def count_indexed() -> int:
-    """Fichiers ayant des chunks dans l'index (y compris une version precedente d'un fichier en erreur)."""
+    """Files that have chunks in the index (including a previous version of a file in error)."""
     with _connect() as conn:
         return conn.execute("SELECT COUNT(*) FROM files WHERE n_chunks > 0").fetchone()[0]
 

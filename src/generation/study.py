@@ -59,7 +59,6 @@ from src.skills import Skill, get_skill
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("quiz", "sheet", "summary", "flashcards", "compare", "exam", "mindmap", "text")      # renderers; "text" = a user's skill
 STUDY_CONTEXT_CHARS = 10_000      # ~3,000 tokens of excerpts
 # Skills that give a view of the whole course: no parts, but quick (passages taken
 # across the course, one call) or full (notes taken piece by piece, then one call)
@@ -78,7 +77,6 @@ DIGEST_VERSION = "2"              # in the notes' key: a new way of taking notes
 RATE_LIMIT_TRIES = 4              # a provider's per-minute limit: wait and try again
 RATE_LIMIT_PAUSE = 20.0           # seconds, when the provider does not say how long
 RATE_LIMIT_PAUSE_MAX = 65.0
-TOPIC_PASSAGES = 10               # best passages about a topic (compare, pasted text)
 # A typed topic: every passage about it, not only those close to the best one
 # ("système d'exploitation": a definition page scored far above the others,
 # and 1 page was read); more than the budget is read part by part

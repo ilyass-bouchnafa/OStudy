@@ -1,19 +1,18 @@
 """
 src/document_view.py
 
-Contenu affiche par la visionneuse integree pour les formats qui ne sont
-pas des PDF (les PDF et les documents Google, exportes en PDF, sont servis
-tels quels par /files/{id}/content) :
-  - DOCX -> HTML (mammoth : titres, listes, tableaux, gras, images) ;
-  - PPTX -> diapositives (titre, paragraphes avec leur niveau, tableaux,
-    images, notes), dans l'ordre des formes utilise a l'indexation, pour
-    que le passage cite s'y retrouve ;
-  - TXT / MD -> texte (le Markdown est mis en forme par l'interface).
+Content shown by the built-in viewer for the formats that are not PDF (the PDFs
+and the Google documents, exported to PDF, are served as they are by
+/files/{id}/content):
+  - DOCX -> HTML (mammoth: headings, lists, tables, bold, images);
+  - PPTX -> slides (title, paragraphs with their level, tables, images, notes),
+    in the order of the shapes used at indexing, so that the cited passage is
+    found there;
+  - TXT / MD -> text (the Markdown is formatted by the interface).
 
-Le HTML produit est filtre ici par une liste blanche (balises, attributs,
-liens http/https/mailto, images matricielles en data: uniquement) puis
-affiche dans une iframe sans scripts : un document ne peut ni executer de
-code ni charger une ressource externe.
+The HTML produced is filtered here with an allow list (tags, attributes,
+http/https/mailto links, raster images as data: only), then shown in an iframe
+without scripts: a document can neither run code nor load an external resource.
 """
 
 import base64
@@ -28,8 +27,8 @@ logger = logging.getLogger(__name__)
 
 PDF_KINDS = {"pdf", "gdoc", "gslides"}
 
-MAX_IMAGE_BYTES = 2 * 1024 * 1024        # une image au-dela est remplacee par une mention
-MAX_IMAGES_BYTES = 12 * 1024 * 1024      # budget d'images d'un document
+MAX_IMAGE_BYTES = 2 * 1024 * 1024        # a larger image is replaced with a mention
+MAX_IMAGES_BYTES = 12 * 1024 * 1024      # image budget of a document
 MAX_TEXT_CHARS = 2_000_000
 _RASTER = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"}
 
@@ -50,7 +49,7 @@ class _ImageBudget:
         return f"data:{content_type};base64,{base64.b64encode(data).decode('ascii')}"
 
 
-# ─── Filtrage du HTML ────────────────────────────────────
+# ─── Filtering of the HTML ───────────────────────────────
 
 _ALLOWED_TAGS = {
     "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "u", "s", "sub", "sup",
@@ -65,12 +64,12 @@ _SPAN = re.compile(r"^\d{1,3}$")
 
 
 class _Sanitizer(HTMLParser):
-    """Ne garde que les balises et attributs autorises ; tout le texte est re-echappe."""
+    """Only keeps the allowed tags and attributes; all the text is escaped again."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
-        self.skip = 0                     # profondeur dans <script> / <style> (contenu supprime)
+        self.skip = 0                     # depth inside <script> / <style> (content removed)
 
     def _attrs(self, tag: str, attrs) -> str:
         kept = []
@@ -95,7 +94,7 @@ class _Sanitizer(HTMLParser):
             self.skip += 1
         elif not self.skip and tag in _ALLOWED_TAGS:
             if tag == "img" and not any(n == "src" and _SAFE_SRC.match(v or "") for n, v in attrs):
-                return                    # image externe ou non matricielle : retiree
+                return                    # external or non-raster image: removed
             self.out.append(f"<{tag}{self._attrs(tag, attrs)}>")
 
     def handle_startendtag(self, tag, attrs):
@@ -124,7 +123,7 @@ def sanitize_html(html: str) -> str:
 # ─── Formats ─────────────────────────────────────────────
 
 def decode_text(data: bytes) -> str:
-    """UTF-8 (avec ou sans BOM), sinon Windows-1252 : les deux encodages courants des notes de cours."""
+    """UTF-8 (with or without BOM), else Windows-1252: the two usual encodings of course notes."""
     for encoding in ("utf-8-sig", "cp1252"):
         try:
             return data.decode(encoding)
@@ -167,7 +166,7 @@ def _slide_blocks(shapes, budget: _ImageBudget, skip_id: Optional[int]) -> list[
         elif shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
             try:
                 uri = budget.data_uri(shape.image.blob, shape.image.content_type)
-            except Exception:             # image liee (externe) ou format inconnu
+            except Exception:             # linked (external) image or unknown format
                 uri = None
                 budget.omitted += 1
             if uri:
@@ -199,7 +198,7 @@ def text_view(data: bytes, file_format: str) -> dict:
 
 
 def build_view(data: bytes, file_format: str) -> dict:
-    """Vue d'un fichier selon son format ; ValueError pour un format sans vue."""
+    """View of a file according to its format; ValueError for a format without a view."""
     if file_format in PDF_KINDS:
         return {"kind": "pdf"}
     if file_format == "docx":

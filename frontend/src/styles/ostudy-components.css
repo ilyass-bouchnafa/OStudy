@@ -1,7 +1,7 @@
-/* OStudy — Lumière. Composants et mouvement. À charger après tokens.css. */
+/* OStudy — Lumière. Components and motion. Load after tokens.css. */
 
 :root {
-  /* Mouvement */
+  /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -11,7 +11,7 @@
   --dur-4: 700ms;
   --stagger: 60ms;
 
-  /* Matières */
+  /* Surfaces */
   --grad-ink: linear-gradient(135deg, var(--navy-2) 0%, var(--ink) 48%, var(--teal-deep) 140%);
   --grad-teal: linear-gradient(135deg, var(--teal) 0%, var(--teal-strong) 100%);
   --aura:
@@ -22,8 +22,8 @@
 
 body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; -webkit-font-smoothing: antialiased; }
 
-/* ── 1. La lumière ─────────────────────────────────────────
-   L'aura fixe en haut + le halo teal qui suit la souris (--cx, --cy posés en JS). */
+/* ── 1. The light ──────────────────────────────────────────
+   The fixed aura at the top + the teal halo that follows the mouse (--cx, --cy set in JS). */
 
 .os-light { position: relative; background-color: var(--canvas); background-image: var(--aura); isolation: isolate; overflow: hidden; }
 .os-light::before {
@@ -32,7 +32,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
   transition: background var(--dur-1) linear;
 }
 
-/* ── 2. Entrées en cascade ───────────────────────────────── */
+/* ── 2. Staggered entrances ───────────────────────────────── */
 
 .os-rise { animation: os-rise var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
 @keyframes os-rise { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
@@ -56,7 +56,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-mark-in { animation: os-mark-in var(--dur-4) var(--ease-spring) both; }
 @keyframes os-mark-in { from { opacity: 0; transform: scale(0.8) rotate(-6deg); } to { opacity: 1; transform: none; } }
 
-/* ── 4. Boutons ─────────────────────────────────────────── */
+/* ── 4. Buttons ─────────────────────────────────────────── */
 
 .os-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
@@ -76,7 +76,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-btn--icon { width: 40px; padding: 0; background: transparent; color: var(--ink-3); border-radius: var(--radius-sm); }
 .os-btn--icon:hover { background: var(--canvas-tint); color: var(--ink); }
 
-/* ── 5. Accueil : suggestions ───────────────────────────── */
+/* ── 5. Home: suggestions ───────────────────────────── */
 
 .os-home { display: flex; flex-direction: column; align-items: center; text-align: center; padding: var(--space-16) var(--space-8) var(--space-12); }
 .os-home .os-brand { --brand-h: 64px; }
@@ -122,7 +122,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-stream > span:last-child { animation: os-fade var(--dur-3) var(--ease-out) both; }
 @keyframes os-fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* Le tuteur réfléchit */
+/* The tutor is thinking */
 .os-thinking { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface-ai); border: 1px solid var(--hairline); border-radius: var(--radius-lg); border-top-left-radius: 4px; }
 .os-dots { display: inline-flex; gap: 4px; }
 .os-dots i { width: 6px; height: 6px; border-radius: 2px; background: var(--teal); animation: os-wave 1.2s var(--ease-in-out) infinite; }
@@ -165,8 +165,8 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-source .os-cite { margin: 0; animation: none; }
 .os-source em { font-style: normal; color: var(--ink-3); font-weight: 400; }
 
-/* ── 8. Annotations et quiz ─────────────────────────────
-   Une seule couleur d'accent (teal) : le type se lit à l'icône et au titre, jamais à la couleur. */
+/* ── 8. Annotations and quiz ─────────────────────────────
+   A single accent colour (teal): the type is read from the icon and the title, never from the colour. */
 
 .os-note { display: grid; grid-template-columns: 28px 1fr; gap: 2px var(--space-3); padding: var(--space-3) var(--space-4); background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--radius-md); box-shadow: var(--shadow-xs); animation: os-rise var(--dur-3) var(--ease-out) both; }
 .os-note-icon { grid-row: span 2; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-strong); }
@@ -175,7 +175,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-note-title span { margin-inline-start: var(--space-2); font-weight: 400; color: var(--ink-3); }
 .os-note p { margin: 0; font: 400 14px/22px var(--font-sans); color: var(--ink-2); }
 
-/* Indice repliable : l'élève choisit de le voir */
+/* Collapsible hint: the student chooses to see it */
 .os-hint { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--radius-md); box-shadow: var(--shadow-xs); overflow: hidden; transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
 .os-hint:hover { border-color: rgba(14, 140, 149, 0.35); }
 .os-hint[open] { box-shadow: var(--shadow-sm); }
@@ -213,7 +213,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-verdict strong { color: var(--ink); font-weight: 600; }
 .os-verdict svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--teal-strong); }
 
-/* ── 9. Barre de saisie ─────────────────────────────────── */
+/* ── 9. Input bar ─────────────────────────────────── */
 
 @property --os-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
@@ -250,7 +250,7 @@ body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var
 .os-composer-hint { margin-top: var(--space-2); text-align: center; font: 400 12px/16px var(--font-sans); color: var(--ink-3); }
 .os-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ── Mouvement réduit ───────────────────────────────────── */
+/* ── Reduced motion ───────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }

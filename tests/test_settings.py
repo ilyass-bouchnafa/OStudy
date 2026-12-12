@@ -24,7 +24,7 @@ def api():
     return TestClient(main.app)
 
 
-# ─── Cles API ────────────────────────────────────────────
+# ─── API keys ────────────────────────────────────────────
 
 def test_a_saved_key_is_never_sent_back_nor_stored_in_clear(api, caplog):
     with caplog.at_level(logging.DEBUG):
@@ -34,7 +34,7 @@ def test_a_saved_key_is_never_sent_back_nor_stored_in_clear(api, caplog):
     assert KEY not in saved.text and KEY not in listed.text and KEY not in caplog.text
     groq = next(p for p in listed.json()["providers"] if p["name"] == "groq")
     assert groq["key_source"] == "settings" and groq["key_hint"] == "gsk_…XYZ9"
-    assert KEY.encode() not in settings_store.DB_PATH.read_bytes()      # chiffree sur disque
+    assert KEY.encode() not in settings_store.DB_PATH.read_bytes()      # encrypted on disk
     assert settings_store.get_api_key("groq") == KEY
 
 
@@ -66,10 +66,10 @@ def test_a_key_saved_with_another_encryption_key_is_ignored(caplog, tmp_path, mo
 
 
 @pytest.mark.parametrize("method, url, payload, status", [
-    ("put", "/settings/keys/unknown", {"api_key": KEY}, 422),          # fournisseur inconnu
+    ("put", "/settings/keys/unknown", {"api_key": KEY}, 422),          # unknown provider
     ("put", "/settings/keys/groq", {"api_key": "short"}, 422),
     ("put", "/settings/keys/groq", {"api_key": "gsk with spaces inside"}, 422),
-    ("put", "/settings/keys/ollama", {"api_key": KEY}, 400),             # pas de cle pour Ollama
+    ("put", "/settings/keys/ollama", {"api_key": KEY}, 400),             # no key for Ollama
 ])
 def test_invalid_key_requests_are_rejected(api, method, url, payload, status):
     assert getattr(api, method)(url, json=payload).status_code == status
@@ -98,7 +98,7 @@ def test_provider_error_text_is_returned_without_the_key(api, fake_llm):
     assert not result["ok"] and "model 'gpt-oss:20b' not found" in result["message"] and KEY not in result["message"]
 
 
-# ─── Modele par role ─────────────────────────────────────
+# ─── Model per role ──────────────────────────────────────
 
 def test_a_model_change_applies_to_the_next_answer_without_restart(api, fake_llm):
     roles = api.put("/settings/models", json={"models": {"rag": "ollama:gpt-oss:20b"}}).json()
@@ -130,7 +130,7 @@ def test_invalid_role_models_are_rejected(api, models):
     assert llm.stored_model("rag") is None
 
 
-# ─── Bascule et reglages calibres ────────────────────────
+# ─── Fallback and calibrated settings ────────────────────
 
 def test_fallback_order_is_saved_and_completed(api):
     assert api.get("/settings").json()["fallback_order"] == llm.DEFAULT_FALLBACK_ORDER

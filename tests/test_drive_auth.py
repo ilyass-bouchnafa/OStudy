@@ -1,4 +1,4 @@
-"""Chargement du token Google : JSON seulement, scopes reduits, jamais de navigateur depuis le serveur."""
+"""Loading of the Google token: JSON only, reduced scopes, never a browser from the server."""
 
 import datetime
 import json
@@ -143,7 +143,7 @@ def test_auth_command_saves_a_json_token(auth_paths, monkeypatch):
 
 def test_auth_command_refuses_a_partial_consent(auth_paths, monkeypatch):
     creds = _creds()
-    creds._granted_scopes = [SCOPES[1]]   # lecture du Drive decochee
+    creds._granted_scopes = [SCOPES[1]]   # Drive reading unticked
     monkeypatch.setattr(auth.InstalledAppFlow, "from_client_secrets_file", lambda path, scopes: FakeFlow(creds))
     assert auth.main() == 1
     assert not auth_paths.exists()

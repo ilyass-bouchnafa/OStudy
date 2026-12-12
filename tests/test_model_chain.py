@@ -15,7 +15,7 @@ import backend.main as main
 from backend.schemas import ProviderName
 from src import config
 from src.llm import client, local_mode
-from src.llm.providers import PROVIDERS, ModelRef, equivalent_model
+from src.llm.providers import PROVIDERS, ModelRef, same_model
 
 
 def test_every_provider_says_where_to_get_a_key_and_what_its_offer_is():
@@ -35,9 +35,9 @@ def test_the_offers_that_use_your_data_say_so():
 
 def test_the_same_model_is_taken_at_another_provider_when_it_has_it():
     ref = ModelRef("groq", "openai/gpt-oss-120b")
-    assert equivalent_model(ref, "cerebras") == ModelRef("cerebras", "gpt-oss-120b")
-    assert equivalent_model(ref, "sambanova") == ModelRef("sambanova", "gpt-oss-120b")
-    assert equivalent_model(ref, "gemini") == ModelRef("gemini", "gemini-flash-latest")    # else its first model
+    assert same_model(ref, "cerebras") == ModelRef("cerebras", "gpt-oss-120b")
+    assert same_model(ref, "sambanova") == ModelRef("sambanova", "gpt-oss-120b")
+    assert same_model(ref, "gemini") is None
 
 
 def test_the_token_count_of_a_stream_is_asked_only_where_it_is_documented(fake_llm):

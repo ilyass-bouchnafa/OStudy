@@ -54,7 +54,7 @@ def test_markdown_headings_only_count_in_markdown_files():
 def test_noise_fragments_are_dropped_and_small_ones_merged():
     text = f"1. Introduction\n{LONG}\n2. Bref\nUne phrase courte.\n3. Fin\n94"
     chunks = chunk_pages([_page(text)])
-    assert len(chunks) == 1                              # "2. Bref" fusionne, "94" supprime
+    assert len(chunks) == 1                              # "2. Bref" merged, "94" removed
     assert "Une phrase courte." in chunks[0]["text"]
     assert not chunks[0]["text"].rstrip().endswith("94")
 
@@ -65,10 +65,10 @@ def test_chunks_never_cross_pages():
 
 
 def test_repeated_headers_and_footers_are_removed():
-    pages = [_page(f"FONDAMENTAUX BIGDATA ENSA KENITRA\nContenu propre a la page {i} {LONG}\nPr. AMINE {i}", page=i)
+    pages = [_page(f"FONDAMENTAUX BIGDATA UNIVERSITE X\nContenu propre a la page {i} {LONG}\nPr. DUPONT {i}", page=i)
              for i in range(1, 6)]
     cleaned = strip_repeated_lines(pages)
-    assert all("ENSA KENITRA" not in p["text"] and "Pr. AMINE" not in p["text"] for p in cleaned)
+    assert all("UNIVERSITE X" not in p["text"] and "Pr. DUPONT" not in p["text"] for p in cleaned)
     assert all(f"page {p['page']}" in p["text"] for p in cleaned)
 
 

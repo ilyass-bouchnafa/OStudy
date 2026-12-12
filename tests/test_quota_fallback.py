@@ -25,7 +25,7 @@ def _error(cls, status, message):
 
 @pytest.fixture
 def keys(monkeypatch):
-    """Groq et OpenRouter ont une cle, NVIDIA non ; Ollama passe en dernier."""
+    """Groq and OpenRouter have a key, NVIDIA does not; Ollama comes last."""
     monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test")
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "sk-or-test")
     monkeypatch.setattr(config, "NVIDIA_API_KEY", None)
@@ -52,7 +52,7 @@ def test_an_exhausted_model_is_skipped_until_its_quota_comes_back(fake_llm, keys
     assert [r["provider"] for r in fake_llm.requests] == ["groq", "openrouter", "openrouter"]
     pause = llm._exhausted[ModelRef("groq", "openai/gpt-oss-20b")] - llm.time.time()
     assert 425 < pause <= 432.5                      # "try again in 7m12.5s"
-    monkeypatch.setitem(llm._exhausted, ModelRef("groq", "openai/gpt-oss-20b"), 0)   # quota revenu
+    monkeypatch.setitem(llm._exhausted, ModelRef("groq", "openai/gpt-oss-20b"), 0)   # quota back
     fake_llm.provider_replies.clear()
     _chat()
     assert fake_llm.requests[-1]["provider"] == "groq"
@@ -124,7 +124,7 @@ def test_no_fallback_means_a_429_with_a_plain_message(fake_llm, keys, monkeypatc
     assert response.status_code == 429 and "Settings" in response.json()["detail"]
 
 
-# ─── Consommation ────────────────────────────────────────
+# ─── Usage ───────────────────────────────────────────────
 
 def test_usage_and_announced_quotas_are_shown(fake_llm, keys):
     fake_llm.headers = {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "998",

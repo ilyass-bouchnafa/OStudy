@@ -1,7 +1,7 @@
 """
-Import de plusieurs fichiers : doublons par empreinte du contenu, indexation
-en arriere-plan sous le verrou du sync, etat visible dans /imports et /files.
-Drive et l'indexation sont remplaces par des faux ; registre reel (isole).
+Import of several files: duplicates by content fingerprint, indexing in the
+background under the lock of the sync, state visible in /imports and /files.
+Drive and the indexing are replaced with fakes; real registry (isolated).
 """
 
 import hashlib
@@ -17,7 +17,7 @@ from src.ingestion import drive_uploader, file_registry, gdrive_loader, import_q
 
 @pytest.fixture
 def drive(monkeypatch):
-    """Faux Drive (un id par envoi) et fausse indexation (1 chunk, 0 pour un fichier 'vide')."""
+    """Fake Drive (one id per upload) and fake indexing (1 chunk, 0 for a file named 'vide')."""
     state = {"uploads": [], "indexed": [], "gate": None}
 
     def upload(file_bytes, file_name, file_extension):
@@ -53,8 +53,8 @@ def test_a_batch_imports_each_file_and_reports_each_one(api, drive):
         ("cours1.pdf", b"cours un"), ("copie.pdf", b"cours un"), ("scan.pdf", b"scan"), ("casse.docx", b"broken")]]
     assert [r["status"] for r in replies] == ["queued", "duplicate", "queued", "queued"]
     assert replies[1]["duplicate_of"] == "cours1.pdf"
-    assert drive["uploads"] == ["cours1.pdf", "scan.pdf", "casse.docx"]         # le doublon n'est pas envoye
-    assert _send(api, "notes.exe", b"x").status_code == 400                       # refuse avant tout envoi
+    assert drive["uploads"] == ["cours1.pdf", "scan.pdf", "casse.docx"]         # the duplicate is not sent
+    assert _send(api, "notes.exe", b"x").status_code == 400                       # refused before any upload
 
     assert import_queue.wait_idle()
     jobs = {j["file_name"]: j for j in api.get("/imports").json()}

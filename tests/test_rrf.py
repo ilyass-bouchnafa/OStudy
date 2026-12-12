@@ -27,7 +27,7 @@ def test_inputs_are_not_mutated():
 
 def test_ties_are_broken_deterministically():
     a, b = make_chunk("b-uid"), make_chunk("a-uid")
-    # a et b ont le meme score RRF (rangs (1, 2) et (2, 1)), quel que soit l'ordre d'entree
+    # a and b have the same RRF score (ranks (1, 2) and (2, 1)), whatever the input order
     first = reciprocal_rank_fusion([[a, b], [b, a]])
     second = reciprocal_rank_fusion([[b, a], [a, b]])
     assert [c["metadata"]["chunk_uid"] for c in first] == [c["metadata"]["chunk_uid"] for c in second] == ["a-uid", "b-uid"]

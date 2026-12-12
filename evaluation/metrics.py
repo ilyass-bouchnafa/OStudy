@@ -1,27 +1,27 @@
 """
 evaluation/metrics.py
 
-Metriques deterministes (sans LLM juge) de l'evaluation. Fonctions pures :
-memes entrees -> memes sorties, donc comparables d'une execution a l'autre.
+Deterministic metrics (without an LLM judge) of the evaluation. Pure functions:
+same inputs -> same outputs, so that runs can be compared.
 
-Retrieval, au niveau PAGE (drive_id, page) :
-    Les etiquettes du jeu de test designent des pages, pas des chunks : le
-    chunking change d'une experience a l'autre, les pages non.
-    Une liste classee de chunks est d'abord ramenee a une liste classee de
-    pages distinctes (premiere occurrence = rang de la page).
+Retrieval, at PAGE level (drive_id, page):
+    The labels of the test set designate pages, not chunks: the chunking changes
+    from one experiment to the next, the pages do not.
+    A ranked list of chunks is first reduced to a ranked list of distinct pages
+    (first occurrence = rank of the page).
 
-    recall@k  : part des pages pertinentes presentes dans les k premieres
-    hit@k     : 1 si au moins une page pertinente est dans les k premieres
-    MRR       : 1 / rang de la premiere page pertinente (0 si absente)
-    nDCG@k    : gain cumule actualise, pertinence binaire, normalise
+    recall@k  : share of the relevant pages present in the first k
+    hit@k     : 1 if at least one relevant page is in the first k
+    MRR       : 1 / rank of the first relevant page (0 if absent)
+    nDCG@k    : discounted cumulative gain, binary relevance, normalized
 
-Refus : sur les questions sans reponse (unanswerable), refuser est correct ;
-sur les autres, c'est un faux refus.
+Refusal: on unanswerable questions, refusing is right; on the others, it is a
+false refusal.
 
-Citations (sur la reponse BRUTE du LLM, avant resolution des [Cx]) :
-    invalid_rate      : citations vers un id absent du contexte fourni
-    uncited_rate      : phrases factuelles sans aucune citation
-    cited_relevant    : citations pointant vers une page etiquetee pertinente
+Citations (on the RAW answer of the LLM, before the [Cx] are resolved):
+    invalid_rate      : citations of an id absent from the given context
+    uncited_rate      : factual sentences without any citation
+    cited_relevant    : citations pointing to a page labelled relevant
 """
 
 import math
@@ -36,7 +36,7 @@ Page = tuple[str, int]
 # ---------------------------------------------------------------------------
 
 def ranked_pages(chunks: Iterable[dict]) -> list[Page]:
-    """Pages distinctes dans l'ordre de leur premiere apparition."""
+    """Distinct pages, in the order of their first appearance."""
     seen, pages = set(), []
     for chunk in chunks:
         page = (chunk["drive_id"], int(chunk["page"]))
@@ -68,7 +68,7 @@ def ndcg_at_k(ranked: list[Page], relevant: set[Page], k: int) -> float:
 
 
 def retrieval_scores(chunks: list[dict], relevant: Iterable[dict], ks=(1, 3, 5, 10)) -> dict:
-    """Toutes les metriques de retrieval pour une question (relevant non vide)."""
+    """All the retrieval metrics of a question (relevant not empty)."""
     rel = {(r["drive_id"], int(r["page"])) for r in relevant}
     pages = ranked_pages(chunks)
     scores = {f"recall@{k}": recall_at_k(pages, rel, k) for k in ks}
@@ -79,11 +79,11 @@ def retrieval_scores(chunks: list[dict], relevant: Iterable[dict], ks=(1, 3, 5, 
 
 
 # ---------------------------------------------------------------------------
-# Refus
+# Refusal
 # ---------------------------------------------------------------------------
 
-# Phrase imposee par le prompt actuel, marqueur prevu par le prompt v2, equivalents
-# FR, et message du pipeline quand l'index est vide.
+# Sentence imposed by the first prompt, marker of the current one, French
+# equivalents, and message of the pipeline when the index is empty.
 REFUSAL_MARKERS = (
     "i cannot find this information",
     "no_answer",
@@ -101,10 +101,10 @@ def is_refusal(answer: str) -> bool:
 
 def refusal_scores(items: list[dict]) -> dict:
     """
-    items : [{"answerable": bool, "refused": bool}, ...]
-    precision : parmi les refus, part justifiee (question sans reponse)
-    recall    : parmi les questions sans reponse, part refusee
-    false_refusal_rate : parmi les questions avec reponse, part refusee
+    items: [{"answerable": bool, "refused": bool}, ...]
+    precision: among the refusals, justified share (unanswerable question)
+    recall: among the unanswerable questions, share refused
+    false_refusal_rate: among the answerable questions, share refused
     """
     refused = [i for i in items if i["refused"]]
     unanswerable = [i for i in items if not i["answerable"]]
@@ -126,19 +126,19 @@ def refusal_scores(items: list[dict]) -> dict:
 # Citations
 # ---------------------------------------------------------------------------
 
-# Memes formes que src/generation/citation_guard.py, espaces comprises ("[ C4 ]")
+# Same forms as src/generation/citation_guard.py, spaces included ("[ C4 ]")
 _CITATION_GROUP_RE = re.compile(r"\[\s*(C\d+(?:\s*[,;]\s*C\d+)*)\s*\]")
-# Citation brute [C1] / [C1, C3] OU deja resolue [Fichier.pdf, Page 12]
+# Raw citation [C1] / [C1, C3] OR already resolved [File.pdf, Page 12]
 _ANY_CITATION = r"\[(?:\s*C\d+(?:\s*[,;]\s*C\d+)*\s*|[^\[\]]+?,\s*(?:Page|Slide)\s*\d+)\]"
 _ANY_CITATION_RE = re.compile(_ANY_CITATION)
-# Citations placees APRES la ponctuation ("... individus. [C2]") : on les
-# recolle avant le point, sinon le decoupage les detache de leur phrase.
+# Citations placed AFTER the punctuation ("... individus. [C2]"): moved back
+# before the full stop, otherwise the split detaches them from their sentence.
 _TRAILING_CITATIONS_RE = re.compile(r"([.!?])((?:\s*" + _ANY_CITATION + r")+)")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 
 def cited_ids(raw_answer: str) -> list[str]:
-    """Ids cites, y compris dans les formes groupees [C1, C3] (dans l'ordre, doublons compris)."""
+    """Ids cited, including in grouped forms [C1, C3] (in order, duplicates included)."""
     ids = []
     for group in _CITATION_GROUP_RE.findall(raw_answer):
         ids.extend(part.strip() for part in re.split(r"[,;]", group))
@@ -147,9 +147,9 @@ def cited_ids(raw_answer: str) -> list[str]:
 
 def factual_sentences(raw_answer: str) -> list[str]:
     """
-    Phrases a sourcer : une ligne de liste ou une phrase de paragraphe. On
-    ignore titres Markdown, lignes d'introduction finissant par ':' et
-    fragments trop courts pour porter un fait. Approximation assumee.
+    Sentences that need a source: a list line or a sentence of a paragraph.
+    Markdown titles, introduction lines ending with ':' and fragments too short to
+    carry a fact are ignored. An accepted approximation.
     """
     sentences = []
     for line in raw_answer.splitlines():
@@ -163,10 +163,10 @@ def factual_sentences(raw_answer: str) -> list[str]:
 
 def uncited_rate(answer: str) -> Optional[float]:
     """
-    Part des phrases factuelles sans citation, sur une reponse brute ([Cx])
-    ou resolue ([Fichier, Page X]). Une citation unique en fin de reponse,
-    sur sa propre ligne, ne couvre PAS les phrases precedentes : le prompt
-    exige une citation apres chaque affirmation.
+    Share of the factual sentences without a citation, on a raw answer ([Cx]) or
+    a resolved one ([File, Page X]). A single citation at the end of the answer,
+    on its own line, does NOT cover the previous sentences: the prompt requires a
+    citation after each statement.
     """
     sentences = factual_sentences(answer)
     if not sentences:
@@ -177,8 +177,8 @@ def uncited_rate(answer: str) -> Optional[float]:
 def citation_scores(raw_answer: str, context_ids: list[str],
                     id_to_page: Optional[dict] = None, relevant: Iterable[dict] = ()) -> dict:
     """
-    id_to_page : {"C1": (drive_id, page), ...} pour mesurer cited_relevant.
-    Les cles valent None quand elles ne sont pas definies (aucune citation...).
+    id_to_page: {"C1": (drive_id, page), ...}, to measure cited_relevant.
+    The keys are None when they are not defined (no citation...).
     """
     ids = cited_ids(raw_answer)
     valid = [i for i in ids if i in set(context_ids)]
@@ -197,17 +197,17 @@ def citation_scores(raw_answer: str, context_ids: list[str],
 
 
 # ---------------------------------------------------------------------------
-# Agregation
+# Aggregation
 # ---------------------------------------------------------------------------
 
 def mean(values: Iterable[Optional[float]]) -> Optional[float]:
-    """Moyenne en ignorant les None (metrique non definie pour un item)."""
+    """Mean ignoring the None values (metric not defined for an item)."""
     values = [v for v in values if v is not None]
     return sum(values) / len(values) if values else None
 
 
 def percentile(values: Iterable[float], q: float) -> Optional[float]:
-    """Percentile par rang le plus proche (q entre 0 et 100)."""
+    """Nearest-rank percentile (q between 0 and 100)."""
     ordered = sorted(values)
     if not ordered:
         return None

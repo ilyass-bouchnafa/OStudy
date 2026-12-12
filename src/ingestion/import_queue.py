@@ -1,18 +1,18 @@
 """
 src/ingestion/import_queue.py
 
-Import de fichiers depuis l'interface, plusieurs a la fois :
-  1. dans la requete (un fichier par requete, l'interface en envoie deux ou
-     trois en parallele) : doublon detecte par l'empreinte SHA-256 du contenu
-     (fichiers deja indexes et imports en cours), envoi dans le dossier Drive
-     indexe, copie dans le cache local ;
-  2. en arriere-plan : indexation, un fichier a la fois, sous le verrou du
-     sync (un sync et une indexation d'import ne tournent jamais ensemble ;
-     le sync saute les fichiers de la file).
+Import of files from the interface, several at a time:
+  1. in the request (one file per request, the interface sends two or three in
+     parallel): duplicate detected by the SHA-256 fingerprint of the content
+     (files already indexed and imports in progress), sent to the indexed Drive
+     folder, copied to the local cache;
+  2. in the background: indexing, one file at a time, under the lock of the
+     sync (a sync and the indexing of an import never run together; the sync
+     skips the files of the queue).
 
-Si le serveur s'arrete avant l'indexation, le fichier est deja sur Drive :
-le sync suivant l'indexe. L'etat des imports est garde en memoire (les
-derniers), lu par GET /imports et ajoute a GET /files tant qu'il est en cours.
+If the server stops before the indexing, the file is already on Drive: the next
+sync indexes it. The state of the imports is kept in memory (the last ones),
+read by GET /imports and added to GET /files as long as they are in progress.
 """
 
 import hashlib
@@ -29,8 +29,8 @@ from src.ingestion import file_registry, ocr, sources, sync_manager
 
 logger = logging.getLogger(__name__)
 
-MAX_PENDING = 50          # fichiers envoyes mais pas encore indexes
-KEEP_FINISHED = 100       # imports termines gardes pour l'affichage
+MAX_PENDING = 50          # files sent but not indexed yet
+KEEP_FINISHED = 100       # finished imports kept for the display
 
 UPLOADING, QUEUED, INDEXING = "uploading", "queued", "indexing"
 INDEXED, EMPTY, DUPLICATE, ERROR = "indexed", "empty", "duplicate", "error"
@@ -47,7 +47,7 @@ _hashes_completed: set = set()     # workspaces whose old files got their finger
 
 
 class QueueFull(RuntimeError):
-    """Trop de fichiers attendent leur indexation."""
+    """Too many files are waiting to be indexed."""
 
 
 def _public(job: dict) -> dict:
@@ -61,8 +61,8 @@ def _ocr(job: dict):
 
 def _complete_hashes() -> None:
     """
-    Fichiers indexes avant l'empreinte du contenu : empreinte calculee depuis
-    le cache local, une fois, pour qu'un doublon de ces fichiers soit reconnu.
+    Files indexed before the content fingerprint existed: fingerprint computed from
+    the local cache, once, so that a duplicate of these files is recognized.
     """
     if workspace.current() in _hashes_completed:
         return
@@ -86,10 +86,9 @@ def _trim() -> None:
 
 def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
     """
-    Accepte un fichier : doublon -> statut "duplicate" (rien n'est envoye) ;
-    sinon envoi sur Drive puis indexation en file -> statut "queued". Les
-    erreurs d'envoi (pas de jeton Drive, refus 403, reseau) remontent telles
-    quelles : l'API choisit le code HTTP.
+    Accepts a file: duplicate -> status "duplicate" (nothing is sent); otherwise
+    sent to Drive, then queued for indexing -> status "queued". Sending errors (no
+    Drive token, 403, network) go up as they are: the API chooses the HTTP status.
     """
     from src.ingestion.drive_uploader import EXTENSION_TO_MIME, upload_file_to_drive
 
@@ -99,8 +98,8 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
            "chunks": 0, "duplicate_of": None, "error": None, "hash": content_hash, "created": time.time(),
            "workspace": workspace.current()}
 
-    # Controle et reservation sous verrou : deux envois simultanes du meme
-    # contenu ne passent pas tous les deux
+    # Check and reservation under a lock: two simultaneous uploads of the same content
+    # do not both pass
     with _lock:
         pending = [j for j in _jobs.values() if j["status"] in _PENDING and _mine(j)]
         same = next((j for j in pending if j["hash"] == content_hash), None)
@@ -132,13 +131,13 @@ def submit(file_bytes: bytes, file_name: str, file_extension: str) -> dict:
             _jobs.pop(job["job_id"], None)
         raise
 
-    # Meme chemin qu'un fichier synchronise : le fichier est envoye a la racine
-    # du dossier Drive, donc son chemin Drive est son nom
+    # Same path as a synchronized file: the file is sent to the root of the Drive
+    # folder, so its Drive path is its name
     meta = {"id": uploaded["id"], "name": uploaded["name"], "path": uploaded["name"],
             "format": file_extension.lower().strip("."), "modifiedTime": uploaded.get("modifiedTime", ""),
             "mimeType": EXTENSION_TO_MIME.get(file_extension.lower(), "application/octet-stream"),
             "source_id": file_registry.MAIN_SOURCE}
-    # Sans cache local, le contenu reste en memoire jusqu'a l'indexation
+    # Without a local cache, the content stays in memory until the indexing
     cached = sync_manager.store_in_cache(meta["id"], meta["modifiedTime"], file_bytes)
     return _queue_job(job, meta, None if cached else file_bytes)
 
@@ -155,11 +154,11 @@ def _queue_job(job: dict, meta: dict, data: Optional[bytes]) -> dict:
 
 def _index(job: dict) -> None:
     meta = job["meta"]
-    with sync_manager.lock():           # attend la fin d'un sync en cours (de cet espace)
+    with sync_manager.lock():           # waits for the end of a sync in progress (of this space)
         with _lock:
             job["status"] = INDEXING
         try:
-            data = job.get("data") or sources.read_bytes(meta)   # le disque ou le cache, sinon Drive
+            data = job.get("data") or sources.read_bytes(meta)   # the disk or the cache, else Drive
             n_chunks = len(sync_manager.ingest_drive_file(meta, data))
             status, error = (INDEXED if n_chunks else EMPTY), None
         except Exception as e:
@@ -195,20 +194,20 @@ def _ensure_worker() -> None:
 
 
 def list_jobs() -> list[dict]:
-    """Imports recents, du plus recent au plus ancien."""
+    """Recent imports, from the most recent to the oldest."""
     with _lock:
         return [_public(j) for j in reversed(_jobs.values()) if _mine(j)]
 
 
 def pending_ids() -> set:
-    """Fichiers deja sur Drive mais pas encore indexes par la file : le sync les saute."""
+    """Files already on Drive but not indexed yet by the queue: the sync skips them."""
     with _lock:
         return {j["drive_id"] for j in _jobs.values()
                 if j["status"] in (QUEUED, INDEXING) and j["drive_id"] and _mine(j)}
 
 
 def pending_files() -> list[dict]:
-    """Imports en cours au format de GET /files, pour qu'ils apparaissent dans DOCUMENTS."""
+    """Imports in progress in the format of GET /files, so that they appear in DOCUMENTS."""
     with _lock:
         return [{"drive_id": j["drive_id"], "name": j["meta"]["name"], "path": j["meta"]["path"],
                  "format": j["meta"]["format"], "status": j["status"], "n_chunks": 0, "last_error": None,
@@ -217,7 +216,7 @@ def pending_files() -> list[dict]:
 
 
 def wait_idle(timeout: float = 10) -> bool:
-    """Attend que la file soit vide (tests). False si le delai est depasse."""
+    """Waits until the queue is empty (tests). False if the delay is exceeded."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         with _lock:
@@ -228,7 +227,7 @@ def wait_idle(timeout: float = 10) -> bool:
 
 
 def reset() -> None:
-    """Oublie les imports (tests)."""
+    """Forgets the imports (tests)."""
     with _lock:
         _jobs.clear()
     _hashes_completed.clear()

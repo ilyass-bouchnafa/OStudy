@@ -1,11 +1,11 @@
-# Secrets et données locales : ne jamais les copier dans l'image
+# Secrets and local data: never copied into the image
 .env
 credentials/
 data/
 qdrant_storage/
 chroma_db/
 
-# Environnements et artefacts
+# Environments and artefacts
 venv/
 .venv/
 **/__pycache__/

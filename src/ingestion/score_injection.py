@@ -1,16 +1,16 @@
 """
 src/ingestion/score_injection.py
 
-Ajoute le score anti-injection (Prompt Guard 2) aux chunks deja
-indexes, sans reindexer : seul le champ injection_score du payload est
-ecrit (vecteurs inchanges). Les nouveaux fichiers sont scores a l'ingestion.
+Adds the anti-injection score (Prompt Guard 2) to the chunks already indexed,
+without reindexing: only the injection_score field of the payload is written
+(vectors unchanged). New files are scored at ingestion.
 
     python -m src.ingestion.score_injection
 
-Reprenable : les chunks deja scores sont sautes. Limite Groq de 15 000
-tokens/min -> ~1 500 chunks en une demi-heure environ. A la fin : la
-distribution des scores et les chunks au-dessus du seuil, a relire un par
-un (sur un corpus de cours, ce sont des faux positifs probables).
+Can be resumed: the chunks already scored are skipped. Groq limit of 15,000
+tokens/min -> ~1,500 chunks in about half an hour. At the end: the distribution
+of the scores and the chunks above the threshold, to be read one by one (on a
+course corpus, they are probably false positives).
 """
 
 import sys
@@ -34,7 +34,7 @@ def main() -> int:
             break
 
     todo = [p for p in points if p.payload.get("injection_score") is None]
-    print(f"{QDRANT_COLLECTION} : {len(points)} chunks, {len(todo)} a scorer")
+    print(f"{QDRANT_COLLECTION}: {len(points)} chunks, {len(todo)} to score")
     failures = 0
     for i, point in enumerate(todo, start=1):
         score = injection_score(point.payload["text"])
@@ -47,14 +47,14 @@ def main() -> int:
             print(f"  {i}/{len(todo)}")
 
     scores = [p.payload["injection_score"] for p in points if p.payload.get("injection_score") is not None]
-    print(f"\nScores : {len(scores)}/{len(points)} chunks ({failures} echecs, a relancer)")
+    print(f"\nScores: {len(scores)}/{len(points)} chunks ({failures} failures, to run again)")
     low = 0.0
     for high in BINS + [1.01]:
         print(f"  [{low:.2f}, {min(high, 1):.2f}{']' if high > 1 else '['} : {sum(low <= s < high for s in scores)}")
         low = high
     flagged = sorted((p for p in points if (p.payload.get("injection_score") or 0) >= INJECTION_THRESHOLD),
                      key=lambda p: -p.payload["injection_score"])
-    print(f"\nAu-dessus du seuil {INJECTION_THRESHOLD} (ecartes a la requete) : {len(flagged)}")
+    print(f"\nAbove the threshold {INJECTION_THRESHOLD} (dropped at query time): {len(flagged)}")
     for p in flagged:
         text = " ".join(p.payload["text"].split())[:200]
         print(f"  {p.payload['injection_score']:.3f}  {p.payload.get('source')} p.{p.payload.get('page')} : {text}")

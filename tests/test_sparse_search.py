@@ -1,8 +1,8 @@
 """
-Non-regression du bug BM25 : apres plusieurs syncs,
-la recherche sparse seule doit retrouver le document qui contient un terme
-rare. Sur l'ancien code (vocabulaire reconstruit dans un autre ordre a chaque
-sync), les indices de la requete ne correspondaient plus a ceux des documents.
+Regression test of a BM25 bug: after several syncs, the sparse search alone
+must find the document that holds a rare term. With a vocabulary rebuilt in
+another order at each sync, the indices of the query no longer matched those of
+the documents.
 """
 
 import pytest
@@ -33,7 +33,7 @@ def memory_qdrant(monkeypatch):
     monkeypatch.setattr(qdrant_store, "_client", client)
     monkeypatch.setattr(qdrant_store, "_collection_ready", False)
     monkeypatch.setattr(qdrant_store, "embedding_dimension", lambda: DIM)
-    # Le test porte sur le sparse : vecteurs denses factices (pas de modele a charger)
+    # The test is about the sparse part: fake dense vectors (no model to load)
     monkeypatch.setattr(
         qdrant_store, "embed_texts", lambda texts: [[1.0] + [0.0] * (DIM - 1)] * len(texts)
     )
@@ -53,7 +53,7 @@ def _sparse_top1(client, query):
 
 
 def test_sparse_search_finds_rare_term_after_two_syncs(memory_qdrant):
-    # Un fichier par sync, comme deux passages successifs de smart_sync()
+    # One file per sync, like two successive runs of smart_sync()
     for batch in (FILE_1, FILE_2):
         qdrant_store.index_chunks(batch)
 
@@ -63,8 +63,8 @@ def test_sparse_search_finds_rare_term_after_two_syncs(memory_qdrant):
 
 
 def test_idf_favours_the_rare_term(memory_qdrant):
-    # "filtre" est dans 3 documents, "fourier" dans 1 : Qdrant (Modifier.IDF)
-    # doit faire gagner le document qui contient le terme rare.
+    # "filtre" is in 3 documents, "fourier" in 1: Qdrant (Modifier.IDF) must make
+    # the document that holds the rare term win.
     qdrant_store.index_chunks(FILE_1 + FILE_2)
     assert _sparse_top1(memory_qdrant, "filtre fourier") == "f2_c0"
 
@@ -103,7 +103,7 @@ def test_delete_stale_chunks_with_nothing_to_keep_removes_the_file(memory_qdrant
 
 
 def test_count_points_and_scan_file_states(memory_qdrant):
-    assert qdrant_store.count_points() == 0  # pas encore de collection
+    assert qdrant_store.count_points() == 0  # no collection yet
     qdrant_store.index_chunks(FILE_1 + FILE_2)
 
     assert qdrant_store.count_points() == 6
@@ -112,8 +112,8 @@ def test_count_points_and_scan_file_states(memory_qdrant):
 
 
 def test_collection_with_another_embedding_dimension_is_refused(memory_qdrant):
-    qdrant_store.index_chunks(FILE_1)               # collection creee en dimension 384
-    qdrant_store._collection_ready = False          # nouveau process
-    qdrant_store.embedding_dimension = lambda: 768  # EMBEDDING_MODEL change sans reindexation
+    qdrant_store.index_chunks(FILE_1)               # collection created with 384 dimensions
+    qdrant_store._collection_ready = False          # new process
+    qdrant_store.embedding_dimension = lambda: 768  # EMBEDDING_MODEL changed without reindexing
     with pytest.raises(RuntimeError, match="dimension 384"):
         qdrant_store.ensure_collection()

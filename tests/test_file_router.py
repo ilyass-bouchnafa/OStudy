@@ -10,7 +10,7 @@ from src.ingestion.file_router import extract_text_from_bytes
 
 
 def _minimal_pdf(text: str) -> bytes:
-    """PDF d'une page avec du texte extractible, construit a la main (xref calcule)."""
+    """One-page PDF with extractable text, built by hand (computed xref)."""
     stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -60,8 +60,8 @@ def _minimal_pptx() -> bytes:
 SAMPLES = {
     "pdf": lambda: _minimal_pdf("Le filtre median"),
     "docx": lambda: _minimal_docx("Le filtre median"),
-    "gdoc": lambda: _minimal_pdf("Le filtre median"),  # Google Docs exportes en PDF
-    "gslides": lambda: _minimal_pdf("Le filtre median"),  # Google Slides exportes en PDF
+    "gdoc": lambda: _minimal_pdf("Le filtre median"),  # Google Docs exported to PDF
+    "gslides": lambda: _minimal_pdf("Le filtre median"),  # Google Slides exported to PDF
     "txt": lambda: b"Le filtre median",
     "md": lambda: b"# Filtres\n\nLe filtre median",
     "pptx": _minimal_pptx,

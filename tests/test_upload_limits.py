@@ -1,4 +1,4 @@
-"""Limites de taille de /upload et /transcribe (413), sans Drive ni Whisper."""
+"""Size limits of /upload and /transcribe (413), without Drive or Whisper."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,13 +36,13 @@ def test_file_under_the_limit_is_accepted(calls):
 
 
 def test_file_over_the_limit_is_refused_by_the_handler(calls):
-    response = _post("/upload", "file", 5000)   # sous la marge multipart : verifie par la lecture bornee
+    response = _post("/upload", "file", 5000)   # under the multipart margin: checked by the bounded read
     assert response.status_code == 413 and "File too large" in response.json()["detail"]
     assert calls["upload"] == 0
 
 
 def test_huge_body_is_refused_before_being_read(calls):
-    response = _post("/upload", "file", 200_000)   # Content-Length au-dela de limite + marge
+    response = _post("/upload", "file", 200_000)   # Content-Length beyond limit + margin
     assert response.status_code == 413
     assert calls["upload"] == 0
 

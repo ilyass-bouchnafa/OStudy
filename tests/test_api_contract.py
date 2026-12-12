@@ -89,7 +89,7 @@ def test_upload_without_drive_token_explains_the_auth_command(client, monkeypatc
     monkeypatch.setattr(drive_uploader, "upload_file_to_drive", no_token)
     response = client.post("/upload", files={"file": ("cours.pdf", b"%PDF")})
     assert response.status_code == 503 and "python -m src.ingestion.auth" in response.json()["detail"]
-    assert client.get("/imports").json() == []                     # rien n'est reste en attente
+    assert client.get("/imports").json() == []                     # nothing was left pending
 
 
 def test_upload_refused_by_drive_gives_403(client, monkeypatch):
@@ -149,7 +149,7 @@ def test_every_route_declares_a_response_model():
     from fastapi.routing import APIRoute
 
     def declared(route):
-        # une route binaire (PDF de la visionneuse) declare son type de contenu
+        # a binary route (PDF of the viewer) declares its content type
         return route.response_model is not None or "content" in route.responses.get(200, {})
 
     # Hidden routes are the browser's redirects to and from Google's sign-in page, not JSON

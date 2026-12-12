@@ -1,20 +1,21 @@
 """
 src/generation/llm_direct.py
 
-Mode Direct : reponse de connaissances generales, sans les documents, dans le
-MEME fil que le mode RAG (conversation_store). Continuite asymetrique, voulue :
+Direct mode: answer from general knowledge, without the documents, in the SAME
+thread as RAG mode (conversation_store). The continuity is asymmetric on
+purpose:
 
-  RAG -> Direct : le mode Direct lit les derniers tours de la conversation,
-                  RAG compris (citations retirees) : "explique-moi encore"
-                  fonctionne apres un changement de mode.
+  RAG -> Direct: Direct mode reads the last turns of the conversation, RAG
+                 included (citations removed): "explain it again" works after a
+                 change of mode.
 
-  Direct -> RAG : le mode RAG ne lit JAMAIS les messages Direct
-                  (get_history(modes=("rag",)) dans llm_chain).
+  Direct -> RAG: RAG mode NEVER reads the Direct messages
+                 (get_history(modes=("rag",)) in llm_chain).
 
-Le mode RAG garantit que la reponse vient des documents. Une reponse Direct
-(non sourcee, non verifiee) dans son historique pourrait etre reprise comme
-un fait acquis et casserait cette garantie. Le mode Direct n'en donne
-aucune : lui faire lire le contexte RAG n'affaiblit rien.
+RAG mode guarantees that the answer comes from the documents. A Direct answer
+(unsourced, unverified) in its history could be taken up as an established fact
+and would break that guarantee. Direct mode gives none: letting it read the RAG
+context weakens nothing.
 """
 
 import logging
@@ -46,15 +47,14 @@ async def ask_direct(question: str, thread_id: str, on_event: Optional[Callable[
     messages = [SystemMessage(content=SYSTEM_PROMPT_DIRECT)]
     for message in get_history(thread_id):
         if message.type == "ai":
-            # Citations [Fichier, Page X] retirees : ce mode ne doit pas citer de fichiers
+            # Citations [File, Page X] removed: this mode must not cite files
             message = AIMessage(content=strip_citations_for_eval(message.content))
         messages.append(message)
     messages.append(HumanMessage(content=question))
 
-    # Appel async : ne bloque pas la boucle d'evenements FastAPI. Une erreur
-    # du LLM remonte a l'API (code HTTP et message generique), au lieu d'etre
-    # renvoyee comme une reponse.
-    # Temperature 0,7 (connaissances generales), non mesuree.
+    # Async call: does not block FastAPI's event loop. An LLM error goes up to the
+    # API (HTTP status and generic message) instead of being returned as an answer.
+    # Temperature 0.7 (general knowledge), not measured.
     on_text = None
     if on_event:
         on_event({"type": "stage", "stage": "writing"})

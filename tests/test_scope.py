@@ -1,7 +1,7 @@
 """
-Perimetre de recherche d'une conversation : choix des documents ou dossiers,
-fichiers resolus au moment de la question, filtre applique par Qdrant (aucun
-extrait hors perimetre), refus qui le dit, et bouton « tous les documents ».
+Search scope of a conversation: choice of documents or folders, files resolved
+when the question is asked, filter applied by Qdrant (no excerpt outside the
+scope), refusal that says so, and "all the documents" button.
 """
 
 import asyncio
@@ -42,7 +42,7 @@ def api():
     return TestClient(main.app)
 
 
-# ─── Choix et resolution ─────────────────────────────────
+# ─── Choice and resolution ───────────────────────────────
 
 def test_no_choice_means_all_documents(library):
     resolved = scope.resolve([])
@@ -54,7 +54,7 @@ def test_files_and_live_folders_resolve_to_searchable_files(library):
                             {"type": "file", "id": "bd1"}])
     assert items == [{"type": "folder", "id": "S1/IA", "name": "IA"}, {"type": "file", "id": "bd1", "name": "SQL.pdf"}]
     assert scope.resolve(items).drive_ids == {"ia1", "ia2", "bd1"}
-    _file("ia3", "S1/IA/Logique.pdf")                                   # un dossier choisi est vivant
+    _file("ia3", "S1/IA/Logique.pdf")                                   # a chosen folder is live
     assert "ia3" in scope.resolve(items).drive_ids
     assert scope.resolve([{"type": "folder", "id": "S1", "name": "S1"}]).drive_ids == {"ia1", "ia2", "bd1", "ia3"}
 
@@ -91,7 +91,7 @@ def test_a_file_still_being_imported_is_pending(library, monkeypatch):
     assert resolved.notice == "TD3.pdf is still being indexed, so not used for this answer."
 
 
-# ─── Le filtre dans Qdrant ───────────────────────────────
+# ─── The filter in Qdrant ────────────────────────────────
 
 def test_the_search_never_returns_a_passage_outside_the_scope(monkeypatch):
     monkeypatch.setattr(qdrant_store, "_client", QdrantClient(":memory:"))
@@ -111,11 +111,11 @@ def test_the_search_never_returns_a_passage_outside_the_scope(monkeypatch):
     assert qdrant_store.hybrid_search("recherche", k=10, drive_ids=set()) == []
 
 
-# ─── La reponse ──────────────────────────────────────────
+# ─── The answer ──────────────────────────────────────────
 
 @pytest.fixture
 def pipeline(monkeypatch, fake_llm):
-    """Recherche factice qui respecte le perimetre ; rerank sans modele."""
+    """Fake search that respects the scope; rerank without a model."""
     corpus = {"ia1": make_chunk("ia_c0", "Le parcours en largeur utilise une file.", drive_id="ia1"),
               "bd1": make_chunk("bd_c0", "Un index accelere la recherche SQL.", drive_id="bd1")}
     seen = {}
@@ -159,7 +159,7 @@ def test_a_scope_with_nothing_indexed_refuses_without_calling_the_model(library,
     resolved = scope.resolve(scope.validate([{"type": "file", "id": "bd1"}]))
     result = asyncio.run(llm_chain.ask_async("What is BFS?", "t1", scope=resolved))
     assert result["refused"] and result["answer"] == llm_chain.SCOPED_REFUSAL_MESSAGES["en"]
-    assert len(result["message_ids"]) == 2                              # gardee dans la conversation
+    assert len(result["message_ids"]) == 2                              # kept in the conversation
 
 
 # ─── API ─────────────────────────────────────────────────
@@ -170,7 +170,7 @@ def test_scope_is_saved_per_conversation(api, library):
     assert view["file_count"] == 2 and not view["searched_all"]
     assert view["items"] == [{"type": "folder", "id": "S1/IA", "name": "IA", "status": "ready", "file_count": 2}]
     assert api.get("/threads/t1/scope").json() == view
-    assert api.get("/threads/t2/scope").json()["items"] == []           # chaque conversation a le sien
+    assert api.get("/threads/t2/scope").json()["items"] == []           # each conversation has its own
     assert api.put("/threads/t1/scope", json={"items": []}).json()["searched_all"]
     assert store.get_scope("t1") == []
 
@@ -196,7 +196,7 @@ def test_chat_uses_the_saved_scope_unless_asked_to_search_everything(api, librar
     assert seen[-1].drive_ids == {"bd1"} and body["scope"]["items"][0]["name"] == "SQL.pdf"
     body = api.post("/chat", json={"message": "q", "thread_id": "t1", "search_all": True}).json()
     assert seen[-1] is None and body["scope"] is None
-    assert store.get_scope("t1") != []                                  # le perimetre reste choisi
+    assert store.get_scope("t1") != []                                  # the scope stays chosen
 
 
 def test_clearing_a_conversation_forgets_its_scope(api, library):

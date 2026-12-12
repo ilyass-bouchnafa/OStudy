@@ -1,30 +1,27 @@
 """
 src/retrieval/qdrant_store.py
 
-Remplace l'ancien store ChromaDB et l'ancienne recherche hybride
-(BM25Okapi + somme ponderee alpha), supprimes depuis.
+Vector store: dense embeddings and BM25 sparse vectors in one Qdrant
+collection.
 
-Pourquoi cette migration ?
-----------------------------
-L'ancienne architecture (Chroma pour le dense + rank_bm25 reconstruit en
-Python a chaque requete) a deux limites qui deviennent bloquantes au-dela
-de quelques milliers de chunks :
+Why not a dense store plus a BM25 rebuilt in Python?
+----------------------------------------------------
+That first architecture had two limits that become blocking beyond a few
+thousand chunks:
 
-  1. hybrid_search() relisait TOUT le corpus et retokenizait TOUT pour
-     reconstruire un BM25Okapi() a CHAQUE appel -> O(corpus) par requete.
-  2. La fusion sparse/dense se faisait via un score alpha calcule cote
-     Python, sur deux echelles de score non comparables.
+  1. every search read and tokenized the WHOLE corpus again to rebuild the
+     BM25 index -> O(corpus) per query;
+  2. sparse and dense scores were merged with an alpha weight, on two scales
+     that cannot be compared.
 
-Qdrant resout les deux :
-  - Les sparse vectors BM25 sont indexes UNE FOIS au moment du sync (pas
-    a chaque requete), Qdrant fait le produit scalaire sparse cote
-    serveur avec un index inverse -> O(log n) au lieu de O(corpus), et
-    applique lui-meme l'IDF (Modifier.IDF), toujours a jour.
-  - Fusion sparse+dense par RRF sur les rangs, plus de score alpha a
-    regler a la main (fusion faite cote client : voir hybrid_search).
+Qdrant solves both:
+  - the BM25 sparse vectors are indexed ONCE, at sync time; Qdrant computes
+    the sparse product on the server with an inverted index, and applies the
+    IDF itself (Modifier.IDF), always up to date;
+  - sparse + dense merged by RRF on the ranks, no alpha to tune by hand (done
+    on the client side: see hybrid_search).
 
-Une seule collection Qdrant par etudiant/corpus (mono-utilisateur local :
-voir QDRANT_COLLECTION dans la config, scope par dossier Drive racine).
+One collection per library (QDRANT_COLLECTION in the configuration).
 """
 
 import logging
@@ -64,9 +61,9 @@ DENSE_VECTOR_NAME = "dense"
 SPARSE_VECTOR_NAME = "bm25"
 
 _client: Optional[QdrantClient] = None
-# Collection verifiee (format + index de payload) dans ce process : evite
-# deux appels reseau a chaque index_chunks / scroll. _collection_ready : celle
-# de l'espace "local" ; _ready_others : celles des autres comptes.
+# Collection checked (format + payload index) in this process: saves two network
+# calls at each index_chunks / scroll. _collection_ready: the one of the "local"
+# workspace; _ready_others: those of the other accounts.
 _collection_ready = False
 _ready_others: set = set()
 
@@ -91,7 +88,7 @@ def _set_ready(name: str, ready: bool) -> None:
 
 
 def get_client() -> QdrantClient:
-    """Singleton client Qdrant (evite de rouvrir une connexion par appel)."""
+    """Singleton Qdrant client (no new connection per call)."""
     global _client
     if _client is None:
         _client = QdrantClient(url=QDRANT_URL, timeout=QDRANT_TIMEOUT)
@@ -100,16 +97,16 @@ def get_client() -> QdrantClient:
 
 def ensure_collection():
     """
-    Cree la collection Qdrant si elle n'existe pas, avec deux espaces
-    vectoriels nommes : un dense (embeddings semantiques) et un sparse
-    (BM25, IDF applique cote serveur). Idempotent : ne fait rien si la
-    collection existe deja au bon format.
+    Creates the Qdrant collection if it does not exist, with two named vector
+    spaces: one dense (semantic embeddings) and one sparse (BM25, IDF applied
+    by the server). Idempotent: does nothing if the collection already exists
+    in the right format.
 
-    Une collection incompatible est refusee explicitement, car la rechercher
-    donnerait des resultats faux (ou une erreur obscure) :
-      - ancien format BM25 (sparse sans Modifier.IDF) ;
-      - vecteurs denses d'une autre dimension que le modele d'embedding
-        configure (EMBEDDING_MODEL change sans reindexation).
+    An incompatible collection is refused explicitly, because searching it
+    would give wrong results (or an obscure error):
+      - old BM25 format (sparse without Modifier.IDF);
+      - dense vectors of another dimension than the configured embedding model
+        (EMBEDDING_MODEL changed without a reindexing).
     """
     name = _collection()
     if _is_ready(name):
@@ -144,11 +141,11 @@ def ensure_collection():
         logger.info(f"qdrant: collection '{name}' creee")
         indexed_fields = set()
 
-    # Index de payload : les suppressions filtrees par drive_id / chunk_uid
-    # (sync, delete_stale_chunks) evitent un scan de toute la collection.
-    # Simple optimisation : construit en arriere-plan par Qdrant (wait=False)
-    # et jamais bloquant pour l'ingestion (sa creation sur une grosse
-    # collection depassait le timeout client et faisait echouer un fichier).
+    # Payload index: the deletions filtered by drive_id / chunk_uid (sync,
+    # delete_stale_chunks) avoid a scan of the whole collection. A mere
+    # optimization: built in the background by Qdrant (wait=False) and never
+    # blocking for the ingestion (creating it on a large collection exceeded the
+    # client's timeout and made a file fail).
     for field in ("drive_id", "chunk_uid"):
         if field not in indexed_fields:
             try:
@@ -161,7 +158,7 @@ def ensure_collection():
 
 
 def drop_collection():
-    """Supprime la collection (utilise par la reindexation complete)."""
+    """Deletes the collection (used by the full reindexing)."""
     name = _collection()
     get_client().delete_collection(name)
     _set_ready(name, False)
@@ -169,7 +166,7 @@ def drop_collection():
 
 
 def count_points() -> int:
-    """Nombre exact de chunks indexes (0 si la collection n'existe pas)."""
+    """Exact number of indexed chunks (0 if the collection does not exist)."""
     client = get_client()
     if not client.collection_exists(_collection()):
         return 0
@@ -178,9 +175,9 @@ def count_points() -> int:
 
 def scan_file_states() -> dict:
     """
-    {drive_id: {name, path, format, modifiedTime, source_id, n_chunks}} reconstruit
-    depuis les payloads, SANS le texte des chunks. Sert uniquement a
-    reconstruire le registre de fichiers quand il est vide.
+    {drive_id: {name, path, format, modifiedTime, source_id, n_chunks}} rebuilt
+    from the payloads, WITHOUT the text of the chunks. Only used to rebuild the
+    file registry when it is empty.
     """
     ensure_collection()
     client = get_client()
@@ -202,9 +199,9 @@ def scan_file_states() -> dict:
 
 def _stable_point_id(chunk_uid: str) -> str:
     """
-    Qdrant exige soit un int, soit un UUID comme point id. On derive un
-    UUID deterministe depuis le chunk_uid (meme chunk_uid -> meme UUID,
-    donc un re-sync remplace le point au lieu de le dupliquer).
+    Qdrant requires an int or a UUID as point id. A deterministic UUID is
+    derived from the chunk_uid (same chunk_uid -> same UUID, so a new sync
+    replaces the point instead of duplicating it).
     """
     import uuid
     return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_uid))
@@ -212,18 +209,17 @@ def _stable_point_id(chunk_uid: str) -> str:
 
 def index_chunks(chunks: List[dict]):
     """
-    Indexe une liste de chunks dans Qdrant (dense + sparse) en un seul
-    batch upsert. A appeler depuis le pipeline de sync, PAS a la requete.
+    Indexes a list of chunks in Qdrant (dense + sparse) in a single batch
+    upsert. To be called from the sync pipeline, NOT at query time.
 
-    Aucune statistique de corpus n'est necessaire : les index sparse sont
-    des hachages stables et l'IDF est calcule par Qdrant (voir
-    sparse_encoder.py).
+    No corpus statistics are needed: the sparse indices are stable hashes and
+    the IDF is computed by Qdrant (see sparse_encoder.py).
     """
     ensure_collection()
     client = get_client()
 
     texts = [retrieval_text(c) for c in chunks]
-    dense_vectors = embed_texts(texts)  # batch, plus rapide qu'un par un
+    dense_vectors = embed_texts(texts)  # in batches, faster than one by one
 
     points = []
     for chunk, dense_vec in zip(chunks, dense_vectors, strict=True):
@@ -249,39 +245,37 @@ def index_chunks(chunks: List[dict]):
 def hybrid_search(query: str, k: int = 30, use_sparse: bool = True,
                   drive_ids: Optional[Collection[str]] = None) -> List[dict]:
     """
-    Recherche hybride : sparse (BM25) + dense, interrogees en un seul aller-
-    retour Qdrant (query_batch_points), puis fusionnees par RRF.
+    Hybrid search: sparse (BM25) + dense, queried in a single Qdrant round trip
+    (query_batch_points), then merged by RRF.
 
-    Pourquoi la fusion cote client plutot que FusionQuery(RRF) de Qdrant ?
-    Les egalites de score sont frequentes en RRF, et Qdrant les ordonne de
-    facon instable : la meme requete renvoyait les positions 4 et 5
-    inversees d'un appel a l'autre (mesure du 27/10/2026), ce qui rendait
-    l'evaluation non reproductible et les contextes du LLM variables. La
-    fusion locale applique la MEME formule que Qdrant (1 / (2 + rang a
-    partir de 0), soit k=1 avec des rangs a partir de 1) et departage les
-    egalites de facon stable.
+    Why merge on the client side rather than with Qdrant's FusionQuery(RRF)?
+    Ties are frequent in RRF, and Qdrant orders them in an unstable way: the
+    same query returned positions 4 and 5 swapped from one call to the next
+    (measured on 2026-10-27), which made the evaluation non-reproducible and
+    the LLM's contexts vary. The local merge applies the SAME formula as Qdrant
+    (1 / (2 + rank from 0), i.e. k=1 with ranks from 1) and breaks the ties in
+    a stable way.
 
-    drive_ids : perimetre de la conversation (src/retrieval/scope.py) ; None =
-        tous les documents. Le filtre est applique PAR Qdrant, avant le
-        classement : les k resultats viennent tous du perimetre.
+    drive_ids: scope of the conversation (src/retrieval/scope.py); None = all
+        the documents. The filter is applied BY Qdrant, before the ranking: the
+        k results all come from the scope.
 
     Returns
     -------
-    list[dict] : chunks au format {"text", "metadata", "score"}
-        (meme format que l'ancien pipeline, pour ne rien casser en aval)
+    list[dict]: chunks in the format {"text", "metadata", "score"}
     """
     if drive_ids is not None and not drive_ids:
         return []
-    ensure_collection()  # une fois par process : refuse une collection incompatible avec le modele
+    ensure_collection()  # once per process: refuses a collection incompatible with the model
     client = get_client()
 
     scope = (Filter(must=[FieldCondition(key="drive_id", match=MatchAny(any=sorted(drive_ids)))])
              if drive_ids is not None else None)
     requests = [QueryRequest(query=embed_query(query), using=DENSE_VECTOR_NAME, limit=k * 2, with_payload=True,
                              filter=scope)]
-    # use_sparse=False : texte invente (passage HyDE), sans valeur lexicale
+    # use_sparse=False: invented text (HyDE passage), with no lexical value
     q_indices, q_values = encode_query_sparse(query) if use_sparse else ([], [])
-    if q_indices:  # requete sans aucun mot (ponctuation seule) : dense uniquement
+    if q_indices:  # query without any word (punctuation only): dense only
         requests.append(QueryRequest(
             query=SparseVector(indices=q_indices, values=q_values),
             using=SPARSE_VECTOR_NAME,
@@ -295,8 +289,8 @@ def hybrid_search(query: str, k: int = 30, use_sparse: bool = True,
     return reciprocal_rank_fusion(ranked_lists, k=QDRANT_RRF_K, top_n=k)
 
 
-# Constante RRF de Qdrant (1 / (2 + rang0)) exprimee pour reciprocal_rank_fusion
-# qui compte les rangs a partir de 1 : 1 / (1 + rang1).
+# Qdrant's RRF constant (1 / (2 + rank0)) expressed for reciprocal_rank_fusion,
+# which counts the ranks from 1: 1 / (1 + rank1).
 QDRANT_RRF_K = 1
 
 
@@ -308,9 +302,9 @@ def _point_to_chunk(point) -> dict:
 
 def get_all_chunks() -> List[dict]:
     """
-    Recupere tous les chunks indexes, texte compris (diagnostic, tests).
-    Scan complet : ne jamais l'appeler depuis un chemin frequent -- l'etat
-    des fichiers vient du registre (src/ingestion/file_registry.py).
+    Reads all the indexed chunks, text included (diagnosis, tests). A full
+    scan: never call it from a frequent path, the state of the files comes from
+    the registry (src/ingestion/file_registry.py).
     """
     client = get_client()
     ensure_collection()
@@ -355,9 +349,9 @@ def get_chunks_by_uid(chunk_uids: List[str], drive_ids: Optional[Collection[str]
 
 def get_file_chunks(drive_ids: Collection[str]) -> List[dict]:
     """
-    Tous les passages de ces fichiers, texte compris, dans l'ordre de lecture
-    (fichier, page, position dans la page) : outils de revision sur un
-    document entier, sans requete.
+    All the passages of these files, text included, in reading order (file,
+    page, position in the page): study tools on a whole document, without a
+    query.
     """
     client = get_client()
     ensure_collection()
@@ -378,9 +372,8 @@ def get_file_chunks(drive_ids: Collection[str]) -> List[dict]:
 
 def delete_chunks_by_drive_id(drive_id: str):
     """
-    Supprime tous les chunks d'un fichier, identifie par drive_id (PAS par
-    nom de fichier -> corrige la collision quand deux fichiers Drive
-    differents partagent le meme nom).
+    Deletes all the chunks of a file, identified by drive_id (NOT by file name:
+    two different Drive files can share the same name).
     """
     ensure_collection()
     client = get_client()
@@ -390,15 +383,15 @@ def delete_chunks_by_drive_id(drive_id: str):
             must=[FieldCondition(key="drive_id", match=MatchValue(value=drive_id))]
         ),
     )
-    logger.info(f"qdrant: chunks supprimes pour drive_id={drive_id}")
+    logger.info(f"qdrant: chunks deleted for drive_id={drive_id}")
 
 
 def delete_stale_chunks(drive_id: str, keep_uids: List[str]):
     """
-    Apres la reindexation d'un fichier modifie : supprime ses anciens
-    chunks qui n'existent plus dans la nouvelle version (ex : le fichier a
-    raccourci). Les chunks reindexes ont ete ecrases en place (meme
-    chunk_uid -> meme point), ils sont donc conserves.
+    After the reindexing of a modified file: deletes its old chunks that no
+    longer exist in the new version (e.g. the file got shorter). The reindexed
+    chunks were overwritten in place (same chunk_uid -> same point), so they
+    are kept.
     """
     if not keep_uids:
         delete_chunks_by_drive_id(drive_id)

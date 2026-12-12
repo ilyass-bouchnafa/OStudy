@@ -1,50 +1,48 @@
 """
 evaluation/run.py
 
-Execute l'evaluation sur evaluation/dataset.jsonl et ecrit un rapport
-reproductible dans evaluation/runs/.
+Runs the evaluation on evaluation/dataset.jsonl and writes a reproducible report
+in evaluation/runs/.
 
-    python -m evaluation.run --config retrieval            # deterministe, sans LLM, ~2 min
-    python -m evaluation.run --config baseline             # pipeline complet (LLM)
-    python -m evaluation.run --config baseline --judge     # + juge LLM (faithfulness, correction)
-    python -m evaluation.run --config baseline --resume evaluation/runs/<fichier>.json
-    python -m evaluation.run --config baseline --judge --types followup,multipart,unanswerable \
-        --model groq:openai/gpt-oss-120b          # comparatif : ce modele repond et prepare la recherche
+    python -m evaluation.run --config retrieval            # deterministic, without an LLM, ~2 min
+    python -m evaluation.run --config baseline             # full pipeline (LLM)
+    python -m evaluation.run --config baseline --judge     # + LLM judge (faithfulness, correctness)
+    python -m evaluation.run --config baseline --resume evaluation/runs/<file>.json
+    python -m evaluation.run --config no_expansion --judge --types followup,multipart,unanswerable
+        --model groq:openai/gpt-oss-120b                   # comparison: this model answers and plans
 
-Configurations (--config) :
-    retrieval          recherche hybride + rerank, SANS reecriture, expansion ni
-                       generation : deterministe et gratuit -> signal principal, gate de CI
-    retrieval_rewrite  + reecriture des questions de suivi avec l'historique (1 appel LLM
-                       pour les seules questions avec historique)
-                       = retrieval de PRODUCTION depuis la 3.4 (expansion desactivee)
+Configurations (--config):
+    retrieval          hybrid search + rerank, WITHOUT rewriting, expansion or generation:
+                       deterministic and free -> main signal, CI gate
+    retrieval_rewrite  + rewriting of the follow-up questions with the history (1 LLM call for
+                       the questions with a history only)
     retrieval_second_chance
-                       + seconde chance avant un refus de la porte (question reformulee avec
-                       les termes des documents, 1 petit appel LLM par refus) = PRODUCTION
-    retrieval_full     reecriture + multi-query + HyDE, sans generation
-    retrieval_scoped   comme retrieval, chaque question limitee aux fichiers de sa reponse
-                       attendue (perimetre de conversation) : doit faire au moins aussi bien
+                       + second chance before a refusal of the gate (question rephrased with the
+                       words of the documents, 1 small LLM call per refusal) = PRODUCTION search
+    retrieval_full     rewriting + multi-query + HyDE, without generation
+    retrieval_scoped   like retrieval, each question limited to the files of its expected answer
+                       (conversation scope): must do at least as well
     retrieval_no_hyde, retrieval_no_multi_query
-                       ablations de l'expansion
-    baseline           pipeline complet avec expansion (reference historique des
-                       evaluations de prompt)
-    no_expansion       pipeline complet de PRODUCTION (reecriture, sans multi-query ni HyDE)
+                       ablations of the expansion
+    baseline           full pipeline with expansion (historical reference of the prompt
+                       evaluations)
+    no_expansion       full PRODUCTION pipeline (rewriting, without multi-query or HyDE)
     no_hyde, no_multi_query, no_rewrite
-                       pipeline complet avec une etape desactivee (ablations)
-    no_second_chance   pipeline de PRODUCTION sans la seconde chance (ablation)
-    tutor              mode Tuteur (recherche de production), sur evaluation/dataset_tutor.jsonl
-                       par defaut : verdict et intention compares aux attendus ; le juge ne lit
-                       que le bloc tire du cours (l'explication generale n'a pas d'extrait)
+                       full pipeline with one step disabled (ablations)
+    no_second_chance   PRODUCTION pipeline without the second chance (ablation)
+    tutor              Tutor mode (production search), on evaluation/dataset_tutor.jsonl by
+                       default: verdict and intent compared with the expected ones; the judge only
+                       reads the block taken from the course (the general one has no excerpt)
 
-Ce que mesure chaque item (voir evaluation/metrics.py) :
-    retrieval avant et apres rerank (recall@k, hit@k, MRR, nDCG@10 au niveau page),
-    meilleur score du reranker (calibration du refus), refus,
-    citations, latence par etape, tokens ; avec --judge : faithfulness et
-    correction par rapport a la reponse de reference.
+What each item measures (see evaluation/metrics.py):
+    retrieval before and after the rerank (recall@k, hit@k, MRR, nDCG@10 at page level), best
+    score of the reranker (calibration of the refusal), refusal, citations, latency per step,
+    tokens; with --judge: faithfulness, and correctness against the reference answer.
 
-Isolation : base de conversations propre a l'execution (jamais data/), un
-thread par item, historique des questions de suivi injecte explicitement.
-Le fichier de resultats est reecrit apres chaque item : --resume reprend
-une execution interrompue (quota Groq, coupure).
+Isolation: a conversations database of its own (never data/), one thread per
+item, history of the follow-up questions injected explicitly.
+The results file is written again after each item: --resume continues an
+interrupted run (Groq quota, power cut).
 """
 
 import argparse
@@ -68,11 +66,11 @@ RUNS_DIR = EVAL_DIR / "runs"
 _ALL = {"use_multi_query": True, "use_hyde": True, "use_rewrite": True}
 CONFIGS = {
     "retrieval": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False},
-    # Meme recherche, limitee aux fichiers de la reponse attendue (perimetre de conversation)
+    # Same search, limited to the files of the expected answer (conversation scope)
     "retrieval_scoped": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": False,
                          "scope_to_expected": True},
     "retrieval_rewrite": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True},
-    # Recherche de production : reecriture + seconde chance avant un refus de la porte
+    # Production search: rewriting + second chance before a refusal of the gate
     "retrieval_second_chance": {"generate": False, "use_multi_query": False, "use_hyde": False, "use_rewrite": True,
                                 "second_chance": True},
     "retrieval_full": {"generate": False, **_ALL},
@@ -83,10 +81,10 @@ CONFIGS = {
     "no_multi_query": {"generate": True, **_ALL, "use_multi_query": False},
     "no_expansion": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False},
     "no_rewrite": {"generate": True, **_ALL, "use_rewrite": False},
-    # Configuration de production (sans expansion), sans la seconde chance
+    # Production configuration (without expansion), without the second chance
     "no_second_chance": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False,
                          "second_chance": False},
-    # Mode Tuteur, recherche de production ; son propre jeu de test
+    # Tutor mode, production search; its own test set
     "tutor": {"generate": True, **_ALL, "use_multi_query": False, "use_hyde": False, "mode": "tutor",
               "dataset": "dataset_tutor.jsonl"},
 }
@@ -95,7 +93,7 @@ logger = logging.getLogger("evaluation")
 
 
 # ---------------------------------------------------------------------------
-# Juge LLM (faithfulness a la RAGAS, correction par rapport a la reference)
+# LLM judge (faithfulness, correctness against the reference)
 # ---------------------------------------------------------------------------
 
 JUDGE_SYSTEM = "Tu es un evaluateur rigoureux de systemes de questions-reponses. Tu reponds uniquement en JSON."
@@ -124,10 +122,10 @@ def judge(item: dict, answer: str, contexts: list[str]) -> dict:
 
     scores = {"faithfulness": None, "correctness": None, "unsupported_claims": []}
     if m.is_refusal(answer):
-        return scores  # un refus n'affirme rien : la fidelite n'a pas de sens
+        return scores  # a refusal states nothing: faithfulness means nothing
     numbered = "\n\n".join(f"[{i}] {c}" for i, c in enumerate(contexts, start=1))
-    # La note "partie non couverte" ajoutee par le code n'est pas un fait a
-    # verifier (le juge la comptait comme affirmation non soutenue)
+    # The "uncovered part" note added by the code is not a fact to check (the judge
+    # counted it as an unsupported claim)
     from src.generation.llm_chain import PARTIAL_MESSAGES
     claims_text = answer
     for note in PARTIAL_MESSAGES.values():
@@ -210,7 +208,7 @@ def tutor_judge(item: dict, out: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 class DailyQuotaExhausted(RuntimeError):
-    """Quota JOURNALIER Groq epuise (200 000 tokens/jour pour gpt-oss-20b) : inutile d'insister."""
+    """DAILY quota used up (200,000 tokens/day for gpt-oss-20b at Groq): no point in insisting."""
 
 
 def _is_rate_limit(error: Exception) -> bool:
@@ -226,9 +224,9 @@ def _is_daily_quota(error: Exception) -> bool:
 
 async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
     """
-    Le quota par minute (8 000 tokens/min) se reconstitue en quelques
-    secondes : on patiente. Le quota par JOUR, lui, ne revient qu'au bout de
-    plusieurs heures : on abandonne tout de suite (DailyQuotaExhausted).
+    The per-minute quota (8,000 tokens/min) comes back within seconds: we wait.
+    The DAILY quota only comes back after several hours: we give up at once
+    (DailyQuotaExhausted).
     """
     for attempt in range(attempts):
         try:
@@ -238,16 +236,16 @@ async def _with_retry(make_call, attempts: int = 6, wait_s: float = 30.0):
                 raise DailyQuotaExhausted(str(e)) from e
             if not _is_rate_limit(e) or attempt == attempts - 1:
                 raise
-            logger.info(f"limite de debit Groq, nouvelle tentative dans {wait_s:.0f} s")
+            logger.info(f"rate limited, trying again in {wait_s:.0f} s")
             await asyncio.sleep(wait_s)
 
 
 def _raise_if_rate_limited(plan) -> None:
     """
-    Le planificateur se replie sur la question brute en cas d'erreur (bon
-    comportement en production). En evaluation, un repli du a la limite de
-    debit Groq mesurerait un pipeline degrade sans le dire : on remonte
-    l'erreur pour que _with_retry patiente et recommence l'item.
+    The planner falls back to the raw question on error (the right behaviour in
+    production). In an evaluation, a fallback caused by Groq's rate limit would
+    silently measure a degraded pipeline: the error is raised so that _with_retry
+    waits and runs the item again.
     """
     error = (plan.error if hasattr(plan, "error") else (plan or {}).get("error")) or ""
     if _is_rate_limit(RuntimeError(error)):
@@ -256,10 +254,10 @@ def _raise_if_rate_limited(plan) -> None:
 
 def _raise_if_second_chance_failed(attempt) -> None:
     """
-    Seconde chance en echec (reseau coupe, limite de debit) : en production
-    le refus est garde ; en evaluation, l'item mesurerait un pipeline degrade.
-    Limite de debit : _with_retry patiente et recommence ; autre erreur :
-    l'item est compte en erreur au lieu d'etre mesure.
+    Failed second chance (network down, rate limit): in production the refusal is
+    kept; in an evaluation, the item would measure a degraded pipeline. Rate
+    limit: _with_retry waits and tries again; other error: the item is counted as
+    an error instead of being measured.
     """
     error = (attempt.error if hasattr(attempt, "error") else (attempt or {}).get("error")) or ""
     if error:
@@ -271,7 +269,7 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     from src.generation.llm_chain import _chunk_ref, passes_gate, rerank_retrieval, second_chance
     from src.retrieval.query_processor import advanced_retrieve_async
 
-    # Perimetre = fichiers de la reponse attendue ; question sans reponse : tous les documents
+    # Scope = files of the expected answer; unanswerable question: all the documents
     expected = {r["drive_id"] for r in item.get("relevant", [])}
     drive_ids = expected if config.get("scope_to_expected") and expected else None
 
@@ -292,7 +290,7 @@ async def _retrieval_only(item: dict, config: dict) -> dict:
     rerank_ms = round((time.perf_counter() - step) * 1000)
     timings = {"retrieval_ms": retrieval_ms, "rerank_ms": rerank_ms}
 
-    # Meme seconde chance qu'en production (llm_chain.second_chance) avant un refus de la porte
+    # Same second chance as in production (llm_chain.second_chance) before a refusal of the gate
     attempt = None
     if config.get("second_chance") and final and not passes_gate(final):
         async def retry():
@@ -382,7 +380,8 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
     result["timings_ms"] = trace["timings_ms"]
     result["usage"] = trace.get("usage")
     final = trace["final_chunks"]
-    result["best_rerank_score"] = max((c["rerank_score"] for c in final), default=None)
+    # Passages read again for a tutor move (the previous answer's) have no score
+    result["best_rerank_score"] = max((c["rerank_score"] for c in final if c["rerank_score"] is not None), default=None)
     result["sub_questions"] = (result["plan"] or {}).get("sub_questions") or []
     result["final_pages"] = [[c["drive_id"], c["page"]] for c in final]
     result["second_chance"] = trace.get("second_chance")
@@ -396,15 +395,15 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
         id_to_page = {cid: (c["drive_id"], c["page"]) for cid, c in zip(trace.get("context_ids", []), final, strict=False)}
         result["citations"] = m.citation_scores(trace["raw_answer"] or "", trace.get("context_ids", []),
                                                 id_to_page, item.get("relevant", []))
-        # Reponse sans aucune citation valide (refus exclus), signalee a l'utilisateur
+        # Answer without any valid citation (refusals excluded), reported to the user
         result["citations"]["unsourced"] = None if result["refused"] else float(out.get("unsourced", False))
-        # Tuteur : le juge lit le bloc tire du cours seul ; sans bloc cours, rien a lui soumettre
+        # Tutor: the judge only reads the block taken from the course; without one, there is nothing to submit
         judged = (out.get("answer_for_eval") if _has_course(out.get("segments")) else None) if mode == "tutor" else answer
         if use_judge and judged:
             from evaluation import llm as judge_llm
             before = dict(judge_llm.usage)
             result["judge"] = await asyncio.to_thread(judge, item, judged, contexts)
-            # Tokens du juge (quota separe, gpt-oss-120b) : pour planifier les prochaines executions
+            # Tokens of the judge (separate quota, gpt-oss-120b): to plan the next runs
             result["judge_usage"] = {k: judge_llm.usage[k] - before[k] for k in before}
     return result
 
@@ -443,10 +442,10 @@ def judge_saved_course(item: dict, result: dict, thread_id: str) -> None:
 
 def tutor_scores(item: dict, out: dict) -> dict:
     """
-    Ce que le code du Tuteur a decide, compare aux attendus du jeu : verdict
-    (une valeur ou une liste de valeurs acceptees) et intention. Les criteres
-    qui demandent de lire la reponse (must_include, solution donnee trop tot)
-    sont laisses au juge.
+    What the tutor's code decided, compared with what the set expects: verdict
+    (one value or a list of accepted ones) and intent. The criteria that require
+    reading the answer (must_include, solution given too early) are left to the
+    judge.
     """
     expected = item.get("expected_verdict")
     accepted = expected if isinstance(expected, list) else [expected] if expected else []
@@ -464,7 +463,7 @@ def tutor_scores(item: dict, out: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Agregation
+# Aggregation
 # ---------------------------------------------------------------------------
 
 def _mean_of(results: list[dict], section: str, key: str):
@@ -477,8 +476,8 @@ def summarize(results: list[dict]) -> dict:
     for section in ("retrieval", "retrieval_reranked"):
         summary[section] = {k: _mean_of(ok, section, k)
                             for k in ("recall@1", "recall@5", "recall@10", "hit@5", "mrr", "ndcg@10")}
-    # Decision de la porte seule (score apres une eventuelle seconde chance) :
-    # mesurable sans generation, donc sans quota
+    # Decision of the gate alone (score after a possible second chance): can be
+    # measured without generation, hence without quota
     from src.config import REFUSAL_THRESHOLD
     scored = [r for r in ok if r.get("best_rerank_score") is not None]
     if REFUSAL_THRESHOLD is not None and scored:
@@ -518,7 +517,7 @@ def summarize(results: list[dict]) -> dict:
         }
     tokens = [r["usage"] for r in ok if r.get("usage")]
     if tokens:
-        # reasoning_tokens : absent des executions anterieures a 3.10 (langchain-groq)
+        # reasoning_tokens: absent from the oldest runs
         summary["generation_tokens_mean"] = {k: m.mean(t[k] for t in tokens if t.get(k) is not None)
                                              for k in ("input_tokens", "output_tokens", "total_tokens",
                                                        "reasoning_tokens")
@@ -570,7 +569,7 @@ def load_dataset(path: Path = DATASET_PATH) -> list[dict]:
 
 
 def _display_path(path: Path) -> str:
-    """Chemin relatif au depot si possible (rapports portables), sinon absolu."""
+    """Path relative to the repository if possible (portable reports), else absolute."""
     try:
         return str(path.resolve().relative_to(EVAL_DIR.parent.resolve()))
     except ValueError:
@@ -578,7 +577,7 @@ def _display_path(path: Path) -> str:
 
 
 def _settings_snapshot() -> dict:
-    """Tout ce qui determine le resultat, pour qu'une execution soit reproductible et comparable."""
+    """Everything that determines the result, so that a run can be reproduced and compared."""
     from src import config
     from src.generation.prompts import PROMPT_VERSION, system_prompt
     from src.ingestion.chunker import CHUNKER_VERSION
@@ -591,7 +590,7 @@ def _settings_snapshot() -> dict:
                                     cwd=EVAL_DIR.parent).stdout.strip())
     except OSError:
         commit, dirty = None, None
-    try:  # un sync (fichier ajoute sur Drive) change le corpus : visible ici
+    try:  # a sync (file added to Drive) changes the corpus: visible here
         from src.retrieval.qdrant_store import get_client
         points = get_client().count(config.QDRANT_COLLECTION, exact=True).count
     except Exception:
@@ -599,7 +598,7 @@ def _settings_snapshot() -> dict:
     return {
         "qdrant_points": points,
         "git_commit": commit, "src_uncommitted_changes": dirty, "qdrant_collection": config.QDRANT_COLLECTION,
-        # Modeles effectifs : reglages de l'interface, sinon .env
+        # Models actually used: settings of the interface, else .env
         "llm_model": model_for("rag").model, "llm_provider": model_for("rag").provider,
         "planner_llm": str(model_for("planner")), "judge_llm": str(model_for("judge")),
         "llm_temperature": config.LLM_TEMPERATURE,
@@ -626,20 +625,20 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
     from src.llm import client as llm
     from src.llm.providers import parse_model_ref
 
-    # Un repli sur un autre fournisseur changerait le modele mesure : le quota
-    # epuise arrete l'execution (DailyQuotaExhausted), il ne bascule pas.
+    # A fallback to another provider would change the measured model: an exhausted
+    # quota stops the run (DailyQuotaExhausted), it does not switch.
     llm.set_fallback_enabled(False)
     config = CONFIGS[config_name]
-    # Le jeu de la configuration (le Tuteur a le sien), sauf si --dataset en donne un autre
+    # The set of the configuration (the tutor has its own), unless --dataset gives another one
     dataset_path = dataset_path or (EVAL_DIR / config["dataset"] if config.get("dataset") else DATASET_PATH)
     items = load_dataset(dataset_path)
     if types:
         items = [i for i in items if i["type"] in types]
     if limit:
         items = items[:limit]
-    # Les questions sans reponse restent evaluees meme sans generation : pas
-    # de metrique de retrieval, mais leur meilleur score de rerank sert a
-    # calibrer le refus (evaluation/calibrate_refusal.py).
+    # Unanswerable questions are evaluated even without generation: no retrieval
+    # metric, but their best rerank score is used to calibrate the refusal
+    # (evaluation/calibrate_refusal.py).
 
     if resume:
         out_path, report = resume, json.loads(resume.read_text(encoding="utf-8"))
@@ -649,8 +648,8 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
             "at": datetime.now().isoformat(timespec="seconds"),
             "llm": model or str(llm.model_for("rag")), "judge_llm": str(llm.model_for("judge")),
         })
-    # Comparatif des modeles : celui-ci repond (et prepare la recherche) a la place de l'ordre
-    # de l'utilisateur ; sans repli, le modele mesure est bien celui demande.
+    # Comparison of models: this one answers (and plans the search) instead of the
+    # user's order; without a fallback, the measured model is the requested one.
     if model:
         llm.prefer(parse_model_ref(model))
     if not resume:
@@ -667,15 +666,15 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
             "items": [],
         }
     RUNS_DIR.mkdir(exist_ok=True)
-    # Isolation : conversations de l'evaluation dans leur propre base
+    # Isolation: the conversations of the evaluation in their own database
     conversation_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.conversations.db"
     # No profile of the student: the tutor's answers are measured as for anyone, and nothing is deduced
     from src import learner_store
     learner_store.DB_PATH = RUNS_DIR / f"{report['run_id']}.learner.db"
     conversation_store.init_db()
 
-    # Reprise : les items en erreur sont retentes ; les metriques derivees de
-    # la reponse sont recalculees (definitions qui ont pu evoluer depuis).
+    # Resuming: the items in error are tried again; the metrics derived from the
+    # answer are computed again (their definitions may have changed since).
     report["items"] = [r for r in report["items"] if "error" not in r]
     for r in report["items"]:
         if r.get("answer") is not None and r.get("citations"):
@@ -693,29 +692,29 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
                 await asyncio.to_thread(judge_saved_course, item, result, f"{report['run_id']}:{item['id']}")
             except Exception as e:
                 if _is_daily_quota(e):
-                    report["stopped_reason"] = f"quota journalier du juge epuise avant {item['id']} : {e}"[:400]
-                    logger.error(f"Quota JOURNALIER du juge epuise : arret. Reprendre avec --resume {out_path}")
+                    report["stopped_reason"] = f"daily quota of the judge used up before {item['id']}: {e}"[:400]
+                    logger.error(f"DAILY quota of the judge used up: stopping. Resume with --resume {out_path}")
                     break
-                logger.error(f"{item['id']}: fidelite non jugee : {type(e).__name__}: {e}")
+                logger.error(f"{item['id']}: faithfulness not judged: {type(e).__name__}: {e}")
                 continue
             report["summary"] = summarize(report["items"])
             out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-            logger.info(f"[{n}/{len(items)}] {item['id']} fidelite jugee")
+            logger.info(f"[{n}/{len(items)}] {item['id']} faithfulness judged")
             continue
         try:
             try:
                 result = await evaluate_item(item, config, report["run_id"], use_judge)
             except Exception as e:
-                # Le juge (SDK groq synchrone, evaluation/llm.py) ne passe pas par
-                # _with_retry : son quota journalier arrive ici comme une erreur
-                # ordinaire. Sans ce test, l'execution continuait en consommant le
-                # quota du generateur pour des items tous en erreur.
+                # The judge (synchronous call, evaluation/llm.py) does not go through
+                # _with_retry: its daily quota arrives here as an ordinary error. Without this
+                # check, the run would go on, spending the generator's quota on items that all
+                # end up in error.
                 if not isinstance(e, DailyQuotaExhausted) and _is_daily_quota(e):
                     raise DailyQuotaExhausted(str(e)) from e
                 raise
         except DailyQuotaExhausted as e:
-            report["stopped_reason"] = f"quota journalier Groq epuise avant {item['id']} : {e}"[:400]
-            logger.error(f"Quota JOURNALIER Groq epuise : arret. Reprendre plus tard avec --resume {out_path}")
+            report["stopped_reason"] = f"daily quota used up before {item['id']}: {e}"[:400]
+            logger.error(f"DAILY quota used up: stopping. Resume later with --resume {out_path}")
             break
         except Exception as e:
             logger.error(f"{item['id']}: {type(e).__name__}: {e}")
@@ -723,7 +722,7 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
         report["items"].append(result)
         report["summary"] = summarize(report["items"])
         out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-        logger.info(f"[{n}/{len(items)}] {item['id']} {'ERREUR' if 'error' in result else 'ok'}")
+        logger.info(f"[{n}/{len(items)}] {item['id']} {'ERROR' if 'error' in result else 'ok'}")
 
     report["summary"] = summarize(report["items"])
     report["complete"] = "stopped_reason" not in report and len(report["items"]) == len(items)
@@ -740,21 +739,21 @@ def main() -> int:
     for noisy in ("httpx", "src", "sentence_transformers", "googleapiclient"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(description="Evaluation de OStudy")
+    parser = argparse.ArgumentParser(description="Evaluation of OStudy")
     parser.add_argument("--config", choices=sorted(CONFIGS), default="baseline")
-    parser.add_argument("--judge", action="store_true", help="ajoute le juge LLM (faithfulness, correction)")
-    parser.add_argument("--limit", type=int, help="n premiers items seulement")
-    parser.add_argument("--types", help="types a evaluer, separes par des virgules")
-    parser.add_argument("--resume", type=Path, help="reprendre une execution interrompue")
-    parser.add_argument("--dataset", type=Path, help="par defaut, celui de la configuration (dataset.jsonl)")
-    parser.add_argument("--model", help="comparatif : fournisseur:modele qui repond, ex. groq:openai/gpt-oss-120b")
+    parser.add_argument("--judge", action="store_true", help="add the LLM judge (faithfulness, correctness)")
+    parser.add_argument("--limit", type=int, help="first n items only")
+    parser.add_argument("--types", help="types to evaluate, separated by commas")
+    parser.add_argument("--resume", type=Path, help="resume an interrupted run")
+    parser.add_argument("--dataset", type=Path, help="by default, the one of the configuration (dataset.jsonl)")
+    parser.add_argument("--model", help="comparison: provider:model that answers, e.g. groq:openai/gpt-oss-120b")
     args = parser.parse_args()
 
     out_path = asyncio.run(run(args.config, args.judge, args.limit,
                                set(args.types.split(",")) if args.types else None, args.resume, args.dataset,
                                args.model))
     from evaluation.report import write_report
-    print(f"Resultats : {out_path}\nRapport   : {write_report()}")
+    print(f"Results: {out_path}\nReport : {write_report()}")
     return 0
 
 

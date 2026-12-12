@@ -18,16 +18,16 @@ afterEach(() => {
 
 const exam = (extra) => ({ drive_id: "qcm", name: "QCM_VF.pdf", exam: true, ...extra });
 const render = (file, props = {}) => act(() => root.render(
-  <ExamSettings file={file} folders={["CYBER", "SE_OUATIK"]} courseFiles={[{ drive_id: "spark", name: "atelier_spark.pdf" }]}
+  <ExamSettings file={file} folders={["CYBER", "SE_COURSE"]} courseFiles={[{ drive_id: "spark", name: "atelier_spark.pdf" }]}
                 onMarkExam={() => {}} onChange={() => {}} onClose={() => {}} {...props} />));
 const suggestBtn = () => container.querySelector(".exs-suggest");
 
 test("an exam filed in a folder is for that folder, and another course can be chosen", () => {
   const onChange = jest.fn();
-  render(exam({ exam_folder: "SE_OUATIK", exam_for: { type: "folder", id: "SE_OUATIK" }, exam_for_auto: true }), { onChange });
+  render(exam({ exam_folder: "SE_COURSE", exam_for: { type: "folder", id: "SE_COURSE" }, exam_for_auto: true }), { onChange });
   const select = container.querySelector("select");
   expect(select.value).toBe("auto");
-  expect(select.options[0].textContent).toBe("Its folder (SE_OUATIK)");
+  expect(select.options[0].textContent).toBe("Its folder (SE_COURSE)");
   act(() => { select.value = "folder:CYBER"; select.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ drive_id: "qcm" }), { type: "folder", id: "CYBER" });
   expect(suggestBtn()).toBeNull();                                    // it has a course
@@ -35,14 +35,14 @@ test("an exam filed in a folder is for that folder, and another course can be ch
 
 test("an exam with no course asks for a suggestion, used on a click", async () => {
   const onChange = jest.fn();
-  const suggest = jest.fn().mockResolvedValue({ suggestion: { type: "folder", id: "SE_OUATIK", name: "SE_OUATIK" } });
+  const suggest = jest.fn().mockResolvedValue({ suggestion: { type: "folder", id: "SE_COURSE", name: "SE_COURSE" } });
   render(exam({ exam_folder: null, exam_for: null, exam_for_auto: true }), { onChange, suggest });
   expect(container.querySelector("select").options[0].textContent).toBe("Its folder (none: at the root)");
   await act(async () => suggestBtn().click());
   expect(suggest).toHaveBeenCalledWith("qcm");
-  expect(suggestBtn().textContent).toContain("Use SE_OUATIK");
+  expect(suggestBtn().textContent).toContain("Use SE_COURSE");
   act(() => suggestBtn().click());
-  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ drive_id: "qcm" }), { type: "folder", id: "SE_OUATIK" });
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ drive_id: "qcm" }), { type: "folder", id: "SE_COURSE" });
 });
 
 test("without a clear match it says to choose", async () => {

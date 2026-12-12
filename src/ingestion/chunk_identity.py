@@ -1,44 +1,37 @@
 """
 src/ingestion/chunk_identity.py
 
-Corrige la collision d'identifiant de chunk.
+Unique identifier of a chunk.
 
-Probleme initial :
--------------------
+Why not the file name?
+----------------------
     chunk_id = f"{source}_p{page}_c{chunk_index}"
 
-`source` est le NOM de fichier (ex: "TD1.pdf"). Si deux fichiers s'appellent
-"TD1.pdf" dans deux dossiers Drive differents (tres frequent : un etudiant
-range "TD1.pdf" dans "Semestre 5/" ET dans "Semestre 6/Rappels/"), les deux
-fichiers generent EXACTEMENT le meme chunk_id pour leur page 1 / chunk 0.
+`source` is the NAME of the file (e.g. "TD1.pdf"). If two files are called
+"TD1.pdf" in two Drive folders (very frequent: a student keeps one in
+"Semestre 5/" AND one in "Semestre 6/Rappels/"), both produce EXACTLY the same
+identifier for their page 1 / chunk 0: deleting or updating one overwrites the
+chunks of the OTHER, and the context can mix or lose passages of a document
+that was never touched.
 
-Consequence concrete : suppression ou mise a jour de l'un des deux fichiers
-ecrase/efface les chunks de l'AUTRE par collision de cle -> le contexte
-recupere peut melanger ou perdre des passages d'un document qui n'a jamais
-ete touche. C'est le bug "contexte recupere contredit le document reel".
-
-Fix :
------
-On utilise le `drive_id` (identifiant unique fourni par Google Drive,
-jamais reutilise meme si le fichier est renomme ou deplace) comme racine
-de l'identifiant, jamais le nom de fichier.
+The `drive_id` (unique identifier given by Google Drive, never reused even if
+the file is renamed or moved) is therefore the root of the identifier:
 
     chunk_uid = f"{drive_id}_p{page}_c{chunk_index}"
 
-`drive_id` doit etre propage depuis gdrive_loader.py -> file_router.py ->
-chunker.py -> qdrant_store.py. Le nom de fichier ("source") reste affiche
-a l'utilisateur (pour les citations), mais n'est plus jamais utilise comme
-cle d'identite.
+It is carried from gdrive_loader.py to file_router.py, chunker.py and
+qdrant_store.py. The file name ("source") is still shown to the user (in the
+citations), but is never used as an identity key.
 """
 
 
 def build_chunk_uid(drive_id: str, page: int, chunk_index: int) -> str:
     """
-    Construit l'identifiant unique et stable d'un chunk.
+    Builds the unique and stable identifier of a chunk.
 
-    drive_id est l'identifiant Google Drive du fichier (champ "id" retourne
-    par l'API Drive), PAS le nom de fichier. Il ne change jamais, meme si
-    l'utilisateur renomme ou deplace le fichier dans son Drive.
+    drive_id is the Google Drive identifier of the file (the "id" field returned
+    by the Drive API), NOT the file name. It never changes, even if the user
+    renames or moves the file in their Drive.
     """
     if not drive_id:
         raise ValueError(

@@ -1,29 +1,17 @@
 """
 src/generation/conversation_store.py
 
-Corrige la fuite de memoire entre sessions.
+Conversations, in SQLite, scoped by thread_id.
 
-Probleme initial dans llm_chain.py :
----------------------------------------
-    _history = []   # variable globale au niveau du MODULE
-
-Toutes les requetes, quel que soit le thread_id/conversation_id envoye
-par le frontend, lisaient/ecrivaient dans CETTE MEME liste partagee.
-Meme en mono-utilisateur (un seul etudiant), c'est un bug reel des qu'il
-ouvre deux conversations en parallele (deux onglets, ou "nouvelle
-conversation" sans recharger le serveur) : les messages de la
-conversation A se retrouvent injectes comme historique dans la
-conversation B. De plus, un redemarrage du serveur (tres frequent en
-dev local) efface tout instantanement.
-
-Pourquoi SQLite et pas juste un dict en memoire scope par thread_id ?
--------------------------------------------------------------------------
-Un dict en memoire scope par thread_id aurait deja corrige le melange
-entre conversations, mais pas la perte au redemarrage. Avec SQLite (un
-fichier .db local), l'etudiant peut fermer son PC, rouvrir l'app le
-lendemain, et retrouver ses conversations -- comportement attendu d'un
-outil de travail academique sur plusieurs semaines (cf. NotebookLM, qui
-garde l'historique des "notebooks").
+Why not a list in memory?
+-------------------------
+A history kept in a module-level variable is shared by every conversation:
+the messages of conversation A end up in the history of conversation B as
+soon as two of them are open. A dict in memory scoped by thread_id would fix
+the mix, but not the loss at each restart of the server. With SQLite (a local
+.db file), the student can turn their computer off, open the application the
+next day and find their conversations again, as expected from a study tool
+used over several weeks.
 """
 
 import json
@@ -37,15 +25,15 @@ from langchain.schema import HumanMessage, AIMessage, BaseMessage
 from src.config import CONVERSATIONS_DB
 from src import learner_store, workspace
 
-# Surchargeable (CONVERSATIONS_DB) : l'evaluation et les tests utilisent leur
-# propre base pour ne jamais polluer ni lire les conversations reelles.
+# Can be overridden (CONVERSATIONS_DB): the evaluation and the tests use their
+# own database, so that they never pollute or read the real conversations.
 DB_PATH = CONVERSATIONS_DB
 
-# Nombre de tours (paires question/reponse) gardes comme contexte envoye
-# au LLM. 3 : le planificateur, qui resout les references avant
-# la recherche, n'en voyait deja que 3 (query_planner.HISTORY_TURNS) ; 5 tours
-# de reponses longues (p75) ajoutaient ~1 900 tokens a chaque generation,
-# 2x un prompt median, pour une limite Groq de 8 000 tokens/min.
+# Number of turns (question/answer pairs) kept as context for the LLM. 3: the
+# planner, which resolves the references before the search, only saw 3 already
+# (query_planner.HISTORY_TURNS); 5 turns of long answers (p75) added ~1,900
+# tokens to each generation, twice a median prompt, for a Groq limit of 8,000
+# tokens/min.
 MAX_TURNS_IN_CONTEXT = 3
 
 
@@ -68,41 +56,41 @@ def _connect():
         conn.close()
 
 
-# Un seul fil par conversation : chaque message porte son mode ("rag" ou
-# "direct"), et la reponse RAG ses sources et ses indicateurs (refus, reponse
-# sans citation), pour reafficher une conversation rouverte telle qu'elle a eu
-# lieu. Les modes ne se melangent qu'a la LECTURE (get_history(modes=...)).
+# One thread per conversation: each message carries its mode ("rag" or
+# "direct"), and a RAG answer its sources and its indicators (refusal, answer
+# without a citation), so that a reopened conversation is shown as it happened.
+# The modes are only separated when READING (get_history(modes=...)).
 _ADDED_COLUMNS = {
     "mode": "TEXT NOT NULL DEFAULT 'rag'",
     "sources_json": "TEXT",
     "refused": "INTEGER NOT NULL DEFAULT 0",
     "unsourced": "INTEGER NOT NULL DEFAULT 0",
-    # Perimetre de recherche utilise pour une reponse (None = tous les documents)
+    # Search scope used for an answer (None = all the documents)
     "scope_json": "TEXT",
-    # Refus de justesse : sujets les plus proches des documents (llm_chain.near_topics)
+    # Narrow refusal: the closest topics of the documents (llm_chain.near_topics)
     "suggestions_json": "TEXT",
-    # Outil de revision (src/generation/study.py) : quiz, nombre de passages lus
+    # Study tool (src/generation/study.py): quiz, number of passages read
     "study_json": "TEXT",
-    # Reponse du Tuteur : sa partie tiree du cours (citee), seule lue par le mode
-    # Cours ; NULL = rien du cours (explication generale seulement)
+    # Tutor answer: its part taken from the course (cited), the only one Course
+    # mode reads; NULL = nothing from the course (general explanation only)
     "course_text": "TEXT",
-    # Reponse du Tuteur : ses blocs [{"kind": "course" | "general", "text"}],
-    # le verdict et la politique choisis par le code, les passages donnes au
-    # modele (chunk_uid, drive_id, page) pour les reutiliser au tour suivant
+    # Tutor answer: its blocks [{"kind": "course" | "general", "text"}], the
+    # verdict and the policy chosen by the code, the passages given to the model
+    # (chunk_uid, drive_id, page) so that the next turn can use them again
     "segments_json": "TEXT",
     "verdict": "TEXT",
     "policy": "TEXT",
     "context_uids_json": "TEXT",
-    # Reponse du Tuteur : langue de la conversation et exercice en cours (cran
-    # de l'echelle d'indices, tentatives, reponse attendue), src/generation/tutor.py
+    # Tutor answer: language of the conversation and exercise in progress (rung of
+    # the hint ladder, attempts, answer expected), src/generation/tutor.py
     "tutor_state_json": "TEXT",
 }
-# Ancien format : messages du mode Direct ranges sous un thread "direct:<id>"
+# Old format: Direct mode messages stored under a "direct:<id>" thread
 _LEGACY_DIRECT_PREFIX = "direct:"
 
 
 def init_db():
-    """Cree la table, ou migre une base existante (idempotent). A appeler au demarrage."""
+    """Creates the table, or migrates an existing database (idempotent). To be called at startup."""
     _ready.discard(str(workspace.place(DB_PATH)))
     with _connect():
         pass
@@ -122,15 +110,15 @@ def _create(conn) -> None:
     for column, definition in _ADDED_COLUMNS.items():
         if column not in existing:
             conn.execute(f"ALTER TABLE messages ADD COLUMN {column} {definition}")
-    # Les ids sont globaux et croissants : une fois fusionnes, les messages
-    # RAG et Direct d'une conversation restent dans l'ordre chronologique.
+    # The ids are global and increasing: once merged, the RAG and Direct
+    # messages of a conversation stay in chronological order.
     conn.execute(
         "UPDATE messages SET thread_id = substr(thread_id, ?), mode = 'direct' WHERE thread_id LIKE ?",
         (len(_LEGACY_DIRECT_PREFIX) + 1, _LEGACY_DIRECT_PREFIX + "%"),
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_thread_id ON messages(thread_id)")
-    # Perimetre choisi pour une conversation (src/retrieval/scope.py) ;
-    # pas de ligne = tous les documents
+    # Scope chosen for a conversation (src/retrieval/scope.py); no row = all the
+    # documents
     conn.execute("""
         CREATE TABLE IF NOT EXISTS thread_scopes (
             thread_id TEXT PRIMARY KEY,
@@ -138,10 +126,10 @@ def _create(conn) -> None:
             updated_at REAL NOT NULL
         )
     """)
-    # Avis sur une reponse (pouce haut / bas, commentaire). La question, la
-    # reponse et ses sources sont copiees : un avis negatif reste une
-    # question candidate au jeu de test meme si la question est ensuite
-    # modifiee (ce qui supprime la reponse) ou la conversation effacee.
+    # Feedback on an answer (thumb up / down, comment). The question, the answer
+    # and its sources are copied: negative feedback stays a candidate question for
+    # the test set even if the question is then edited (which deletes the answer)
+    # or the conversation erased.
     conn.execute("""
         CREATE TABLE IF NOT EXISTS feedback (
             message_id INTEGER PRIMARY KEY,
@@ -182,7 +170,7 @@ def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag"
                    study: Optional[dict] = None, course_text: Optional[str] = None,
                    segments: Optional[list] = None, verdict: Optional[str] = None, policy: Optional[str] = None,
                    context: Optional[list] = None, tutor_state: Optional[dict] = None) -> int:
-    """Ajoute un message au fil d'une conversation ; retourne son id."""
+    """Adds a message to the thread of a conversation; returns its id."""
     with _connect() as conn:
         cursor = conn.execute(
             "INSERT INTO messages (thread_id, role, content, created_at, mode, sources_json, refused, unsourced, "
@@ -202,7 +190,7 @@ def append_message(thread_id: str, role: str, content: str, *, mode: str = "rag"
 
 
 def get_messages(thread_id: str) -> List[Dict]:
-    """Tout le fil d'une conversation, les deux modes, avec ids, sources, indicateurs et avis (affichage)."""
+    """The whole thread of a conversation, every mode, with ids, sources, indicators and feedback (display)."""
     with _connect() as conn:
         rows = conn.execute(
             "SELECT m.id, m.role, m.content, m.mode, m.sources_json, m.refused, m.unsourced, m.scope_json, "
@@ -328,16 +316,16 @@ def last_tutor_turn(thread_id: str) -> Optional[Dict]:
 
 _RATINGS = {"up": 1, "down": -1}
 _RATING_NAMES = {v: k for k, v in _RATINGS.items()}
-# Tours precedents copies avec un avis : de quoi rejouer une question de suivi
+# Previous turns copied with the feedback: enough to replay a follow-up question
 FEEDBACK_HISTORY_TURNS = 3
 
 
 def set_feedback(thread_id: str, message_id: int, rating: Optional[str],
                  comment: Optional[str] = None) -> Optional[Dict]:
     """
-    Avis sur une reponse ("up" / "down", None = retire l'avis). La question,
-    les tours precedents, la reponse, ses sources et son perimetre sont
-    copies avec l'avis. None si message_id n'est pas une reponse de ce fil.
+    Feedback on an answer ("up" / "down", None = removes it). The question, the
+    previous turns, the answer, its sources and its scope are copied with the
+    feedback. None if message_id is not an answer of this thread.
     """
     comment = (comment or "").strip() or None
     with _connect() as conn:
@@ -356,7 +344,7 @@ def set_feedback(thread_id: str, message_id: int, rating: Optional[str],
         question = earlier.pop()[1] if earlier and earlier[-1][0] == "human" else None
         history = [{"role": "user" if role == "human" else "assistant", "content": content}
                    for role, content in earlier]
-        while history and history[0]["role"] != "user":   # commence par une question
+        while history and history[0]["role"] != "user":   # starts with a question
             history.pop(0)
         now = time.time()
         conn.execute(
@@ -372,7 +360,7 @@ def set_feedback(thread_id: str, message_id: int, rating: Optional[str],
 
 
 def list_feedback(rating: Optional[str] = None) -> List[Dict]:
-    """Avis enregistres (les plus anciens d'abord), filtres par "up" / "down" si demande."""
+    """Saved feedback (oldest first), filtered by "up" / "down" on request."""
     where, params = ("WHERE rating = ?", (_RATINGS[rating],)) if rating else ("", ())
     with _connect() as conn:
         rows = conn.execute(
@@ -389,14 +377,14 @@ def list_feedback(rating: Optional[str] = None) -> List[Dict]:
 
 
 def get_scope(thread_id: str) -> List[Dict]:
-    """Elements du perimetre d'une conversation ([] = tous les documents)."""
+    """Items of a conversation's scope ([] = all the documents)."""
     with _connect() as conn:
         row = conn.execute("SELECT items_json FROM thread_scopes WHERE thread_id = ?", (thread_id,)).fetchone()
     return json.loads(row[0]) if row else []
 
 
 def set_scope(thread_id: str, items: List[Dict]) -> None:
-    """Enregistre le perimetre (deja valide par src/retrieval/scope.py) ; [] = tous les documents."""
+    """Saves the scope (already validated by src/retrieval/scope.py); [] = all the documents."""
     with _connect() as conn:
         if items:
             conn.execute("INSERT INTO thread_scopes (thread_id, items_json, updated_at) VALUES (?, ?, ?) "
@@ -410,9 +398,9 @@ def set_scope(thread_id: str, items: List[Dict]) -> None:
 
 def delete_messages(thread_id: str, ids: List[int]) -> int:
     """
-    Supprime des messages d'une conversation : ils ne sont plus affiches
-    ni renvoyes au LLM comme historique.
-    Un id d'un autre thread est ignore. Retourne le nombre supprime.
+    Deletes messages of a conversation: they are no longer displayed nor sent to
+    the LLM as history.
+    An id of another thread is ignored. Returns the number deleted.
     """
     if not ids:
         return 0
@@ -445,22 +433,20 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
                 modes: Optional[Iterable[str]] = None,
                 course_text_of: Iterable[str] = ()) -> List[BaseMessage]:
     """
-    Recupere l'historique d'un thread, converti en objets langchain
-    (HumanMessage/AIMessage), limite aux N derniers tours. modes : modes
-    gardes (None = tous). course_text_of : modes dont la reponse n'est lue
-    que par sa partie tiree du cours (course_text) ; un tour sans partie du
-    cours est saute en entier (question comprise). Le mode Cours lit ainsi
-    les tours du Tuteur sans jamais lire une explication generale.
+    Reads the history of a thread, converted to langchain objects
+    (HumanMessage/AIMessage), limited to the last N turns. modes: the modes kept
+    (None = all). course_text_of: modes whose answer is only read through its
+    part taken from the course (course_text); a turn without any is skipped
+    entirely (question included). Course mode can thus read the tutor's turns
+    without ever reading a general explanation.
 
-    Ordre par id (ordre d'insertion), pas par created_at : sous Windows,
-    deux time.time() consecutifs (question puis reponse) peuvent etre egaux
-    et l'ordre devenait alors arbitraire.
+    Ordered by id (insertion order), not by created_at: on Windows, two
+    consecutive time.time() (question, then answer) can be equal, and the order
+    became arbitrary.
 
-    Le scoping par thread_id est la correction principale : deux threads
-    differents ne peuvent jamais se melanger, contrairement a l'ancienne
-    liste globale.
+    Scoped by thread_id: two different threads can never mix.
     """
-    limit = max_turns * 2  # un tour = 1 message humain + 1 message IA
+    limit = max_turns * 2  # one turn = 1 human message + 1 assistant message
     modes = list(modes) if modes is not None else None
     mode_filter = f"AND mode IN ({','.join('?' * len(modes))})" if modes else ""
     with _connect() as conn:
@@ -493,7 +479,7 @@ def get_history(thread_id: str, max_turns: int = MAX_TURNS_IN_CONTEXT,
 
 
 def clear_thread(thread_id: str):
-    """Efface le fil d'UNE conversation (les deux modes), pas les autres."""
+    """Erases the thread of ONE conversation (every mode), not the others."""
     with _connect() as conn:
         conn.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
         conn.execute("DELETE FROM quiz_answers WHERE thread_id = ?", (thread_id,))
@@ -504,11 +490,11 @@ def clear_thread(thread_id: str):
 
 def list_threads() -> List[Dict]:
     """
-    Conversations existantes avec un apercu (premiere question, date), y
-    compris celles commencees en mode Direct.
+    Existing conversations with a preview (first question, date), including those
+    started in Direct mode.
     """
-    # Premier message humain de chaque thread = plus petit id. (MIN(content)
-    # renvoyait le message le plus petit dans l'ordre ALPHABETIQUE.)
+    # First human message of each thread = smallest id. (MIN(content) returned
+    # the smallest message in ALPHABETICAL order.)
     with _connect() as conn:
         rows = conn.execute(
             """

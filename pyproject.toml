@@ -1,7 +1,7 @@
 [project]
 name = "ostudy"
 version = "2.0.0"
-description = "RAG multilingue sur un dossier Google Drive (FastAPI + Qdrant + React)"
+description = "Multilingual RAG study assistant over a student's own course documents (FastAPI + Qdrant + React)"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
@@ -17,13 +17,12 @@ line-length = 120
 extend-exclude = ["venv", "frontend", "graphify-out"]
 
 [tool.ruff.lint]
-# Erreurs réelles d'abord (défauts ruff + bugbear). Style (I, UP) : TODO 4.5.
+# Real errors first: ruff's defaults + bugbear
 select = ["E4", "E7", "E9", "F", "B", "T20"]
 
 [tool.ruff.lint.per-file-ignores]
-# Ces points d'entrée ajoutent la racine au sys.path / chargent .env avant les imports src.*
+# Entry point that loads .env before the src.* imports
 "backend/main.py" = ["E402"]
-"evaluation/ragas_eval.py" = ["E402"]
 # print is the output of a command line tool; the server logs (src/logging_setup.py)
 "evaluation/*.py" = ["T201"]
 "src/ingestion/auth.py" = ["T201"]
@@ -32,5 +31,5 @@ select = ["E4", "E7", "E9", "F", "B", "T20"]
 "src/ingestion/score_injection.py" = ["T201"]
 
 [tool.ruff.lint.flake8-bugbear]
-# Idiome FastAPI : File(...) / Depends(...) en valeur par défaut
+# FastAPI idiom: File(...) / Depends(...) as default values
 extend-immutable-calls = ["fastapi.File", "fastapi.Depends", "fastapi.Query"]

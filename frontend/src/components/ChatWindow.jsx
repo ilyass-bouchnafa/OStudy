@@ -28,7 +28,7 @@ const TEMPLATES = [
   (topic) => t("Explain the main ideas of \"{topic}\"", { topic }),
 ];
 
-// "Chap3_Les processus_Partie I_Pr_Ouatik.pdf" -> "Les processus Partie I"
+// "Chap3_Les processus_Partie I_Pr_X.pdf" -> "Les processus Partie I"
 function courseTopic(fileName) {
   return fileName
     .replace(/\.[a-z0-9]+$/i, "")

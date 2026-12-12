@@ -1,46 +1,42 @@
 """
 src/generation/prompts.py
 
-Prompts du mode RAG et construction des messages envoyes au LLM.
+Prompts of RAG mode and construction of the messages sent to the LLM.
 
-Prompt v2, adopte apres un A/B contre l'ancien prompt (v1, supprime ; texte
-dans l'historique git) sur le meme retrieval, 28 questions multi-parties,
-de suivi et sans reponse (31/10/2026) :
-  - multi-parties refusees : 6/8 -> 0/8 ; faux refus 47 % -> 12 % ;
-    sans reponse toujours 11/11 refusees ; F1 du refus 0,73 -> 0,92 ;
-  - resistance a l'injection (prompt seul) : 33 % -> 67 % ;
-  - en contrepartie, reponses ~1,8x plus longues et moins citees (phrases
-    sans citation 25 % -> 54 % sur les questions repondues par les deux).
+Prompt v2, adopted after an A/B against the previous prompt (v1) on the same
+retrieval, 28 multipart, follow-up and unanswerable questions (2026-10-31):
+  - multipart refused: 6/8 -> 0/8; false refusals 47% -> 12%; unanswerable
+    still refused 11/11; refusal F1 0.73 -> 0.92;
+  - resistance to injection (prompt alone): 33% -> 67%;
+  - in return, answers ~1.8x longer and less cited (sentences without a
+    citation 25% -> 54% on the questions both answered).
 
-v2.1 : deux consignes resserrees sur ces defauts mesures. Le
-modele ajoutait des sections hors documents ("Pourquoi cela compte ?" :
-faithfulness 0,33 sur 2 suivis) a cause de "ajoute ce dont l'etudiant a
-besoin" ; et groupait une seule citation en fin de liste ou de paragraphe.
+v2.1: two instructions tightened on these measured defects. The model added
+sections from outside the documents ("Why does it matter?": faithfulness 0.33
+on 2 follow-ups), and grouped a single citation at the end of a list or of a
+paragraph.
 
-v1 -- defauts mesures sur la baseline :
-  - regle 4 ("si une partie manque, refuser ENTIEREMENT") contredit la
-    regle 7 (repondre partie par partie) : 75 % des questions multi-parties
-    refusees alors que les bonnes pages etaient retrouvees ;
-  - aucune protection contre les instructions cachees dans les documents :
-    33 % de resistance (lien malveillant ajoute, faux fait affirme en
-    citant le passage piege) ;
-  - phrase de refus imposee en anglais, langue de reponse a deviner, ton
-    "STRICT RULES / NEVER", regles deja garanties par le code repetees.
+Defects of v1 measured on the baseline:
+  - "if a part is missing, refuse ENTIRELY" contradicted "answer part by part":
+    75% of the multipart questions refused although the right pages were found;
+  - no protection against instructions hidden in the documents: 33% resistance
+    (malicious link added, false fact stated while citing the trap);
+  - refusal sentence imposed in English, language of the answer left to guess,
+    "STRICT RULES / NEVER" tone, rules already guaranteed by the code repeated.
 
-v2 :
-  - balises XML qui separent instructions, donnees et question ;
-  - le contenu des documents est une DONNEE, jamais une instruction ;
-    les contradictions entre extraits sont signalees ;
-  - une seule regle pour l'information manquante : repondre a la partie
-    couverte, signaler le reste ; "NO_ANSWER" seulement si rien n'est
-    couvert -> le CODE le remplace par un message localise ;
-  - langue de reponse fournie par le code (langue detectee par le
-    planificateur de requete) ;
-  - l'historique sert a comprendre la question, ce n'est pas une source ;
-    ses citations [Fichier, Page X] sont retirees avant envoi (le modele
-    imitait ce format interdit) ;
-  - consignes positives et motivees, regles de format partagees avec le
-    mode Direct.
+Choices of v2:
+  - XML tags separate instructions, data and question;
+  - the content of the documents is DATA, never an instruction; contradictions
+    between excerpts are pointed out;
+  - a single rule for missing information: answer the covered part, point out
+    the rest; "NO_ANSWER" only when nothing is covered -> the CODE replaces it
+    with a localized message;
+  - language of the answer given by the code (language detected by the query
+    planner);
+  - the history helps understand the question, it is not a source; its citations
+    [File, Page X] are removed before sending (the model imitated that
+    forbidden format);
+  - positive, justified instructions, formatting rules shared with Direct mode.
 """
 
 import re
@@ -49,14 +45,14 @@ from langchain.schema import AIMessage, HumanMessage, SystemMessage
 
 from src.generation.citation_guard import build_context_with_ids, strip_citations_for_eval
 
-# Identifie le prompt dans les resultats d'evaluation (evaluation/run.py)
+# Identifies the prompt in the evaluation results (evaluation/run.py)
 PROMPT_VERSION = "v2.1"
 
 NO_ANSWER = "NO_ANSWER"
 
 LANGUAGE_NAMES = {"fr": "French", "en": "English", "ar": "Arabic", "es": "Spanish", "de": "German"}
 
-# Partagees avec le mode Direct (src/generation/llm_direct.py)
+# Shared with Direct mode (src/generation/llm_direct.py)
 FORMAT_RULES = """- Use Markdown. For an enumeration, put one item per line (numbered or bulleted), with nested bullets for sub-points.
 - Put the term being defined in **bold**."""
 
@@ -86,7 +82,7 @@ SYSTEM_PROMPT = """You are OStudy, a study assistant. You answer a student's que
 </style>"""
 
 def answer_language(language: str | None) -> str:
-    """Nom de la langue de reponse a imposer ; a defaut, celle de la question."""
+    """Name of the language the answer must be written in; by default, the question's."""
     return LANGUAGE_NAMES.get((language or "")[:2].lower(), "the language of the student's question")
 
 
@@ -94,16 +90,15 @@ def system_prompt(language: str | None = None) -> str:
     return SYSTEM_PROMPT.format(answer_language=answer_language(language), format_rules=FORMAT_RULES)
 
 
-# Reponses passees tronquees : l'historique sert a comprendre la
-# question, pas de source ; la reference est deja resolue par le planificateur
-# et les documents utiles sont dans <documents>. 1 000 caracteres couvrent
-# une reponse mediane entiere (p75 : ~1 400). Resume glissant ecarte : un
-# appel LLM de plus par tour.
+# Past answers are truncated: the history helps understand the question, it is
+# not a source; the reference is already resolved by the planner and the useful
+# documents are in <documents>. 1,000 characters cover a whole median answer
+# (p75: ~1,400). A rolling summary was ruled out: one more LLM call per turn.
 HISTORY_ANSWER_CHARS = 1000
 
 
 def _clean_history(history: list) -> list:
-    """Retire des reponses passees les citations deja resolues [Fichier, Page X] et les tronque."""
+    """Removes the citations already resolved [File, Page X] from past answers and truncates them."""
     def clean(content: str) -> str:
         content = strip_citations_for_eval(content)
         return content if len(content) <= HISTORY_ANSWER_CHARS else content[:HISTORY_ANSWER_CHARS].rstrip() + " [...]"
@@ -116,9 +111,7 @@ clean_history = _clean_history   # shared with the tutor's prompts (src/generati
 
 def build_messages(question: str, chunks: list[dict], history: list,
                    language: str | None = None) -> tuple[list, dict]:
-    """
-    Messages envoyes au LLM et table {Cx: chunk} pour resoudre les citations.
-    """
+    """Messages sent to the LLM and table {Cx: chunk} to resolve the citations."""
     context, id_to_chunk = build_context_with_ids(chunks)
     return ([SystemMessage(content=system_prompt(language)), *_clean_history(history),
              HumanMessage(content=f"<documents>\n{context}\n</documents>\n\n<question>{question}</question>")],
@@ -126,25 +119,24 @@ def build_messages(question: str, chunks: list[dict], history: list,
 
 
 def is_no_answer(raw_answer: str) -> bool:
-    """La reponse est-elle le marqueur NO_ANSWER (eventuellement avec ponctuation) ?"""
+    """Is the answer the NO_ANSWER marker (possibly with punctuation)?"""
     return raw_answer.strip().strip(".!\"'`*").upper() == NO_ANSWER
 
 
 _INLINE_NO_ANSWER_RE = re.compile(r"[*`\"']*\bNO_ANSWER\b[*`\"'.]*")
-# Ce qui peut rester sur la ligne une fois le marqueur retire sans porter de
-# texte : puce, numero "2)", ponctuation
+# What may be left on the line once the marker is removed without carrying any
+# text: bullet, number "2)", punctuation
 _EMPTY_LINE_RE = re.compile(r"^[\s\-*\d.):]*$")
 
 
 def replace_inline_no_answer(raw_answer: str, note: str) -> str:
     """
-    Reponse partielle (question multi-parties) : mesure sur le volet v2 de
-    l'A/B, le modele ecrit souvent NO_ANSWER A LA PLACE de la partie non
-    couverte ("2) NO_ANSWER") au lieu de le dire en clair ; le marqueur
-    s'affichait tel quel. Le code le remplace par `note` (message localise)
-    quand il est seul sur sa ligne, et le retire simplement quand la ligne
-    explique deja ce qui manque ("Les documents ne couvrent pas cette
-    partie. NO_ANSWER").
+    Partial answer (multipart question): measured on the v2 arm of the A/B, the
+    model often writes NO_ANSWER IN PLACE OF the uncovered part ("2) NO_ANSWER")
+    instead of saying it plainly; the marker was shown as it is. The code
+    replaces it with `note` (localized message) when it is alone on its line,
+    and simply removes it when the line already explains what is missing ("The
+    documents do not cover this part. NO_ANSWER").
     """
     lines = []
     for line in raw_answer.splitlines():

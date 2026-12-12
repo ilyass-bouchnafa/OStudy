@@ -1,17 +1,13 @@
 """
 src/generation/llm_chain.py
 
-Assemble toutes les corrections :
-  - Retrieval via Qdrant hybride (sparse+dense natif, plus de BM25
-    recalcule a la requete)
-  - Recherche parallele des variantes multi-query/HyDE (asyncio)
-  - Reranking a seuil relatif (reranker.py)
-  - Citations forcees par ID [Cx] -> remap vers [Fichier, Page] apres
-    generation, avec filet de securite anti-hallucination d'ID
-  - Historique de conversation scope par thread_id (SQLite, plus de
-    fuite entre sessions)
-  - Prompt systeme restructure : memes regles strictes, mais identite
-    de produit explicite (assistant academique nomme, pas un LLM nu)
+The answer pipeline of the Course and Tutor modes:
+  - hybrid retrieval in Qdrant (sparse + dense), one search per sub-question;
+  - reranking with a relative threshold (reranker.py), refusal gate, and a
+    second chance before refusing;
+  - citations forced by ID [Cx], resolved to [File, Page] after the generation,
+    unknown IDs removed;
+  - conversation history scoped by thread_id (SQLite).
 """
 
 import asyncio
@@ -45,8 +41,8 @@ from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, repl
 logger = logging.getLogger(__name__)
 init_db()
 
-# Refus decide par le code : message dans la langue de la question
-# (detectee par le planificateur), francais par defaut.
+# Refusal decided by the code: message in the language of the question
+# (detected by the planner), French by default.
 REFUSAL_MESSAGES = {
     "fr": "Je ne trouve pas cette information dans tes documents.",
     "en": "I cannot find this information in your documents.",
@@ -55,8 +51,8 @@ REFUSAL_MESSAGES = {
 }
 
 
-# Refus quand la conversation est limitee a certains documents : l'interface
-# propose alors de chercher dans tous les documents
+# Refusal when the conversation is limited to some documents: the interface
+# then offers to search all the documents
 SCOPED_REFUSAL_MESSAGES = {
     "fr": "Je ne trouve pas cette information dans les documents choisis pour cette conversation.",
     "en": "I cannot find this information in the documents chosen for this conversation.",
@@ -77,9 +73,8 @@ def refusal_message(language: str | None, scoped: bool = False) -> str:
     return messages.get((language or "fr")[:2].lower(), messages["fr"])
 
 
-# Partie non couverte d'une reponse partielle (remplace un NO_ANSWER en
-# ligne). Volontairement differente des REFUSAL_MESSAGES : une reponse
-# partielle n'est pas un refus.
+# Uncovered part of a partial answer (replaces an inline NO_ANSWER). Different
+# from REFUSAL_MESSAGES on purpose: a partial answer is not a refusal.
 PARTIAL_MESSAGES = {
     "fr": "Tes documents ne couvrent pas cette partie.",
     "en": "Your documents do not cover this part.",
@@ -94,22 +89,22 @@ def partial_message(language: str | None) -> str:
 
 @dataclass
 class Generation:
-    answer: str                    # reponse finale, citations resolues
-    answer_for_eval: str           # sans citations (juge)
+    answer: str                    # final answer, citations resolved
+    answer_for_eval: str           # without citations (judge)
     sources: list
-    raw_answer: Optional[str]      # sortie brute du LLM (None : pas d'appel)
+    raw_answer: Optional[str]      # raw output of the LLM (None: no call)
     context_ids: list
-    kept_chunks: list              # extraits effectivement envoyes au LLM
-    dropped_chunks: list           # ecartes comme tentatives d'injection
+    kept_chunks: list              # excerpts actually sent to the LLM
+    dropped_chunks: list           # dropped as injection attempts
     usage: Optional[dict]
-    unsourced: bool = False        # reponse (pas un refus) sans aucune citation valide
-    refused: bool = False          # refus (NO_ANSWER ou tous les extraits ecartes)
-    invalid_citations: int = 0     # [Cx] sans extrait correspondant, retires de la reponse
-    # Mode Tuteur : blocs cours / general, partie tiree du cours, NOT_IN_COURSE du modele
+    unsourced: bool = False        # answer (not a refusal) without any valid citation
+    refused: bool = False          # refusal (NO_ANSWER or every excerpt dropped)
+    invalid_citations: int = 0     # [Cx] without a matching excerpt, removed from the answer
+    # Tutor mode: course / general blocks, part taken from the course, the model's NOT_IN_COURSE
     segments: Optional[list] = None
     course_text: Optional[str] = None
     not_in_course: bool = False
-    result: Optional[str] = None   # geste "check" : la reponse de l'eleve, "correct" | "not_yet"
+    result: Optional[str] = None   # "check" move: the student's answer, "correct" | "not_yet"
 
 
 # A fast provider writes a whole answer in under a second: one preview per
@@ -144,16 +139,15 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
                           language: Optional[str], on_text: Optional[Callable[[str, list], None]] = None,
                           role: str = "rag") -> Generation:
     """
-    Etape de generation, partagee par ask_async et par la suite d'injection
-    (evaluation/injection.py) : celle-ci teste donc exactement le chemin de
-    production.
-      1. chunks qui donnent des ordres a l'assistant ecartes (injection_guard) ;
-      2. prompt + contexte etiquete C1, C2... + historique + langue imposee ;
-      3. "NO_ANSWER" -> refus localise ; NO_ANSWER en ligne (reponse
-         partielle) -> "partie non couverte" localise ; ids cites en clair
-         ("document C1") mis entre crochets ; citations [Cx] resolues ;
-      4. URL absentes des extraits conserves retirees (filet de securite) ;
-      5. reponse sans aucune citation valide -> marquee `unsourced`.
+    Generation step, shared by ask_async and by the injection suite
+    (evaluation/injection.py), which therefore tests exactly the production path.
+      1. chunks that give orders to the assistant dropped (injection_guard);
+      2. prompt + context labelled C1, C2... + history + imposed language;
+      3. "NO_ANSWER" -> localized refusal; inline NO_ANSWER (partial answer) ->
+         localized "part not covered"; ids cited in plain text ("document C1") put
+         in brackets; [Cx] citations resolved;
+      4. URLs absent from the excerpts kept removed (safety net);
+      5. answer without any valid citation -> marked `unsourced`.
     """
     kept, dropped = filter_chunks(chunks)
     if not kept:
@@ -188,9 +182,9 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         answer_for_eval=strip_untrusted_urls(strip_cx_for_eval(content), trusted),
         sources=cited_sources, raw_answer=raw_answer, context_ids=list(id_to_chunk),
         kept_chunks=kept, dropped_chunks=dropped, usage=usage,
-        # Pas de relance : apres la correction des citations "[ C4 ]", 0 cas
-        # sur les 15 reponses du volet v2 ; une relance couterait un appel
-        # LLM pour rien. L'utilisateur est averti (badge dans l'UI).
+        # No second attempt: once "[ C4 ]" citations are handled, 0 case in the 15
+        # answers of the v2 arm; it would cost an LLM call for nothing. The user is
+        # warned (badge in the interface).
         unsourced=not cited_sources,
         invalid_citations=count_invalid_citations(content, id_to_chunk),
     )
@@ -368,11 +362,11 @@ def _log_answer(outcome: str, timings: dict, *, candidates: int, passages: list,
 
 def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
     """
-    Rerank partage par ask_async et l'evaluation. Question a plusieurs
-    parties : chaque groupe est reranke contre SA sous-question
-    (filtre relatif compris), puis les groupes sont entrelaces rang par rang
-    (le 1er de chaque sous-question, puis les 2es...) : chaque partie a ses
-    meilleures pages dans le contexte, sans doublon, dans la limite de top_k.
+    Rerank shared by ask_async and the evaluation. Question with several parts:
+    each group is reranked against ITS sub-question (relative filter included),
+    then the groups are interleaved rank by rank (the 1st of each sub-question,
+    then the 2nds...): each part has its best pages in the context, without
+    duplicates, within top_k.
     """
     if not retrieval.groups:
         return rerank(retrieval.plan.standalone_question, retrieval.chunks, top_k)
@@ -495,7 +489,7 @@ def near_topics(chunks: list[dict]) -> list[dict]:
 
 
 def _chunk_ref(chunk: dict) -> dict:
-    """Reference compacte d'un chunk pour la trace d'evaluation (sans le texte)."""
+    """Compact reference of a chunk for the evaluation trace (without the text)."""
     meta = chunk["metadata"]
     return {
         "chunk_uid": meta.get("chunk_uid"),
@@ -567,24 +561,22 @@ async def _answer(
     in_course: bool = False,
 ) -> dict:
     """
-    Pipeline RAG complet, version async (utilisee par le backend FastAPI
-    qui est lui-meme async — pas de asyncio.run() imbrique necessaire).
+    Complete RAG pipeline (async: called by the FastAPI backend).
 
     Parameters
     ----------
-    thread_id : identifiant de conversation, utilise pour scoper
-        l'historique dans SQLite (corrige la fuite entre sessions).
-    use_multi_query, use_hyde : etapes d'expansion de requete, desactivees
-        par defaut (src/config.py : gain absorbe par le reranker, mesure 3.4).
-    use_rewrite : reecriture de la question avec l'historique avant la
-        recherche (questions de suivi) ; desactivable pour les ablations.
-    with_trace : ajoute une cle "trace" pour l'evaluation : plan de requete,
-        candidats classes, chunks retenus, reponse brute du LLM, duree de
-        chaque etape (ms) et tokens de l'appel de generation.
-    scope : perimetre de la conversation (src/retrieval/scope.py) ; None ou
-        inactif = tous les documents. Un refus dans un perimetre le dit.
-    use_second_chance : avant un refus de la porte, reformuler la question
-        avec les termes des documents et chercher a nouveau (second_chance).
+    thread_id : conversation identifier, scopes the history in SQLite.
+    use_multi_query, use_hyde : query expansion steps, disabled by default
+        (src/config.py: their gain was absorbed by the reranker).
+    use_rewrite : rewriting of the question with the history before the search
+        (follow-up questions); can be disabled for the ablations.
+    with_trace : adds a "trace" key for the evaluation: query plan, ranked
+        candidates, chunks kept, raw answer of the LLM, duration of each step (ms)
+        and tokens of the generation call.
+    scope : scope of the conversation (src/retrieval/scope.py); None or inactive =
+        all the documents. A refusal within a scope says so.
+    use_second_chance : before a refusal of the gate, rephrase the question with
+        the words of the documents and search again (second_chance).
     mode : "rag" = the course only (refuses otherwise) ; "tutor" = the course
         first, then a general explanation kept apart (src/generation/tutor.py).
     explain_anyway : tutor mode, the documents chosen for the conversation do
@@ -601,13 +593,13 @@ async def _answer(
 
     Returns
     -------
-    dict avec TOUJOURS les memes cles (y compris sans document trouve) :
+    dict ALWAYS with the same keys (even when no document is found):
     answer, answer_for_eval, sources, raw_contexts, dominant_doc_language,
-    refused_by_gate, refused (porte OU refus du LLM), unsourced, message_ids,
-    scope (perimetre utilise, None = tous les documents), suggestions (sujets
-    proches apres un refus de justesse), parts (mode Tuteur : chaque partie de la
-    question, son meilleur score, couverte ou non ; None en mode Cours), verdict,
-    policy, segments, tutor_state (mode Tuteur, None en mode Cours) (+ trace si with_trace).
+    refused_by_gate, refused (gate OR refusal of the LLM), unsourced, message_ids,
+    scope (the one used, None = all the documents), suggestions (close topics after
+    a narrow refusal), parts (Tutor mode: each part of the question, its best score,
+    covered or not; None in Course mode), verdict, policy, segments, tutor_state
+    (Tutor mode, None in Course mode) (+ trace if with_trace).
     """
     scoped = bool(scope and scope.active)
     scope_summary = scope.summary() if scope else None
@@ -615,15 +607,13 @@ async def _answer(
     timings = {}
     start = time.perf_counter()
 
-    # Historique lu AVANT la recherche : il sert a rendre la question
-    # autonome ("Et ses inconvenients ?") avant de chercher, pas seulement a
-    # la generation.
-    # Deux historiques. Le planificateur lit tous les modes de reponse (une
-    # question de suivi peut renvoyer a un tour Direct ou Tuteur ; pas aux
-    # outils de revision). Le generateur ne lit que ce qui vient des
-    # documents : une reponse du mode Direct (non sourcee) ne doit jamais
-    # servir de base a une reponse tiree des documents ; le mode Cours ne lit
-    # d'un tour Tuteur que sa partie tiree du cours.
+    # History read BEFORE the search: it makes the question standalone ("Et ses
+    # inconvenients ?") before searching, not only when generating.
+    # Two histories. The planner reads every answer mode (a follow-up question
+    # may refer to a Direct or Tutor turn; not to the study tools). The generator
+    # only reads what comes from the documents: a Direct answer (unsourced) must
+    # never be the basis of an answer taken from the documents; Course mode only
+    # reads the part of a Tutor turn taken from the course.
     planner_history = get_history(thread_id, modes=("rag", "tutor", "direct"))
     history = (get_history(thread_id, modes=("rag", "tutor"), course_text_of=("tutor",)) if mode == "rag"
                else get_history(thread_id, modes=("rag", "tutor")))
@@ -647,7 +637,7 @@ async def _answer(
                                  timings=timings, start=start, emit=emit, followed=followed, with_trace=with_trace)
     emit({"type": "stage", "stage": "searching"})
 
-    # ETAPE 1 : planification (reecriture, multi-query, HyDE) puis recherches paralleles
+    # STEP 1: planning (rewriting, multi-query, HyDE), then parallel searches
     retrieval = await advanced_retrieve_async(
         question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde,
         history=planner_history if use_rewrite else None, drive_ids=scope.drive_ids if scoped else None,
@@ -694,9 +684,8 @@ async def _answer(
                                            emit=emit, followed=on_event is not None, with_trace=with_trace)
 
     if not candidates:
-        # Index vide : pas d'appel LLM, et le meme format de resultat que le
-        # cas nominal (l'evaluation levait KeyError sur answer_for_eval).
-        # Dans un perimetre, c'est un refus comme un autre (enregistre).
+        # Empty index: no LLM call, and the same result format as the nominal case.
+        # Within a scope, it is a refusal like any other (saved).
         message = (refusal_message(plan.language, scoped=True) if scoped
                    else "Aucun document indexe trouve. Lancez d'abord une synchronisation.")
         message_ids = ([append_message(thread_id, "human", question, mode=mode),
@@ -727,11 +716,11 @@ async def _answer(
                                "timings_ms": timings, "usage": None, "second_chance": None}
         return result
 
-    # ETAPE 2 : reranking a seuil relatif, par rapport a la question AUTONOME
-    # (le cross-encoder ne peut pas juger un passage contre "Et ses
-    # inconvenients ?") ou, question a plusieurs parties, par sous-question.
-    # Cross-encoder sur CPU : dans un thread, sinon il gele la boucle
-    # d'evenements (toutes les autres requetes attendent).
+    # STEP 2: reranking with a relative threshold, against the STANDALONE question
+    # (the cross-encoder cannot judge a passage against "Et ses inconvenients ?")
+    # or, for a question with several parts, per sub-question.
+    # Cross-encoder on CPU: in a thread, otherwise it freezes the event loop (all
+    # the other requests wait).
     emit({"type": "stage", "stage": "ranking"})
     step = time.perf_counter()
     parts: Optional[list[Part]] = None
@@ -742,13 +731,12 @@ async def _answer(
         final_chunks = await asyncio.to_thread(rerank_retrieval, retrieval, TOP_K_RERANKED)
     timings["rerank_ms"] = _elapsed_ms(step)
 
-    # ETAPE 2 bis : refus decide par le code. Si meme le meilleur passage est
-    # sous le seuil calibre, aucun n'est pertinent : refus localise SANS
-    # appel au LLM (deterministe, instantane, gratuit) au lieu d'esperer que
-    # le prompt le fasse refuser. Sous-questions : une seule partie couverte
-    # suffit a repondre (reponse partielle).
-    # Avant de refuser : seconde chance avec les termes des documents (la
-    # question d'origine reste celle a laquelle le LLM repond).
+    # STEP 2b: refusal decided by the code. If even the best passage is below the
+    # calibrated threshold, none is relevant: localized refusal WITHOUT calling the
+    # LLM (deterministic, instant, free) instead of hoping the prompt makes it
+    # refuse. Sub-questions: one covered part is enough to answer (partial answer).
+    # Before refusing: a second chance with the words of the documents (the LLM
+    # still answers the original question).
     attempt: Optional[SecondChance] = None
     if parts is not None:
         # Tutor mode: the same threshold, applied part by part after each
@@ -773,7 +761,7 @@ async def _answer(
 
     if not (any(part.covered for part in parts) if parts is not None else passes_gate(final_chunks)):
         message = refusal_message(plan.language, scoped=scoped)
-        # Passages juges sans rapport par la seconde chance : rien a montrer
+        # Passages judged unrelated by the second chance: nothing to show
         unrelated = attempt is not None and not attempt.related and not attempt.error
         suggestions = [] if unrelated else near_topics(final_chunks)
         if lookup:
@@ -822,9 +810,9 @@ async def _answer(
         return await _tutor_lookup(question, thread_id, chunks=final_chunks, has_passages=True, candidates=candidates,
                                    **lookup_args)
 
-    # ETAPES 3 a 5 : generation (filtre anti-injection, prompt, appel LLM,
-    # NO_ANSWER, citations, URL) -- voir generate_answer. Question d'origine
-    # + historique : le LLM voit la conversation telle qu'elle a eu lieu.
+    # STEPS 3 to 5: generation (anti-injection filter, prompt, LLM call, NO_ANSWER,
+    # citations, URLs), see generate_answer. Original question + history: the LLM
+    # sees the conversation as it took place.
     emit({"type": "stage", "stage": "writing"})
     step = time.perf_counter()
     policy = verdict = None
@@ -844,7 +832,7 @@ async def _answer(
     if generation.refused and scoped:
         generation.answer = generation.answer_for_eval = refusal_message(plan.language, scoped=True)
 
-    # ETAPE 6 : persistance de l'historique (scope par thread_id)
+    # STEP 6: the history is saved (scoped by thread_id)
     tutor_state = tutor.TutorState(language=plan.language, topic=plan.standalone_question or question).to_dict() if parts is not None else None
     tutor_fields = ({"course_text": generation.course_text, "segments": generation.segments, "verdict": verdict,
                      "policy": policy, "context": [_context_ref(c) for c in generation.kept_chunks],
@@ -864,7 +852,7 @@ async def _answer(
         "refused_by_gate": False,
         "refused": generation.refused,
         "unsourced": generation.unsourced,
-        "message_ids": message_ids,   # [question, reponse] : suppression depuis l'interface
+        "message_ids": message_ids,   # [question, answer]: deletion from the interface
         "scope": scope_summary,
         "suggestions": [],
         # Tutor mode: each part of the question, its best score and whether the course covers it,
@@ -884,13 +872,13 @@ async def _answer(
         result["trace"] = {
             "plan": plan.to_dict(),
             "candidates": [_chunk_ref(c) for c in candidates],
-            # Ordre = celui des ids C1, C2... (chunks ecartes par le filtre exclus)
+            # Order = the one of the ids C1, C2... (chunks dropped by the filter excluded)
             "final_chunks": [_chunk_ref(c) for c in generation.kept_chunks],
             "dropped_chunks": [_chunk_ref(c) for c in generation.dropped_chunks],
             "raw_answer": generation.raw_answer,
             "context_ids": generation.context_ids,
             "timings_ms": timings,
-            # Tokens de l'appel de generation (planification non comptee)
+            # Tokens of the generation call (planning not counted)
             "usage": generation.usage,
             "second_chance": attempt.to_dict() if attempt else None,
         }
@@ -1147,7 +1135,6 @@ def _elapsed_ms(since: float) -> int:
 
 
 def clear_memory(thread_id: str):
-    """Efface l'historique d'UN thread specifique (pas tous les threads
-    -- corrige clear_memory() qui effacait l'historique global avant)."""
+    """Erases the history of ONE thread (not of all the threads)."""
     from src.generation.conversation_store import clear_thread
     clear_thread(thread_id)

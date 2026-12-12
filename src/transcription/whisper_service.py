@@ -1,35 +1,27 @@
 """
 src/transcription/whisper_service.py
 
-Corrige deux problemes de l'ancien /transcribe :
-  1. `whisper.load_model("base")` etait rappele a CHAQUE requete (cout
-     CPU/RAM inutile, charge le modele depuis le disque chaque fois).
-  2. `language="fr"` etait force en dur, alors que l'objectif du projet
-     est multilingue -> un etudiant parlant anglais ou arabe au micro
-     se faisait "corriger" vers du francais par Whisper.
+Transcription of the microphone with Whisper: the model is loaded once (loading
+it at each request costs CPU and RAM for nothing), and the language is detected
+rather than imposed, since the courses and the questions are multilingual.
 
-Strategie retenue pour la detection de langue :
--------------------------------------------------
-Whisper sait detecter la langue automatiquement (`model.detect_language`)
-a partir des 30 premieres secondes d'audio, avec un vecteur de
-probabilites par langue. On NE force PAS la langue, sauf dans le cas
-ambigu suivant :
+Language detection
+------------------
+Whisper detects the language (`model.detect_language`) from the first 30
+seconds of audio, with a probability per language. The language is NOT forced,
+except in this ambiguous case:
 
-    Si les deux langues les plus probables sont proches en probabilite
-    (ecart < AMBIGUITY_MARGIN) ET que l'une des deux est FR ou EN,
-    on privilegie FR/EN plutot qu'une langue improbable.
+    If the two most likely languages are close (gap < AMBIGUITY_MARGIN) AND one
+    of them is FR or EN, FR/EN is preferred to an unlikely language.
 
-Pourquoi ce choix et pas "toujours auto-detecter sans biais" ?
-------------------------------------------------------------------
-Whisper confond frequemment des langues proches phonetiquement quand le
-segment audio est court (ex: une question de 3 secondes peut etre
-classee "ca" catalan ou "gl" galicien au lieu de "fr" a cause d'un
-accent ou d'un bruit de fond) -- ce sont des erreurs frequentes connues
-sur les clips courts. Comme l'utilisateur cible est un etudiant
-ENSA/IMT Mines Ales dont le corpus de cours est tres majoritairement
-FR/EN, biaiser vers FR/EN en cas d'ambiguite reduit fortement ces
-erreurs de classification sans empecher la detection d'autres langues
-(arabe, espagnol, etc.) quand le signal est suffisamment clair.
+Why this bias?
+--------------
+On short clips, Whisper often confuses languages that sound alike (a 3-second
+question can be classified "ca" Catalan or "gl" Galician instead of "fr",
+because of an accent or background noise). The courses are mostly in French and
+English: the bias strongly reduces these errors when the detection hesitates,
+and other languages (Arabic, Spanish...) are still detected when the signal is
+clear enough.
 """
 
 import logging
@@ -41,32 +33,32 @@ import whisper
 
 logger = logging.getLogger(__name__)
 
-# Modele charge une seule fois (singleton), comme le reranker.
+# Model loaded only once (singleton), like the reranker.
 _model = None
 _lock = threading.Lock()
 
-# Marge de probabilite sous laquelle on considere la detection "ambigue"
+# Probability gap under which the detection is considered "ambiguous"
 AMBIGUITY_MARGIN = 0.15
 
-# Langues privilegiees en cas d'ambiguite, par ordre de preference
+# Preferred languages in case of ambiguity, in order of preference
 PREFERRED_LANGUAGES = ["fr", "en"]
 
 
 def get_whisper_model(model_name: str = "base"):
-    """Charge le modele Whisper une seule fois, le garde en memoire."""
+    """Loads the Whisper model only once and keeps it in memory."""
     global _model
     if _model is None:
         with _lock:
             if _model is None:
-                logger.info(f"whisper: chargement du modele '{model_name}'...")
+                logger.info(f"whisper: loading the model '{model_name}'...")
                 _model = whisper.load_model(model_name)
     return _model
 
 
 def _resolve_language(probs: dict) -> str:
     """
-    Decide la langue finale a partir des probabilites de detection
-    Whisper, en appliquant le biais FR/EN documente ci-dessus.
+    Decides the final language from Whisper's detection probabilities, with the
+    FR/EN bias documented above.
     """
     ranked = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
     top_lang, top_prob = ranked[0]
@@ -78,10 +70,10 @@ def _resolve_language(probs: dict) -> str:
     is_ambiguous = (top_prob - second_prob) < AMBIGUITY_MARGIN
 
     if not is_ambiguous:
-        return top_lang  # detection nette, on ne touche a rien
+        return top_lang  # clear detection, nothing is changed
 
-    # Ambigu : si une langue preferee est dans le top des candidats
-    # plausibles, on la choisit plutot que la 1ere place incertaine.
+    # Ambiguous: if a preferred language is among the plausible candidates, it is
+    # chosen rather than the uncertain first place.
     candidates = {lang: p for lang, p in ranked if (top_prob - p) < AMBIGUITY_MARGIN}
     for preferred in PREFERRED_LANGUAGES:
         if preferred in candidates:
@@ -92,8 +84,8 @@ def _resolve_language(probs: dict) -> str:
 
 def transcribe_audio(file_bytes: bytes, suffix: str = ".webm") -> dict:
     """
-    Transcrit un fichier audio en detectant automatiquement la langue
-    (avec biais FR/EN en cas d'ambiguite, voir _resolve_language).
+    Transcribes an audio file, detecting the language automatically (with the FR/EN
+    bias in case of ambiguity, see _resolve_language).
 
     Returns
     -------
@@ -101,9 +93,9 @@ def transcribe_audio(file_bytes: bytes, suffix: str = ".webm") -> dict:
     """
     model = get_whisper_model()
 
-    # Nom aleatoire cree atomiquement : l'ancien nom (horodatage en ms)
-    # pouvait etre le meme pour deux requetes simultanees. delete=False car
-    # Windows ne laisse pas ffmpeg rouvrir un fichier encore ouvert.
+    # Random name created atomically: a timestamp in ms could be the same for two
+    # simultaneous requests. delete=False because Windows does not let ffmpeg open a
+    # file that is still open.
     with tempfile.NamedTemporaryFile(prefix="audio_", suffix=suffix, delete=False) as f:
         f.write(file_bytes)
         tmp_path = f.name

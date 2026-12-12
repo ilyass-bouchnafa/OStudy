@@ -77,11 +77,11 @@ def drive(monkeypatch):
             _file("b", "b.pdf"),
             _file("c", "c.pdf"),
             folder,
-            _shortcut("s1", "raccourci vers b", "b"),        # doublon de b
+            _shortcut("s1", "raccourci vers b", "b"),        # duplicate of b
             _shortcut("s2", "raccourci vers racine", "ROOT"),  # cycle
             _shortcut("s3", "raccourci casse", "missing"),
-            _file("img", "photo.png", "image/png"),            # non supporte
-            _shortcut("s4", "raccourci vers e", "e"),          # fichier hors du dossier
+            _file("img", "photo.png", "image/png"),            # not supported
+            _shortcut("s4", "raccourci vers e", "e"),          # file outside the folder
         ],
         "F1": [_file("d", "d.docx", DOCX)],
     }
@@ -100,13 +100,13 @@ def test_listing_follows_pages_folders_and_shortcuts(drive):
     assert set(listed) == {"a", "b", "c", "d", "e"}
     assert listed["d"]["path"] == "S5/d.docx"
     assert listed["d"]["format"] == "docx"
-    # un raccourci prend l'id et la date de modification de sa cible
+    # a shortcut takes the id and the modification date of its target
     assert listed["e"]["modifiedTime"] == "t-e"
 
 
 def test_root_folder_with_more_items_than_a_page_is_fully_read(drive):
     gdrive_loader.list_files_recursive("ROOT")
-    # ROOT : 9 elements par pages de 2 -> 5 appels ; F1 : 1 appel
+    # ROOT: 9 items in pages of 2 -> 5 calls; F1: 1 call
     assert drive.list_calls == 6
 
 

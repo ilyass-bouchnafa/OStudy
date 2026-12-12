@@ -1,36 +1,34 @@
 """
 src/ingestion/chunker.py
 
-Decoupe les pages extraites en chunks, en respectant la structure logique du
-document AVANT la taille (un chunk ne doit pas commencer au milieu d'une
-definition), puis en nettoyant ce que l'extraction PDF produit de bruit.
+Splits the extracted pages into chunks, following the logical structure of the
+document BEFORE the size (a chunk must not start in the middle of a
+definition), then cleans the noise left by the PDF extraction.
 
-Version 2 -- constats mesures sur le corpus reel
-(1 777 chunks) : 29 % des chunks faisaient moins de 200 caracteres, le
-10e percentile etait a 32 caracteres, et les items de listes numerotees
-etaient pris pour des titres de section.
+Version 2, from what was measured on the real corpus (1,777 chunks): 29% of the
+chunks were under 200 characters, the 10th percentile was at 32 characters, and
+the items of numbered lists were taken for section titles.
 
-  1. En-tetes et pieds de page repetes (ligne presente sur au moins la
-     moitie des pages d'un document, chiffres ignores : "ENSA de Kenitra 94",
-     "2019-2020") : retires avant tout decoupage.
-  2. Titres numerotes STRICTS ("1.2 Definitions", "III. Methodes",
-     "Chapitre 3 : ...") : au plus 10 mots, pas de ponctuation finale, et
-     jamais une suite de lignes numerotees consecutives (c'est une liste ou
-     un sommaire, pas une succession de titres).
-  3. Titres Markdown ("# Titre") seulement pour les fichiers .md : dans les
-     PDF de cours, "#" est souvent une puce mal extraite.
-  4. Une section qui tient dans CHUNK_SIZE reste entiere ; sinon decoupage
-     par taille (RecursiveCharacterTextSplitter) en filet de securite.
-  5. Fragments de bruit (< 12 caracteres alphanumeriques : numero de page,
-     puce isolee) supprimes ; fragments courts (< 200 caracteres) fusionnes
-     avec leur voisin de la MEME page (les citations restent exactes a la
-     page pres).
-  6. Chaque chunk porte un en-tete contextuel "dossier/fichier — section"
-     (metadata "context_header"), ajoute au texte d'indexation si
-     CONTEXTUAL_HEADER est actif (voir src/retrieval/document_text.py).
+  1. Repeated headers and footers (a line present on at least half of the pages
+     of a document, digits ignored: "University of X 94", "2019-2020"): removed
+     before any splitting.
+  2. STRICT numbered titles ("1.2 Definitions", "III. Methodes", "Chapitre 3 :
+     ..."): at most 10 words, no final punctuation, and never a run of
+     consecutive numbered lines (that is a list or a table of contents, not a
+     series of titles).
+  3. Markdown titles ("# Title") only for .md files: in course PDFs, "#" is
+     often a badly extracted bullet.
+  4. A section that fits in CHUNK_SIZE stays whole; otherwise it is split by
+     size (RecursiveCharacterTextSplitter) as a safety net.
+  5. Noise fragments (< 12 alphanumeric characters: page number, lone bullet)
+     removed; short fragments (< 200 characters) merged with their neighbour on
+     the SAME page (the citations stay exact to the page).
+  6. Each chunk carries a contextual header "folder/file — section" (metadata
+     "context_header"), added to the indexing text when CONTEXTUAL_HEADER is
+     enabled (see src/retrieval/document_text.py).
 
-Limite assumee : un chunk ne franchit jamais une limite de page (citation
-"Page X" exacte), donc une slide tres courte reste un chunk court.
+Accepted limit: a chunk never crosses a page boundary (exact "Page X"
+citation), so a very short slide stays a short chunk.
 """
 
 import logging
@@ -49,16 +47,16 @@ logger = logging.getLogger(__name__)
 
 CHUNKER_VERSION = 2
 
-# En dessous : fusion avec un voisin de la meme page
+# Below: merged with a neighbour on the same page
 MIN_CHUNK_CHARS = 200
-# En dessous : bruit (numero de page, "2019-2020", puce isolee). 20 supprimait
-# de vraies phrases courtes de slides.
+# Below: noise (page number, "2019-2020", lone bullet). 20 removed real short
+# sentences of slides.
 MIN_USEFUL_ALNUM = 12
-# Une ligne presente sur au moins cette part des pages est un en-tete/pied
+# A line present on at least this share of the pages is a header/footer
 REPEATED_LINE_RATIO = 0.5
 REPEATED_LINE_MIN_PAGES = 4
-# Seules les lignes courtes peuvent etre des en-tetes/pieds de page : deux
-# lignes de contenu qui ne different que par un nombre ne doivent pas disparaitre.
+# Only short lines can be headers/footers: two content lines that only differ by
+# a number must not disappear.
 REPEATED_LINE_MAX_CHARS = 80
 MAX_HEADING_WORDS = 10
 MARKDOWN_FORMATS = {"md"}
@@ -67,13 +65,13 @@ _MD_HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$")
 _NUMBERED_HEADING_RE = re.compile(
     r"^(?:\d{1,2}(?:\.\d{1,2}){0,3}|[IVX]{1,4}\.|Chapitre\s+\d+)\s*[:\-.]?\s+[A-ZÀ-Ý]"
 )
-# Debut de ligne numerote, titre OU item de liste ("1.", "2)", "1.2")
+# Start of a numbered line, title OR list item ("1.", "2)", "1.2")
 _NUMBERED_START_RE = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2}){0,3}[.)]?|[IVX]{1,4}\.)\s")
 _ALNUM_RE = re.compile(r"[^\W_]", re.UNICODE)
 
 
 # ---------------------------------------------------------------------------
-# Nettoyage
+# Cleaning
 # ---------------------------------------------------------------------------
 
 def _normalize_line(line: str) -> str:
@@ -81,13 +79,13 @@ def _normalize_line(line: str) -> str:
 
 
 def _header_key(line: str) -> Optional[str]:
-    """Cle de comparaison d'une ligne candidate en-tete/pied de page, None si elle ne peut pas l'etre."""
+    """Comparison key of a candidate header/footer line, None if it cannot be one."""
     key = _normalize_line(line)
     return key if len(line.strip()) <= REPEATED_LINE_MAX_CHARS and len(key) >= 5 else None
 
 
 def strip_repeated_lines(pages: List[dict]) -> List[dict]:
-    """Retire les en-tetes/pieds de page repetes d'un document (voir docstring du module)."""
+    """Removes the repeated headers/footers of a document (see the module's docstring)."""
     if len(pages) < REPEATED_LINE_MIN_PAGES:
         return pages
     counts = Counter()
@@ -117,15 +115,15 @@ def _is_numbered_heading(line: str) -> bool:
 
 
 def _find_headings(text: str, allow_markdown: bool) -> List[tuple]:
-    """[(offset, titre), ...] des lignes de titre."""
+    """[(offset, title), ...] of the title lines."""
     lines, offsets, pos = text.split("\n"), [], 0
     for line in lines:
         offsets.append(pos)
         pos += len(line) + 1
 
     nonempty = [i for i, line in enumerate(lines) if line.strip()]
-    # Une ligne numerotee dont la ligne non vide voisine est aussi numerotee
-    # appartient a une liste ou a un sommaire : ce n'est pas un titre.
+    # A numbered line whose nearest non-empty line is numbered too belongs to a list
+    # or a table of contents: it is not a title.
     in_run = set()
     for a, b in pairwise(nonempty):
         if _NUMBERED_START_RE.match(lines[a].strip()) and _NUMBERED_START_RE.match(lines[b].strip()):
@@ -144,8 +142,8 @@ def _find_headings(text: str, allow_markdown: bool) -> List[tuple]:
 
 def _split_into_sections(text: str, allow_markdown: bool = True) -> List[Dict[str, Optional[str]]]:
     """
-    [{"title": str | None, "content": str}, ...] ; une seule section sans
-    titre si aucun titre n'est detecte (repli sur le decoupage par taille).
+    [{"title": str | None, "content": str}, ...]; a single untitled section if no
+    title is detected (fallback to splitting by size).
     """
     headings = _find_headings(text, allow_markdown)
     if not headings:
@@ -163,7 +161,7 @@ def _split_into_sections(text: str, allow_markdown: bool = True) -> List[Dict[st
 
 
 def _merge_small(pieces: List[tuple]) -> List[tuple]:
-    """Fusionne les fragments courts avec leur voisin tant que le resultat tient dans CHUNK_SIZE."""
+    """Merges the short fragments with their neighbour as long as the result fits in CHUNK_SIZE."""
     merged: List[tuple] = []
     for title, text in pieces:
         if merged:
@@ -177,20 +175,20 @@ def _merge_small(pieces: List[tuple]) -> List[tuple]:
 
 
 def context_header(page: dict, section_title: Optional[str]) -> str:
-    """'dossier/fichier — section' (sans extension) : ce dont parle le chunk, hors de son texte."""
+    """'folder/file — section' (without extension): what the chunk is about, outside its text."""
     path = page.get("drive_path") or page["source"]
     document = str(PurePosixPath(path).with_suffix("")) if "." in PurePosixPath(path).name else path
     return f"{document} — {section_title}" if section_title else document
 
 
 # ---------------------------------------------------------------------------
-# Point d'entree
+# Entry point
 # ---------------------------------------------------------------------------
 
 def chunk_pages(pages: List[dict]) -> List[dict]:
     """
-    Decoupe les pages d'UN document (produites par file_router.py, enrichies
-    de drive_id, drive_path, file_format, drive_modified_time) en chunks
+    Splits the pages of ONE document (produced by file_router.py, completed with
+    drive_id, drive_path, file_format, drive_modified_time) into chunks
     {"text", "metadata"}.
     """
     splitter = RecursiveCharacterTextSplitter(
@@ -201,7 +199,7 @@ def chunk_pages(pages: List[dict]) -> List[dict]:
     chunks = []
 
     for page in strip_repeated_lines(pages):
-        drive_id = page.get("drive_id") or page["source"]  # fallback si absent
+        drive_id = page.get("drive_id") or page["source"]  # fallback if absent
         allow_markdown = page.get("file_format") in MARKDOWN_FORMATS
 
         pieces = []

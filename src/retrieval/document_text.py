@@ -1,19 +1,19 @@
 """
 src/retrieval/document_text.py
 
-Texte d'un chunk tel que le VOIENT les modeles de recherche (embedding
-dense, BM25, cross-encoder) -- a distinguer du texte affiche et envoye au
-LLM, qui reste le texte brut du chunk.
+Text of a chunk as the search models SEE it (dense embedding, BM25,
+cross-encoder), as opposed to the text displayed and sent to the LLM, which
+stays the raw text of the chunk.
 
-Avec CONTEXTUAL_HEADER actif, on prefixe l'en-tete contextuel produit par le
-chunker ("SE_OUATIK/Chap2_SGF_Pr_Ouatik — 3. Allocation") : un chunk court
-ou ambigu ("Il contient 13 adresses...") devient rattachable a son document
-et a sa section. Version gratuite de la "Contextual Retrieval"
-(qui genere ce contexte par LLM). Activable par variable d'environnement
-pour mesurer son effet isolement.
+With CONTEXTUAL_HEADER enabled, the contextual header produced by the chunker
+is prepended ("SE/Chap2_SGF — 3. Allocation"): a short or
+ambiguous chunk ("Il contient 13 adresses...") can then be tied to its
+document and its section. Same idea as contextual retrieval, without the LLM
+call that usually writes this context. Enabled by an environment variable so
+that its effect can be measured on its own.
 
-Un meme flag doit valoir a l'indexation ET a la requete (reranker) :
-changer CONTEXTUAL_HEADER impose une reindexation.
+The same flag must hold at indexing time AND at query time (reranker):
+changing CONTEXTUAL_HEADER requires a reindexing.
 """
 
 from src.config import CONTEXTUAL_HEADER

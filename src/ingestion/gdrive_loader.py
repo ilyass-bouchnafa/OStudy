@@ -40,9 +40,9 @@ logger = logging.getLogger(__name__)
 FOLDER_MIME = "application/vnd.google-apps.folder"
 SHORTCUT_MIME = "application/vnd.google-apps.shortcut"
 
-# Google Docs / Slides natifs n'existent pas en binaire : on les exporte en
-# PDF (et non en DOCX) pour garder de vrais numeros de page dans les
-# citations. Limite de l'API Drive : 10 Mo par export.
+# Native Google Docs / Slides do not exist as binary files: they are exported to
+# PDF (not DOCX) to keep real page numbers in the citations. Limit of the Drive
+# API: 10 MB per export.
 EXPORT_AS_PDF = {
     "application/vnd.google-apps.document",
     "application/vnd.google-apps.presentation",
@@ -50,27 +50,27 @@ EXPORT_AS_PDF = {
 
 _FILE_FIELDS = "id, name, mimeType, modifiedTime"
 
-# Credentials charges une fois par process (relecture du token et refresh
-# seulement quand il expire), partages entre threads (auto-sync, /upload).
+# Credentials loaded once per process (the token is read again and refreshed only
+# when it expires), shared between threads (auto-sync, /upload).
 _creds = None
 _creds_lock = threading.Lock()
 
-# Moindre privilege : lecture du Drive (dossier indexe) et ecriture limitee
-# aux fichiers crees par l'application (/upload). L'ancien scope `drive`
-# donnait lecture ET modification de tous les fichiers du compte.
+# Least privilege: read access to Drive (indexed folder) and write access limited
+# to the files created by the application (/upload). The broader `drive` scope
+# would allow reading AND modifying every file of the account.
 SCOPES = [
     "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/drive.file",
 ]
 
-# Compute the project root path (C:\driverag)
+# Project root
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Local credential files, kept out of version control (credentials/ is ignored).
 CREDENTIALS_FILE = str(ROOT_DIR / "credentials" / "credentials.json")
 TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.json")
-# Ancien format, plus jamais lu : pickle.load sur un fichier modifiable
-# execute du code arbitraire. Remplace par le JSON officiel de google-auth.
+# Old format, never read any more: pickle.load on a file that can be modified
+# runs arbitrary code. Replaced with the official JSON of google-auth.
 LEGACY_TOKEN_FILE = str(ROOT_DIR / "credentials" / "token.pickle")
 
 AUTH_COMMAND = "python -m src.ingestion.auth"
@@ -102,7 +102,7 @@ def account_kwargs(account: Optional[str]) -> dict:
 
 
 class DriveAuthRequired(RuntimeError):
-    """Pas de token Google utilisable : l'utilisateur doit lancer AUTH_COMMAND une fois."""
+    """No usable Google token: the user has to run AUTH_COMMAND once."""
 
 
 def get_drive_service(account: Optional[str] = None):
@@ -197,7 +197,7 @@ def replace_file(tmp: str, path: str, tries: int = 8, wait: float = 0.05) -> Non
 
 
 def save_token(creds: Credentials, path: str = None) -> None:
-    """Ecrit le token en JSON, lisible par le seul proprietaire (POSIX), de facon atomique."""
+    """Writes the token as JSON, readable by the owner only (POSIX), atomically."""
     path = path or token_file()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
@@ -217,12 +217,12 @@ def _auth_required(reason: str) -> DriveAuthRequired:
 
 def _load_credentials(creds=None, path: Optional[str] = None):
     """
-    Charge le token JSON, le rafraichit s'il a expire et le reenregistre.
+    Loads the JSON token, refreshes it if it has expired and saves it again.
 
-    Ne lance JAMAIS le flux OAuth : depuis le serveur, il ouvrait un
-    navigateur dans un thread d'arriere-plan (impossible en conteneur, et
-    invisible pour l'utilisateur). A la place : DriveAuthRequired, dont le
-    message indique la commande a lancer ; le sync l'affiche dans ses erreurs.
+    NEVER starts the OAuth flow: from the server, it opened a browser in a
+    background thread (impossible in a container, and invisible to the user).
+    Instead: DriveAuthRequired, whose message gives the command to run; the sync
+    shows it among its errors.
     """
     path = path or token_file()
     if creds is None:
@@ -232,8 +232,8 @@ def _load_credentials(creds=None, path: Optional[str] = None):
             raise _auth_required(f"No Google Drive token{legacy}.")
         creds = Credentials.from_authorized_user_file(path)
 
-    # Un token obtenu avec d'autres scopes (l'ancien `drive` complet) est
-    # refuse : il faut un nouveau consentement avec les scopes reduits.
+    # A token obtained with other scopes (the old full `drive`) is refused: a new
+    # consent with the reduced scopes is needed.
     if not creds.has_scopes(SCOPES):
         raise _auth_required("The Google Drive token was granted other permissions than the ones this app uses.")
 
@@ -243,7 +243,7 @@ def _load_credentials(creds=None, path: Optional[str] = None):
         raise _auth_required("The Google Drive token has expired and cannot be refreshed.")
     try:
         creds.refresh(Request())
-    except RefreshError as e:  # revoque ou expire cote Google ; une erreur reseau, elle, remonte telle quelle
+    except RefreshError as e:  # revoked or expired at Google; a network error goes up as it is
         raise _auth_required("Google refused to refresh the Drive token (revoked or expired).") from e
     try:
         save_token(creds, path)

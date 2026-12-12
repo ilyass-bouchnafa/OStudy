@@ -1,17 +1,17 @@
 """
 src/settings_store.py
 
-Reglages saisis dans l'interface (page Parametres), ranges par owner_id
-("local" tant qu'il n'y a qu'un utilisateur) :
-  - cles API des fournisseurs de LLM, CHIFFREES (Fernet : AES-128-CBC +
-    HMAC-SHA256) avec une cle locale hors depot, creee au premier usage
-    (SECRET_KEY_FILE, data/secret.key par defaut). Une cle n'est jamais
-    renvoyee en clair par l'API ni ecrite dans les logs ; seule une empreinte
-    masquee ("gsk_…a1B2") sert a la reconnaitre ;
-  - preferences : modele de chaque role ("fournisseur:modele"), ordre de
-    bascule entre fournisseurs.
-Ce qui n'est pas enregistre ici prend sa valeur de src/config.py (.env) :
-le .env reste le repli.
+Settings entered in the interface (Settings page), stored per owner_id
+("local" when there is a single user):
+  - API keys of the LLM providers, ENCRYPTED (Fernet: AES-128-CBC +
+    HMAC-SHA256) with a local key outside the repository, created on first use
+    (SECRET_KEY_FILE, data/secret.key by default). A key is never returned in
+    clear by the API nor written in the logs; only a masked fingerprint
+    ("gsk_…a1B2") lets the user recognize it;
+  - preferences: model of each role ("provider:model"), fallback order between
+    providers.
+What is not saved here takes its value from src/config.py (.env): .env stays
+the fallback.
 """
 
 import json
@@ -32,7 +32,6 @@ logger = logging.getLogger(__name__)
 
 DB_PATH: Path = SETTINGS_DB
 KEY_PATH: Path = SECRET_KEY_FILE
-LOCAL_OWNER = "local"
 
 _lock = threading.Lock()
 _fernet: Optional[Fernet] = None
@@ -52,7 +51,7 @@ def _connect() -> sqlite3.Connection:
 
 
 def _cipher() -> Fernet:
-    """Cle de chiffrement locale, creee au premier usage (lisible par le seul proprietaire)."""
+    """Local encryption key, created on first use (readable by the owner only)."""
     global _fernet, _fernet_path
     with _lock:
         if _fernet is None or _fernet_path != KEY_PATH:
@@ -67,13 +66,13 @@ def _cipher() -> Fernet:
 
 
 def mask(secret: str) -> str:
-    """Empreinte affichable : debut (prefixe du fournisseur) et 4 derniers caracteres."""
+    """Fingerprint that can be displayed: beginning (the provider's prefix) and last 4 characters."""
     if len(secret) <= 12:
         return "…" + secret[-2:]
     return f"{secret[:4]}…{secret[-4:]}"
 
 
-# ─── Cles API ────────────────────────────────────────────
+# ─── API keys ────────────────────────────────────────────
 
 def set_api_key(provider: str, api_key: str, owner_id: Optional[str] = None) -> None:
     owner_id = owner_id or workspace.current()
@@ -86,7 +85,7 @@ def set_api_key(provider: str, api_key: str, owner_id: Optional[str] = None) -> 
 
 
 def get_api_key(provider: str, owner_id: Optional[str] = None) -> Optional[str]:
-    """Cle en clair, pour l'appel au fournisseur uniquement ; None si absente ou illisible."""
+    """Key in clear, for the call to the provider only; None if missing or unreadable."""
     owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn:
         row = conn.execute("SELECT ciphertext FROM api_keys WHERE owner_id = ? AND provider = ?",
@@ -119,7 +118,7 @@ def get_preference(name: str, owner_id: Optional[str] = None):
 
 
 def set_preference(name: str, value, owner_id: Optional[str] = None) -> None:
-    """value = None supprime la preference (retour a la valeur du .env)."""
+    """value = None deletes the preference (back to the value of .env)."""
     owner_id = owner_id or workspace.current()
     with closing(_connect()) as conn, conn:
         if value is None:

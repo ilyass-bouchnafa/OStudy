@@ -1,26 +1,25 @@
 """
 src/llm/client.py
 
-Point de passage unique de tous les appels LLM : reponse RAG, mode Direct,
-planificateur de recherche, juge de l'evaluation, classifieur d'injection.
+Single gateway of every LLM call: RAG answer, Direct mode, search planner,
+evaluation judge, injection classifier.
 
-Chaque appel nomme un ROLE ; le modele du role (fournisseur + nom) et la cle
-API viennent des reglages de l'interface (src/settings_store.py), sinon du
-.env (src/config.py) : un changement s'applique a l'appel suivant, sans
-redemarrer. Le client est le SDK openai pointe sur l'URL du
-fournisseur, un par fournisseur et par mode (synchrone / asynchrone). Les
-parametres que le modele ne gere pas (effort de raisonnement, mode JSON)
-sont omis d'apres ses capacites (src/llm/providers.py) au lieu de provoquer
-une erreur 400.
+Each call names a ROLE; the model of the role (provider + name) and the API
+key come from the settings of the interface (src/settings_store.py), else from
+.env (src/config.py): a change applies to the next call, without a restart.
+The client is the openai SDK pointed at the provider's URL, one per provider
+and per mode (synchronous / asynchronous). The parameters a model does not
+support (reasoning effort, JSON mode) are left out according to its
+capabilities (src/llm/providers.py) instead of causing a 400 error.
 
-Bascule : les roles de l'interface (rag, planner, direct) suivent l'ordre des
-modeles de l'utilisateur (src/llm/model_chain.py : chaque modele, puis ses
-autres fournisseurs) ; un modele qui ne peut pas repondre (quota du jour,
-limite par minute, panne, paiement demande, modele retire, conversation trop
-longue) passe la main au suivant et la reponse le signale. Une conversation
-peut imposer son modele (prefer()) : il est essaye d'abord. Le juge et le
-classifieur ne basculent jamais : une evaluation mesure un modele fixe.
-Chaque appel reussi est compte (src/usage_store.py).
+Fallback: the roles of the interface (rag, planner, direct) follow the user's
+order of models (src/llm/model_chain.py: each model, then its other
+providers); a model that cannot answer (daily quota, per-minute limit, outage,
+payment required, retired model, conversation too long) hands over to the next
+one, and the answer says so. A conversation can impose its model (prefer()):
+it is tried first. The judge and the classifier never fall back: an evaluation
+measures a fixed model.
+Each successful call is counted (src/usage_store.py).
 """
 
 import json
@@ -44,7 +43,7 @@ from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref, same_model
 
 logger = logging.getLogger(__name__)
 
-# Role -> reglage de repli dans src/config.py (None = suit le role "rag")
+# Role -> fallback setting in src/config.py (None = follows the "rag" role)
 ROLES = {
     "rag": "RAG_LLM",
     "tutor": "TUTOR_LLM",
@@ -53,17 +52,17 @@ ROLES = {
     "judge": "JUDGE_LLM",
     "guard": "INJECTION_CLASSIFIER_LLM",
 }
-# Roles reglables depuis l'interface (le juge et le classifieur restent dans .env)
+# Roles that can be set in the interface (the judge and the classifier stay in .env)
 USER_ROLES = ("rag", "tutor", "planner", "direct")
 REASONING_LEVELS = ("low", "medium", "high")
 
 
 class ProviderNotConfigured(RuntimeError):
-    """Fournisseur choisi sans cle API : message ecrit par nous, montrable tel quel."""
+    """Provider chosen without an API key: our own message, can be shown as it is."""
 
 
 class QuotaExhausted(RuntimeError):
-    """Quota du jour epuise et aucun fournisseur de repli n'a repondu."""
+    """Daily quota used up, and no backup provider answered."""
 
 
 class SharedQuotaUsed(RuntimeError):
@@ -71,7 +70,7 @@ class SharedQuotaUsed(RuntimeError):
 
 
 def stored_model(role: str) -> Optional[ModelRef]:
-    """Modele choisi dans l'interface pour ce role, s'il y en a un (et s'il est valide)."""
+    """Model chosen in the interface for this role, if there is one (and if it is valid)."""
     if role not in USER_ROLES:
         return None
     spec = settings_store.get_preference(f"model.{role}")
@@ -179,7 +178,7 @@ def reasoning_default(role: str) -> str:
 
 
 def key_source(provider: str) -> Optional[str]:
-    """Origine de la cle utilisee : "settings" (interface), "env" (.env), "none" (pas de cle requise) ou None."""
+    """Where the key in use comes from: "settings" (interface), "env" (.env), "none" (no key needed) or None."""
     setting = PROVIDERS[provider].api_key_setting
     if setting is None:
         return "none"
@@ -191,7 +190,7 @@ def key_source(provider: str) -> Optional[str]:
 def _api_key(provider: str) -> str:
     setting = PROVIDERS[provider].api_key_setting
     if setting is None:
-        return "local"  # Ollama n'en verifie aucune, le SDK en exige une
+        return "local"  # Ollama checks none, the SDK requires one
     key = settings_store.get_api_key(provider) or getattr(config, setting, None)
     if not key:
         raise ProviderNotConfigured(f"No API key for {PROVIDERS[provider].label}: add it in Settings "
@@ -227,7 +226,7 @@ def get_client(provider: str, asynchronous: bool = True):
 
 
 def reset_clients() -> None:
-    """A appeler quand une cle ou une URL change : les prochains appels recreent les clients."""
+    """To be called when a key or a URL changes: the next calls create the clients again."""
     with _lock:
         _clients.clear()
 
@@ -236,10 +235,10 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
                    reasoning_effort: Optional[str] = None, json_mode: bool = False,
                    max_tokens: Optional[int] = None) -> dict:
     """
-    Arguments de chat.completions.create, limites a ce que le modele accepte.
-    max_tokens : plafond de la sortie (raisonnement compris). OpenRouter reserve
-    le credit du plafond AVANT l'appel : sans plafond, il reserve tout le reste
-    du contexte (~17 000 tokens) et refuse (402) un compte presque vide.
+    Arguments of chat.completions.create, limited to what the model accepts.
+    max_tokens: cap of the output (reasoning included). OpenRouter reserves the
+    credit of the cap BEFORE the call: without one, it reserves the rest of the
+    context (~17,000 tokens) and refuses (402) an almost empty account.
     """
     caps = ref.capabilities
     if not ref.known and ref not in _warned:
@@ -313,7 +312,7 @@ def fit_to_window(messages: list[dict], ref: ModelRef, max_tokens: Optional[int]
 
 
 def _usage(response) -> dict:
-    """Tokens consommes ; reasoning_tokens (factures en sortie) quand le fournisseur les donne."""
+    """Tokens used; reasoning_tokens (billed as output) when the provider gives them."""
     usage = getattr(response, "usage", None)
     if usage is None:
         return {"input_tokens": None, "output_tokens": None, "total_tokens": None, "reasoning_tokens": None}
@@ -326,17 +325,17 @@ def _usage(response) -> dict:
     }
 
 
-# ─── Bascule sur quota epuise ────────────────────────────
+# ─── Fallback when a quota is used up ────────────────────
 
 # Same models first (gpt-oss), then the others; only providers with a key are tried
 DEFAULT_FALLBACK_ORDER = ["groq", "cerebras", "sambanova", "openrouter", "nvidia", "mistral", "gemini", "github",
                           "ollama"]
 _fallback_enabled = True
-_exhausted: dict[ModelRef, float] = {}   # modele -> instant (time.time) ou le reessayer
+_exhausted: dict[ModelRef, float] = {}   # model -> time (time.time) when it can be tried again
 # Short pauses (per-minute limit, provider down): model -> (until, reason); not a used-up daily quota
 _paused: dict[ModelRef, tuple[float, str]] = {}
 _DEFAULT_PAUSE_S = 600
-RATE_PAUSE_S = 60            # per-minute limit without a announced wait
+RATE_PAUSE_S = 60            # per-minute limit without an announced wait
 RATE_PAUSE_MAX_S = 300
 UNAVAILABLE_PAUSE_S = 120    # 5xx, timeout, connection refused
 PAYMENT_PAUSE_S = 6 * 3600   # 402: asked again a few times a day, in case a payment method was added
@@ -344,7 +343,7 @@ _TRY_AGAIN = re.compile(r"try again in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:([\d.]+)
 
 
 def set_fallback_enabled(enabled: bool) -> None:
-    """L'evaluation la coupe : un repli changerait le modele mesure sans le dire."""
+    """The evaluation turns it off: a fallback would silently change the measured model."""
     global _fallback_enabled
     _fallback_enabled = enabled
 
@@ -419,13 +418,13 @@ def failure_reason(error: Exception) -> Optional[str]:
 
 
 def is_daily_quota(error: Exception) -> bool:
-    """429 du quota JOURNALIER (Groq : TPD / RPD ; OpenRouter : free-models-per-day)."""
+    """429 of the DAILY quota (Groq: TPD / RPD; OpenRouter: free-models-per-day)."""
     text = str(error).lower()
     return any(marker in text for marker in ("per day", "per-day", "(tpd)", "(rpd)", "daily"))
 
 
 def _pause_s(error: Exception) -> float:
-    """Delai avant de reessayer un modele epuise : celui annonce par le fournisseur, sinon 10 min."""
+    """Delay before trying an exhausted model again: the one the provider announces, else 10 min."""
     match = _TRY_AGAIN.search(str(error))
     if match and any(match.groups()):
         h, m, sec = match.groups()
@@ -561,14 +560,14 @@ def quota_status(role: str = "rag") -> dict:
     return status
 
 
-# ─── Appels ──────────────────────────────────────────────
+# ─── Calls ───────────────────────────────────────────────
 
 @dataclass
 class Completion:
     content: str
     usage: dict
     model: ModelRef
-    fallback_from: Optional[ModelRef] = None   # modele du role, si un autre a repondu a sa place
+    fallback_from: Optional[ModelRef] = None   # model of the role, if another one answered in its place
 
 
 def on_shared_key(provider: str) -> bool:
@@ -669,7 +668,7 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
         paused_book[ref] = (now + PAYMENT_PAUSE_S, reason)
         logger.warning("%s asks for a payment; trying the next provider", ref)
     elif ref == primary:
-        raise error                      # erreur ordinaire du modele choisi : pas de bascule
+        raise error                      # ordinary error of the chosen model: no fallback
     else:
         logger.warning("fallback %s failed (%s)", ref, type(error).__name__)
     return reason or "failed"
@@ -764,7 +763,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
 def chat_sync(role_or_ref: Union[str, ModelRef], messages: list[dict], *, temperature: Optional[float] = None,
               reasoning_effort: Optional[str] = None, json_mode: bool = False,
               max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
-    """Sans bascule : sert au juge et au classifieur, qui doivent rester sur leur modele."""
+    """Without fallback: for the judge and the classifier, which must stay on their model."""
     ref = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
     started = time.monotonic()
     raw = _client_for(ref, False, max_retries, timeout).chat.completions.with_raw_response.create(
@@ -778,9 +777,9 @@ _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
 
 def parse_json_object(text: str) -> dict:
     """
-    Objet JSON d'une reponse. Sans mode JSON, un modele entoure parfois
-    l'objet de ```json ... ``` ou d'une phrase : on garde du premier "{" au
-    dernier "}". ValueError si aucun objet n'est lisible.
+    JSON object of an answer. Without JSON mode, a model sometimes wraps the
+    object in ```json ... ``` or in a sentence: everything from the first "{" to
+    the last "}" is kept. ValueError if no object can be read.
     """
     text = _FENCE.sub("", text or "")
     try:
@@ -797,10 +796,10 @@ def parse_json_object(text: str) -> dict:
 
 def check_provider(provider: str, api_key: Optional[str] = None, model: Optional[str] = None) -> dict:
     """
-    Appel minuscule (une phrase, 16 tokens au plus) pour verifier une cle : la
-    liste des modeles ne suffit pas, elle est publique chez OpenRouter et
-    NVIDIA. api_key absente = la cle enregistree (ou celle du .env). Le message
-    d'erreur du fournisseur est rendu sans la cle.
+    Tiny call (one sentence, 16 tokens at most) to check a key: the list of
+    models is not enough, it is public at OpenRouter and NVIDIA. No api_key =
+    the saved key (or the one of .env). The provider's error message is returned
+    without the key.
     """
     if not model:
         in_order = [r.model for r in chain_refs() if r.provider == provider]

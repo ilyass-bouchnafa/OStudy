@@ -39,7 +39,7 @@ def test_page_labels_may_be_strings():
     assert m.retrieval_scores([_chunk("A", 1)], [{"drive_id": "A", "page": "1"}])["hit@1"] == 1.0
 
 
-# ---------------------------------------------------------------- refus
+# ---------------------------------------------------------------- refusal
 
 @pytest.mark.parametrize("answer", [
     "I cannot find this information in the provided documents.",
@@ -57,9 +57,9 @@ def test_normal_answer_is_not_a_refusal():
 
 def test_refusal_scores():
     items = [
-        {"answerable": False, "refused": True},   # refus correct
+        {"answerable": False, "refused": True},   # right refusal
         {"answerable": False, "refused": False},  # hallucination probable
-        {"answerable": True, "refused": True},    # faux refus
+        {"answerable": True, "refused": True},    # false refusal
         {"answerable": True, "refused": False},
         {"answerable": True, "refused": False},
     ]
@@ -92,9 +92,9 @@ def test_citation_scores():
                           id_to_page={"C1": ("A", 1), "C2": ("B", 5)},
                           relevant=[{"drive_id": "A", "page": 1}])
     assert s["n_citations"] == 2
-    assert s["invalid_rate"] == 0.5          # C9 n'existe pas
+    assert s["invalid_rate"] == 0.5          # C9 does not exist
     assert s["uncited_rate"] == pytest.approx(1 / 3)
-    assert s["cited_relevant"] == 1.0        # la seule citation valide pointe une page pertinente
+    assert s["cited_relevant"] == 1.0        # the only valid citation points to a relevant page
 
 
 def test_citation_scores_without_citation():
@@ -102,7 +102,7 @@ def test_citation_scores_without_citation():
     assert s["invalid_rate"] is None and s["uncited_rate"] == 1.0
 
 
-# ---------------------------------------------------------------- agregation
+# ---------------------------------------------------------------- aggregation
 
 def test_mean_ignores_undefined_values():
     assert m.mean([1.0, None, 0.0]) == 0.5

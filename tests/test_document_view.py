@@ -29,7 +29,7 @@ W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' \
 
 
 def make_docx(body: str, rels: str = "") -> bytes:
-    """Un vrai fichier DOCX minimal (le contenu de <w:body>)."""
+    """A real minimal DOCX file (the content of <w:body>)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as z:
         z.writestr("[Content_Types].xml",
@@ -63,7 +63,7 @@ def hyperlink_rel(rid, target):
             f'hyperlink" Target="{target}" TargetMode="External"/>')
 
 
-# ─── Filtrage du HTML ────────────────────────────────────
+# ─── Filtering of the HTML ───────────────────────────────
 
 @pytest.mark.parametrize("dirty, clean", [
     ('<p onclick="x()">Texte</p>', "<p>Texte</p>"),
@@ -71,8 +71,8 @@ def hyperlink_rel(rid, target):
     ('<a href="javascript:alert(1)">x</a>', "<a>x</a>"),
     ('<a href="https://ex.org/a?b=1&amp;c=2">x</a>',
      '<a href="https://ex.org/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">x</a>'),
-    ('<a id="bm1" href="#bm2">x</a>', '<a id="bm1" href="#bm2">x</a>'),        # signet interne
-    ('<img src="https://tracker.example/p.png">', ""),                 # aucune ressource externe
+    ('<a id="bm1" href="#bm2">x</a>', '<a id="bm1" href="#bm2">x</a>'),        # internal bookmark
+    ('<img src="https://tracker.example/p.png">', ""),                 # no external resource
     ('<img src="data:image/svg+xml;base64,PHN2Zz4=">', ""),           # SVG refuse
     ('<iframe src="https://ex.org"></iframe><p>t</p>', "<p>t</p>"),
     ('<td colspan="2" style="color:red">c</td>', '<td colspan="2">c</td>'),
@@ -96,7 +96,7 @@ def test_docx_keeps_headings_lists_tables_and_the_indexed_text():
     assert "<h1>Ordonnancement</h1>" in html and "<p>Le tourniquet attribue un quantum a chaque processus.</p>" in html
     assert "<table>" in html and "<td><p>FIFO</p></td>" in html
     assert 'href="https://example.org/cours"' in html and "javascript" not in html
-    # le texte indexe (Docx2txtLoader) est bien celui qui est affiche : le passage s'y retrouve
+    # the indexed text (Docx2txtLoader) is the one displayed: the passage is found there
     indexed = extract_text_from_bytes(data, "cours.docx", "docx")[0]["text"]
     assert "Le tourniquet attribue un quantum a chaque processus." in indexed
 
@@ -107,7 +107,7 @@ def test_images_are_embedded_unless_too_large_or_not_displayable():
     budget = document_view._ImageBudget()
     assert budget.data_uri(PNG, "image/png").startswith("data:image/png;base64,")
     assert budget.data_uri(b"0" * (MAX_IMAGE_BYTES + 1), "image/png") is None
-    assert budget.data_uri(PNG, "image/x-emf") is None                 # format non affichable
+    assert budget.data_uri(PNG, "image/x-emf") is None                 # format that cannot be displayed
     assert budget.omitted == 2
 
 
@@ -115,7 +115,7 @@ def test_images_are_embedded_unless_too_large_or_not_displayable():
 
 def make_pptx() -> bytes:
     prs = Presentation()
-    slide = prs.slides.add_slide(prs.slide_layouts[1])                 # titre + contenu
+    slide = prs.slides.add_slide(prs.slide_layouts[1])                 # title + content
     slide.shapes.title.text = "Les threads"
     body = slide.placeholders[1].text_frame
     body.text = "Un thread partage la memoire du processus"
@@ -123,7 +123,7 @@ def make_pptx() -> bytes:
     sub.text = "Pile et registres propres"
     sub.level = 1
     slide.notes_slide.notes_text_frame.text = "Insister sur le partage du tas."
-    second = prs.slides.add_slide(prs.slide_layouts[5])                # titre seul
+    second = prs.slides.add_slide(prs.slide_layouts[5])                # title only
     second.shapes.title.text = "Comparaison"
     table = second.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(6), Inches(1)).table
     table.cell(0, 0).text, table.cell(0, 1).text = "Processus", "Thread"
@@ -146,7 +146,7 @@ def test_pptx_slides_keep_titles_levels_tables_images_and_notes():
     assert second["title"] == "Comparaison"
     assert second["blocks"][0] == {"type": "table", "rows": [["Processus", "Thread"], ["Lourd", "Leger"]]}
     assert second["blocks"][1]["type"] == "image" and second["blocks"][1]["src"].startswith("data:image/png;base64,")
-    # chaque diapo indexee (une page = une diapo) se retrouve dans sa vue
+    # each indexed slide (a page = a slide) is found in its view
     for page, slide in zip(extract_text_from_bytes(data, "cours.pptx", "pptx"), view["slides"], strict=True):
         shown = " ".join([slide["title"] or "", slide["notes"] or ""]
                          + [p["text"] for b in slide["blocks"] for p in b.get("paragraphs", [])]
@@ -159,7 +159,7 @@ def test_pptx_slides_keep_titles_levels_tables_images_and_notes():
 @pytest.mark.parametrize("data, text", [
     ("Mémoire virtuelle".encode("utf-8"), "Mémoire virtuelle"),
     ("﻿Mémoire".encode("utf-8"), "Mémoire"),                      # BOM
-    ("Mémoire".encode("cp1252"), "Mémoire"),                           # fichier Windows
+    ("Mémoire".encode("cp1252"), "Mémoire"),                           # Windows file
 ])
 def test_text_files_are_decoded(data, text):
     assert decode_text(data) == text
@@ -204,7 +204,7 @@ def test_view_route_returns_each_format(api, monkeypatch):
         "kind": "pdf", "name": "Cours.pdf", "format": "pdf", "html": None, "slides": None, "text": None,
         "markdown": False, "truncated": False, "omitted_images": 0}
     api.get("/files/p1/view")
-    assert calls == ["p1", "t1"]                                       # vue gardee en cache, PDF jamais lu ici
+    assert calls == ["p1", "t1"]                                       # view kept in cache, the PDF is never read here
 
 
 def test_view_route_refuses_unknown_files(api, monkeypatch):

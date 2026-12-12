@@ -13,14 +13,14 @@ HISTORY = [{"role": "user", "content": "Qu'est-ce que le filtre median ?"},
 
 @pytest.fixture
 def groq(fake_llm):
-    """Le planificateur repondra `content` (dict envoye en JSON, ou texte brut)."""
+    """The planner will answer `content` (dict sent as JSON, or raw text)."""
     def install(content):
         return fake_llm.reply(content)
     return install
 
 
 def test_no_history_and_no_expansion_means_no_llm_call():
-    # tout appel au LLM leverait une erreur (aucun faux fournisseur installe)
+    # any call to the LLM would raise an error (no fake provider installed)
     plan = asyncio.run(plan_query("Qu'est-ce que le filtre median ?", None, False, False))
     assert plan.standalone_question == "Qu'est-ce que le filtre median ?"
     assert plan.llm_called is False
@@ -50,7 +50,7 @@ def test_queries_are_cleaned_and_hyde_kept(groq, monkeypatch):
 
     plan = asyncio.run(plan_query("Filtre median", None, True, True))
 
-    assert plan.queries == ["filtre median bruit", "median filter"]  # numerotation, doublon et question retires
+    assert plan.queries == ["filtre median bruit", "median filter"]  # numbering, duplicate and question removed
     assert plan.hypothetical_passage == "Le filtre median est un filtre non lineaire..."
     assert plan.rewritten is False
 
@@ -92,7 +92,7 @@ def test_whitespace_normalisation_is_not_counted_as_a_rewrite(groq):
 
 
 class JsonValidateFailed(Exception):
-    """Erreur 400 de Groq : la sortie refusee est dans body.error.failed_generation."""
+    """Groq's 400 error: the refused output is in body.error.failed_generation."""
 
     def __init__(self, failed_generation):
         super().__init__("json_validate_failed")
@@ -103,8 +103,8 @@ def failing_groq(fake_llm, failed_generation):
     fake_llm.reply(JsonValidateFailed(failed_generation))
 
 
-# Sorties reelles (followup_11 aux deux executions de l'A/B, multipart_03) :
-# le passage HyDE est ferme par '"]' ou '.}}'
+# Real outputs (followup_11 in both runs of the A/B, multipart_03): the HyDE
+# passage is closed with '"]' or '.}}'
 @pytest.mark.parametrize("ending", ['"]', '.}}'])
 def test_badly_closed_json_is_salvaged(fake_llm, ending):
     failing_groq(fake_llm, '{"standalone_question":"Quels sont les inconvénients du DFS ?","language":"fr",'
@@ -123,7 +123,7 @@ def test_unsalvageable_output_falls_back_to_the_raw_question(fake_llm):
 
 
 @pytest.mark.parametrize("question, expected", [
-    # question reelle de l'utilisateur (01/12) et formes du jeu de test
+    # a real user question (2026-12-01) and forms of the test set
     ("C'est quoi un systeme d'exploitation, une memoire et un CPU ? et par quel algorithme en fait "
      "l'ordonnancement avec l'explication ?", True),
     ("Qu'est-ce qu'un i-noeud et quel est le role du SYSDBA dans Oracle ?", True),
@@ -152,7 +152,7 @@ def test_multipart_question_is_split_and_each_part_searched(groq, monkeypatch):
 
     assert "sub_questions" in client.prompts[0]
     assert result.plan.sub_questions == ["Qu'est-ce qu'un i-noeud ?", "Quel est le role du SYSDBA dans Oracle ?"]
-    assert searches == result.plan.sub_questions        # une recherche par partie, pas la question entiere
+    assert searches == result.plan.sub_questions        # one search per part, not the whole question
     assert [sub for sub, _ in result.groups] == result.plan.sub_questions
 
 

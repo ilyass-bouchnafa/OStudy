@@ -1,20 +1,20 @@
 """
 src/config.py
 
-Reglages de l'application, lus et VALIDES une seule fois au demarrage
-(pydantic-settings) depuis les variables d'environnement et le fichier .env
-a la racine. Une valeur invalide arrete le demarrage avec un message qui
-nomme la variable, au lieu d'une erreur au milieu d'une requete.
+Settings of the application, read and VALIDATED once at startup
+(pydantic-settings) from the environment variables and the .env file at the
+root. An invalid value stops the startup with a message naming the variable,
+instead of an error in the middle of a request.
 
-Trois familles :
-  - environnement : ou tourne l'application (URL, chemins, secrets, limites) ;
-  - calibre : valeurs MESUREES sur le jeu d'evaluation ; les changer est une
-    nouvelle experience (et souvent une reindexation), jamais un simple choix ;
-  - choix de l'utilisateur : modifiables sans re-mesure. Ils seront aussi
-    reglables depuis l'interface (base de parametres), au-dessus de .env.
+Three families:
+  - environment: where the application runs (URLs, paths, secrets, limits);
+  - calibrated: values MEASURED on the evaluation set; changing one is a new
+    experiment (and often a reindexing), never a mere preference;
+  - user's choices: free to change without measuring again. They can also be
+    set in the interface (settings database), which wins over .env.
 
-Les noms en MAJUSCULES exportes en bas du fichier restent l'interface du
-reste du code (from src.config import TOP_K_RETRIEVAL).
+The UPPERCASE names exported at the bottom of the file are the interface for
+the rest of the code (from src.config import TOP_K_RETRIEVAL).
 """
 
 import math
@@ -30,23 +30,23 @@ from src.llm.providers import PROVIDERS, ModelRef, parse_model_ref
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT_DIR / ".env"
 
-# Les bibliotheques tierces (LangSmith, Hugging Face) lisent leurs propres
-# variables dans os.environ : .env y est charge sans ecraser l'environnement.
-# Aucune valeur par defaut n'y est ecrite d'ici.
+# Third-party libraries (LangSmith, Hugging Face) read their own variables in
+# os.environ: .env is loaded there without overwriting the environment.
+# No default value is written there from here.
 load_dotenv(ENV_FILE)
 
 
 class ConfigError(ValueError):
-    """Configuration invalide : le message liste chaque variable fautive."""
+    """Invalid configuration: the message lists every faulty variable."""
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8",
                                       extra="ignore", case_sensitive=False)
 
-    # ─── Environnement ───────────────────────────────────
-    # Cles des fournisseurs de LLM (src/llm/providers.py) ; seule celle du
-    # fournisseur utilise est necessaire. Ollama n'en demande pas.
+    # ─── Environment ─────────────────────────────────────
+    # Keys of the LLM providers (src/llm/providers.py); only the one of the
+    # provider in use is needed. Ollama asks for none.
     groq_api_key: Optional[SecretStr] = None
     openrouter_api_key: Optional[SecretStr] = None
     nvidia_api_key: Optional[SecretStr] = None
@@ -59,18 +59,18 @@ class Settings(BaseSettings):
     google_drive_folder_id: Optional[str] = None
 
     qdrant_url: str = "http://localhost:6333"
-    # Collections VERSIONNEES : un changement de chunking ou d'embedder cree une
-    # nouvelle collection (indexation complete) au lieu d'ecraser l'ancienne ;
-    # revenir en arriere = changer cette valeur. Historique :
-    #   driverag     chunker v1 + MiniLM (premiere baseline)
-    #   driverag_v2  chunker v2 + multilingual-e5-small (adopte le 31/10/2026)
+    # VERSIONED collections: a change of chunking or embedder creates a new
+    # collection (full indexing) instead of overwriting the old one; going back =
+    # changing this value. History:
+    #   driverag     chunker v1 + MiniLM (first baseline)
+    #   driverag_v2  chunker v2 + multilingual-e5-small (adopted on 2026-10-31)
     qdrant_collection: str = Field("driverag_v2", min_length=1)
-    # Secondes. Le defaut du client (5 s) est trop court pour les ecritures
-    # lourdes sur Qdrant sous Docker Desktop / Windows (upsert de gros fichiers).
+    # Seconds. The client's default (5 s) is too short for heavy writes to Qdrant
+    # under Docker Desktop / Windows (upsert of large files).
     qdrant_timeout: int = Field(60, ge=1)
 
-    # Copie locale de chaque fichier Drive, cle = (drive_id, modifiedTime) : une
-    # reindexation ne retelecharge que les fichiers modifies. Vide = desactive.
+    # Local copy of each Drive file, key = (drive_id, modifiedTime): a reindexing
+    # only downloads the modified files again. Empty = disabled.
     drive_cache_dir: str = "data/drive_cache"
     # OCR of PDF pages without text (scans, photos of slides), local with
     # RapidOCR (src/ingestion/ocr.py). Only pages under ocr_min_chars are read;
@@ -80,13 +80,13 @@ class Settings(BaseSettings):
     ocr_min_chars: int = Field(20, ge=0)
     ocr_min_confidence: float = Field(0.5, ge=0, le=1)
     ocr_max_pages: int = Field(300, ge=1)   # per file: beyond, pages stay unread (a book takes ~1 h)
-    # Base des conversations ; vide = data/conversations.db. L'evaluation et
-    # les tests utilisent la leur.
+    # Conversations database; empty = data/conversations.db. The evaluation and
+    # the tests use their own.
     conversations_db: Optional[str] = None
-    # Reglages saisis dans l'interface (cles API chiffrees, modele par role) ;
-    # vide = data/settings.db. Cle de chiffrement : fichier local cree au premier
-    # usage (vide = data/secret.key), hors depot ; la perdre rend les cles
-    # enregistrees illisibles (il suffit de les ressaisir).
+    # Settings entered in the interface (encrypted API keys, model per role);
+    # empty = data/settings.db. Encryption key: a local file created on first use
+    # (empty = data/secret.key), outside the repository; losing it makes the saved
+    # keys unreadable (they only have to be entered again).
     settings_db: Optional[str] = None
     secret_key_file: Optional[str] = None
     # Accounts and sessions (src/accounts.py); empty = data/accounts.db
@@ -119,52 +119,52 @@ class Settings(BaseSettings):
     # Set, it is used in place of SMTP.
     mail_api: Optional[Literal["brevo", "resend"]] = None
     mail_api_key: Optional[SecretStr] = None
-    # Dossier de ffmpeg (Whisper), ajoute au PATH s'il existe ; vide = ffmpeg deja dans le PATH
+    # ffmpeg folder (Whisper), added to the PATH if it exists; empty = ffmpeg already in the PATH
     ffmpeg_dir: Optional[str] = None
 
-    # Taille maximale d'un fichier envoye a /upload et d'un audio envoye a
-    # /transcribe ; au-dela, 413 avant toute lecture du corps de la requete.
+    # Maximum size of a file sent to /upload and of a recording sent to
+    # /transcribe; beyond it, 413 before the request body is read at all.
     max_upload_mb: int = Field(50, ge=1)
     max_audio_mb: int = Field(25, ge=1)
-    # Longueur maximale d'une question envoyee a /chat (caracteres) ; au-dela, 422.
+    # Maximum length of a question sent to /chat (characters); beyond it, 422.
     max_message_chars: int = Field(8000, ge=1)
-    # Charge l'embedder et le reranker au demarrage du serveur, en arriere-plan :
-    # la premiere question n'attend plus leur chargement.
+    # Loads the embedder and the reranker when the server starts, in the
+    # background: the first question no longer waits for them.
     preload_models: bool = True
     # Server logs: level, and "json" (one object per line) for Docker or a log collector
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["text", "json"] = "text"
 
-    # ─── Choix de l'utilisateur ──────────────────────────
-    # Modele de reponse (mode RAG) : fournisseur + nom chez ce fournisseur.
+    # ─── User's choices ──────────────────────────────────
+    # Answer model (RAG mode): provider + its name at that provider.
     llm_provider: str = "groq"
     llm_model: str = Field("openai/gpt-oss-20b", min_length=1)
-    # Un modele par role, ecrit "fournisseur:modele" ; vide = le modele de reponse.
-    planner_llm: Optional[str] = None   # reecriture des questions, sous-questions
-    direct_llm: Optional[str] = None    # mode Direct (sans documents)
-    tutor_llm: Optional[str] = None     # mode Tuteur (le cours d'abord, puis une explication generale)
-    # Juge et generation du jeu de test (evaluation/llm.py) : un modele plus fort
-    # que celui evalue, avec son propre quota.
+    # One model per role, written "provider:model"; empty = the answer model.
+    planner_llm: Optional[str] = None   # rewriting of the questions, sub-questions
+    direct_llm: Optional[str] = None    # Direct mode (without documents)
+    tutor_llm: Optional[str] = None     # Tutor mode (the course first, then a general explanation)
+    # Judge and test set generation (evaluation/llm.py): a stronger model than the
+    # one evaluated, with its own quota.
     judge_llm: str = "groq:openai/gpt-oss-120b"
 
-    # ─── Calibre (mesure ; changer = nouvelle experience) ─
-    # Chunking. Changer => reindexer.
+    # ─── Calibrated (measured; a change = a new experiment) ───
+    # Chunking. A change requires reindexing.
     chunk_size: int = Field(1000, ge=100)
     chunk_overlap: int = Field(200, ge=0)
-    # En-tete "dossier/fichier — section" ajoute au texte vu par l'embedding, BM25
-    # et le reranker (src/retrieval/document_text.py). Changer => reindexer.
+    # "folder/file — section" header added to the text seen by the embedding, BM25
+    # and the reranker (src/retrieval/document_text.py). Changing it => reindex.
     contextual_header: bool = False
 
-    # Longueur moyenne d'un chunk en tokens, pour la normalisation BM25.
-    # Valeur fixe (mesuree : 64 tokens avec le chunker v1, 76,5 avec le v2) : une
-    # petite erreur ne casse rien, contrairement a un vocabulaire desynchronise.
-    # Garde a 64 : c'est la valeur avec laquelle la configuration adoptee a ete
-    # evaluee ; l'ajuster = nouvelle experience (reindexation des vecteurs sparse).
+    # Average length of a chunk in tokens, for the BM25 normalization.
+    # Fixed value (measured: 64 tokens with chunker v1, 76.5 with v2): a small
+    # error breaks nothing, unlike an out-of-sync vocabulary.
+    # Kept at 64: the adopted configuration was evaluated with it; adjusting it is
+    # a new experiment (the sparse vectors have to be reindexed).
     bm25_avgdl: float = Field(64.0, gt=0)
 
-    # gpt-oss est un modele de raisonnement : la carte du modele recommande
-    # temperature 1.0 ; reasoning_effort low / medium / high regle les tokens
-    # de raisonnement factures. 0,1 + medium mesures (src/generation/groq_llm.py).
+    # gpt-oss is a reasoning model: its model card recommends temperature 1.0;
+    # reasoning_effort low / medium / high sets how many reasoning tokens are
+    # billed. 0.1 + medium were measured.
     llm_temperature: float = Field(0.1, ge=0, le=2)
     llm_reasoning_effort: Literal["low", "medium", "high"] = "medium"
     # Output caps, reasoning included. Longest answers seen: ~1 600 tokens of
@@ -173,64 +173,64 @@ class Settings(BaseSettings):
     answer_max_tokens: int = Field(4096, ge=256)
     planner_max_tokens: int = Field(2048, ge=256)
 
-    # Classifieur Prompt Guard 2 (Groq, quota separe : 14 400 requetes/jour,
-    # 15 000 tokens/min) : si active, chaque chunk est score A L'INGESTION (score
-    # stocke dans le payload Qdrant, aucun appel a la requete) et les chunks au
-    # seuil sont ecartes. DESACTIVE par defaut : 5/10 jailbreaks detectes, mais
-    # 11 des 1 555 chunks reels (0,7 %) au-dessus du seuil, tous du vrai cours
-    # (syntaxe PL/SQL, commandes shell, OCR bruite ; 4 a > 0,99, donc aucun
-    # seuil ne les separe) ; et ~30 min d'ingestion en plus par reindexation.
+    # Prompt Guard 2 classifier (Groq, separate quota: 14,400 requests/day,
+    # 15,000 tokens/min): when enabled, each chunk is scored AT INGESTION (score
+    # stored in the Qdrant payload, no call at query time) and the chunks at the
+    # threshold are dropped. DISABLED by default: 5/10 jailbreaks detected, but 11
+    # of the 1,555 real chunks (0.7%) above the threshold, all of them real course
+    # content (PL/SQL syntax, shell commands, noisy OCR; 4 of them > 0.99, so no
+    # threshold separates them); and ~30 min more ingestion per reindexing.
     injection_classifier: bool = False
     injection_classifier_llm: str = "groq:meta-llama/llama-prompt-guard-2-86m"
     injection_threshold: float = Field(0.5, ge=0, le=1)
 
-    # multilingual-e5-small : multilingue FR/EN/AR, 384 dimensions, fenetre de 512
-    # tokens (MiniLM, l'ancien modele, tronquait 42 a 50 % des chunks a 128 tokens).
-    # Mesure : Recall@10 avant rerank 0,806 -> 0,894, MRR 0,592 -> 0,748.
-    # Changer de modele => nouvelle collection (la dimension est verifiee a l'ouverture).
+    # multilingual-e5-small: multilingual FR/EN/AR, 384 dimensions, window of 512
+    # tokens (MiniLM, the previous model, truncated 42 to 50% of the chunks at 128
+    # tokens). Measured: Recall@10 before the rerank 0.806 -> 0.894, MRR 0.592 -> 0.748.
+    # Another model => a new collection (the dimension is checked at opening).
     embedding_model: str = "intfloat/multilingual-e5-small"
-    # Cross-encoder multilingue entraine sur mMARCO, leger, gratuit
+    # Multilingual cross-encoder trained on mMARCO, light, free
     reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
-    # Candidats envoyes au reranker : son cout (CPU) est proportionnel a ce nombre.
+    # Candidates sent to the reranker: its cost (CPU) is proportional to this number.
     top_k_retrieval: int = Field(30, ge=1)
-    # Chunks gardes apres rerank (contexte du LLM)
+    # Chunks kept after the rerank (the LLM's context)
     top_k_reranked: int = Field(10, ge=1)
-    # Marge du filtre relatif apres rerank (src/retrieval/reranker.py) : on garde
-    # les chunks a moins de RERANK_MARGIN points du meilleur score. "inf" = les
-    # TOP_K_RERANKED meilleurs sans filtre. Echelle propre au reranker.
-    # 4 (01/12/2026) : 2,5 ecartait des pages trouvees (54 % des questions avec
-    # une seule page, 10/50 pages perdues sur les questions a plusieurs pages) ;
-    # Recall@10 apres rerank 0,912 -> 0,928 (6 : identique, 1,7 page de plus) ;
-    # faithfulness 0,88 -> 0,94, 13 % de tokens en plus.
+    # Margin of the relative filter after the rerank (src/retrieval/reranker.py):
+    # the chunks within RERANK_MARGIN points of the best score are kept. "inf" =
+    # the TOP_K_RERANKED best, unfiltered. Scale specific to the reranker.
+    # 4 (2026-12-01): 2.5 dropped pages that had been found (54% of the questions
+    # left with a single page, 10/50 pages lost on questions with several pages);
+    # Recall@10 after rerank 0.912 -> 0.928 (6: identical, 1.7 more pages);
+    # faithfulness 0.88 -> 0.94, 13% more tokens.
     rerank_margin: float = Field(4.0, gt=0)
 
-    # Expansion de requete, desactivee. Ablation sur 82 items (31/10/2026) : apres
-    # rerank, MRR 0,906 (reecriture seule) / 0,918 (+ multi-query + HyDE) / 0,911
-    # (sans HyDE) / 0,901 (sans multi-query), Recall@10 0,912 / 0,896 / 0,891 /
-    # 0,890 : ecarts de 1 a 2 questions, le reranker absorbe le gain. Le
-    # multi-query seul DEGRADE les candidats (MRR 0,798 -> 0,723). L'expansion
-    # coute un appel LLM par question (100 % contre 11 % : seules les questions
-    # avec historique appellent le planificateur) et ~0,5-0,8 s de recherche.
-    # La reecriture des questions de suivi reste active.
+    # Query expansion, disabled. Ablation on 82 items (2026-10-31): after the
+    # rerank, MRR 0.906 (rewriting only) / 0.918 (+ multi-query + HyDE) / 0.911
+    # (without HyDE) / 0.901 (without multi-query), Recall@10 0.912 / 0.896 /
+    # 0.891 / 0.890: differences of 1 or 2 questions, the reranker absorbs the
+    # gain. Multi-query alone DEGRADES the candidates (MRR 0.798 -> 0.723). The
+    # expansion costs one LLM call per question (100% against 11%: only questions
+    # with a history call the planner) and ~0.5-0.8 s of search.
+    # Rewriting follow-up questions stays enabled.
     use_multi_query: bool = False
     use_hyde: bool = False
     multi_query_count: int = Field(3, ge=1, le=10)
-    # Questions a plusieurs parties : sous-questions du planificateur, recherche
-    # et rerank PAR sous-question. Planificateur appele seulement si
-    # query_planner.looks_multipart() se declenche.
+    # Multi-part questions: sub-questions from the planner, search and rerank PER
+    # sub-question. The planner is only called when query_planner.looks_multipart()
+    # matches.
     use_decomposition: bool = True
     max_sub_questions: int = Field(4, ge=2, le=10)
 
-    # Refus decide par le code : si le meilleur score du reranker est sous ce
-    # seuil, aucun passage n'est juge pertinent : refus localise SANS appel au
-    # LLM (plus fiable qu'une consigne de prompt, et gratuit). Valeur calibree
-    # par evaluation/calibrate_refusal.py sur les questions avec / sans reponse
-    # du jeu de test ; vide = porte desactivee (le prompt decide seul).
-    # Calibre le 31/10/2026 sur driverag_v2 + e5-small + reecriture, reranker
-    # mmarco-mMiniLMv2 : 82 % des questions sans reponse refusees, 0 faux refus
-    # (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). A recalibrer a
-    # chaque changement de reranker, d'embedder ou de chunking.
+    # Refusal decided by the code: when the reranker's best score is below this
+    # threshold, no passage is judged relevant: localized refusal WITHOUT an LLM
+    # call (more reliable than a prompt instruction, and free). Value calibrated
+    # by evaluation/calibrate_refusal.py on the questions with / without an answer
+    # in the test set; empty = gate disabled (the prompt alone decides).
+    # Calibrated on 2026-10-31 on driverag_v2 + e5-small + rewriting, reranker
+    # mmarco-mMiniLMv2: 82% of the unanswerable questions refused, 0 false refusal
+    # (evaluation/runs/2026-10-31_0151_retrieval_rewrite.json). To calibrate again
+    # whenever the reranker, the embedder or the chunking changes.
     refusal_threshold: Optional[float] = -2.25
     # Before a refusal by the gate, one short LLM call rewrites the question
     # with the words of the closest passages, then search and rerank again
@@ -291,7 +291,7 @@ class Settings(BaseSettings):
 
 
 def load_settings(**overrides) -> Settings:
-    """Lit et valide les reglages ; ConfigError lisible si une valeur est invalide."""
+    """Reads and validates the settings; a readable ConfigError if a value is invalid."""
     try:
         return Settings(**overrides)
     except ValidationError as e:
@@ -306,7 +306,7 @@ def load_settings(**overrides) -> Settings:
 settings = load_settings()
 
 
-# ─── Noms exportes (interface du reste du code) ──────────
+# ─── Exported names (interface for the rest of the code) ─
 def _secret(value: Optional[SecretStr]) -> Optional[str]:
     return value.get_secret_value() if value else None
 
@@ -363,8 +363,8 @@ BM25_AVGDL = settings.bm25_avgdl
 
 LLM_PROVIDER = settings.llm_provider
 LLM_MODEL = settings.llm_model
-# Modele de chaque role, valeurs de repli (src/llm/client.py : model_for ; les
-# choix faits dans l'interface passent avant). None = suit le modele de reponse.
+# Model of each role, fallback values (src/llm/client.py: model_for; the
+# choices made in the interface come first). None = follows the answer model.
 RAG_LLM = ModelRef(LLM_PROVIDER, LLM_MODEL)
 PLANNER_LLM = parse_model_ref(settings.planner_llm) if settings.planner_llm else None
 DIRECT_LLM = parse_model_ref(settings.direct_llm) if settings.direct_llm else None
@@ -395,14 +395,14 @@ MAX_SUB_QUESTIONS = settings.max_sub_questions
 REFUSAL_THRESHOLD = settings.refusal_threshold
 SECOND_CHANCE = settings.second_chance
 
-# ─── Types de fichiers pris en charge ────────────────────
+# ─── Supported file types ────────────────────────────────
 SUPPORTED_MIME_TYPES = {
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
     "text/plain": "txt",
     "text/markdown": "md",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
-    # Natifs Google : exportes en PDF par gdrive_loader (vrais numeros de page)
+    # Google native files: exported to PDF by gdrive_loader (real page numbers)
     "application/vnd.google-apps.document": "gdoc",
     "application/vnd.google-apps.presentation": "gslides",
 }

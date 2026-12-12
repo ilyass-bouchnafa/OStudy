@@ -25,7 +25,7 @@ def test_default_models_are_unchanged():
 
 @pytest.mark.parametrize("spec, expected", [
     ("groq:openai/gpt-oss-20b", ModelRef("groq", "openai/gpt-oss-20b")),
-    ("ollama:gpt-oss:20b", ModelRef("ollama", "gpt-oss:20b")),       # le nom Ollama contient ":"
+    ("ollama:gpt-oss:20b", ModelRef("ollama", "gpt-oss:20b")),       # the Ollama name contains ":"
     (" nvidia:meta/llama-3.3-70b-instruct ", ModelRef("nvidia", "meta/llama-3.3-70b-instruct")),
 ])
 def test_model_references_are_parsed(spec, expected):
@@ -61,7 +61,7 @@ def test_role_models_can_be_set_separately(monkeypatch):
     assert settings.planner_llm == "ollama:qwen3:8b" and settings.direct_llm is None
 
 
-# ─── Capacites : un parametre non gere est omis, sans erreur ─────────
+# ─── Capabilities: an unsupported parameter is left out, without an error ─
 
 def _kwargs(ref):
     return request_kwargs(ref, MESSAGES, temperature=0, reasoning_effort="low", json_mode=True)
@@ -94,7 +94,7 @@ def test_unknown_model_gets_minimal_capabilities_and_a_warning(caplog):
     assert "not in the registry" in caplog.text
 
 
-# ─── Une meme question passe par les quatre fournisseurs ─────────────
+# ─── The same question goes through the four providers ───────────────
 
 @pytest.mark.parametrize("provider", list(PROVIDERS))
 def test_the_same_question_goes_through_every_provider(monkeypatch, fake_llm, provider):
@@ -138,7 +138,7 @@ def test_missing_key_is_a_clear_error_and_a_503(monkeypatch):
     assert response.status_code == 503 and "OPENROUTER_API_KEY" in response.json()["detail"]
 
 
-# ─── Sortie JSON sans mode JSON ──────────────────────────────────────
+# ─── JSON output without a JSON mode ─────────────────────────────────
 
 @pytest.mark.parametrize("text", [
     '{"a": 1}',
@@ -166,7 +166,7 @@ def test_planner_works_with_a_model_without_json_mode(monkeypatch, fake_llm):
 
 
 def test_groq_json_rejection_is_still_salvaged_through_the_openai_sdk(fake_llm):
-    # Le SDK openai garde dans .body l'objet "error" de la reponse 400 de Groq
+    # The openai SDK keeps in .body the "error" object of Groq's 400 response
     import httpx
     import openai
 
