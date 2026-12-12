@@ -33,6 +33,7 @@ from datetime import datetime
 from pathlib import Path
 
 from evaluation import llm as eval_llm
+from evaluation import said
 from src.generation import study
 from src.ingestion import file_registry
 from src.retrieval import qdrant_store
@@ -124,8 +125,8 @@ async def check_pair(pair: str) -> dict:
         cells = table_cells(result.table)
         verdicts = await asyncio.to_thread(judge_cells, cells)
     except Exception as e:
-        print(f"   error: {type(e).__name__}: {e}", flush=True)
-        return {"file": pair, "error": f"{type(e).__name__}: {e}", "asked": 0, "questions": []}
+        print(f"   error: {type(e).__name__}: {said(e)}", flush=True)
+        return {"file": pair, "error": f"{type(e).__name__}: {said(e)}", "asked": 0, "questions": []}
     empty = sum(1 for row in result.table["rows"] for c in row["cells"] if c is None)
     return {"file": pair, "seconds": seconds, "passages_used": result.passages_used,
             "passages_total": result.passages_total, "rows": len(result.table["rows"]), "empty_cells": empty,
@@ -161,8 +162,8 @@ async def check_document(doc: dict, count: int, skill: str = "quiz") -> dict:
         judge_of = {"flashcards": judge_cards, "mindmap": judge_nodes}.get(skill, judge)
         verdicts = await asyncio.to_thread(judge_of, written)
     except Exception as e:      # one document failing (quota, provider error) does not lose the others
-        print(f"   error: {type(e).__name__}: {e}", flush=True)
-        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {e}",
+        print(f"   error: {type(e).__name__}: {said(e)}", flush=True)
+        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {said(e)}",
                 "asked": count, "questions": []}
     return {
         "file": doc["path"], "drive_id": doc["drive_id"], "seconds": seconds,
@@ -327,8 +328,8 @@ async def check_summary(doc: dict) -> dict:
         pages = await asyncio.to_thread(page_texts, [doc["drive_id"]])
         verdicts = await asyncio.to_thread(judge_summary, cited, pages) if cited else []
     except Exception as e:      # one document failing (quota, provider error) does not lose the others
-        print(f"   error: {type(e).__name__}: {e}", flush=True)
-        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {e}",
+        print(f"   error: {type(e).__name__}: {said(e)}", flush=True)
+        return {"file": doc["path"], "drive_id": doc["drive_id"], "error": f"{type(e).__name__}: {said(e)}",
                 "asked": 0, "questions": []}
     return {
         "file": doc["path"], "drive_id": doc["drive_id"], "seconds": seconds, "coverage": result.coverage,
@@ -376,8 +377,8 @@ async def check_exam_case(case: dict, count: int) -> dict:
                 print(f"   rate limited, trying again in {RATE_LIMIT_PAUSE} s", flush=True)
                 await asyncio.sleep(RATE_LIMIT_PAUSE)
                 continue
-            print(f"   error: {type(e).__name__}: {e}", flush=True)
-            return {"file": label, "expect": case["expect"], "error": f"{type(e).__name__}: {e}", "asked": count,
+            print(f"   error: {type(e).__name__}: {said(e)}", flush=True)
+            return {"file": label, "expect": case["expect"], "error": f"{type(e).__name__}: {said(e)}", "asked": count,
                     "questions": []}
     suggested = [x["name"] for x in result.exam_suggestions]
     choice_ok = exam_choice(case, result.exam_files, suggested)

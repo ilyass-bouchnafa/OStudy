@@ -58,6 +58,7 @@ from datetime import datetime
 from pathlib import Path
 
 from evaluation import metrics as m
+from evaluation import said
 
 EVAL_DIR = Path(__file__).parent
 DATASET_PATH = EVAL_DIR / "dataset.jsonl"
@@ -692,7 +693,7 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
                 await asyncio.to_thread(judge_saved_course, item, result, f"{report['run_id']}:{item['id']}")
             except Exception as e:
                 if _is_daily_quota(e):
-                    report["stopped_reason"] = f"daily quota of the judge used up before {item['id']}: {e}"[:400]
+                    report["stopped_reason"] = f"daily quota of the judge used up before {item['id']}: {said(e)}"
                     logger.error(f"DAILY quota of the judge used up: stopping. Resume with --resume {out_path}")
                     break
                 logger.error(f"{item['id']}: faithfulness not judged: {type(e).__name__}: {e}")
@@ -713,12 +714,12 @@ async def run(config_name: str, use_judge: bool, limit: int | None, types: set |
                     raise DailyQuotaExhausted(str(e)) from e
                 raise
         except DailyQuotaExhausted as e:
-            report["stopped_reason"] = f"daily quota used up before {item['id']}: {e}"[:400]
+            report["stopped_reason"] = f"daily quota used up before {item['id']}: {said(e)}"
             logger.error(f"DAILY quota used up: stopping. Resume later with --resume {out_path}")
             break
         except Exception as e:
             logger.error(f"{item['id']}: {type(e).__name__}: {e}")
-            result = {"id": item["id"], "type": item["type"], "lang": item["lang"], "error": str(e)}
+            result = {"id": item["id"], "type": item["type"], "lang": item["lang"], "error": said(e)}
         report["items"].append(result)
         report["summary"] = summarize(report["items"])
         out_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")

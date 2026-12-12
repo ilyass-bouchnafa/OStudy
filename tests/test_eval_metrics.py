@@ -3,6 +3,7 @@ import math
 import pytest
 
 from evaluation import metrics as m
+from evaluation import said
 
 
 def _chunk(drive_id, page):
@@ -129,3 +130,8 @@ def test_single_citation_at_the_end_does_not_cover_previous_sentences():
 def test_uncited_rate_works_on_resolved_answers():
     answer = "Le filtre median supprime le bruit. [Cours TI.pdf, Page 86]\nIl preserve aussi les contours de l'image."
     assert m.uncited_rate(answer) == 0.5
+
+
+def test_the_errors_kept_in_a_report_do_not_name_the_account():
+    error = RuntimeError("Rate limit reached in organization `org_01abcDEF23` ('user_id': 'user_9XyZ4567')")
+    assert said(error) == "Rate limit reached in organization `org_…` ('user_id': 'user_…')"
