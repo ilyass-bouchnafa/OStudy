@@ -12,6 +12,9 @@ from src import learner_store
 from src.generation import llm_chain, llm_direct
 from src.llm import client
 from src.llm.providers import PROVIDERS, ModelRef
+from src.retrieval.query_planner import QueryPlan
+from src.retrieval.query_processor import RetrievalResult
+from tests.conftest import make_chunk
 from tests.test_study import QUIZ, documents  # noqa: F401  (documents: a fixture)
 from tests.test_tutor_moves import _plan, course, say  # noqa: F401  (course: a fixture)
 
@@ -114,6 +117,13 @@ def test_study_tools_and_the_second_chance_never_carry_it(fake_llm, documents, m
     from src.generation import study
     from src.retrieval import second_chance
     learner_store.declare("length", "short")
+    async def found(*args, **options):
+        return RetrievalResult(chunks=[make_chunk("c0", "Une séquence est une liste ordonnée.")],
+                               plan=QueryPlan(standalone_question="sequences"))
+
+    monkeypatch.setattr(study, "advanced_retrieve_async", found)
+    monkeypatch.setattr(study, "rerank", lambda query, chunks, top_k, **options: [
+        {**c, "rerank_score": 5.0} for c in chunks])
     fake_llm.reply(QUIZ)
     asyncio.run(study.make_study("quiz", "sequences", None, 2))
     fake_llm.reply({"related": False, "question": None})

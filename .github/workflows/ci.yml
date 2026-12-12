@@ -25,7 +25,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 ffmpeg
       - name: Dependencies (torch for the CPU only)
         run: |
-          pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          # torchvision comes with docTR: it must be the CPU build too, or it does not load
+          pip install torch==2.14.1 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check .
