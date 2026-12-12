@@ -3,6 +3,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
+COPY copy-pdf-worker.js ./
 COPY public ./public
 COPY src ./src
 # Same address as the page: no CORS, nothing to change when the host name changes

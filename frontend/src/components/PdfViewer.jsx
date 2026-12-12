@@ -10,7 +10,7 @@ import { VIEWER_CSS } from "./viewerStyles";
 // passage the answer used. pdf.js runs in a local worker (no CDN), and
 // isEvalSupported is off: font code is never compiled with eval
 // (CVE-2024-4367 affects pdf.js before 4.2.67).
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.js", import.meta.url).toString();
+pdfjsLib.GlobalWorkerOptions.workerSrc = `${process.env.PUBLIC_URL || ""}/pdf.worker.min.js?v=${pdfjsLib.version}`;
 
 export default function PdfViewer({ source, onClose }) {
   const t = useT();

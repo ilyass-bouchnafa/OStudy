@@ -12,7 +12,9 @@
     "remark-gfm": "^4.0.0"
   },
   "scripts": {
+    "prestart": "node copy-pdf-worker.js",
     "start": "react-scripts start",
+    "prebuild": "node copy-pdf-worker.js",
     "build": "react-scripts build",
     "test": "react-scripts test"
   },

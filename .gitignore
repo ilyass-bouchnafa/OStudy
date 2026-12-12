@@ -31,6 +31,8 @@ node_modules/
 frontend/build/
 # The copy of the site the app serves, written by scripts/build_site.py
 frontend/public/site/
+# The worker of PDF.js, copied by frontend/copy-pdf-worker.js
+frontend/public/pdf.worker.min.js
 coverage/
 
 # Build outputs
