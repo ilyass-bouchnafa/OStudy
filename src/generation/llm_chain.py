@@ -35,6 +35,7 @@ from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, coun
                                            detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db, last_tutor_turn, public_study
+from src.generation.identity import asked_in, identity_answer
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, replace_inline_no_answer
 
@@ -645,6 +646,9 @@ async def _answer(
         return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=move,
                                  chunks=chunks, history=history, plan=None, scope_summary=scope_summary,
                                  timings=timings, start=start, emit=emit, followed=followed, with_trace=with_trace)
+    if who := asked_in(question):
+        return _who_are_you(question, thread_id, language=who, mode=mode, previous_turn=previous_turn,
+                            scope_summary=scope_summary, with_trace=with_trace, timings=timings, start=start)
     emit({"type": "stage", "stage": "searching"})
 
     # STEP 1: planning (rewriting, multi-query, HyDE), then parallel searches
@@ -992,6 +996,35 @@ async def _tutor_quiz(question: str, thread_id: str, *, topic: Optional[str], st
         "policy": tutor.QUIZ, "segments": None, "tutor_state": state.to_dict(),
         "study": public_study(study), "usage": made.usage,
     }
+
+
+def _who_are_you(question: str, thread_id: str, *, language: str, mode: str, previous_turn: Optional[dict],
+                 scope_summary, with_trace: bool, timings: dict, start: float) -> dict:
+    """
+    "Who are you?", "who made you?": no search and no model call. In Tutor
+    mode, the exercise in progress and its passages are carried over: the next
+    message continues it.
+    """
+    text = identity_answer(language, mode)
+    state, context, policy = None, None, None
+    if mode == "tutor":
+        state = (previous_turn or {}).get("state") or tutor.TutorState(language=language).to_dict()
+        context, policy = (previous_turn or {}).get("context"), tutor.IDENTITY
+    message_ids = [append_message(thread_id, "human", question, mode=mode),
+                   append_message(thread_id, "ai", text, mode=mode, scope=scope_summary, policy=policy,
+                                  context=context, tutor_state=state)]
+    timings["total_ms"] = _elapsed_ms(start)
+    result = {
+        "answer": text, "answer_for_eval": text, "sources": [], "raw_contexts": [],
+        "dominant_doc_language": "unknown", "refused_by_gate": False, "refused": False, "unsourced": False,
+        "message_ids": message_ids, "scope": scope_summary, "suggestions": [], "parts": None, "verdict": None,
+        "policy": policy, "segments": None, "tutor_state": state, "usage": None,
+    }
+    if with_trace:
+        result["trace"] = {"plan": QueryPlan(standalone_question=question, language=language).to_dict(),
+                           "candidates": [], "final_chunks": [], "raw_answer": None, "timings": timings,
+                           "usage": None}
+    return result
 
 
 def _tutor_memory(question: str, thread_id: str, *, plan, scope_summary, timings: dict, start: float) -> dict:

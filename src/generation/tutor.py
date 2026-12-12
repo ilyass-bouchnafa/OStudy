@@ -35,6 +35,7 @@ from typing import Optional
 from langchain.schema import HumanMessage, SystemMessage
 
 from src.generation.citation_guard import build_context_with_ids, remove_citation_ids, valid_citation_ids
+from src.generation.identity import IDENTITY_RULE
 from src.generation.prompts import FORMAT_RULES, answer_language, clean_history
 
 # Policies of the tutor, chosen by the code
@@ -49,6 +50,7 @@ CHECK = "check"                          # the student's answer, corrected
 REPHRASE = "rephrase"                    # the previous answer, simpler or through an example
 LOOKUP = "lookup"                        # "is this in my course?": yes or no, with the pages
 QUIZ = "quiz"                            # "Test me": a quiz corrected by the server
+IDENTITY = "identity"                    # "who are you?": written by the code (src/generation/identity.py)
 MEMORY = "memory"                        # "what do you know about me?": the memory page, written by the code
 
 VERDICTS = ("in_course", "partial", "not_in_course", "not_in_selection", "no_documents")
@@ -159,7 +161,7 @@ def build_tutor_messages(question: str, chunks: list[dict], history: list, langu
                    else _ALL_COVERED)
     system = TUTOR_SYSTEM_PROMPT.format(general_words=GENERAL_WORDS_WITH_COURSE, not_covered=not_covered,
                                         grounding=_GROUNDING, answer_language=answer_language(language),
-                                        format_rules=FORMAT_RULES, safety=_SAFETY)
+                                        format_rules=FORMAT_RULES, safety=f"{IDENTITY_RULE}\n\n{_SAFETY}")
     return ([SystemMessage(content=system), *clean_history(history),
              HumanMessage(content=f"<documents>\n{context}\n</documents>\n\n<question>{question}</question>")],
             id_to_chunk)
@@ -169,7 +171,7 @@ def build_general_messages(question: str, history: list, language: Optional[str]
     """Messages of a general explanation, without any document (off course, no document, explained anyway)."""
     system = GENERAL_SYSTEM_PROMPT.format(situation=_SITUATIONS[policy], general_words=GENERAL_WORDS_OFF_COURSE,
                                           answer_language=answer_language(language), format_rules=FORMAT_RULES,
-                                          safety=_SAFETY)
+                                          safety=f"{IDENTITY_RULE}\n\n{_SAFETY}")
     return [SystemMessage(content=system), *clean_history(history),
             HumanMessage(content=f"<question>{question}</question>")]
 
@@ -480,7 +482,7 @@ def build_move_messages(policy: str, state: TutorState, question: str, chunks: l
     context, id_to_chunk = build_context_with_ids(chunks) if chunks else ("(no excerpt)", {})
     task = move_task(policy, state, move, locked)
     system = MOVE_SYSTEM_PROMPT.format(task=task, grounding=_GROUNDING, answer_language=answer_language(state.language),
-                                       format_rules=FORMAT_RULES, safety=_SAFETY)
+                                       format_rules=FORMAT_RULES, safety=f"{IDENTITY_RULE}\n\n{_SAFETY}")
     exercise = (f"<exercise>{state.exercise}</exercise>\n\n" if policy in (HINT, CHECK) and state.exercise
                 else "<exercise>See the conversation: the last question you asked the student.</exercise>\n\n"
                 if policy == CHECK else "")

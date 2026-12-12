@@ -27,6 +27,7 @@ from langsmith import traceable
 from src.generation.citation_guard import strip_citations_for_eval
 from src.generation.llm_call import call_llm
 from src.generation.conversation_store import get_history, append_message
+from src.generation.identity import IDENTITY_RULE, asked_in, identity_answer
 from src.generation.prompts import FORMAT_RULES
 
 logger = logging.getLogger(__name__)
@@ -39,11 +40,19 @@ SYSTEM_PROMPT_DIRECT = f"""You are OStudy in Direct mode: an academic assistant 
 - No source documents are available in this mode, so do not cite files, documents or pages.
 
 {FORMAT_RULES}
+
+{IDENTITY_RULE}
 """
 
 
 @traceable(run_type="chain", name="Direct LLM Query")
 async def ask_direct(question: str, thread_id: str, on_event: Optional[Callable[[dict], None]] = None) -> dict:
+    if who := asked_in(question):           # "who are you?": written by the code, no model call
+        answer = identity_answer(who, "direct")
+        message_ids = [append_message(thread_id, "human", question, mode="direct"),
+                       append_message(thread_id, "ai", answer, mode="direct")]
+        return {"answer": answer, "sources": [], "mode": "direct", "message_ids": message_ids, "usage": None}
+
     messages = [SystemMessage(content=SYSTEM_PROMPT_DIRECT)]
     for message in get_history(thread_id):
         if message.type == "ai":
