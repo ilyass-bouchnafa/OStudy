@@ -211,7 +211,7 @@ export function MemorySection({ onOpenThread }) {
             <li key={question} className="st-card lp-row" data-testid={`memory-${question}`}>
               <label className="lp-row-main">
                 <span className="st-card-title">{title()}</span>
-                <select value={item?.value || ""} onChange={(e) => e.target.value
+                <select className="st-input lp-select" value={item?.value || ""} onChange={(e) => e.target.value
                   && act(async () => { await api.answerProfile(question, e.target.value); return null; })}>
                   {!item && <option value="">{t("Not answered")}</option>}
                   {choices.map(([value, label]) => <option key={value} value={value}>{label()}</option>)}

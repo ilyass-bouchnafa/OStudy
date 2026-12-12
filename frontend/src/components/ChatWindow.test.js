@@ -19,6 +19,11 @@ test("documents whose names say nothing get questions about their content, not o
   expect(suggestionsFrom([course("Chap4.pdf")], false).map(c => c.text)).toContain("What is an operating system?");
 });
 
+test("the chapter number leaves the title whole, not a lone \"Ch\"", () => {
+  const cards = suggestionsFrom([course("Operating Systems - Ch. 5.pdf")], true);
+  expect(cards[0].title).toBe("Operating Systems");
+});
+
 describe("the quick-reply buttons", () => {
   const React = require("react");
   const { act } = React;

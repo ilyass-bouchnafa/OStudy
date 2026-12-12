@@ -14,6 +14,7 @@ import {
 const COLORS = [1, 2, 3, 4, 5, 6].map(n => `var(--branch-${n})`);
 const TEXT_MAX = 210;               // text width before it wraps (px)
 const PAD_X = 14, PAD_Y = 8, LINE = 18, MAX_LINES = 3;
+const TOGGLE_ROOM = 10;            // the button of a node with parts covers its right edge, not its text
 const GAP_X = 70, GAP_Y = 10, MARGIN = 28;
 const ZOOM_MIN = 0.3, ZOOM_MAX = 2;
 
@@ -39,7 +40,7 @@ function buildTree(map) {
     const lines = Math.min(MAX_LINES, Math.max(1, Math.ceil(width / TEXT_MAX)));
     return {
       id, depth, color, label: node.label, source: node.source,
-      w: Math.ceil(Math.min(width, TEXT_MAX)) + 2 * PAD_X + 2, h: lines * LINE + 2 * PAD_Y,
+      w: Math.ceil(Math.min(width, TEXT_MAX)) + 2 * PAD_X + 2 + (node.children?.length ? TOGGLE_ROOM : 0), h: lines * LINE + 2 * PAD_Y,
       children: (node.children || []).map((c, i) => make(c, depth === 0 ? `${i}` : `${id}.${i}`, depth + 1,
                                                        depth === 0 ? COLORS[i % COLORS.length] : color)),
     };
@@ -237,7 +238,7 @@ export default function MindMap({ map, renderSource }) {
               return (
                 <div key={n.id} className={`mm-node mm-node--d${Math.min(n.depth, 2)}${selected === n.id ? " mm-node--on" : ""}`}
                      style={{ width: n.w, height: n.h, transform: `translate(${p.x}px, ${p.y}px)`, "--c": n.color }}>
-                  <button className="mm-label" title={n.label}
+                  <button className={`mm-label${n.children.length ? " mm-label--parts" : ""}`} title={n.label}
                           onClick={() => setSelected(s => (s === n.id || n.id === "r" ? null : n.id))}>
                     {n.label}
                   </button>
@@ -317,6 +318,7 @@ export default function MindMap({ map, renderSource }) {
           display: -webkit-box; -webkit-line-clamp: ${MAX_LINES}; -webkit-box-orient: vertical;
           transition: box-shadow 0.15s, border-color 0.15s;
         }
+        .mm-label--parts { padding-right: ${PAD_X + TOGGLE_ROOM}px; }
         .mm-label:hover { box-shadow: var(--shadow-sm); border-color: var(--c); }
         .mm-node--d0 .mm-label {
           font-size: 15px; font-weight: 600; color: var(--on-teal); background: var(--c); border-color: var(--c);

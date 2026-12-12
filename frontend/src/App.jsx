@@ -119,7 +119,8 @@ export default function App({ account = null, onSignOut }) {
     } catch {}
   }, []);
 
-  useEffect(() => { loadThreads(); }, [loadThreads, messages.length]);
+  // Read again when an answer is complete: only then is a new conversation saved
+  useEffect(() => { if (!loading) loadThreads(); }, [loadThreads, messages.length, loading]);
 
   const handleNewConversation = useCallback(() => {
     setThreadId(crypto.randomUUID());

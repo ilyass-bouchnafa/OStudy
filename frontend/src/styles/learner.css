@@ -35,8 +35,9 @@
 .lp-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .lp-row { display: flex; flex-direction: column; gap: var(--space-2); }
 .lp-row-main { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.lp-row-main select { min-width: 220px; }
+.lp-row-main .lp-select { flex: 0 1 300px; min-width: 220px; }
 .lp-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.lp-row-meta .st-note { margin: 0; }
 .lp-deducing { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .lp-end { justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .lp-erase { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

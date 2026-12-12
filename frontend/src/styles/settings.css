@@ -90,6 +90,7 @@
   font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; text-align: start;
   transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
+.sp-nav-item svg { flex-shrink: 0; }
 .sp-nav-item:hover { background: var(--surface-2); color: var(--text); }
 .sp-nav-item--on { background: var(--teal-soft); color: var(--teal-strong); font-weight: 600; }
 .sp-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

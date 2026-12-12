@@ -399,6 +399,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 4px 8px 6px; }
         .menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
         .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: none; background: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); text-align: start; transition: all 0.12s; cursor: pointer; }
+        .menu-item svg { flex-shrink: 0; }
         .menu-item:hover { background: var(--surface-2); color: var(--text); }
         .menu-section-hint { display: block; font-size: 10.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-3); margin-top: 2px; }
         .menu-text { display: flex; flex-direction: column; gap: 1px; }

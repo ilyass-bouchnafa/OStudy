@@ -1,6 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import MessageBubble from "./MessageBubble";
+import MessageBubble, { withCitationMarkers } from "./MessageBubble";
 import { ViewerContext } from "../viewerContext";
 
 jest.mock("react-markdown", () => ({ children }) => <div className="md-stub">{children}</div>);
@@ -360,4 +360,11 @@ test("when the server puts it forward, test me comes first, highlighted, with a 
   act(() => root.render(<MessageBubble message={{ ...message, suggest_test: false }} onMove={() => {}} />));
   expect(container.querySelector(".move-btn--suggested")).toBeNull();
   expect([...container.querySelectorAll(".move-btn")][0].textContent).toContain("Simpler");
+});
+
+test("the full stop stays with its sentence, the citation badges follow it", () => {
+  const pages = [{ file: "A.pdf", page: 1 }, { file: "B.pdf", page: 4 }];
+  expect(withCitationMarkers("Threads share memory [A.pdf, Page 1][B.pdf, Page 4].\nNext", pages))
+    .toBe("Threads share memory. [1](#source-1)[2](#source-2)\nNext");
+  expect(withCitationMarkers("Version [A.pdf, Page 1] 2.0", pages)).toBe("Version [1](#source-1) 2.0");
 });

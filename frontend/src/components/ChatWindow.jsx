@@ -36,7 +36,7 @@ function courseTopic(fileName) {
     .replace(/\(\d+\)|\[\d+\]/g, " ")
     .replace(/[_]+/g, " ")
     .replace(/\bpr[-.\s]+(?:[a-z]\.)?[a-z]+\b-?/gi, " ")
-    .replace(/\b(?:chap(?:itre)?\s*[ivx\d]+(?:-[ivx\d]+)?|ch\d+(?:-ch\d+)*|partie\s+\d+)\b/gi, " ")
+    .replace(/\b(?:chap(?:itre)?\s*[ivx\d]+(?:-[ivx\d]+)?|ch(?:\.\s*)?\d+(?:-ch\d+)*|partie\s+\d+)\b/gi, " ")
     .replace(/\b(?:19|20)\d{2}(?:\s*-\s*(?:19|20)?\d{2})?\b/g, " ")
     .replace(/^[\s\d.-]+|[\s\d.-]+$/g, "")
     .replace(/\s+[-–]\s+|\s{2,}/g, " ")

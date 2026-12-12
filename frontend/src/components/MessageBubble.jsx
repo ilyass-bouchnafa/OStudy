@@ -35,13 +35,16 @@ function uniquePages(sources) {
 // rendered as a small badge (the full reference stays in the copied text)
 const CITATION_RE = /\[([^[\]]+?), (?:Page|Slide) (\d+)\]/g;
 
-function withCitationMarkers(content, pages) {
+// "... its process [1][2]." -> "... its process. [1][2]": a full stop never wraps alone after the badges
+const MARKERS_BEFORE_STOP = /[^\S\n]*((?:[^\S\n]*\[\d+\]\(#source-\d+\))+)[^\S\n]*([.,;:!?])(?=\s|$)/g;
+
+export function withCitationMarkers(content, pages) {
   if (!pages.length) return content;
   const index = new Map(pages.map((s, i) => [`${s.file}:${s.page}`, i + 1]));
   return content.replace(CITATION_RE, (match, file, page) => {
     const n = index.get(`${file}:${page}`);
     return n ? `[${n}](#source-${n})` : match;
-  });
+  }).replace(MARKERS_BEFORE_STOP, (_, markers, stop) => `${stop} ${markers.trim()}`);
 }
 
 const unitOf = (src) => (src.format === "pptx" || src.format === "gslides" ? "slide" : "page");
