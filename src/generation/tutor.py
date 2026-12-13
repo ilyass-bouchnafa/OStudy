@@ -28,6 +28,7 @@ the move, without a call.
 """
 
 import re
+import unicodedata
 import uuid
 from dataclasses import asdict, dataclass
 from typing import Optional
@@ -387,6 +388,80 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
         return HINT, TutorState(language=language, topic=question, exercise_id=uuid.uuid4().hex[:12],
                                 exercise=question, rung=start_rung, awaiting_answer=True)
     return None, None
+
+
+# How a request or a question to the tutor starts (lower case, without accents): such a message is
+# not an answer, even short and without a question mark
+_REQUEST_START = re.compile(
+    r"^(?:explique|expliquez|explique moi|donne|donnez|montre|montrez|calcule|calculez|code|chiffre|dechiffre|"
+    r"resous|resolvez|fais|faites|trouve|ecris|compare|definis|decris|cite|liste|dis|aide|peux|pourrais|"
+    r"est ce|c est quoi|qu est|quel|quelle|quels|quelles|comment|pourquoi|je veux|j ai pas compris|"
+    r"je ne comprends|je comprends pas|encore|un autre|une autre|plus simple|un exemple|un indice|la solution|"
+    r"explain|give|show|calculate|compute|solve|write|find|define|describe|tell|help|can|could|what|how|why|"
+    r"which|who|when|where|is|are|do|does|i don t understand|another|simpler|an example|a hint|the solution|"
+    r"explica|explicame|dame|muestra|calcula|resuelve|escribe|encuentra|compara|dime|ayuda|puedes|que|como|"
+    r"por que|cual|no entiendo|otro|otra|mas facil|un ejemplo|una pista|la solucion|"
+    r"اشرح|اعط|اعطني|وضح|احسب|حل|اكتب|قارن|عرف|قل|ساعد|ما|ماذا|كيف|لماذا|هل|لم افهم|لا افهم|مثال|تلميح)(?:\s|$)")
+# A yes or a no ("oui merci") answers an offer ("Do you want an example?"): the planner reads what it accepts
+_YES_NO = re.compile(r"^(?:oui|non|ok|okay|d accord|yes|no|yeah|sure|si|vale|claro|نعم|لا|ايوه|اه|واخا)(?: \S+){0,2}$")
+ANSWER_MAX_WORDS = 15
+
+
+def _plain(text: str) -> str:
+    letters = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w?؟¿]+|_", " ", letters).split())
+
+
+# "Is X in my course?": the notion alone is searched. The planner was asked to keep only X and copied
+# the whole sentence 12 times of 12; the search then found the right pages 1 time of 7.
+_MY_COURSE = (r"(?:mon|mes|le|les|ce) (?:cours|support|chapitre|poly|documents?)|my (?:course|courses|notes|class|lecture)s?|"
+              r"mis? (?:curso|cursos|apuntes|clases?)|el curso|(?:درسي|دروسي|الدرس|المقرر|مقرري)")
+_LOOKUPS = [re.compile(p, re.IGNORECASE) for p in (
+    rf"^(?:est[- ]ce que |est[- ]ce qu['’])?(?P<n>.+?)(?:,)? (?:est|sont|c['’]est|ce sont|est-il|est-elle|sont-ils|sont-elles|"
+    rf"figure(?:nt)?|apparai(?:t|ssent)|apparaît|existe(?:nt)?|on (?:le|la|les) voit)(?: bien| vraiment)? "
+    rf"(?:dans|au programme de|en) (?:{_MY_COURSE})\s*[?.!]*$",
+    rf"^(?:on (?:voit|a|fait|étudie)|j['’]ai|il y a)(?: bien)? (?P<n>.+?) (?:dans|en) (?:{_MY_COURSE})\s*[?.!]*$",
+    rf"^(?:is|are|was|were|do we (?:see|have|study)|does)(?: the)? (?P<n>.+?) (?:in|part of|covered (?:in|by)) (?:{_MY_COURSE})\s*[?.!]*$",
+    rf"^¿?\s*(?:est[áa]n?|aparecen?|sale|se (?:ve|estudia))(?: el| la| los| las)? (?P<n>.+?) (?:en|dentro de) (?:{_MY_COURSE})\s*[?.!]*$",
+    rf"^¿?\s*(?P<n>.+?),? (?:est[áa]n?|aparecen?|sale) (?:en|dentro de) (?:{_MY_COURSE})\s*[?.!]*$",
+    rf"^(?:هل )?(?P<n>.+?) (?:موجود|موجودة|موجودون|مذكور|مذكورة|تدرس|يدرس) ?(?:في|ف|ب) ?(?:{_MY_COURSE})\s*[؟?.!]*$",
+    rf"^(?:هل )?(?:يوجد|توجد|هناك)(?P<n>.+?) (?:في|ف) ?(?:{_MY_COURSE})\s*[؟?.!]*$",
+)]
+
+
+_ASKS_TO_DO = re.compile(r"^(?:explique|expliquez|donne|montre|dis|résume|explain|show|tell|summari[sz]e|explica|dime|"
+                         r"muestra|resume|اشرح|وضح|لخص)\b", re.IGNORECASE)
+
+
+def lookup_notion(message: str) -> Optional[str]:
+    """The notion of "is X in my course?", in its own words; None for any other message."""
+    text = " ".join(message.split())
+    for pattern in _LOOKUPS:
+        match = pattern.match(text)
+        if match:
+            notion = match.group("n").strip(" ,:;«»\"'")
+            if 1 <= len(notion.split()) <= 12 and not _ASKS_TO_DO.match(notion):
+                return notion
+    return None
+
+
+def asked_the_student(turn: Optional[dict]) -> bool:
+    """The last tutor answer waits for the student: an exercise in progress, or a question put to them."""
+    if not turn:
+        return False
+    state = turn.get("state") or {}
+    return bool(state.get("awaiting_answer")) or any(s.get("kind") == "ask" for s in turn.get("segments") or [])
+
+
+def reads_as_answer(message: str) -> bool:
+    """
+    Short, without a question mark, and not a request ("explique…", "un
+    exemple", "pourquoi…") nor a yes or a no: a reply to the tutor's question.
+    The planner missed 7 such replies of 10 ("Une file FIFO.", "HQVD").
+    """
+    text = _plain(message)
+    return (bool(text) and len(text.split()) <= ANSWER_MAX_WORDS and not any(c in text for c in "?؟¿")
+            and not _REQUEST_START.match(text) and not _YES_NO.match(text))
 
 
 def after_check(state: TutorState, result: Optional[str]) -> TutorState:

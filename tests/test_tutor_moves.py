@@ -339,14 +339,26 @@ def test_passages_are_read_again_from_qdrant_by_uid_within_the_scope(monkeypatch
 # ─── Is this in my course? ──────────────────────────
 
 def test_a_lookup_says_yes_with_the_pages_the_model_points_to_never_an_explanation(course, fake_llm):
-    say(fake_llm, {**_plan("in_course"), "standalone_question": "Le chiffre de César est-il dans mon cours ?"},
-        {"covered": True, "ids": ["C1", "C9", "[c1]"]})
+    say(fake_llm, {"covered": True, "ids": ["C1", "C9", "[c1]"]})
     result = asyncio.run(llm_chain.ask_async("César, c'est dans mon cours ?", "t", mode="tutor"))
     assert result["policy"] == "lookup" and result["verdict"] == "in_course"
     assert result["answer"] == "Oui, c'est dans ton cours : [Crypto.pdf, Page 12]"
     assert [s["page"] for s in result["sources"]] == [12]
+    assert len(fake_llm.requests) == 1                    # no planning: the code reads the notion
     lookup = fake_llm.requests[-1]
     assert lookup.get("response_format") == {"type": "json_object"} and "César" in lookup["messages"][-1]["content"]
+    assert course["searched"][-1] == "César"
+
+
+@pytest.mark.parametrize("message, notion", [
+    ("Est-ce que le code de César est dans mon cours ?", "le code de César"),
+    ("Le tourniquet (Round Robin), c'est dans mon cours ?", "Le tourniquet (Round Robin)"),
+    ("Is recursion in my course?", "recursion"), ("¿Está el filtro mediano en mi curso?", "filtro mediano"),
+    ("هل شفرة فيجينير موجودة في درسي؟", "شفرة فيجينير"),
+    ("Explique ce qui est dans mon cours", None), ("Qu'est-ce que le code de César ?", None),
+])
+def test_the_notion_of_a_lookup_is_read_by_the_code(message, notion):
+    assert tutor.lookup_notion(message) == notion
 
 
 def test_a_lookup_the_model_says_no_to_answers_no(course, fake_llm):
@@ -484,3 +496,36 @@ def test_an_ordinary_quiz_is_not_checked_by_the_server_and_answers_go_with_the_c
     store.clear_thread("t")
     with store._connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM quiz_answers").fetchone()[0] == 0
+
+
+# ─── A reply to the tutor's question, read by the code ──────────────────────
+
+@pytest.mark.parametrize("message", ["Une file FIFO.", "HQVD", "255 blocs.", "طابور FIFO", "La pile.",
+                                     "La función devuelve siempre un valor con RETURN y el procedimiento no."])
+def test_a_short_reply_reads_as_an_answer(message):
+    assert tutor.reads_as_answer(message)
+
+
+@pytest.mark.parametrize("message", ["Pourquoi ?", "Explique-moi les arbres AVL.", "Un exemple stp", "Oui",
+                                     "oui merci", "Calcule 3+4", "What is a stack", "¿Cómo se calcula?",
+                                     "ما هي الطابور", "C'est quoi " + "un très long message " * 5])
+def test_a_request_a_yes_or_a_question_does_not(message):
+    assert not tutor.reads_as_answer(message)
+
+
+def test_a_reply_to_the_tutors_question_is_checked_even_when_the_planner_reads_a_question(course, fake_llm):
+    say(fake_llm, _plan("question"), "<course>César décale chaque lettre [C1].</course>"
+                                     "<ask>Quelle lettre donne O avec d=10 ?</ask>")
+    asyncio.run(llm_chain.ask_async("Explique-moi le code de César.", "t", mode="tutor"))
+    assert store.last_tutor_turn("t")["segments"][-1]["kind"] == "ask"
+    say(fake_llm, {**_plan("question"), "standalone_question": "Y"}, "RESULT: correct\n<general>Oui, c'est Y.</general>")
+    result = asyncio.run(llm_chain.ask_async("Y", "t", mode="tutor"))
+    assert result["policy"] == "check" and result["answer"] == "Oui, c'est Y."
+
+
+def test_without_a_question_from_the_tutor_the_planner_decides(course, fake_llm):
+    say(fake_llm, _plan("question"), "<course>César décale chaque lettre [C1].</course>")
+    asyncio.run(llm_chain.ask_async("Explique-moi le code de César.", "t", mode="tutor"))
+    say(fake_llm, {**_plan("question"), "standalone_question": "Le décalage."}, "<course>Le décalage d [C1].</course>")
+    result = asyncio.run(llm_chain.ask_async("Le décalage.", "t", mode="tutor"))
+    assert result["policy"] != "check"

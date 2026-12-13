@@ -139,7 +139,7 @@ def preview(raw: str, id_to_chunk: dict, trusted: list[str], language: Optional[
         safe = safe[:bracket]       # citation still open: "[C1, "
     if not safe.strip():
         return None
-    content = bracket_bare_ids(replace_inline_no_answer(safe, partial_message(language)))
+    content = bracket_bare_ids(replace_inline_no_answer(safe, partial_message(language)), id_to_chunk)
     clean, sources = resolve_citations(content, id_to_chunk)
     return strip_untrusted_urls(clean, trusted), sources
 
@@ -186,7 +186,7 @@ async def generate_answer(question: str, chunks: list[dict], history: list,
         message = refusal_message(said_in)
         return Generation(message, message, [], raw_answer, list(id_to_chunk), kept, dropped, usage, refused=True)
 
-    content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(said_in)))
+    content = bracket_bare_ids(replace_inline_no_answer(raw_answer, partial_message(said_in)), id_to_chunk)
     clean_answer, cited_sources = resolve_citations(content, id_to_chunk)
     return Generation(
         answer=strip_untrusted_urls(clean_answer, trusted),
@@ -210,7 +210,7 @@ def _tutor_segments(raw: str, id_to_chunk: dict, trusted: list[str], language: O
     in the course).
     """
     segments, sources, seen, marked = [], [], set(), False
-    for kind, text in tutor.classify(bracket_bare_ids(raw), id_to_chunk, streaming=streaming):
+    for kind, text in tutor.classify(bracket_bare_ids(raw, id_to_chunk), id_to_chunk, streaming=streaming):
         text, found = tutor.mark_not_in_course(text, tutor.not_covered_note(language))
         marked = marked or found
         if kind == "course":
@@ -651,13 +651,17 @@ async def _answer(
                             scope_summary=scope_summary, with_trace=with_trace, timings=timings, start=start)
     emit({"type": "stage", "stage": "searching"})
 
-    # STEP 1: planning (rewriting, multi-query, HyDE), then parallel searches
+    # STEP 1: planning (rewriting, multi-query, HyDE), then parallel searches.
+    # "Is X in my course?" (Tutor mode): X alone is searched, without planning
+    notion = tutor.lookup_notion(question) if mode == "tutor" else None
     retrieval = await advanced_retrieve_async(
-        question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query, use_hyde=use_hyde,
-        history=planner_history if use_rewrite else None, drive_ids=scope.drive_ids if scoped else None,
-        tutor=mode == "tutor",
+        notion or question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query and not notion,
+        use_hyde=use_hyde and not notion, history=planner_history if use_rewrite and not notion else None,
+        drive_ids=scope.drive_ids if scoped else None, tutor=mode == "tutor" and not notion,
     )
     candidates, plan = retrieval.chunks, retrieval.plan
+    if notion:
+        plan.intent, plan.language = "in_course", plan.language or question_language(question)
     timings["retrieval_ms"] = _elapsed_ms(start)
     if plan.profile_hint and _heard.get() is not None:
         _heard.get()["hint"] = plan.profile_hint
@@ -666,6 +670,9 @@ async def _answer(
     if mode == "tutor":
         _note_focus(candidates)
 
+    if (mode == "tutor" and plan.intent in (None, "question", "exercise") and tutor.asked_the_student(previous_turn)
+            and tutor.reads_as_answer(question)):
+        plan.intent = "answer"                  # read by the code: the tutor asked, this is the reply
     if mode == "tutor":
         # An exercise, a request for help, an answer of the student: a pedagogical move
         policy, state = tutor.plan_move(previous, intent=plan.intent, question=plan.standalone_question or question,
@@ -674,7 +681,8 @@ async def _answer(
             same_exercise = previous is not None and previous.active and state.exercise_id == previous.exercise_id
             chunks = (await _move_passages(previous_turn, drive_ids, _topic_of(previous, previous_turn))
                       if policy == tutor.REPHRASE
-                      else await _move_passages(previous_turn, drive_ids, None) if same_exercise else [])
+                      else await _move_passages(previous_turn, drive_ids, None)
+                      if same_exercise or (policy == tutor.CHECK and tutor.asked_the_student(previous_turn)) else [])
             if not chunks and candidates:
                 parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
                 chunks = _interleave([part.chunks for part in parts if part.covered], TOP_K_RERANKED)

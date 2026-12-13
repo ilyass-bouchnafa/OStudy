@@ -243,6 +243,17 @@ def test_a_tutor_history_is_replayed_with_the_state_and_passages_the_application
     assert seen["turn"]["context"] == [{"chunk_uid": "A_p12_c0", "drive_id": "A", "page": 12}]
     assert seen["turn"]["state"] == {"language": "fr", "topic": "Le filtre median ?"}
     assert seen["turn"]["question"] == "Le filtre median ?"
+    assert seen["turn"]["segments"] == []
+
+    # A question put to the student, or an exercise marked "asks": saved as the application saves it
+    for last in ({"role": "assistant", "content": "Quelle valeur prend-il ?"},
+                 {"role": "assistant", "content": "Code le mot OUI.", "asks": True}):
+        item = {**TUTOR_ITEM, "id": f"x{len(last)}", "type": "answer_check", "question": "Y",
+                "history": [{"role": "user", "content": "Le filtre median ?"}, last]}
+        with pytest.raises(RuntimeError):
+            asyncio.run(runner.evaluate_item(item, {**runner.CONFIGS["tutor"], "generate": True}, "run", False))
+        assert seen["turn"]["state"]["awaiting_answer"] is True
+        assert seen["turn"]["segments"] == [{"kind": "ask", "text": last["content"]}]
 
 
 def test_daily_quota_is_not_retried():

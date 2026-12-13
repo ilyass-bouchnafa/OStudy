@@ -351,7 +351,12 @@ async def evaluate_item(item: dict, config: dict, run_id: str, use_judge: bool) 
                 asked = turn["content"]
                 conversation_store.append_message(thread_id, "human", turn["content"], mode=mode)
                 continue
-            tutored = {"context": context, "tutor_state": {"language": item["lang"], "topic": asked or ""}} \
+            # A question to the student is saved as such (an "ask" segment, an answer awaited)
+            asks = turn.get("asks", turn["content"].rstrip().endswith(("?", "؟")))
+            tutored = {"context": context,
+                       "tutor_state": {"language": item["lang"], "topic": asked or "",
+                                       **({"awaiting_answer": True} if asks else {})},
+                       "segments": [{"kind": "ask", "text": turn["content"]}] if asks else None} \
                 if mode == "tutor" else {}
             conversation_store.append_message(thread_id, "ai", turn["content"], mode=mode, **tutored)
         async def ask():

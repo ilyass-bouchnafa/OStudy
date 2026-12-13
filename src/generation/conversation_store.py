@@ -297,13 +297,14 @@ def public_study(study: Optional[dict], answered: Optional[Dict[int, tuple]] = N
 def last_tutor_turn(thread_id: str) -> Optional[Dict]:
     """
     The last answer of the conversation, if it is a tutor answer: its state
-    (exercise in progress, language), the passages given to the model, and
-    the question it answered. None when the last answer is from another mode
-    (an exercise does not carry over a Course, Direct or study answer).
+    (exercise in progress, language), the passages given to the model, the
+    question it answered, and its segments (one may be a question put to the
+    student). None when the last answer is from another mode (an exercise does
+    not carry over a Course, Direct or study answer).
     """
     with _connect() as conn:
         answer = conn.execute(
-            "SELECT id, mode, tutor_state_json, context_uids_json FROM messages "
+            "SELECT id, mode, tutor_state_json, context_uids_json, segments_json FROM messages "
             "WHERE thread_id = ? AND role = 'ai' ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
         if answer is None or answer[1] != "tutor":
             return None
@@ -311,7 +312,8 @@ def last_tutor_turn(thread_id: str) -> Optional[Dict]:
             "SELECT content FROM messages WHERE thread_id = ? AND role = 'human' AND id < ? ORDER BY id DESC LIMIT 1",
             (thread_id, answer[0])).fetchone()
     return {"id": answer[0], "state": json.loads(answer[2]) if answer[2] else None,
-            "context": json.loads(answer[3]) if answer[3] else [], "question": question[0] if question else None}
+            "context": json.loads(answer[3]) if answer[3] else [], "question": question[0] if question else None,
+            "segments": json.loads(answer[4]) if answer[4] else []}
 
 
 _RATINGS = {"up": 1, "down": -1}
