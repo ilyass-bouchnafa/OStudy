@@ -283,6 +283,139 @@ export function MemorySection({ onOpenThread }) {
 
 // Settings, "My progress": per document, its notions, the mastery of each (once two answers to "test me"
 // rest on it) and the answers and cards behind it.
+// The state of a notion, from the student's answers (src/learner_store.py: WEAK, STRONG)
+const STATES = ["mastered", "working", "weak", "untried"];
+const STATE_LABELS = {
+  mastered: () => t("Mastered"), working: () => t("In progress"), weak: () => t("To work on"), untried: () => t("Not tested yet"),
+};
+
+export function notionState(n) {
+  if (n.mastery != null && n.mastery >= 0.8) return "mastered";
+  if (n.mastery != null && n.mastery < 0.4) return "weak";
+  if (n.mastery != null || n.answers || n.cards_known || n.cards_to_review) return "working";
+  return "untried";
+}
+
+const emptyCounts = () => Object.fromEntries(STATES.map(s => [s, 0]));
+
+// Documents by folder: each folder holds its files and its sub-folders. A folder that holds
+// nothing but one folder is joined to it ("S7 / MOD 7.1 - EFI"), so that the tree stays short.
+export function progressTree(documents) {
+  const root = { name: "", folders: new Map(), files: [] };
+  for (const doc of documents) {
+    const parts = (doc.path || doc.name).split("/").filter(Boolean);
+    let node = root;
+    for (const part of parts.slice(0, -1)) {
+      if (!node.folders.has(part)) node.folders.set(part, { name: part, folders: new Map(), files: [] });
+      node = node.folders.get(part);
+    }
+    node.files.push(doc);
+  }
+  const finish = (node) => {
+    let folders = [...node.folders.values()].map(finish);
+    let { name, files } = node;
+    while (!files.length && folders.length === 1 && name) {
+      const only = folders[0];
+      name = `${name} / ${only.name}`;
+      files = only.files;
+      folders = only.folders;
+    }
+    const counts = emptyCounts();
+    for (const doc of files) for (const n of doc.notions) counts[notionState(n)] += 1;
+    for (const folder of folders) for (const state of STATES) counts[state] += folder.counts[state];
+    return { name, files, folders, counts, path: name };
+  };
+  return finish(root);
+}
+
+const total = (counts) => STATES.reduce((sum, s) => sum + counts[s], 0);
+
+// A ring: one arc per state, from the top, clockwise
+function ProgressRing({ counts, size = 44, label }) {
+  const all = total(counts);
+  const radius = 15.9155;                       // a circumference of 100: the arcs are in percent
+  let start = 0;
+  const share = all ? Math.round((counts.mastered / all) * 100) : 0;
+  return (
+    <svg className="lp-ring" width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={label}>
+      <circle className="lp-ring-track" cx="20" cy="20" r={radius} />
+      {all > 0 && STATES.filter(s => s !== "untried" && counts[s]).map(state => {
+        const length = (counts[state] / all) * 100;
+        const arc = (
+          <circle key={state} className={`lp-ring-arc lp-ring-arc--${state}`} cx="20" cy="20" r={radius}
+                  strokeDasharray={`${length} ${100 - length}`} strokeDashoffset={25 - start} />
+        );
+        start += length;
+        return arc;
+      })}
+      {size >= 60 && <text x="20" y="20" className="lp-ring-text" textAnchor="middle" dominantBaseline="central">{share}%</text>}
+    </svg>
+  );
+}
+
+function Legend({ counts }) {
+  const t = useT();
+  return (
+    <ul className="lp-legend">
+      {STATES.map(state => (
+        <li key={state}><span className={`lp-dot lp-dot--${state}`} />{STATE_LABELS[state]()}<b>{counts[state]}</b></li>
+      ))}
+    </ul>
+  );
+}
+
+function NotionChip({ n }) {
+  const t = useT();
+  const state = notionState(n);
+  const detail = [STATE_LABELS[state](),
+    n.mastery != null ? t("Mastery {p}%", { p: Math.round(n.mastery * 100) }) : null,
+    n.answers > 0 ? t("{correct} right out of {n}", { correct: n.correct, n: n.answers }) : null,
+    n.cards_known > 0 || n.cards_to_review > 0 ? t("{knew} known · {review} to review", { knew: n.cards_known, review: n.cards_to_review }) : null,
+  ].filter(Boolean).join(" · ");
+  return (
+    <li className={`lp-chip lp-chip--${state}`} title={detail}>
+      <span className={`lp-dot lp-dot--${state}`} aria-hidden="true" />
+      <span dir="auto">{n.notion}</span>
+      <span className="lp-sr">{` — ${detail}`}</span>
+    </li>
+  );
+}
+
+function FileProgress({ doc }) {
+  const t = useT();
+  const counts = emptyCounts();
+  for (const n of doc.notions) counts[notionState(n)] += 1;
+  const tried = total(counts) - counts.untried;
+  return (
+    <details className="lp-file" open={tried > 0} data-testid={`progress-${doc.drive_id}`}>
+      <summary>
+        <ProgressRing counts={counts} size={24} label={t("{m} of {n} notions mastered", { m: counts.mastered, n: total(counts) })} />
+        <span className="lp-file-name" dir="auto">{doc.name}</span>
+        <span className="st-note">{t("{n} notions", { n: doc.notions.length })}</span>
+      </summary>
+      <ul className="lp-chips">{doc.notions.map(n => <NotionChip key={n.notion} n={n} />)}</ul>
+    </details>
+  );
+}
+
+function FolderProgress({ node, depth }) {
+  const t = useT();
+  const all = total(node.counts);
+  return (
+    <details className="lp-folder" open={depth === 0 && node.counts.untried < all}>
+      <summary>
+        <ProgressRing counts={node.counts} size={32} label={t("{m} of {n} notions mastered", { m: node.counts.mastered, n: all })} />
+        <span className="lp-folder-name" dir="auto">{node.name}</span>
+        <span className="st-note">{t("{m} of {n} notions mastered", { m: node.counts.mastered, n: all })}</span>
+      </summary>
+      <div className="lp-folder-body">
+        {node.folders.map(f => <FolderProgress key={f.name} node={f} depth={depth + 1} />)}
+        {node.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} />)}
+      </div>
+    </details>
+  );
+}
+
 export function ProgressSection() {
   const t = useT();
   const [documents, setDocuments] = useState(null);
@@ -295,42 +428,26 @@ export function ProgressSection() {
     return error ? <Notice tone="danger" title={t("Could not be loaded")}>{error}</Notice>
       : <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>;
   }
-  const tried = (n) => Boolean(n.answers || n.cards_known || n.cards_to_review);
+  const tree = progressTree(documents);
   return (
     <>
       <p className="sp-lead">
-        {t("What your answers to “Test me” say about each notion of your documents. A bar appears after two answers on a notion.")}
+        {t("Each course, its files and the notions they teach. A notion moves forward with your answers to “Test me” (two are needed) and your flashcards.")}
       </p>
-      {!documents.length && <p className="st-note">{t("No document read yet.")}</p>}
-      {documents.map(doc => {
-        const active = doc.notions.filter(tried);
-        return (
-          <details key={doc.drive_id} className="st-card lp-doc" open={active.length > 0} data-testid={`progress-${doc.drive_id}`}>
-            <summary>
-              <span className="st-card-title">{doc.name}</span>
-              <span className="st-note">{t("{n} notions tested", { n: active.length })} · {t("{n} notions", { n: doc.notions.length })}</span>
-            </summary>
-            <ul className="lp-notions">
-              {doc.notions.map(n => (
-                <li key={n.notion} className={`lp-notion${tried(n) ? "" : " lp-notion--untried"}`}>
-                  <span className="lp-notion-name" dir="auto">{n.notion}</span>
-                  {n.mastery != null ? (
-                    <span className="lp-bar" role="meter" aria-valuemin={0} aria-valuemax={100}
-                          aria-valuenow={Math.round(n.mastery * 100)} aria-label={t("Mastery of {notion}", { notion: n.notion })}>
-                      <span style={{ inlineSize: `${Math.round(n.mastery * 100)}%` }} />
-                    </span>
-                  ) : <span className="lp-bar lp-bar--empty" aria-hidden="true" />}
-                  <span className="st-note lp-notion-meta">
-                    {n.answers > 0 ? t("{correct} right out of {n}", { correct: n.correct, n: n.answers }) : t("Not tested yet")}
-                    {(n.cards_known > 0 || n.cards_to_review > 0)
-                      && ` · ${t("{knew} known · {review} to review", { knew: n.cards_known, review: n.cards_to_review })}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        );
-      })}
+      {!documents.length ? <p className="st-note">{t("No document read yet.")}</p> : (
+        <>
+          <div className="st-card lp-overview" data-testid="progress-overview">
+            <ProgressRing counts={tree.counts} size={88}
+                          label={t("{m} of {n} notions mastered", { m: tree.counts.mastered, n: total(tree.counts) })} />
+            <div>
+              <div className="st-card-title">{t("All your courses")}</div>
+              <Legend counts={tree.counts} />
+            </div>
+          </div>
+          {tree.folders.map(f => <FolderProgress key={f.name} node={f} depth={0} />)}
+          {tree.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} />)}
+        </>
+      )}
     </>
   );
 }

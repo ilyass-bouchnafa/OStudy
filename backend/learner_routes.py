@@ -93,7 +93,9 @@ def progress():
     answers it rests on. Documents indexed before the notions were kept are
     read once from the index first (the index unreachable: what is known).
     """
-    names = {f["drive_id"]: f["name"] for f in file_registry.list_files() if f["status"] == "indexed"}
+    indexed = [f for f in file_registry.list_files() if f["status"] == "indexed"]
+    names = {f["drive_id"]: f["name"] for f in indexed}
+    paths = {f["drive_id"]: f["path"] or f["name"] for f in indexed}
     missing = set(names) - learner_store.documents_with_notions()
     if missing:
         try:
@@ -101,7 +103,8 @@ def progress():
             learner_store.record_notions(qdrant_store.get_file_chunks(missing))
         except Exception:
             logger.warning("Notions of %d documents not read from the index", len(missing), exc_info=True)
-    documents = [{**d, "name": names[d["drive_id"]]} for d in learner_store.progress() if d["drive_id"] in names]
+    documents = [{**d, "name": names[d["drive_id"]], "path": paths[d["drive_id"]]}
+                 for d in learner_store.progress() if d["drive_id"] in names]
     return {"documents": documents}
 
 

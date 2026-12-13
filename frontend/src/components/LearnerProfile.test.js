@@ -116,22 +116,52 @@ test("a deduction is announced under its answer: kept, or forgotten and gone", a
   expect(container.querySelector("[data-testid=learned]")).toBeNull();
 });
 
-test("my progress: each document's notions, a bar once two answers rest on one, the cards behind it", async () => {
+const notion = (name, more = {}) => ({ notion: name, mastery: null, answers: 0, correct: 0, cards_known: 0,
+                                        cards_to_review: 0, ...more });
+
+test("my progress: notions get a state from the answers", () => {
+  const { notionState } = require("./LearnerProfile");
+  expect(notionState(notion("a", { mastery: 0.81, answers: 2 }))).toBe("mastered");
+  expect(notionState(notion("a", { mastery: 0.3, answers: 2 }))).toBe("weak");
+  expect(notionState(notion("a", { mastery: 0.6, answers: 3 }))).toBe("working");
+  expect(notionState(notion("a", { answers: 1 }))).toBe("working");         // one answer: tried, no mastery yet
+  expect(notionState(notion("a", { cards_to_review: 1 }))).toBe("working");
+  expect(notionState(notion("a"))).toBe("untried");
+});
+
+test("my progress: documents by folder, a folder with only one folder is joined to it", () => {
+  const { progressTree } = require("./LearnerProfile");
+  const tree = progressTree([
+    { drive_id: "c1", name: "Cours1.pdf", path: "S7/MOD 7.1 - EFI/01. Cours/Cours1.pdf",
+      notions: [notion("Maillage", { mastery: 0.9, answers: 3 }), notion("Rigidité")] },
+    { drive_id: "c2", name: "TD1.pdf", path: "S7/MOD 7.1 - EFI/03. Exercices/TD1.pdf", notions: [notion("Poutre")] },
+    { drive_id: "c3", name: "Notes.pdf", path: "Notes.pdf", notions: [notion("Divers", { answers: 1 })] },
+  ]);
+  expect(tree.files.map(f => f.name)).toEqual(["Notes.pdf"]);
+  expect(tree.folders.map(f => f.name)).toEqual(["S7 / MOD 7.1 - EFI"]);
+  const course = tree.folders[0];
+  expect(course.folders.map(f => f.name)).toEqual(["01. Cours", "03. Exercices"]);
+  expect(course.counts).toEqual({ mastered: 1, working: 0, weak: 0, untried: 2 });
+  expect(tree.counts).toEqual({ mastered: 1, working: 1, weak: 0, untried: 2 });
+});
+
+test("my progress: a ring for all the courses, then each course, its files and their notions", async () => {
   const { ProgressSection } = require("./LearnerProfile");
   api.learnerProgress = jest.fn(() => Promise.resolve({ documents: [
-    { drive_id: "algo", name: "Algo.pdf", notions: [
-      { notion: "Tri rapide", mastery: 0.81, answers: 2, correct: 2, cards_known: 1, cards_to_review: 0 },
-      { notion: "Graphes", mastery: null, answers: 0, correct: 0, cards_known: 0, cards_to_review: 0 }] },
-    { drive_id: "crypto", name: "Crypto.pdf", notions: [
-      { notion: "César", mastery: null, answers: 0, correct: 0, cards_known: 0, cards_to_review: 0 }] }] }));
+    { drive_id: "algo", name: "Algo.pdf", path: "Info/Algo.pdf", notions: [
+      notion("Tri rapide", { mastery: 0.81, answers: 2, correct: 2, cards_known: 1 }), notion("Graphes")] },
+    { drive_id: "crypto", name: "Crypto.pdf", path: "Info/Crypto.pdf", notions: [notion("César")] }] }));
   await act(async () => root.render(<ProgressSection />));
+  const overview = container.querySelector("[data-testid=progress-overview]");
+  expect(overview.querySelector("[role=img]").getAttribute("aria-label")).toBe("1 of 3 notions mastered");
+  expect(overview.textContent).toContain("Mastered1");
+  expect(overview.textContent).toContain("Not tested yet2");
+  expect(container.querySelector(".lp-folder-name").textContent).toBe("Info");
   const algo = container.querySelector("[data-testid=progress-algo]");
   expect(algo.open).toBe(true);
-  expect(algo.querySelector("[role=meter]").getAttribute("aria-valuenow")).toBe("81");
-  expect(algo.querySelectorAll("[role=meter]")).toHaveLength(1);
-  expect(algo.textContent).toContain("2 right out of 2 · 1 known · 0 to review");
-  expect(algo.textContent).toContain("Not tested yet");
-  expect(algo.textContent).toContain("1 notion tested");
+  const chip = [...algo.querySelectorAll(".lp-chip")].find(c => c.textContent.includes("Tri rapide"));
+  expect(chip.className).toContain("lp-chip--mastered");
+  expect(chip.title).toBe("Mastered · Mastery 81% · 2 right out of 2 · 1 known · 0 to review");
   expect(container.querySelector("[data-testid=progress-crypto]").open).toBe(false);
 });
 

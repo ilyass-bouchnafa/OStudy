@@ -416,6 +416,7 @@ class NotionProgress(BaseModel):
 class DocumentProgress(BaseModel):
     drive_id: str
     name: str
+    path: str = Field("", description="Its path in its source (\"SE/Chap2_SGF.pdf\"): the progress is shown by folder")
     notions: list[NotionProgress]
 
 
