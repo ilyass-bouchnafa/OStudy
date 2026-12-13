@@ -86,7 +86,9 @@ def render_history(history) -> str:
     return "\n".join(lines)
 
 
+# "et à quoi sert", "et c'est quoi", "y para qué": 2 mixed questions of 10 were not split without them
 _INTERROGATIVE = (r"(?:quel(?:le)?s?|comment|pourquoi|que|qu['’]|quand|o[uù]|combien|par quel(?:le)?s?|en quoi|"
+                  r"[àa] quoi|c['’]est quoi|para qu[ée]|what['’]s|"
                   r"what|how|why|which|who|when|where|"
                   r"qu[ée]|c[óo]mo|por qu[ée]|cu[áa]l(?:es)?|cu[áa]ndo|d[óo]nde|cu[áa]nt[oa]s?|qui[ée]n(?:es)?)")
 # Arabic question words, after the conjunction "و" attached or not ("وما هو", "و كيف")

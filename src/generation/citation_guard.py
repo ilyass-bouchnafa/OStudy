@@ -39,12 +39,31 @@ _BARE_ID_RE = re.compile(
     r"(C\d+(?:\s*(?:,|;|&|et|and)\s*C\d+)*)\b", re.IGNORECASE)
 
 
-def bracket_bare_ids(answer: str) -> str:
-    """Puts the identifiers cited in plain text between brackets, so that they are resolved like the others."""
+# Identifiers alone at the end of a sentence or between parentheses ("...de priorité. C3; C7",
+# "(C3; C7)"): 1 tutor answer of 10 on the mixed questions, read as uncited
+_LOOSE_IDS_RE = re.compile(r"(?<=[.!?:;)\]])([ \t]*)(C\d+(?:\s*[,;&]\s*C\d+)*)(?=[ \t]*(?:\n|$))|"
+                           r"\((C\d+(?:\s*[,;&]\s*C\d+)*)\)")
+
+
+def bracket_bare_ids(answer: str, known=None) -> str:
+    """
+    Puts the identifiers cited in plain text between brackets, so that they are
+    resolved like the others. known: the excerpt ids given to the model; ids
+    alone at the end of a sentence or between parentheses are bracketed only
+    when all of them are known ("C1" can also be a capacitor of the course).
+    """
     def _bracket(match: re.Match) -> str:
         ids = re.findall(r"C\d+", match.group(3))
         return match.group(1) + match.group(2) + "".join(f"[{cid}]" for cid in ids)
-    return _BARE_ID_RE.sub(_bracket, answer)
+
+    def _loose(match: re.Match) -> str:
+        ids = re.findall(r"C\d+", match.group(2) or match.group(3))
+        if not all(cid in known for cid in ids):
+            return match.group(0)
+        return (match.group(1) or "") + "".join(f"[{cid}]" for cid in ids)
+
+    answer = _BARE_ID_RE.sub(_bracket, answer)
+    return _LOOSE_IDS_RE.sub(_loose, answer) if known else answer
 
 
 def _attr(value) -> str:

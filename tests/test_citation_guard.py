@@ -101,3 +101,15 @@ def test_the_brackets_of_gpt_oss_are_citations_too(id_to_chunk, raw):
     answer, sources = resolve_citations(raw, id_to_chunk)
     assert "【" not in answer and len(sources) == 1
     assert strip_cx_for_eval(raw) == "A lock prevents it."
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("el nodo sale de la cola de prioridad. C3; C7", "el nodo sale de la cola de prioridad. [C3][C7]"),
+    ("Une file FIFO. C1\nSuite.", "Une file FIFO. [C1]\nSuite."),
+    ("Le parcours en largeur (C1, C3).", "Le parcours en largeur [C1][C3]."),
+    ("Le condensateur C1 se charge.", "Le condensateur C1 se charge."),      # inside a sentence: a name
+    ("Voir la page. C9", "Voir la page. C9"),                                 # not an excerpt given
+])
+def test_loose_ids_are_read_only_when_they_name_the_excerpts_given(text, expected):
+    assert bracket_bare_ids(text, {"C1": {}, "C3": {}, "C7": {}}) == expected
+    assert bracket_bare_ids(text) == text                                     # without the table: unchanged
