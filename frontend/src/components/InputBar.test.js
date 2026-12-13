@@ -23,6 +23,9 @@ afterEach(() => {
 
 const click = (el) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const menuItem = (text) => [...container.querySelectorAll(".menu-item")].find(b => b.textContent.includes(text));
+// An item of the side menu opened from "+" (study tools, mode, model)
+const sideItem = (text) => [...container.querySelectorAll(".floating-menu--sub .menu-item")].find(b => b.textContent.includes(text));
+const openSide = (label) => click(menuItem(label));
 const render = (props) => {
   const h = { onSend: jest.fn(), onModeChange: jest.fn(), onClear: jest.fn(), onImportHere: jest.fn() };
   act(() => root.render(<InputBar mode="rag" fileCount={3} {...h} {...props} />));
@@ -58,8 +61,9 @@ const tag = () => container.querySelector("[data-testid=study-tag]");
 
 test("a study tool chosen in + waits in the box for its topic", () => {
   const h = render({ onStudy: jest.fn(), scoped: false });
-  expect(menuItem("Quiz").disabled).toBe(false);
-  click(menuItem("Quiz"));
+  openSide("Study tools");
+  expect(sideItem("Quiz").disabled).toBe(false);
+  click(sideItem("Quiz"));
   expect(tag().textContent).toContain("Quiz");
   const textarea = type("les triggers");
   pressEnter(textarea);
@@ -71,7 +75,8 @@ test("a study tool chosen in + waits in the box for its topic", () => {
 test("with the conversation's documents chosen, no topic is needed", () => {
   const onStudy = jest.fn();
   render({ onStudy, scoped: true });
-  click(menuItem("Summary"));
+  openSide("Study tools");
+  click(sideItem("Summary"));
   pressEnter(container.querySelector("textarea"));
   expect(onStudy).toHaveBeenCalledWith(expect.objectContaining({ id: "summary" }), null);
 });
@@ -79,7 +84,8 @@ test("with the conversation's documents chosen, no topic is needed", () => {
 test("without documents chosen nor a topic, the tool says what it needs", () => {
   const onStudy = jest.fn();
   render({ onStudy, scoped: false });
-  click(menuItem("Revision sheet"));
+  openSide("Study tools");
+  click(sideItem("Revision sheet"));
   pressEnter(container.querySelector("textarea"));
   expect(onStudy).not.toHaveBeenCalled();
   expect(container.textContent).toContain("Type a topic");
@@ -190,7 +196,8 @@ describe("skills from the library", () => {
   test("+ offers to manage the skills", () => {
     const onManageSkills = jest.fn();
     render({ onStudy: jest.fn(), onManageSkills, skills: library() });
-    click(menuItem("Manage skills"));
+    openSide("Study tools");
+    click(sideItem("Manage skills"));
     expect(onManageSkills).toHaveBeenCalled();
   });
 });
@@ -223,11 +230,13 @@ describe("the model of the conversation", () => {
   test("+ offers Automatic and the models that can answer; one chosen is said in the box", async () => {
     const onModelChange = jest.fn();
     render({ onModelChange });
+    expect(menuItem("Model").textContent).toContain("Automatic");
+    openSide("Model");
     await flush();
-    expect(menuItem("Automatic").textContent).toContain("✓");
-    expect(menuItem("Big").textContent).toContain("Cerebras");
-    expect(menuItem("Mistral")).toBeUndefined();               // no key: cannot answer
-    click(menuItem("Big"));
+    expect(sideItem("Automatic").textContent).toContain("✓");
+    expect(sideItem("Big").textContent).toContain("Cerebras");
+    expect(sideItem("Mistral")).toBeUndefined();               // no key: cannot answer
+    click(sideItem("Big"));
     expect(onModelChange).toHaveBeenCalledWith({ ref: "cerebras:gpt-oss-120b", name: "Big", provider: "Cerebras" });
 
     act(() => root.render(<InputBar mode="rag" fileCount={3} onSend={jest.fn()} onModeChange={jest.fn()} onClear={jest.fn()}
@@ -242,7 +251,7 @@ describe("the model of the conversation", () => {
   test("in local mode no model is offered", async () => {
     render({ onModelChange: jest.fn(), local: true });
     await flush();
-    expect(menuItem("Automatic")).toBeUndefined();
+    expect(menuItem("Model")).toBeUndefined();
   });
 
   test("the choice is kept per conversation in this browser", () => {
@@ -321,5 +330,62 @@ describe("is this in my course?", () => {
   test("only in tutor mode", () => {
     render({ mode: "rag" });
     expect(menuItem("Is this in my course?")).toBeUndefined();
+  });
+});
+
+
+describe("the side menus of +", () => {
+  const main = () => [...container.querySelectorAll(".floating-menu--main > .menu-item")].map(b => b.textContent);
+  const key = (el, k) => act(() => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
+
+  test("the menu stays short: the tools, the mode and the model each open their own menu", () => {
+    render({ onStudy: jest.fn(), onModelChange: jest.fn(), mode: "tutor" });
+    expect(main()).toEqual([
+      "Add files to this conversationAlso kept in your documents",
+      "Is this in my course?Yes or no, with the pages",
+      "Study toolsQuiz, revision sheet, flashcards…",
+      "ModeTutor",
+      "ModelAutomatic",
+      "Clear conversation",
+    ]);
+    expect(container.querySelector(".floating-menu--sub")).toBeNull();
+    expect(sideItem("Quiz")).toBeUndefined();
+    openSide("Study tools");
+    expect(menuItem("Study tools").getAttribute("aria-expanded")).toBe("true");
+    expect(sideItem("Quiz")).toBeDefined();
+    openSide("Mode");                                           // another row: its menu replaces the first one
+    expect(sideItem("Quiz")).toBeUndefined();
+    expect(sideItem("Course only")).toBeDefined();
+  });
+
+  test("a mode chosen in its side menu changes it and closes everything", () => {
+    const h = render({ mode: "tutor" });
+    openSide("Mode");
+    click(sideItem("Course only"));
+    expect(h.onModeChange).toHaveBeenCalledWith("rag");
+    expect(container.querySelector(".floating-menu")).toBeNull();
+  });
+
+  test("the chosen tool is said on its row", () => {
+    render({ onStudy: jest.fn() });
+    openSide("Study tools");
+    click(sideItem("Quiz"));
+    click(container.querySelector(".icon-btn"));
+    expect(menuItem("Study tools").textContent).toContain("Quiz");
+  });
+
+  test("from the keyboard: arrows move, right opens a side menu on its first item, Escape comes back", () => {
+    render({ onStudy: jest.fn() });
+    const rows = () => [...container.querySelectorAll(".floating-menu--main > .menu-item")];
+    act(() => rows()[0].focus());
+    key(rows()[0], "ArrowDown");
+    expect(document.activeElement.textContent).toContain("Study tools");
+    key(document.activeElement, "ArrowRight");
+    expect(container.querySelector(".floating-menu--sub").contains(document.activeElement)).toBe(true);
+    key(document.activeElement, "Escape");
+    expect(container.querySelector(".floating-menu--sub")).toBeNull();
+    expect(document.activeElement.textContent).toContain("Study tools");
+    key(document.activeElement, "Escape");
+    expect(container.querySelector(".floating-menu")).toBeNull();
   });
 });

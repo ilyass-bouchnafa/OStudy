@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, Upload, Settings2, GraduationCap, BookCheck } from "lucide-react";
+import { Send, Square, Plus, X, Cpu, Database, Trash2, ChevronDown, ChevronLeft, ChevronRight, Upload, Settings2,
+         GraduationCap, BookCheck, Sparkles } from "lucide-react";
 import { ModelMenuItems } from "./ModelChoice";
 import { api } from "../api";
 import { DEFAULT_SKILLS, iconOf, matchingSkills, skillDescription, skillName, skillNamed } from "../skills";
@@ -39,8 +40,9 @@ function SkillOptions({ skills, isActive, onPick, onHover, role }) {
 }
 
 // "+" acts on this conversation: files added here join the library and this
-// conversation's scope; study tools; the mode; clearing it. Adding to the
-// library alone is in DOCUMENTS, choosing among existing documents in the scope bar.
+// conversation's scope; study tools, the mode and the model, each in a side menu
+// (one long list mixed them all); clearing it. Adding to the library alone is in
+// DOCUMENTS, choosing among existing documents in the scope bar.
 // The three answer modes: the tutor by default
 export const ANSWER_MODES = [
   { id: "tutor", icon: GraduationCap, label: () => t("Tutor"),
@@ -49,6 +51,19 @@ export const ANSWER_MODES = [
   { id: "direct", icon: Cpu, label: () => t("Direct"), hint: () => t("General knowledge, no documents") },
 ];
 
+// A row of "+" that opens a side menu (study tools, mode, model)
+function SubRow({ id, open, onOpen, onHover, icon, label, hint }) {
+  return (
+    <button className={`menu-item menu-item--sub${open === id ? " menu-item--open" : ""}`} role="menuitem"
+            data-sub={id} aria-haspopup="menu" aria-expanded={open === id}
+            onMouseEnter={onHover} onClick={(e) => onOpen(open === id ? null : id, e.detail === 0)}>
+      {React.createElement(icon, { size: 14 })}
+      <span className="menu-text">{label}<small>{hint}</small></span>
+      <ChevronRight size={14} className="menu-chevron flip-rtl" />
+    </button>
+  );
+}
+
 export default function InputBar({ onSend, mode, onModeChange, onClear, onImportHere, onStudy, onManageSkills,
                                    skills = DEFAULT_SKILLS, scoped = false, disabled, onStop = null, fileCount,
                                    local = false, model = null, onModelChange = null }) {
@@ -56,6 +71,7 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
   const current = ANSWER_MODES.find(m => m.id === mode) || ANSWER_MODES[0];
   const [value, setValue]               = useState("");
   const [menuOpen, setMenuOpen]         = useState(false);
+  const [sub, setSub]                   = useState(null);     // side menu of "+": "tools" | "mode" | "model"
   const [modesOpen, setModesOpen]       = useState(false);
   const [uploadMsg, setUploadMsg]       = useState(null);
   const [recording, setRecording]       = useState(false);
@@ -63,6 +79,9 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
 
   const textareaRef  = useRef(null);
   const menuRef      = useRef(null);
+  const mainRef      = useRef(null);
+  const subRef       = useRef(null);
+  const focusSub     = useRef(false);   // the side menu was opened from the keyboard: its first item gets the focus
   const modesRef     = useRef(null);
   const fileInputRef = useRef(null);
   const mediaRecRef  = useRef(null);
@@ -93,6 +112,48 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
   const needsText = tool?.input_mode === "text" || tool?.input_mode === "notions";
   const ready = tool ? (Boolean(topic) || (scoped && !needsText)) && !disabled : Boolean(topic) && !disabled;
   const activeSkills = skills.filter(s => s.active);
+
+  useEffect(() => {
+    if (!menuOpen) setSub(null);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (sub && focusSub.current) {
+      focusSub.current = false;
+      subRef.current?.querySelector("button:not([disabled])")?.focus();
+    }
+  }, [sub]);
+
+  // Arrow keys move between the items of a menu; the side menus open towards the reading direction
+  const rtl = () => document.documentElement.dir === "rtl";
+  const moveFocus = (e, panel) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return false;
+    e.preventDefault();
+    const items = [...(panel?.querySelectorAll("button:not([disabled])") || [])];
+    const at = items.indexOf(document.activeElement);
+    const next = e.key === "ArrowDown" ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next]?.focus();
+    return true;
+  };
+  const openSub = (id, fromKeyboard = false) => { focusSub.current = fromKeyboard; setSub(id); };
+  const backToMain = () => {
+    const opened = sub;
+    setSub(null);
+    mainRef.current?.querySelector(`[data-sub="${opened}"]`)?.focus();
+  };
+  const mainKeys = (e) => {
+    if (moveFocus(e, mainRef.current)) return;
+    const trigger = e.target.closest?.("[data-sub]");
+    if (trigger && e.key === (rtl() ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); openSub(trigger.dataset.sub, true); }
+    if (e.key === "Escape") { e.preventDefault(); setMenuOpen(false); }
+  };
+  const subKeys = (e) => {
+    if (moveFocus(e, subRef.current)) return;
+    if (e.key === "Escape" || e.key === (rtl() ? "ArrowRight" : "ArrowLeft")) { e.preventDefault(); backToMain(); }
+  };
+  // With a mouse, pointing at a row opens its side menu, and pointing at another row closes it
+  const canHover = () => typeof window !== "undefined" && window.matchMedia?.("(hover: hover)").matches;
+  const hoverSub = (id) => () => { if (canHover()) setSub(id); };
 
   const pickTool = (skill) => {
     setTool(skill);
@@ -229,22 +290,44 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
             {menuOpen ? <X size={16} /> : <Plus size={16} />}
           </button>
           {menuOpen && (
-            <div className="floating-menu">
-              <button className="menu-item" onClick={() => fileInputRef.current?.click()}>
+            <div className={`floating-menu floating-menu--main${sub ? " floating-menu--behind" : ""}`} role="menu"
+                 aria-label={t("More options")} ref={mainRef} onKeyDown={mainKeys}>
+              <button className="menu-item" role="menuitem" onMouseEnter={hoverSub(null)} onClick={() => fileInputRef.current?.click()}>
                 <Upload size={14} />
                 <span className="menu-text">{t("Add files to this conversation")}<small>{t("Also kept in your documents")}</small></span>
               </button>
               {mode === "tutor" && (
-                <button className={`menu-item ${lookup ? "menu-item--active" : ""}`}
+                <button className={`menu-item ${lookup ? "menu-item--active" : ""}`} role="menuitem" onMouseEnter={hoverSub(null)}
                         onClick={() => { setLookup(true); setTool(null); setMenuOpen(false); textareaRef.current?.focus(); }}>
                   <BookCheck size={14} />
                   <span className="menu-text">{t("Is this in my course?")}<small>{t("Yes or no, with the pages")}</small></span>
                 </button>
               )}
+              <div className="menu-divider" />
               {onStudy && (
+                <SubRow id="tools" open={sub} onOpen={openSub} onHover={hoverSub("tools")} icon={Sparkles}
+                        label={t("Study tools")} hint={tool ? skillName(tool) : t("Quiz, revision sheet, flashcards…")} />
+              )}
+              <SubRow id="mode" open={sub} onOpen={openSub} onHover={hoverSub("mode")} icon={current.icon}
+                      label={t("Mode")} hint={current.label()} />
+              {onModelChange && !local && (
+                <SubRow id="model" open={sub} onOpen={openSub} onHover={hoverSub("model")} icon={Cpu}
+                        label={t("Model")} hint={model?.name || t("Automatic")} />
+              )}
+              <div className="menu-divider" />
+              <button className="menu-item menu-item--danger" role="menuitem" onMouseEnter={hoverSub(null)}
+                      onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />{t("Clear conversation")}</button>
+            </div>
+          )}
+          {menuOpen && sub && (
+            <div className={`floating-menu floating-menu--sub floating-menu--sub-${sub}`} role="menu" ref={subRef} onKeyDown={subKeys}
+                 aria-label={sub === "tools" ? t("Study tools") : sub === "mode" ? t("Mode") : t("Model")}>
+              <button className="menu-back" onClick={backToMain}>
+                <ChevronLeft size={14} className="flip-rtl" />{t("Back")}
+              </button>
+              {sub === "tools" && (
                 <>
-                  <div className="menu-divider" />
-                  <div className="menu-section-label">{t("Skills")}<small className="menu-section-hint">{t("Then type a topic, or nothing for this conversation's documents")}</small></div>
+                  <div className="menu-section-label">{t("Study tools")}<small className="menu-section-hint">{t("Then type a topic, or nothing for this conversation's documents")}</small></div>
                   <SkillOptions skills={activeSkills} isActive={(s) => tool?.id === s.id} onPick={pickTool} />
                   {onManageSkills && (
                     <button className="menu-item menu-item--quiet" onClick={() => { setMenuOpen(false); onManageSkills(); }}>
@@ -253,24 +336,23 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
                   )}
                 </>
               )}
-              <div className="menu-divider" />
-              <div className="menu-section-label">{t("Mode")}</div>
-              {ANSWER_MODES.map(m => (
-                <button key={m.id} className={`menu-item ${mode === m.id ? "menu-item--active" : ""}`}
-                        onClick={() => { onModeChange(m.id); setMenuOpen(false); }}>
-                  {React.createElement(m.icon, { size: 14 })}
-                  <span className="menu-text">{m.label()}<small>{m.hint()}</small></span>
-                  {mode === m.id && <span className="menu-check">✓</span>}
-                </button>
-              ))}
-              {onModelChange && !local && (
+              {sub === "mode" && (
                 <>
-                  <div className="menu-divider" />
-                  <ModelMenuItems current={model} onChoose={(choice) => { onModelChange(choice); setMenuOpen(false); }} />
+                  <div className="menu-section-label">{t("Mode")}</div>
+                  {ANSWER_MODES.map(m => (
+                    <button key={m.id} role="menuitemradio" aria-checked={mode === m.id}
+                            className={`menu-item ${mode === m.id ? "menu-item--active" : ""}`}
+                            onClick={() => { onModeChange(m.id); setMenuOpen(false); }}>
+                      {React.createElement(m.icon, { size: 14 })}
+                      <span className="menu-text">{m.label()}<small>{m.hint()}</small></span>
+                      {mode === m.id && <span className="menu-check">✓</span>}
+                    </button>
+                  ))}
                 </>
               )}
-              <div className="menu-divider" />
-              <button className="menu-item menu-item--danger" onClick={() => { onClear(); setMenuOpen(false); }}><Trash2 size={14} />{t("Clear conversation")}</button>
+              {sub === "model" && (
+                <ModelMenuItems current={model} onChoose={(choice) => { onModelChange(choice); setMenuOpen(false); }} />
+              )}
             </div>
           )}
         </div>
@@ -421,6 +503,21 @@ export default function InputBar({ onSend, mode, onModeChange, onClear, onImport
         .menu-section-label--sub { padding-top: 6px; padding-bottom: 2px; }
         .menu-item--quiet { font-size: 12.5px; color: var(--text-3); }
         .floating-menu, .mention-list { max-height: min(70vh, 520px); overflow-y: auto; }
+        /* "+": a short menu, and each group in its own menu at its side */
+        .floating-menu--main { width: 250px; }
+        .floating-menu--sub { inset-inline-start: calc(250px + 8px); width: 290px; }
+        .menu-item--sub .menu-chevron { margin-inline-start: auto; color: var(--text-3); }
+        .menu-item--open { background: var(--surface-2); color: var(--text); }
+        .menu-item--open .menu-chevron { color: var(--teal-strong); }
+        .menu-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px; }
+        .menu-back { display: none; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-align: start; }
+        .menu-back:hover { background: var(--surface-2); color: var(--text); }
+        /* A narrow screen: the side menu takes the place of the menu, with a way back */
+        @media (max-width: 640px) {
+          .floating-menu--sub { inset-inline-start: 0; width: min(300px, calc(100vw - 32px)); }
+          .floating-menu--behind { visibility: hidden; }
+          .menu-back { display: flex; }
+        }
         .mention-item--active { background: var(--surface-2); color: var(--text); }
         .study-tag { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; align-self: flex-end; margin-bottom: 7px; height: 26px; padding: 0 4px 0 9px; border-radius: var(--radius-full); background: var(--teal-soft); color: var(--teal-strong); font-size: 12px; font-weight: 600; }
         .study-tag-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; border: none; background: transparent; color: var(--teal-strong); cursor: pointer; }

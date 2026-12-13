@@ -225,6 +225,8 @@ const es = {
   "More options": "Más opciones",
   "Add files to this conversation": "Añadir archivos a esta conversación",
   "Also kept in your documents": "También se guardan en tus documentos",
+  "Study tools": "Herramientas de estudio",
+  "Quiz, revision sheet, flashcards…": "Quiz, ficha de repaso, tarjetas…",
   "Manage skills…": "Gestionar habilidades…",
   "Mode": "Modo",
   "Tutor": "Tutor",

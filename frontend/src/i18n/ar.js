@@ -225,6 +225,8 @@ const ar = {
   "More options": "خيارات أخرى",
   "Add files to this conversation": "إضافة ملفات إلى هذه المحادثة",
   "Also kept in your documents": "تُحفظ أيضًا في مستنداتك",
+  "Study tools": "أدوات المراجعة",
+  "Quiz, revision sheet, flashcards…": "اختبار، بطاقة مراجعة، بطاقات تعليمية…",
   "Manage skills…": "إدارة المهارات…",
   "Mode": "الوضع",
   "Tutor": "المعلّم",
