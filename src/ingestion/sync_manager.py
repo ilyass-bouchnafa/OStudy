@@ -128,7 +128,7 @@ def ingest_drive_file(file_meta: dict, file_bytes: bytes, pages: Optional[list] 
     chunks = chunk_pages(pages)
     score_chunks(chunks)  # anti-injection score, stored with the chunk
     index_chunks(chunks)
-    learner_store.record_notions(chunks)    # the notion of each passage, for the student's progress
+    learner_store.record_notions(chunks, use_model=True)    # the notions of the document, for the progress
     file_registry.record(file_meta, n_chunks=len(chunks), content_hash=hashlib.sha256(file_bytes).hexdigest(),
                          extraction_version=EXTRACTION_VERSION)
     return [c["metadata"]["chunk_uid"] for c in chunks]

@@ -31,6 +31,7 @@ from typing import Optional
 
 from src import workspace
 from src.config import ROOT_DIR
+from src import notions as notion_finder
 from src.notions import notion_of, notion_of_source
 
 DB_PATH = ROOT_DIR / "data" / "learner.db"
@@ -137,6 +138,14 @@ def _create(conn) -> None:
             notion TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS chunk_notion_page ON chunk_notion (drive_id, page);
+        CREATE TABLE IF NOT EXISTS document_notions (
+            drive_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            notion TEXT NOT NULL,
+            first_page INTEGER,
+            method TEXT NOT NULL,
+            PRIMARY KEY (drive_id, position)
+        );
         CREATE TABLE IF NOT EXISTS mastery (
             drive_id TEXT NOT NULL,
             notion TEXT NOT NULL,
@@ -483,26 +492,61 @@ EVIDENCE_NEEDED = 2
 WEAK, STRONG = 0.4, 0.8
 
 
-def record_notions(chunks: list[dict]) -> None:
-    """The notion of each passage indexed (sync, then the catch-up of documents indexed before)."""
-    rows = [(c["metadata"]["chunk_uid"], c["metadata"].get("drive_id"), c["metadata"].get("page"),
-             notion_of(c.get("text") or "", c["metadata"])) for c in chunks if c["metadata"].get("chunk_uid")]
-    if not rows:
-        return
-    with _connect() as conn:
-        conn.executemany("INSERT OR REPLACE INTO chunk_notion (chunk_uid, drive_id, page, notion) VALUES (?, ?, ?, ?)",
-                         rows)
-        conn.commit()
+def record_notions(chunks: list[dict], use_model: bool = False) -> dict[str, str]:
+    """
+    The notions of each document of these passages (src/notions.py), and the
+    notion of each passage. use_model: named by a model (indexing), else from
+    the headings (the catch-up of documents indexed before, when the progress
+    is shown). The student's answers on a document follow its new notions, and
+    the mastery is computed again. Returns {drive_id: "model" | "headings"}.
+    """
+    by_document: dict = {}
+    for chunk in chunks:
+        if chunk["metadata"].get("chunk_uid") and chunk["metadata"].get("drive_id"):
+            by_document.setdefault(chunk["metadata"]["drive_id"], []).append(chunk)
+    found = {}
+    for drive_id, passages in by_document.items():
+        name = passages[0]["metadata"].get("source") or drive_id
+        notions, method = notion_finder.document_notions(name, passages, use_model=use_model)
+        of_chunk = notion_finder.assign(passages, notions)
+        with _connect() as conn:
+            conn.execute("DELETE FROM chunk_notion WHERE drive_id = ?", (drive_id,))
+            conn.executemany("INSERT OR REPLACE INTO chunk_notion (chunk_uid, drive_id, page, notion) VALUES (?, ?, ?, ?)",
+                             [(c["metadata"]["chunk_uid"], drive_id, c["metadata"].get("page"),
+                               of_chunk[c["metadata"]["chunk_uid"]]) for c in passages])
+            conn.execute("DELETE FROM document_notions WHERE drive_id = ?", (drive_id,))
+            conn.executemany("INSERT INTO document_notions (drive_id, position, notion, first_page, method) "
+                             "VALUES (?, ?, ?, ?, ?)",
+                             [(drive_id, i, n["name"], n["page"], method) for i, n in enumerate(notions)])
+            moved = conn.execute(
+                "UPDATE learner_events SET notion = COALESCE("
+                "  (SELECT c.notion FROM chunk_notion c WHERE c.chunk_uid = learner_events.chunk_uid),"
+                "  (SELECT c.notion FROM chunk_notion c WHERE c.drive_id = learner_events.drive_id"
+                "   AND c.page = learner_events.page ORDER BY c.chunk_uid LIMIT 1), notion) "
+                "WHERE drive_id = ?", (drive_id,)).rowcount
+            if moved:
+                _rebuild(conn)
+            conn.commit()
+        found[drive_id] = method
+    return found
 
 
-def documents_with_notions() -> set:
+def documents_with_notions(method: Optional[str] = None) -> set:
+    """The documents whose notions are known (found this way, when given)."""
     with _connect() as conn:
-        return {r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM chunk_notion")}
+        if method:
+            return {r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM document_notions WHERE method = ?",
+                                               (method,))}
+        return {r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM document_notions")}
 
 
 def notions_of(drive_id: str) -> list[str]:
-    """The notions of a document, in reading order (first page they appear on)."""
+    """The notions of a document, in reading order."""
     with _connect() as conn:
+        names = [r[0] for r in conn.execute("SELECT notion FROM document_notions WHERE drive_id = ? ORDER BY position",
+                                            (drive_id,))]
+        if names:
+            return names
         return [r[0] for r in conn.execute("SELECT notion, MIN(page) AS first FROM chunk_notion WHERE drive_id = ? "
                                            "GROUP BY notion ORDER BY first, notion", (drive_id,))]
 
@@ -609,7 +653,8 @@ def progress() -> list[dict]:
             "  SELECT drive_id, notion, correct FROM learner_events e WHERE kind = 'flashcard' AND id = ("
             "    SELECT MAX(id) FROM learner_events WHERE kind = 'flashcard' AND message_id = e.message_id "
             "    AND item = e.item)) GROUP BY drive_id, notion")}
-        documents = [r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM chunk_notion WHERE drive_id IS NOT NULL")]
+        documents = [r[0] for r in conn.execute("SELECT DISTINCT drive_id FROM document_notions UNION "
+                                                "SELECT DISTINCT drive_id FROM chunk_notion WHERE drive_id IS NOT NULL")]
     documents += sorted({d for d, _ in [*mastery, *cards] if d and d not in documents})
     result = []
     for drive_id in documents:

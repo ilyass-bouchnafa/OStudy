@@ -206,6 +206,13 @@ class FakeLLM:
 
 
 @pytest.fixture(autouse=True)
+def notions_from_headings(monkeypatch):
+    """Indexing calls no model for the notions of a document: a test sets WITH_MODEL when it needs one."""
+    from src import notions
+    monkeypatch.setattr(notions, "WITH_MODEL", False)
+
+
+@pytest.fixture(autouse=True)
 def documents_language_unknown(monkeypatch):
     """The language of the documents is never read from a real index: a test sets it when it needs one."""
     from src.retrieval import query_processor
