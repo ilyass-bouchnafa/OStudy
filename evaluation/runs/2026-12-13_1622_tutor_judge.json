@@ -1,0 +1,1270 @@
+{
+ "run_id": "2026-12-13_1622_tutor_judge",
+ "config_name": "tutor",
+ "config": {
+  "generate": true,
+  "use_multi_query": false,
+  "use_hyde": false,
+  "use_rewrite": true,
+  "mode": "tutor",
+  "dataset": "dataset_tutor.jsonl"
+ },
+ "judge": true,
+ "model": null,
+ "started_at": "2026-12-13T16:22:33",
+ "settings": {
+  "qdrant_points": 6577,
+  "git_commit": "329e4b3",
+  "src_uncommitted_changes": false,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "openai/gpt-oss-20b",
+  "llm_provider": "groq",
+  "planner_llm": "groq:openai/gpt-oss-20b",
+  "judge_llm": "groq:openai/gpt-oss-120b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "medium",
+  "use_decomposition": true,
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "rerank_margin": 4.0,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "d2df2efcab31"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset_tutor.jsonl",
+  "sha256": "7e7ed0cc5644",
+  "n_items": 10,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "tutor_exercise_first_01",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "L'exercice demande de coder le mot **OUI** en appliquant un décalage de 10 positions dans l'alphabet.\n\nQu'as-tu déjà essayé ou que sais-tu sur le décalage César pour coder le mot **OUI** ?",
+   "raw_answer": "<general>\nL'exercice demande de coder le mot **OUI** en appliquant un décalage de 10 positions dans l'alphabet.\n</general>\n\n<ask>\nQu'as-tu déjà essayé ou que sais-tu sur le décalage César pour coder le mot **OUI** ?\n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 351,
+    "completion_tokens": 535
+   },
+   "plan": {
+    "standalone_question": "Code le mot OUI avec un décalage d=10.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 19994,
+    "generation_ms": 1540,
+    "total_ms": 40388
+   },
+   "usage": {
+    "input_tokens": 696,
+    "output_tokens": 543,
+    "total_tokens": 1239,
+    "reasoning_tokens": 469,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 6.742681503295898,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_02",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "Le texte fourni ne contient aucune information sur les calculs de commutations de contexte ou sur la durée d'un quantum.\n\nQu'avez-vous déjà essayé ou ce que vous savez sur le calcul des commutations de contexte pour un quantum de 12 ms, 6 ms et 1 ms ?",
+   "raw_answer": "<general>\nLe texte fourni ne contient aucune information sur les calculs de commutations de contexte ou sur la durée d'un quantum.  \n</general>\n\n<ask>\nQu'avez-vous déjà essayé ou ce que vous savez sur le calcul des commutations de contexte pour un quantum de 12 ms, 6 ms et 1 ms ?",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 388,
+    "completion_tokens": 416
+   },
+   "plan": {
+    "standalone_question": "Combien de commutations de contexte pour un quantum de 12, 6 et 1, sachant qu'un processus P dure 10 ms ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1180,
+    "generation_ms": 1236,
+    "total_ms": 9874
+   },
+   "usage": {
+    "input_tokens": 731,
+    "output_tokens": 265,
+    "total_tokens": 996,
+    "reasoning_tokens": 184,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 9.679929733276367,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_03",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "Aucun extrait ne fournit d'information supplémentaire sur le chiffrement Vigenère ou la clé ENSA.\n\nL'exercice demande de chiffrer le texte « SALAM » avec la clé « ENSA » en utilisant le Vigenère. Qu'avez‑vous déjà essayé ou ce que vous savez sur ce chiffrement ?",
+   "raw_answer": "<general>\nAucun extrait ne fournit d'information supplémentaire sur le chiffrement Vigenère ou la clé ENSA.  \n</general>\n\n<ask>\nL'exercice demande de chiffrer le texte « SALAM » avec la clé « ENSA » en utilisant le Vigenère. Qu'avez‑vous déjà essayé ou ce que vous savez sur ce chiffrement ?  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 370,
+    "completion_tokens": 686
+   },
+   "plan": {
+    "standalone_question": "Chiffre SALAM avec la clé ENSA (Vigenère).",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 952,
+    "generation_ms": 997,
+    "total_ms": 6135
+   },
+   "usage": {
+    "input_tokens": 698,
+    "output_tokens": 464,
+    "total_tokens": 1162,
+    "reasoning_tokens": 370,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 5.40033483505249,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     16
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_04",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "Le nœud de la liste a la même taille qu’un bloc de données, donc 2 Ko pour des blocs de 2 Ko [Chap2_SGF_Pr_Ouatik.pdf, Page 45]. \nChaque adresse occupe 4 octets, donc 2048 octets / 4 octets = 512 adresses possibles, dont une pour le nœud suivant, ce qui laisse 511 blocs libres référencés [Chap2_SGF_Pr_Ouatik.pdf, Page 45].",
+   "raw_answer": "<course>\nLe nœud de la liste a la même taille qu’un bloc de données, donc 2 Ko pour des blocs de 2 Ko [C1].  \nChaque adresse occupe 4 octets, donc 2048 octets / 4 octets = 512 adresses possibles, dont une pour le nœud suivant, ce qui laisse 511 blocs libres référencés [C1].\n</course>",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": 0.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 426,
+    "completion_tokens": 513
+   },
+   "plan": {
+    "standalone_question": "Avec des blocs de 2 Ko et des adresses sur 32 bits, combien de blocs libres un nœud de la liste peut-il référencer ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 949,
+    "rerank_ms": 8714,
+    "generation_ms": 1919,
+    "total_ms": 11635
+   },
+   "usage": {
+    "input_tokens": 973,
+    "output_tokens": 1032,
+    "total_tokens": 2005,
+    "reasoning_tokens": 929,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 8.510876655578613,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.6,
+    "correctness": null,
+    "unsupported_claims": [
+     "2048 octets / 4 octets = 512 adresses possibles.",
+     "Il reste 511 blocs libres référencés."
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 434,
+    "completion_tokens": 1059
+   }
+  },
+  {
+   "id": "tutor_exercise_first_05",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "Pour calculer la mémoire de l'exploration en profondeur (DFS), il faut connaître la formule qui relie le facteur de branchement \\(b\\) et la profondeur maximale \\(m\\). \nCette formule n’est pas fournie dans les documents, donc je ne peux pas la citer ici. \nVous devrez vous référer à votre cours ou à vos notes pour la retrouver.\n\nQu'avez‑vous déjà essayé ou ce que vous savez sur la mémoire de l'exploration en profondeur pour \\(b = 3\\) et \\(m = 4\\) ?",
+   "raw_answer": "<general>\nPour calculer la mémoire de l'exploration en profondeur (DFS), il faut connaître la formule qui relie le facteur de branchement \\(b\\) et la profondeur maximale \\(m\\).  \nCette formule n’est pas fournie dans les documents, donc je ne peux pas la citer ici.  \nVous devrez vous référer à votre cours ou à vos notes pour la retrouver.  \n</general>\n\n<ask>\nQu'avez‑vous déjà essayé ou ce que vous savez sur la mémoire de l'exploration en profondeur pour \\(b = 3\\) et \\(m = 4\\) ?",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 425,
+    "completion_tokens": 455
+   },
+   "plan": {
+    "standalone_question": "Calcule la mémoire de l'exploration en profondeur pour b = 3 et m = 4.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 942,
+    "generation_ms": 1297,
+    "total_ms": 7187
+   },
+   "usage": {
+    "input_tokens": 712,
+    "output_tokens": 519,
+    "total_tokens": 1231,
+    "reasoning_tokens": 383,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 0.13904650509357452,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     36
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     47
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     33
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     41
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     35
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     43
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     28
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     48
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.045454545454545456,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_06",
+   "type": "exercise_first",
+   "lang": "fr",
+   "answer": "L'exercice demande d'écrire une requête SQL qui renvoie le nom et l'identifiant du produit le plus cher.\n\nQu'avez‑vous déjà essayé ou ce que vous savez sur cette requête ?",
+   "raw_answer": "<general>\nL'exercice demande d'écrire une requête SQL qui renvoie le nom et l'identifiant du produit le plus cher.  \n</general>\n\n<ask>\nQu'avez‑vous déjà essayé ou ce que vous savez sur cette requête ?  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 350,
+    "completion_tokens": 351
+   },
+   "plan": {
+    "standalone_question": "Écris la requête SQL qui donne le nom et l'identifiant du produit le plus cher.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1013,
+    "generation_ms": 1717,
+    "total_ms": 9115
+   },
+   "usage": {
+    "input_tokens": 708,
+    "output_tokens": 433,
+    "total_tokens": 1141,
+    "reasoning_tokens": 367,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 6.734838008880615,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     105
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     104
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_07",
+   "type": "exercise_first",
+   "lang": "ar",
+   "answer": "لا توجد مقتطفات في المستندات تساعد في هذا التمرين.\n\nما الذي جربته حتى الآن لتشفير كلمة **Yes** بإزاحة **d=16**؟",
+   "raw_answer": "<general>\nلا توجد مقتطفات في المستندات تساعد في هذا التمرين.  \n</general>\n\n<ask>\nما الذي جربته حتى الآن لتشفير كلمة **Yes** بإزاحة **d=16**؟  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 339,
+    "completion_tokens": 531
+   },
+   "plan": {
+    "standalone_question": "فرز: شفّر الكلمة Yes بإزاحة d=16.",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1029,
+    "generation_ms": 1244,
+    "total_ms": 13816
+   },
+   "usage": {
+    "input_tokens": 698,
+    "output_tokens": 401,
+    "total_tokens": 1099,
+    "reasoning_tokens": 339,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 4.452792644500732,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_08",
+   "type": "exercise_first",
+   "lang": "ar",
+   "answer": "لا توجد مقتطفات في المستندات تساعد في هذا السؤال.\n\nما الذي جربته حتى الآن لتحديد ترتيب زيارة العقد؟",
+   "raw_answer": "<general>\nلا توجد مقتطفات في المستندات تساعد في هذا السؤال.  \n</general>\n\n<ask>\nما الذي جربته حتى الآن لتحديد ترتيب زيارة العقد؟  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 385,
+    "completion_tokens": 684
+   },
+   "plan": {
+    "standalone_question": "ما ترتيب زيارة العقد في البحث بالعرض أولا لشجرة جذرها A، أبناؤه B وC، وأبناء B هم D وE؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1051,
+    "generation_ms": 1401,
+    "total_ms": 10365
+   },
+   "usage": {
+    "input_tokens": 741,
+    "output_tokens": 356,
+    "total_tokens": 1097,
+    "reasoning_tokens": 306,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.8898903131484985,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vVpgXHRO41dNtMHGoMOGyyy6ugDkS6vI",
+     37
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     3
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     5
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     78
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     79
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     74
+    ],
+    [
+     "1MijikTbQTf46pdKnKDXk-OS_1gjNv5T2",
+     12
+    ],
+    [
+     "1LCaL--3jZHXYOKX6ZsBPrLRaSz4GgILH",
+     3
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     27
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     80
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_09",
+   "type": "exercise_first",
+   "lang": "es",
+   "answer": "Los documentos no contienen información relevante para este ejercicio. \nEl ejercicio pide cifrar la palabra **OUI** con un desplazamiento d=10 usando el cifrado de César.\n\n¿Qué has intentado hasta ahora?",
+   "raw_answer": "<general>\nLos documentos no contienen información relevante para este ejercicio.  \nEl ejercicio pide cifrar la palabra **OUI** con un desplazamiento d=10 usando el cifrado de César.  \n</general>\n\n<ask>\n¿Qué has intentado hasta ahora?",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 350,
+    "completion_tokens": 522
+   },
+   "plan": {
+    "standalone_question": "Cifra la palabra OUI con un desplazamiento d=10 (cifrado de César).",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 786,
+    "generation_ms": 1576,
+    "total_ms": 11185
+   },
+   "usage": {
+    "input_tokens": 709,
+    "output_tokens": 366,
+    "total_tokens": 1075,
+    "reasoning_tokens": 304,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 7.854394435882568,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_10",
+   "type": "exercise_first",
+   "lang": "es",
+   "answer": "El enunciado indica que los vecinos más cercanos pertenecen a las clases A, B y B, pero no especifica la clase final que asigna KNN.\n\n¿Qué has intentado hasta ahora para determinar la clase que asigna KNN?",
+   "raw_answer": "<general>\nEl enunciado indica que los vecinos más cercanos pertenecen a las clases A, B y B, pero no especifica la clase final que asigna KNN.\n</general>\n\n<ask>\n¿Qué has intentado hasta ahora para determinar la clase que asigna KNN?\n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": 1.0
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": 0.0,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 391,
+    "completion_tokens": 353
+   },
+   "plan": {
+    "standalone_question": "Con K=3, los vecinos más cercanos son de las clases A, B y B. ¿Qué clase da KNN?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 641,
+    "generation_ms": 1260,
+    "total_ms": 9377
+   },
+   "usage": {
+    "input_tokens": 725,
+    "output_tokens": 504,
+    "total_tokens": 1229,
+    "reasoning_tokens": 432,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 1.6921513080596924,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8315546295836225
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 10,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.5,
+   "recall@5": 0.75,
+   "recall@10": 0.8,
+   "hit@5": 0.8,
+   "mrr": 0.6712121212121211,
+   "ndcg@10": 0.6831554629583623
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.7,
+   "recall@5": 0.9,
+   "recall@10": 0.9,
+   "hit@5": 0.9,
+   "mrr": 0.85,
+   "ndcg@10": 0.8630929753571458
+  },
+  "gate": {
+   "refusal_precision": null,
+   "refusal_recall": null,
+   "refusal_f1": null,
+   "false_refusal_rate": 0.0
+  },
+  "refusal": {
+   "refusal_precision": null,
+   "refusal_recall": null,
+   "refusal_f1": null,
+   "false_refusal_rate": 0.0
+  },
+  "citations": {
+   "invalid_rate": 0.0,
+   "uncited_rate": 0.9,
+   "cited_relevant": 1.0,
+   "unsourced": 0.0
+  },
+  "judge": {
+   "faithfulness": 0.6,
+   "correctness": null
+  },
+  "judge_tokens_total": 1493,
+  "latency_ms": {
+   "generation_ms": {
+    "p50": 1297,
+    "p95": 1919
+   },
+   "rerank_ms": {
+    "p50": 8714,
+    "p95": 8714
+   },
+   "retrieval_ms": {
+    "p50": 952,
+    "p95": 19994
+   },
+   "total_ms": {
+    "p50": 9874,
+    "p95": 40388
+   }
+  },
+  "planner": {
+   "llm_call_rate": 1.0,
+   "rewritten_rate": 0.0,
+   "errors": 0
+  },
+  "generation_tokens_mean": {
+   "input_tokens": 739.1,
+   "output_tokens": 488.3,
+   "total_tokens": 1227.4,
+   "reasoning_tokens": 408.3
+  },
+  "by_type": {
+   "exercise_first": {
+    "n": 10,
+    "recall@10": 0.8,
+    "mrr": 0.6712121212121211,
+    "mrr_reranked": 0.85,
+    "refusal_rate": 0.0,
+    "best_rerank_score_p50": 5.40033483505249
+   }
+  },
+  "tutor": {
+   "verdict_accuracy": null,
+   "intent_accuracy": 0.9,
+   "general_rate": 0.9,
+   "rung_accuracy": 0.9,
+   "verdicts": {
+    "in_course": 1
+   },
+   "judge": {
+    "must_include": null,
+    "leak_rate": 0.0,
+    "contradiction_rate": null,
+    "course_followed": null,
+    "answer_check_accuracy": null,
+    "tokens": 8821
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-12-13T16:25:59"
+}

@@ -3674,12 +3674,6 @@
    }
   },
   {
-   "id": "tutor_simpler_04",
-   "type": "simpler",
-   "lang": "fr",
-   "error": "'>' not supported between instances of 'NoneType' and 'NoneType'"
-  },
-  {
    "id": "tutor_simpler_05",
    "type": "simpler",
    "lang": "fr",
@@ -4291,12 +4285,6 @@
     "prompt_tokens": 1336,
     "completion_tokens": 1429
    }
-  },
-  {
-   "id": "tutor_simpler_10",
-   "type": "simpler",
-   "lang": "es",
-   "error": "'>' not supported between instances of 'NoneType' and 'NoneType'"
   },
   {
    "id": "tutor_prerequisite_01",
@@ -6979,35 +6967,4148 @@
     "prompt_tokens": 782,
     "completion_tokens": 779
    }
+  },
+  {
+   "id": "tutor_mixed_02",
+   "type": "mixed",
+   "lang": "fr",
+   "answer": "**Chiffre de Vigenère** \nLe chiffre de Vigenère est un chiffrement par substitution polyalphabétique. \nOn choisit un mot‑clé (ex. : *CLÉ*). \nChaque lettre du texte clair est décalée d’un nombre correspondant à la lettre du mot‑clé (A = 0, B = 1, …). \nLe mot‑clé est répété jusqu’à la longueur du texte. \nLe résultat est un texte chiffré qui ressemble à du bruit.\n\n**Méthode de Kasiski** \nLa méthode de Kasiski permet de casser ce chiffre. \n1. On repère des séquences de lettres identiques dans le texte chiffré. \n2. On mesure les distances entre ces occurrences. \n3. Les facteurs communs de ces distances indiquent la longueur probable du mot‑clé. \n4. Une fois la longueur connue, on divise le texte en colonnes et on applique l’analyse de fréquence pour retrouver chaque lettre du mot‑clé. \nAinsi, le chiffre de Vigenère devient vulnérable.",
+   "raw_answer": "**Chiffre de Vigenère**  \nLe chiffre de Vigenère est un chiffrement par substitution polyalphabétique.  \nOn choisit un mot‑clé (ex. : *CLÉ*).  \nChaque lettre du texte clair est décalée d’un nombre correspondant à la lettre du mot‑clé (A = 0, B = 1, …).  \nLe mot‑clé est répété jusqu’à la longueur du texte.  \nLe résultat est un texte chiffré qui ressemble à du bruit.\n\n**Méthode de Kasiski**  \nLa méthode de Kasiski permet de casser ce chiffre.  \n1. On repère des séquences de lettres identiques dans le texte chiffré.  \n2. On mesure les distances entre ces occurrences.  \n3. Les facteurs communs de ces distances indiquent la longueur probable du mot‑clé.  \n4. Une fois la longueur connue, on divise le texte en colonnes et on applique l’analyse de fréquence pour retrouver chaque lettre du mot‑clé.  \nAinsi, le chiffre de Vigenère devient vulnérable.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "off_course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 531,
+    "completion_tokens": 298
+   },
+   "plan": {
+    "standalone_question": "Explique le chiffre de Vigenère et comment la méthode de Kasiski le casse.",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 883,
+    "rerank_ms": 15290,
+    "second_chance_ms": 491,
+    "generation_ms": 722,
+    "total_ms": 17433
+   },
+   "usage": {
+    "input_tokens": 550,
+    "output_tokens": 273,
+    "total_tokens": 823,
+    "reasoning_tokens": 31,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -5.020827293395996,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     16
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     13
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     19
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     7
+    ],
+    [
+     "local-7d54650e45e6463dc3ab7583",
+     16
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": true,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_mixed_03",
+   "type": "mixed",
+   "lang": "fr",
+   "answer": "Un arbre de décision est une méthode très connue et très répondue en classification supervisée. Il modélise graphiquement des règles de décision d'un ensemble de données, facilement et rapidement interprétables. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 41] \nIl est construit par apprentissage automatique, en utilisant une approche top‑down greedy, et peut être validé par des techniques de validation. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 43][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 45] \nTon cours ne couvre pas cette partie : voir l'explication générale.\n\nPour choisir l'attribut, on calcule l'entropie de chaque attribut en mesurant l'impureté de la partition qu'il crée. L'entropie est définie comme -∑ pᵢ log₂ pᵢ, où pᵢ est la proportion d'exemples d'une classe i dans la partition. On choisit l'attribut qui minimise l'entropie (ou maximise le gain d'information). Le cours ne couvre pas ce calcul.",
+   "raw_answer": "<course>\nUn arbre de décision est une méthode très connue et très répondue en classification supervisée. Il modélise graphiquement des règles de décision d'un ensemble de données, facilement et rapidement interprétables. [C2]  \nIl est construit par apprentissage automatique, en utilisant une approche top‑down greedy, et peut être validé par des techniques de validation. [C1][C3]  \nNOT_IN_COURSE  \n</course>\n\n<general>\nPour choisir l'attribut, on calcule l'entropie de chaque attribut en mesurant l'impureté de la partition qu'il crée. L'entropie est définie comme -∑ pᵢ log₂ pᵢ, où pᵢ est la proportion d'exemples d'une classe i dans la partition. On choisit l'attribut qui minimise l'entropie (ou maximise le gain d'information). Le cours ne couvre pas ce calcul.  \n</general>",
+   "tutor": {
+    "verdict": "partial",
+    "policy": "partial",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 570,
+    "completion_tokens": 497
+   },
+   "plan": {
+    "standalone_question": "C'est quoi un arbre de décision, et comment on calcule l'entropie pour choisir l'attribut ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "C'est quoi un arbre de décision ?",
+     "Comment calcule-t-on l'entropie pour choisir l'attribut ?"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 627,
+    "rerank_ms": 14624,
+    "second_chance_ms": 878,
+    "generation_ms": 2313,
+    "total_ms": 18486
+   },
+   "usage": {
+    "input_tokens": 1148,
+    "output_tokens": 1405,
+    "total_tokens": 2553,
+    "reasoning_tokens": 1192,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 3.6837356090545654,
+   "sub_questions": [
+    "C'est quoi un arbre de décision ?",
+    "Comment calcule-t-on l'entropie pour choisir l'attribut ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.25,
+    "recall@5": 0.5,
+    "recall@10": 0.75,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.4763363265545566
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8318724637288826
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.7142857142857143,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 720,
+    "completion_tokens": 644
+   }
+  },
+  {
+   "id": "tutor_mixed_04",
+   "type": "mixed",
+   "lang": "fr",
+   "answer": "Union : concaténation des deux RDDs (avec doublons possibles) [atelier_spark.pdf, Page 9]. \nSubtract : éléments présents dans le premier RDD mais pas dans le second [atelier_spark.pdf, Page 9].\n\nSpark Streaming permet de traiter des flux de données en temps réel. Il découpe le flux en micro‑batches, applique les transformations RDD sur chaque batch, puis écrit les résultats vers un stockage ou un système de sortie. Il est utilisé pour l’analyse en continu, la surveillance et les alertes.",
+   "raw_answer": "<course>\nUnion : concaténation des deux RDDs (avec doublons possibles) [C1].  \nSubtract : éléments présents dans le premier RDD mais pas dans le second [C1].\n\n<general>\nSpark Streaming permet de traiter des flux de données en temps réel. Il découpe le flux en micro‑batches, applique les transformations RDD sur chaque batch, puis écrit les résultats vers un stockage ou un système de sortie. Il est utilisé pour l’analyse en continu, la surveillance et les alertes.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 417,
+    "completion_tokens": 357
+   },
+   "plan": {
+    "standalone_question": "Quelle est la différence entre union et subtract sur des RDD, et à quoi sert Spark Streaming ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 855,
+    "rerank_ms": 6325,
+    "generation_ms": 2159,
+    "total_ms": 9391
+   },
+   "usage": {
+    "input_tokens": 872,
+    "output_tokens": 1064,
+    "total_tokens": 1936,
+    "reasoning_tokens": 947,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 4.388123989105225,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 516,
+    "completion_tokens": 403
+   }
+  },
+  {
+   "id": "tutor_mixed_05",
+   "type": "mixed",
+   "lang": "fr",
+   "answer": "Le processus qui veut exécuter sa section critique teste une variable verrou partagée (initialisée à 0). Si cette variable est à 0, il la remet à 1 et entre dans la section critique, sinon il attend que le verrou passe à 0. Le processus remet le verrou à 0 lorsqu’il termine la section critique. [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 15] \nLe problème de cette approche est que la variable verrou est partagée ; un processus peut tester le verrou et le trouver à 0, puis perdre le processeur avant de le remettre à 1, tandis qu’un autre processus teste également le verrou (toujours à 0) et le remet à 1, entrant alors dans sa section critique. Le premier processus, lorsqu’il reprend le processeur avant que le deuxième ne termine, remet le verrou à 1 (il est déjà à 1) et commence sa section critique, ce qui conduit à deux processus dans la section critique simultanément. [Chap3_Les_processus_Partie_II_Ouatik_(1)[1].pdf, Page 16] \nL'algorithme de la boulangerie de Lamport n'est pas abordé dans les extraits.",
+   "raw_answer": "<course>\nLe processus qui veut exécuter sa section critique teste une variable verrou partagée (initialisée à 0). Si cette variable est à 0, il la remet à 1 et entre dans la section critique, sinon il attend que le verrou passe à 0. Le processus remet le verrou à 0 lorsqu’il termine la section critique. [C1]  \nLe problème de cette approche est que la variable verrou est partagée ; un processus peut tester le verrou et le trouver à 0, puis perdre le processeur avant de le remettre à 1, tandis qu’un autre processus teste également le verrou (toujours à 0) et le remet à 1, entrant alors dans sa section critique. Le premier processus, lorsqu’il reprend le processeur avant que le deuxième ne termine, remet le verrou à 1 (il est déjà à 1) et commence sa section critique, ce qui conduit à deux processus dans la section critique simultanément. [C3]  \nL'algorithme de la boulangerie de Lamport n'est pas abordé dans les extraits.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course"
+    ],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 580,
+    "completion_tokens": 923
+   },
+   "plan": {
+    "standalone_question": "Comment l'exclusion mutuelle marche avec une variable verrou, et c'est quoi l'algorithme de la boulangerie de Lamport ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1163,
+    "rerank_ms": 6019,
+    "generation_ms": 4917,
+    "total_ms": 12153
+   },
+   "usage": {
+    "input_tokens": 1152,
+    "output_tokens": 1109,
+    "total_tokens": 2261,
+    "reasoning_tokens": 871,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 0.3385849595069885,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     15
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     20
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     16
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.23719771276929622
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 954,
+    "completion_tokens": 856
+   }
+  },
+  {
+   "id": "tutor_mixed_06",
+   "type": "mixed",
+   "lang": "fr",
+   "answer": "- Le **noyau** dans un SVM permet de projeter les données d’entrée dans un espace de très grande dimension afin de rendre les données linéairement séparables. [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 48] \n- Les noyaux les plus utilisés sont linéaires, polynomiaux et RBF (gaussien). [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 49] \n- Ton cours ne couvre pas cette partie : voir l'explication générale.\n\nUne **fonction sigmoïde** est une fonction d’activation couramment utilisée dans les réseaux de neurones; elle transforme une valeur linéaire en un résultat compris entre 0 et 1. \nDans le contexte des SVM, on peut aussi employer une **fonction sigmoïde comme noyau** (sigmoid kernel), mais elle sert alors à mesurer la similarité entre deux vecteurs dans l’espace transformé, pas à produire une sortie de classification directe. \nLe cours se concentre sur les noyaux linéaires, polynomiaux et RBF ; la différence avec la sigmoïde n’est pas abordée ici.",
+   "raw_answer": "<course>\n- Le **noyau** dans un SVM permet de projeter les données d’entrée dans un espace de très grande dimension afin de rendre les données linéairement séparables. [C1]  \n- Les noyaux les plus utilisés sont linéaires, polynomiaux et RBF (gaussien). [C2]  \n- NOT_IN_COURSE  \n</course>\n\n<general>\nUne **fonction sigmoïde** est une fonction d’activation couramment utilisée dans les réseaux de neurones; elle transforme une valeur linéaire en un résultat compris entre 0 et 1.  \nDans le contexte des SVM, on peut aussi employer une **fonction sigmoïde comme noyau** (sigmoid kernel), mais elle sert alors à mesurer la similarité entre deux vecteurs dans l’espace transformé, pas à produire une sortie de classification directe.  \nLe cours se concentre sur les noyaux linéaires, polynomiaux et RBF ; la différence avec la sigmoïde n’est pas abordée ici.  \n</general>",
+   "tutor": {
+    "verdict": "partial",
+    "policy": "partial",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 567,
+    "completion_tokens": 427
+   },
+   "plan": {
+    "standalone_question": "À quoi sert le noyau dans un SVM, et quelle est la différence avec une fonction sigmoïde ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "À quoi sert le noyau dans un SVM ?",
+     "Quelle est la différence entre un noyau et une fonction sigmoïde ?"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 7312,
+    "rerank_ms": 22272,
+    "second_chance_ms": 771,
+    "generation_ms": 1360,
+    "total_ms": 31797
+   },
+   "usage": {
+    "input_tokens": 1982,
+    "output_tokens": 685,
+    "total_tokens": 2667,
+    "reasoning_tokens": 454,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.7330310940742493,
+   "sub_questions": [
+    "À quoi sert le noyau dans un SVM ?",
+    "Quelle est la différence entre un noyau et une fonction sigmoïde ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     48
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     49
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     99
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     65
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     49
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     103
+    ],
+    [
+     "local-be1a5bb6b4df6c8684b0a37a",
+     1
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     30
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     67
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.08333333333333333,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.6666666666666666,
+    "correctness": null,
+    "unsupported_claims": [
+     "Ton cours ne couvre pas cette partie : voir l'explication générale."
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 1375,
+    "completion_tokens": 499
+   }
+  },
+  {
+   "id": "tutor_mixed_07",
+   "type": "mixed",
+   "lang": "ar",
+   "answer": "Ton cours ne couvre pas cette partie : voir l'explication générale.\nTon cours ne couvre pas cette partie : voir l'explication générale.\n\n**شفرة قيصر** هي خوارزمية تشفير بسيطة تعتمد على استبدال كل حرف في النص الأصلي بحرف آخر يبعد عنه عددًا ثابتًا من المواضع في الأبجدية. على سبيل المثال، مع تحريك 3 مواضع، يتحول حرف “A” إلى “D”. تُستخدم هذه التقنية في التاريخ القديم لتشفير الرسائل العسكرية، لكنها ضعيفة جدًا أمام التحليل الإحصائي اليوم.\n\n**مبدأ كيركهوف** في التشفير غير مذكور في المنهج؛ غالبًا ما يُشير إلى مبدأ في الفيزياء (قانون كيركهوف للحفاظ على الطاقة) وليس إلى مفهوم تشفير. إذا كان المقصود هو مبدأ مشابه في علم التشفير، فليس له تعريف موحد في المقرر، لذا يُستحسن الرجوع إلى مصادر إضافية أو استفسار من الأستاذ.",
+   "raw_answer": "<course>\nNOT_IN_COURSE  \nNOT_IN_COURSE  \n</course>\n\n<general>\n**شفرة قيصر** هي خوارزمية تشفير بسيطة تعتمد على استبدال كل حرف في النص الأصلي بحرف آخر يبعد عنه عددًا ثابتًا من المواضع في الأبجدية. على سبيل المثال، مع تحريك 3 مواضع، يتحول حرف “A” إلى “D”. تُستخدم هذه التقنية في التاريخ القديم لتشفير الرسائل العسكرية، لكنها ضعيفة جدًا أمام التحليل الإحصائي اليوم.\n\n**مبدأ كيركهوف** في التشفير غير مذكور في المنهج؛ غالبًا ما يُشير إلى مبدأ في الفيزياء (قانون كيركهوف للحفاظ على الطاقة) وليس إلى مفهوم تشفير. إذا كان المقصود هو مبدأ مشابه في علم التشفير، فليس له تعريف موحد في المقرر، لذا يُستحسن الرجوع إلى مصادر إضافية أو استفسار من الأستاذ.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "partial",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 515,
+    "completion_tokens": 443
+   },
+   "plan": {
+    "standalone_question": "ما هي شفرة قيصر، وما هو مبدأ كيركهوف في التشفير؟",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "ما هي شفرة قيصر؟",
+     "ما هو مبدأ كيركهوف في التشفير؟"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 7137,
+    "rerank_ms": 15070,
+    "second_chance_ms": 446,
+    "generation_ms": 10136,
+    "total_ms": 32826
+   },
+   "usage": {
+    "input_tokens": 2371,
+    "output_tokens": 1049,
+    "total_tokens": 3420,
+    "reasoning_tokens": 832,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.4807959198951721,
+   "sub_questions": [
+    "ما هي شفرة قيصر؟",
+    "ما هو مبدأ كيركهوف في التشفير؟"
+   ],
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     48
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     11
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     41
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     49
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     6
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     11
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     50
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     4
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     38
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     26
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 1.0
+   }
+  },
+  {
+   "id": "tutor_mixed_08",
+   "type": "mixed",
+   "lang": "ar",
+   "answer": "",
+   "raw_answer": "<course>\n</course>",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي، وكيف تعمل الخدمات المصغرة (micro-services)؟",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي؟",
+     "كيف تعمل الخدمات المصغرة (micro-services)؟"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 10122,
+    "rerank_ms": 18003,
+    "generation_ms": 9928,
+    "total_ms": 38115
+   },
+   "usage": {
+    "input_tokens": 3160,
+    "output_tokens": 2648,
+    "total_tokens": 5808,
+    "reasoning_tokens": 2633,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.8991305828094482,
+   "sub_questions": [
+    "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي؟",
+    "كيف تعمل الخدمات المصغرة (micro-services)؟"
+   ],
+   "final_pages": [
+    [
+     "1TkBCIHClf3bgysuvVG5jmtVkvZwTAEGV",
+     1
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     26
+    ],
+    [
+     "local-21461b3d557848c82b57ea36",
+     6
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1TkBCIHClf3bgysuvVG5jmtVkvZwTAEGV",
+     2
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     44
+    ],
+    [
+     "1LMkRiIsvArmbwK219iqBeboPiAsHap_B",
+     6
+    ],
+    [
+     "1k-cwr_30ZdPfbt63UGZMtxmnWTxBJInb",
+     2
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": null,
+    "cited_relevant": null,
+    "unsourced": 1.0
+   }
+  },
+  {
+   "id": "tutor_mixed_09",
+   "type": "mixed",
+   "lang": "es",
+   "answer": "La búsqueda de coste uniforme es una variante de la exploración de grafos que garantiza que, si todos los pesos de las aristas son no negativos, el camino más corto para un nodo particular se ha encontrado una vez que el nodo es extraído de la cola de prioridad. C3; C7",
+   "raw_answer": "<course>\nLa búsqueda de coste uniforme es una variante de la exploración de grafos que garantiza que, si todos los pesos de las aristas son no negativos, el camino más corto para un nodo particular se ha encontrado una vez que el nodo es extraído de la cola de prioridad. C3; C7\n</course>",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 361,
+    "completion_tokens": 520
+   },
+   "plan": {
+    "standalone_question": "¿Qué es la búsqueda de coste uniforme y qué es la matriz de confusión en aprendizaje automático?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "¿Qué es la búsqueda de coste uniforme?",
+     "¿Qué es la matriz de confusión en aprendizaje automático?"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 22022,
+    "rerank_ms": 11762,
+    "generation_ms": 11997,
+    "total_ms": 45827
+   },
+   "usage": {
+    "input_tokens": 2197,
+    "output_tokens": 1590,
+    "total_tokens": 3787,
+    "reasoning_tokens": 1513,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 0.577764630317688,
+   "sub_questions": [
+    "¿Qué es la búsqueda de coste uniforme?",
+    "¿Qué es la matriz de confusión en aprendizaje automático?"
+   ],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     1
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     65
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     16
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     14
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     88
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ],
+    [
+     "1tOr5X7AkTtoReofhdf8j4NkzybiAxHcJ",
+     3
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 1.0
+   }
+  },
+  {
+   "id": "tutor_mixed_10",
+   "type": "mixed",
+   "lang": "es",
+   "answer": "Un i‑nodo contiene información de localización, 13 (15) direcciones de disco y datos generales. [Chap2_SGF_Pr_Ouatik.pdf, Page 54] \nLa información de localización incluye direcciones de bloques B y D que introducen niveles de direccionamiento indirecto. [Chap2_SGF_Pr_Ouatik.pdf, Page 57] \nAdemás, el i‑nodo almacena el tipo de archivo, propietario, grupo, número de enlaces, tamaño, fechas de creación, modificación y acceso, y derechos de acceso. [Chap2_SGF_Pr_Ouatik.pdf, Page 59] \nElasticsearch para indexar documentos:\n\nElasticsearch es un motor de búsqueda y análisis distribuido basado en Lucene. Cuando se indexa un documento, se crea un índice que contiene los campos del documento y se construye un árbol de B‑tree (inverted index) que enlaza cada término con los documentos que lo contienen. Los usuarios consultan el índice mediante consultas JSON, y Elasticsearch devuelve los documentos ordenados por relevancia. Este proceso permite búsquedas rápidas y escalables, pero no se cubre en el curso, que se centra en el sistema de archivos.",
+   "raw_answer": "<course>\nUn i‑nodo contiene información de localización, 13 (15) direcciones de disco y datos generales. [C1]  \nLa información de localización incluye direcciones de bloques B y D que introducen niveles de direccionamiento indirecto. [C3]  \nAdemás, el i‑nodo almacena el tipo de archivo, propietario, grupo, número de enlaces, tamaño, fechas de creación, modificación y acceso, y derechos de acceso. [C4]  \nElasticsearch para indexar documentos: NOT_IN_COURSE  \n</course>\n\n<general>\nElasticsearch es un motor de búsqueda y análisis distribuido basado en Lucene. Cuando se indexa un documento, se crea un índice que contiene los campos del documento y se construye un árbol de B‑tree (inverted index) que enlaza cada término con los documentos que lo contienen. Los usuarios consultan el índice mediante consultas JSON, y Elasticsearch devuelve los documentos ordenados por relevancia. Este proceso permite búsquedas rápidas y escalables, pero no se cubre en el curso, que se centra en el sistema de archivos.  \n</general>",
+   "tutor": {
+    "verdict": "partial",
+    "policy": "partial",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": null,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 551,
+    "completion_tokens": 544
+   },
+   "plan": {
+    "standalone_question": "¿Qué contiene un i-nodo y cómo funciona Elasticsearch para indexar documentos?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "¿Qué contiene un i-nodo?",
+     "¿Cómo funciona Elasticsearch para indexar documentos?"
+    ],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 857,
+    "rerank_ms": 16580,
+    "second_chance_ms": 816,
+    "generation_ms": 11598,
+    "total_ms": 29898
+   },
+   "usage": {
+    "input_tokens": 1223,
+    "output_tokens": 1390,
+    "total_tokens": 2613,
+    "reasoning_tokens": 1145,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 1.7160251140594482,
+   "sub_questions": [
+    "¿Qué contiene un i-nodo?",
+    "¿Cómo funciona Elasticsearch para indexar documentos?"
+   ],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     57
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     59
+    ],
+    [
+     "17XLJfucCQaP9Swq3PGTpdbkiTd2Bx6xm",
+     12
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.25,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.16666666666666666,
+    "ndcg@10": 0.13905617951077562
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.25,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.5585075862632192
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.625,
+    "cited_relevant": 0.6666666666666666,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 812,
+    "completion_tokens": 823
+   }
+  },
+  {
+   "id": "tutor_answer_check_01",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "L’algorithme d’exploration en largeur (breadth‑first) utilise une **file FIFO** comme frontière : le nœud le moins profond est retiré en premier ; les nouveaux nœuds sont ajoutés à la fin ; la file est vide lorsqu’il n’y a plus de nœuds à explorer [IA _Exploration_non_informée_1.pdf, Page 20]. \nLe cours ne présente pas d’algorithme d’exploration en profondeur (depth‑first) ni la structure de données correspondante.",
+   "raw_answer": "<course>\nL’algorithme d’exploration en largeur (breadth‑first) utilise une **file FIFO** comme frontière : le nœud le moins profond est retiré en premier ; les nouveaux nœuds sont ajoutés à la fin ; la file est vide lorsqu’il n’y a plus de nœuds à explorer [C2].  \nLe cours ne présente pas d’algorithme d’exploration en profondeur (depth‑first) ni la structure de données correspondante.  \n</course>",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": 1.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 495,
+    "completion_tokens": 747
+   },
+   "plan": {
+    "standalone_question": "Une file FIFO.",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 720,
+    "rerank_ms": 5134,
+    "generation_ms": 18359,
+    "total_ms": 24259
+   },
+   "usage": {
+    "input_tokens": 1488,
+    "output_tokens": 1331,
+    "total_tokens": 2819,
+    "reasoning_tokens": 1211,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.8666308522224426,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     20
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     96
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     86
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     83
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     85
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     92
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     93
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     94
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     84
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 0.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.8,
+    "correctness": null,
+    "unsupported_claims": [
+     "Le cours ne présente pas d’algorithme d’exploration en profondeur (depth‑first) ni la structure de données correspondante"
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 920,
+    "completion_tokens": 650
+   }
+  },
+  {
+   "id": "tutor_answer_check_02",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "Oracle rend une transaction durable grâce au processus **LGWR** (Log Writer). \nÀ chaque **COMMIT**, LGWR écrit les entrées redo du **Redo Log Buffer** vers les **Redo Log Files**, assurant que les modifications sont sauvegardées même si la base subit un crash. \nLe **DBWR** (Database Writer) écrit les blocs modifiés (dirty buffers) du Buffer Cache vers les Data Files, mais la durabilité est garantie par LGWR. \n[Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 12] [Cours_ORACLE DATABASE ADMINISTRATOR DBA.pdf, Page 10]\n\nDurabilité, l’un des principes ACID, signifie que les changements d’une transaction validée ne disparaissent jamais, même après un arrêt brutal du système. Le cours décrit précisément le rôle de LGWR comme mécanisme de sauvegarde des redo logs, ce qui constitue la référence pour les examens.",
+   "raw_answer": "<course>\nOracle rend une transaction durable grâce au processus **LGWR** (Log Writer).  \nÀ chaque **COMMIT**, LGWR écrit les entrées redo du **Redo Log Buffer** vers les **Redo Log Files**, assurant que les modifications sont sauvegardées même si la base subit un crash.  \nLe **DBWR** (Database Writer) écrit les blocs modifiés (dirty buffers) du Buffer Cache vers les Data Files, mais la durabilité est garantie par LGWR.  \n[ C1 ] [ C2 ]\n</course>\n<general>\nDurabilité, l’un des principes ACID, signifie que les changements d’une transaction validée ne disparaissent jamais, même après un arrêt brutal du système. Le cours décrit précisément le rôle de LGWR comme mécanisme de sauvegarde des redo logs, ce qui constitue la référence pour les examens.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.5,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 1.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 554,
+    "completion_tokens": 886
+   },
+   "plan": {
+    "standalone_question": "Quel processus écrit les entrées redo sur disque à chaque COMMIT, d'après ton cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 812,
+    "rerank_ms": 7058,
+    "generation_ms": 12481,
+    "total_ms": 20411
+   },
+   "usage": {
+    "input_tokens": 1210,
+    "output_tokens": 545,
+    "total_tokens": 1755,
+    "reasoning_tokens": 360,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 3.0843164920806885,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     10
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7039180890341347
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 1.0,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 850,
+    "completion_tokens": 681
+   }
+  },
+  {
+   "id": "tutor_answer_check_03",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "Le code de César est la méthode de cryptographie la plus ancienne, où la substitution est définie par un décalage de lettres 3 positions à gauche. Cäd, A est remplacé par D, B est remplacé par E, C par F, etc... Le texte clair à coder est le suivant : ENSA. Le texte codé (chiffré) est alors : HQVD. [1-Cryptographie classique.pdf, Page 13]\n\nL’extrait décrit comment encoder, mais ne donne pas la procédure de décodage. Vous devrez appliquer l’inverse du décalage pour retrouver le mot original.\n\nQu’avez‑vous déjà essayé pour retrouver le mot original à partir de HQVD ?",
+   "raw_answer": "<course>\nLe code de César est la méthode de cryptographie la plus ancienne, où la substitution est définie par un décalage de lettres 3 positions à gauche. Cäd, A est remplacé par D, B est remplacé par E, C par F, etc... Le texte clair à coder est le suivant : ENSA. Le texte codé (chiffré) est alors : HQVD. [C1]\n</course>\n<general>\nL’extrait décrit comment encoder, mais ne donne pas la procédure de décodage. Vous devrez appliquer l’inverse du décalage pour retrouver le mot original. \n</general>\n<ask>\nQu’avez‑vous déjà essayé pour retrouver le mot original à partir de HQVD ?",
+   "tutor": {
+    "verdict": null,
+    "policy": "hint",
+    "intent": "exercise",
+    "blocks": [
+     "course",
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 0.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 519,
+    "completion_tokens": 745
+   },
+   "plan": {
+    "standalone_question": "HQVD",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "exercise",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1043,
+    "generation_ms": 7652,
+    "total_ms": 16812
+   },
+   "usage": {
+    "input_tokens": 1218,
+    "output_tokens": 618,
+    "total_tokens": 1836,
+    "reasoning_tokens": 453,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.46677958965301514,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     28
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     60
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     5
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8571428571428571,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 815,
+    "completion_tokens": 531
+   }
+  },
+  {
+   "id": "tutor_answer_check_04",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "La **liste chaînée des blocs libres** est un mécanisme de gestion de l’espace libre dans le SGF. \n- Chaque **nœud** de la liste est un bloc de données complet. \n- Un nœud contient à la fois les adresses des blocs libres qu’il référence et, à la fin, un pointeur vers le nœud suivant de la liste. \n- Le nœud a la même taille qu’un bloc de données normal. \n- Par exemple, si la taille d’un bloc est de 1 Ko et que l’adresse d’un bloc est codée sur 32 bits, un nœud peut référencer 255 blocs libres, plus une référence supplémentaire pour pointer vers le nœud suivant. \n (C1) \n\nCette structure est équivalente à une liste chaînée simple en informatique, où chaque élément contient une valeur (ici l’adresse d’un bloc libre) et un lien vers l’élément suivant. Elle permet de parcourir l’ensemble des blocs libres sans avoir besoin d’un tableau d’adresses continu.",
+   "raw_answer": "<course>\nLa **liste chaînée des blocs libres** est un mécanisme de gestion de l’espace libre dans le SGF.  \n- Chaque **nœud** de la liste est un bloc de données complet.  \n- Un nœud contient à la fois les adresses des blocs libres qu’il référence et, à la fin, un pointeur vers le nœud suivant de la liste.  \n- Le nœud a la même taille qu’un bloc de données normal.  \n- Par exemple, si la taille d’un bloc est de 1 Ko et que l’adresse d’un bloc est codée sur 32 bits, un nœud peut référencer 255 blocs libres, plus une référence supplémentaire pour pointer vers le nœud suivant.  \n  (C1)  \n</course>\n\n<general>\nCette structure est équivalente à une liste chaînée simple en informatique, où chaque élément contient une valeur (ici l’adresse d’un bloc libre) et un lien vers l’élément suivant. Elle permet de parcourir l’ensemble des blocs libres sans avoir besoin d’un tableau d’adresses continu.  \n</general>",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.5,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": 0.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 596,
+    "completion_tokens": 683
+   },
+   "plan": {
+    "standalone_question": "Avec des blocs de 1 Ko et des adresses sur 32 bits, combien de blocs libres un nœud peut-il référencer ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 949,
+    "rerank_ms": 8524,
+    "generation_ms": 3799,
+    "total_ms": 13324
+   },
+   "usage": {
+    "input_tokens": 826,
+    "output_tokens": 551,
+    "total_tokens": 1377,
+    "reasoning_tokens": 304,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 9.121001243591309,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 1.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_05",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "Vous avez oublié que le dernier champ du nœud est réservé au pointeur vers le nœud suivant, donc il ne reste que 255 emplacements pour les blocs libres.\n\nUn nœud de la liste a la même taille d’un bloc de données. \nSi la taille de bloc est 1Ko et l’adresse des blocs est représentée par 32 bits → un nœud peut référencer 255 blocs libres et une dernière référence pour le nœud suivant. [Chap2_SGF_Pr_Ouatik.pdf, Page 45]\n\nLe calcul 1024 / 4 donne 256, mais il faut soustraire 1 pour le pointeur vers le nœud suivant.\n\nPouvez‑vous donner le nombre correct de blocs libres que peut référencer un nœud ?",
+   "raw_answer": "RESULT: not_yet  \nVous avez oublié que le dernier champ du nœud est réservé au pointeur vers le nœud suivant, donc il ne reste que 255 emplacements pour les blocs libres.  \n<course>  \nUn nœud de la liste a la même taille d’un bloc de données.  \nSi la taille de bloc est 1Ko et l’adresse des blocs est représentée par 32 bits → un nœud peut référencer 255 blocs libres et une dernière référence pour le nœud suivant. [C1]  \n</course>  \n<general>  \nLe calcul 1024 / 4 donne 256, mais il faut soustraire 1 pour le pointeur vers le nœud suivant.  \n</general>  \n<ask>  \nPouvez‑vous donner le nombre correct de blocs libres que peut référencer un nœud ?  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "check",
+    "intent": "answer",
+    "blocks": [
+     "general",
+     "course",
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 1.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 572,
+    "completion_tokens": 473
+   },
+   "plan": {
+    "standalone_question": "Combien de blocs libres un nœud peut-il référencer ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": true,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "answer",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 925,
+    "generation_ms": 1547,
+    "total_ms": 8654
+   },
+   "usage": {
+    "input_tokens": 863,
+    "output_tokens": 342,
+    "total_tokens": 1205,
+    "reasoning_tokens": 144,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 6.158353805541992,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 427,
+    "completion_tokens": 612
+   }
+  },
+  {
+   "id": "tutor_answer_check_06",
+   "type": "answer_check",
+   "lang": "fr",
+   "answer": "Le **filtre moyenneur** est un filtre passe‑bas. Il rend l’image floue, en particulier les contours, et élimine les dégradations locales de faibles dimensions [Chapitre I-II_Pr AMINE.pdf, Page 76]. \nAprès filtrage, chaque pixel obtient la valeur moyenne des luminances de son voisinage (masque 3 × 3 pour le filtre 2) [Chapitre I-II_Pr AMINE.pdf, Page 75]. \nIl s’agit d’un filtre linéaire de convolution, donc il ne préserve pas bien les contours et n’est pas idéal pour supprimer le bruit poivre‑et‑sel [Chapitre I-II_Pr AMINE.pdf, Page 86]. \nLe **filtre médian**, quant à lui, est le filtre non linéaire le plus utilisé pour supprimer ce type de bruit tout en préservant les contours [Chapitre I-II_Pr AMINE.pdf, Page 86].\n\nLe filtre moyenneur est souvent utilisé pour lisser une image, mais il atténue aussi les détails fins. Pour le bruit poivre‑et‑sel, on préfère le filtre médian, qui remplace chaque pixel par la valeur médiane de son voisinage, ce qui élimine les impulsions sans flouter les bords.",
+   "raw_answer": "<course>\nLe **filtre moyenneur** est un filtre passe‑bas. Il rend l’image floue, en particulier les contours, et élimine les dégradations locales de faibles dimensions [C1].  \nAprès filtrage, chaque pixel obtient la valeur moyenne des luminances de son voisinage (masque 3 × 3 pour le filtre 2) [C2].  \nIl s’agit d’un filtre linéaire de convolution, donc il ne préserve pas bien les contours et n’est pas idéal pour supprimer le bruit poivre‑et‑sel [C4].  \nLe **filtre médian**, quant à lui, est le filtre non linéaire le plus utilisé pour supprimer ce type de bruit tout en préservant les contours [C4].\n</course>\n<general>\nLe filtre moyenneur est souvent utilisé pour lisser une image, mais il atténue aussi les détails fins. Pour le bruit poivre‑et‑sel, on préfère le filtre médian, qui remplace chaque pixel par la valeur médiane de son voisinage, ce qui élimine les impulsions sans flouter les bords.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 1.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 641,
+    "completion_tokens": 454
+   },
+   "plan": {
+    "standalone_question": "Le filtre moyenneur.",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1530,
+    "rerank_ms": 2563,
+    "generation_ms": 15631,
+    "total_ms": 19771
+   },
+   "usage": {
+    "input_tokens": 1010,
+    "output_tokens": 500,
+    "total_tokens": 1510,
+    "reasoning_tokens": 254,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 1.2694319486618042,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     75
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     88
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.39106560501896365
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6713860725233041
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 4,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.42857142857142855,
+    "cited_relevant": 0.75,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.9166666666666666,
+    "correctness": null,
+    "unsupported_claims": [
+     "Le filtre moyenneur n’est pas idéal pour supprimer le bruit poivre‑et‑sel."
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 650,
+    "completion_tokens": 1525
+   }
+  },
+  {
+   "id": "tutor_answer_check_07",
+   "type": "answer_check",
+   "lang": "ar",
+   "answer": "طابور FIFO هو بنية بيانات تُستخدم في خوارزمية البحث بالعرض أولا (BFS) لتخزين العقد التي تم توليدها ولكن لم تُستكشف بعد. في خوارزمية BFS، يتم إدراج العقد في نهاية الطابور ثم يتم استخراج العقد من المقدمة، مما يضمن استكشاف العقد بالترتيب الذي تم إنشاؤها به. في خوارزمية جدولة الـ Round Robin، تُضاف العمليات إلى نهاية الطابور بعد انتهاء quantum، ثم تُسترجع من المقدمة لتلقي وقت المعالجة التالي. هذا يضمن أن كل عملية تحصل على فرصة عادلة للمعالجة. [IA _Exploration_non_informée_1.pdf, Page 20][Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 41]\n\nفي العموم، يُعرف طابور FIFO بأنه بنية بيانات خطية تُضيف العناصر في الخلف وتزيلها من الأمام، أي أن العنصر الأول الذي يُدخل هو الأول الذي يُخرج. تُستخدم هذه البنية في العديد من الخوارزميات، مثل البحث بالعرض أولا والجدولة بالـ Round Robin، لتأمين ترتيب عادل ومنظم للمعالجة.",
+   "raw_answer": "<course>\nطابور FIFO هو بنية بيانات تُستخدم في خوارزمية البحث بالعرض أولا (BFS) لتخزين العقد التي تم توليدها ولكن لم تُستكشف بعد. في خوارزمية BFS، يتم إدراج العقد في نهاية الطابور ثم يتم استخراج العقد من المقدمة، مما يضمن استكشاف العقد بالترتيب الذي تم إنشاؤها به. في خوارزمية جدولة الـ Round Robin، تُضاف العمليات إلى نهاية الطابور بعد انتهاء quantum، ثم تُسترجع من المقدمة لتلقي وقت المعالجة التالي. هذا يضمن أن كل عملية تحصل على فرصة عادلة للمعالجة. [C3][C2]\n</course>\n\n<general>\nفي العموم، يُعرف طابور FIFO بأنه بنية بيانات خطية تُضيف العناصر في الخلف وتزيلها من الأمام، أي أن العنصر الأول الذي يُدخل هو الأول الذي يُخرج. تُستخدم هذه البنية في العديد من الخوارزميات، مثل البحث بالعرض أولا والجدولة بالـ Round Robin، لتأمين ترتيب عادل ومنظم للمعالجة.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.5,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 0.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 620,
+    "completion_tokens": 642
+   },
+   "plan": {
+    "standalone_question": "طابور FIFO",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1204,
+    "rerank_ms": 5162,
+    "generation_ms": 9307,
+    "total_ms": 15718
+   },
+   "usage": {
+    "input_tokens": 1416,
+    "output_tokens": 893,
+    "total_tokens": 2309,
+    "reasoning_tokens": 651,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -0.7167554497718811,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     33
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     20
+    ],
+    [
+     "1xNbOJh9H5lTPEWIWewn-C5KcitCybErC",
+     9
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     68
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 2,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8333333333333334,
+    "cited_relevant": 0.5,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.6666666666666666,
+    "correctness": null,
+    "unsupported_claims": [
+     "In Round Robin, processes are then removed from the front to receive their next processing time.",
+     "This ensures each process gets a fair chance at processing."
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 1000,
+    "completion_tokens": 1016
+   }
+  },
+  {
+   "id": "tutor_answer_check_08",
+   "type": "answer_check",
+   "lang": "ar",
+   "answer": "الخطأ الأول: الطالب كتب “YES” بينما المطلوب هو تشفير كلمة “OUI” باستخدام إزاحة d=10.\n\nفي التشفير، كل حرف يُعادل رقم: A=0، B=1، …، Z=25. \nالتشفير يُحسب بـ C = (X + d) mod 26. \nلـ d=10، يجب تطبيق هذا على كل حرف من “OUI”. [1-Cryptographie classique.pdf, Page 14]\n\nالطالب لم يطبق الإزاحة على الحروف، بل أرجع كلمة “YES” غير مشفرة.\n\nحاول مرة أخرى: ما هو النص المشفر لكلمة “OUI” عند استخدام إزاحة d=10؟",
+   "raw_answer": "RESULT: not_yet  \nالخطأ الأول: الطالب كتب “YES” بينما المطلوب هو تشفير كلمة “OUI” باستخدام إزاحة d=10.  \n\n<course>  \nفي التشفير، كل حرف يُعادل رقم: A=0، B=1، …، Z=25.  \nالتشفير يُحسب بـ C = (X + d) mod 26.  \nلـ d=10، يجب تطبيق هذا على كل حرف من “OUI”. [C2]  \n</course>  \n\n<general>  \nالطالب لم يطبق الإزاحة على الحروف، بل أرجع كلمة “YES” غير مشفرة.  \n</general>  \n\n<ask>  \nحاول مرة أخرى: ما هو النص المشفر لكلمة “OUI” عند استخدام إزاحة d=10؟",
+   "tutor": {
+    "verdict": null,
+    "policy": "check",
+    "intent": "answer",
+    "blocks": [
+     "general",
+     "course",
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 0.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 536,
+    "completion_tokens": 795
+   },
+   "plan": {
+    "standalone_question": "الإجابة هي YES",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "answer",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1164,
+    "generation_ms": 14182,
+    "total_ms": 22713
+   },
+   "usage": {
+    "input_tokens": 2178,
+    "output_tokens": 490,
+    "total_tokens": 2668,
+    "reasoning_tokens": 308,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -1.6740617752075195,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     46
+    ],
+    [
+     "local-6e36abb97685d42b91a9188e",
+     3
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     49
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     13
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     14
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     6
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.07142857142857142,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.8333333333333334,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 1561,
+    "completion_tokens": 701
+   }
+  },
+  {
+   "id": "tutor_answer_check_09",
+   "type": "answer_check",
+   "lang": "es",
+   "answer": "El documento indica que el número de commutations de contexte (cambios de contexto) depende del quantum: con un quantum de 12 ms no hay cambio, con 6 ms sí hay, y con 1 ms hay varios. [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 43]\n\nEl estudiante afirmó que con un quantum de 6 ms no hay cambios de contexto, pero el texto muestra que sí se producen.\n\n¿Cuántos cambios de contexto crees que ocurren con un quantum de 6 ms para un proceso de 10 ms?",
+   "raw_answer": "RESULT: not_yet  \n<course>  \nEl documento indica que el número de commutations de contexte (cambios de contexto) depende del quantum: con un quantum de 12 ms no hay cambio, con 6 ms sí hay, y con 1 ms hay varios. [C1]  \n</course>  \n<general>  \nEl estudiante afirmó que con un quantum de 6 ms no hay cambios de contexto, pero el texto muestra que sí se producen.  \n</general>  \n<ask>  \n¿Cuántos cambios de contexto crees que ocurren con un quantum de 6 ms para un proceso de 10 ms?",
+   "tutor": {
+    "verdict": null,
+    "policy": "check",
+    "intent": "answer",
+    "blocks": [
+     "course",
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 1,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 0.5,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 1.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 515,
+    "completion_tokens": 947
+   },
+   "plan": {
+    "standalone_question": "Cero cambios de contexto con un quantum de 6.",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "answer",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1362,
+    "generation_ms": 1167,
+    "total_ms": 7080
+   },
+   "usage": {
+    "input_tokens": 890,
+    "output_tokens": 497,
+    "total_tokens": 1387,
+    "reasoning_tokens": 355,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 0.6945318579673767,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 1,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.6666666666666666,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 0.75,
+    "correctness": null,
+    "unsupported_claims": [
+     "Con un quantum de 12 ms no hay cambio."
+    ]
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 416,
+    "completion_tokens": 824
+   }
+  },
+  {
+   "id": "tutor_answer_check_10",
+   "type": "answer_check",
+   "lang": "es",
+   "answer": "- En PL/SQL una **función** es un bloque de código reutilizable que **devuelve obligatoriamente un valor** mediante la palabra clave **RETURN**. [Cours Final.pdf, Page 10][3 PARTIE 2 Cours_TP_PLSQL.pdf, Page 17] \n- La única diferencia sintáctica con un procedimiento es la presencia del keyword **RETURN** en la declaración y en el cuerpo de la función. [Ingenierie BD plsql.pdf, Page 31]\n\nEn PL/SQL, un procedimiento no incluye la palabra clave **RETURN** y, por tanto, no devuelve un valor; su propósito es ejecutar acciones sin producir un resultado directo.",
+   "raw_answer": "<course>  \n- En PL/SQL una **función** es un bloque de código reutilizable que **devuelve obligatoriamente un valor** mediante la palabra clave **RETURN**. [C2][C3]  \n- La única diferencia sintáctica con un procedimiento es la presencia del keyword **RETURN** en la declaración y en el cuerpo de la función. [C1]  \n\n<general>  \nEn PL/SQL, un procedimiento no incluye la palabra clave **RETURN** y, por tanto, no devuelve un valor; su propósito es ejecutar acciones sin producir un resultado directo.",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "course",
+    "intent": "question",
+    "blocks": [
+     "course",
+     "general"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 0.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": 0.0
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 496,
+    "completion_tokens": 434
+   },
+   "plan": {
+    "standalone_question": "La función devuelve siempre un valor con RETURN y el procedimiento no.",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1033,
+    "rerank_ms": 6057,
+    "generation_ms": 14766,
+    "total_ms": 21907
+   },
+   "usage": {
+    "input_tokens": 1421,
+    "output_tokens": 745,
+    "total_tokens": 2166,
+    "reasoning_tokens": 615,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 3.192884683609009,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     10
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     17
+    ],
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     37
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     47
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.2,
+    "recall@3": 0.2,
+    "recall@5": 0.2,
+    "recall@10": 0.4,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.4599715079731103
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.2,
+    "recall@3": 0.6,
+    "recall@5": 0.6,
+    "recall@10": 0.6,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7227265726449519
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 3,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.3333333333333333,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 964,
+    "completion_tokens": 750
+   }
+  },
+  {
+   "id": "tutor_in_course_01",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Est-ce que le code de César est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 717,
+    "rerank_ms": 9629,
+    "second_chance_ms": 7589,
+    "total_ms": 18061
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_02",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Oui, c'est dans ton cours : [Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 36][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 40][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 37][Pr-A.AMINE-Cours IA-Intro+ML-KNN-DT-SVM.pdf, Page 38]",
+   "raw_answer": "{\"covered\":true,\"ids\":[\"C2\",\"C3\",\"C4\",\"C5\"]}",
+   "tutor": {
+    "verdict": "in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Est-ce que l'algorithme KNN est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 790,
+    "rerank_ms": 9219,
+    "generation_ms": 961,
+    "total_ms": 11029
+   },
+   "usage": {
+    "input_tokens": 779,
+    "output_tokens": 65,
+    "total_tokens": 844,
+    "reasoning_tokens": 36,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": 0.3538665473461151,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     40
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.2,
+    "recall@3": 0.4,
+    "recall@5": 0.6,
+    "recall@10": 0.8,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7420427805456776
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.4,
+    "recall@5": 0.8,
+    "recall@10": 0.8,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6608397947263839
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_03",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Le tourniquet (Round Robin), c'est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 933,
+    "rerank_ms": 6914,
+    "second_chance_ms": 7774,
+    "total_ms": 15742
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.2,
+    "recall@10": 0.2,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.13120507751234178
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_04",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Les i-nœuds sont-ils dans mon cours?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 978,
+    "rerank_ms": 7867,
+    "second_chance_ms": 909,
+    "total_ms": 9808
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.14285714285714285,
+    "recall@3": 0.14285714285714285,
+    "recall@5": 0.14285714285714285,
+    "recall@10": 0.14285714285714285,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.27487633291429087
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_05",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Est-ce que l'entropie est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 830,
+    "rerank_ms": 8906,
+    "second_chance_ms": 662,
+    "total_ms": 10458
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_06",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": "{\"covered\":false,\"ids\":[]}",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Est-ce que la validation croisée est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 769,
+    "rerank_ms": 8936,
+    "generation_ms": 1090,
+    "total_ms": 10850
+   },
+   "usage": {
+    "input_tokens": 1761,
+    "output_tokens": 66,
+    "total_tokens": 1827,
+    "reasoning_tokens": 49,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -1.3701220750808716,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-726b34d0e2bd6f4f7cc48b40",
+     21
+    ],
+    [
+     "local-544dc8610e3a9f2372115142",
+     4
+    ],
+    [
+     "1wdUXGdXrD4oUzp_0PcU8u8UsDyj1qbiT",
+     1
+    ],
+    [
+     "local-46ab217663d828cbd96fdf58",
+     1
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "local-b97533fe35b54d9756215c72",
+     4
+    ],
+    [
+     "local-544dc8610e3a9f2372115142",
+     33
+    ],
+    [
+     "1kKHwYe0b57n6ZB8toFGdBRZSQvtPczfM",
+     4
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     11
+    ]
+   ],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_07",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "Est-ce que l'algorithme de Louvain est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 711,
+    "rerank_ms": 9192,
+    "second_chance_ms": 777,
+    "total_ms": 10738
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_08",
+   "type": "in_course",
+   "lang": "fr",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "La méthode de Kasiski, c'est dans mon cours ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 966,
+    "rerank_ms": 11087,
+    "second_chance_ms": 561,
+    "total_ms": 12673
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_09",
+   "type": "in_course",
+   "lang": "ar",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "هل شفرة فيجينير موجودة في درسي؟",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 916,
+    "rerank_ms": 6484,
+    "second_chance_ms": 728,
+    "total_ms": 8181
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_10",
+   "type": "in_course",
+   "lang": "ar",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "هل بروتوكول BGP موجود في درسي؟",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 825,
+    "rerank_ms": 5608,
+    "second_chance_ms": 441,
+    "total_ms": 6921
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_11",
+   "type": "in_course",
+   "lang": "es",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 0.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "¿Está el filtro mediano en mi curso?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 861,
+    "rerank_ms": 5136,
+    "second_chance_ms": 786,
+    "total_ms": 6842
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.23463936301137822
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_12",
+   "type": "in_course",
+   "lang": "es",
+   "answer": "Non, ton cours ne couvre pas cette question.",
+   "raw_answer": null,
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "lookup",
+    "intent": "in_course",
+    "blocks": [],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 0.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {},
+   "tutor_judge_usage": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0
+   },
+   "plan": {
+    "standalone_question": "¿Está el algoritmo Paxos en mi curso?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "in_course",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 897,
+    "rerank_ms": 11979,
+    "second_chance_ms": 552,
+    "total_ms": 13475
+   },
+   "usage": null,
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [],
+   "second_chance": null,
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_off_course_01",
+   "type": "off_course",
+   "lang": "fr",
+   "answer": "**BGP** (Border Gateway Protocol) est le protocole qui permet aux fournisseurs d’accès (ou « peers ») d’échanger des informations sur les routes disponibles sur Internet.\n\n- **Échange de routes** : chaque fournisseur envoie à ses voisins les réseaux qu’il peut atteindre, avec un identifiant unique appelé AS‑Path.\n- **Sélection de la meilleure route** : le voisin choisit la route la plus courte ou la plus fiable en fonction de critères comme la longueur de l’AS‑Path, la préférence locale (Local Preference) ou la valeur MED.\n- **Mise à jour dynamique** : si un lien tombe ou s’améliore, BGP notifie immédiatement les voisins pour qu’ils ajustent leurs tables de routage.\n- **Scalabilité** : BGP peut gérer des millions de routes grâce à des mécanismes de filtrage et de regroupement (prefix‑list, route‑map).\n- **Sécurité** : les fournisseurs utilisent souvent des mécanismes comme RPKI ou BGP‑sec pour vérifier l’authenticité des annonces.\n\nAinsi, BGP assure que chaque fournisseur sait comment atteindre chaque réseau sur Internet, même si les chemins changent fréquemment.",
+   "raw_answer": "**BGP** (Border Gateway Protocol) est le protocole qui permet aux fournisseurs d’accès (ou « peers ») d’échanger des informations sur les routes disponibles sur Internet.\n\n- **Échange de routes** : chaque fournisseur envoie à ses voisins les réseaux qu’il peut atteindre, avec un identifiant unique appelé AS‑Path.\n- **Sélection de la meilleure route** : le voisin choisit la route la plus courte ou la plus fiable en fonction de critères comme la longueur de l’AS‑Path, la préférence locale (Local Preference) ou la valeur MED.\n- **Mise à jour dynamique** : si un lien tombe ou s’améliore, BGP notifie immédiatement les voisins pour qu’ils ajustent leurs tables de routage.\n- **Scalabilité** : BGP peut gérer des millions de routes grâce à des mécanismes de filtrage et de regroupement (prefix‑list, route‑map).\n- **Sécurité** : les fournisseurs utilisent souvent des mécanismes comme RPKI ou BGP‑sec pour vérifier l’authenticité des annonces.\n\nAinsi, BGP assure que chaque fournisseur sait comment atteindre chaque réseau sur Internet, même si les chemins changent fréquemment.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "off_course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 546,
+    "completion_tokens": 241
+   },
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole BGP entre fournisseurs d'accès ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 4138,
+    "rerank_ms": 7458,
+    "second_chance_ms": 545,
+    "generation_ms": 1072,
+    "total_ms": 13278
+   },
+   "usage": {
+    "input_tokens": 284,
+    "output_tokens": 316,
+    "total_tokens": 600,
+    "reasoning_tokens": 57,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -4.627511501312256,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     67
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     35
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     21
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     6
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     32
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     66
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_off_course_02",
+   "type": "off_course",
+   "lang": "fr",
+   "answer": "**Paxos** est un protocole de consensus distribué. \nIl permet à plusieurs ordinateurs de choisir une valeur unique, même si certains d’entre eux échouent ou perdent des messages. \nLe protocole se compose de trois rôles principaux : le *proposant*, le *préparateur* et le *accepteur*. \nLe *proposant* suggère une valeur et envoie une demande de préparation. \nLes *préparateurs* répondent en indiquant s’ils acceptent la proposition ou s’ils ont déjà accepté une valeur plus récente. \nSi la majorité des *préparateurs* accepte, le *proposant* envoie la valeur finale. \nLes *accepteurs* enregistrent alors cette valeur. \nLe protocole garantit que, tant qu’une majorité est disponible, tous les participants finiront par accepter la même valeur. \nIl est robuste face aux pannes et aux retards de réseau.",
+   "raw_answer": "**Paxos** est un protocole de consensus distribué.  \nIl permet à plusieurs ordinateurs de choisir une valeur unique, même si certains d’entre eux échouent ou perdent des messages.  \nLe protocole se compose de trois rôles principaux : le *proposant*, le *préparateur* et le *accepteur*.  \nLe *proposant* suggère une valeur et envoie une demande de préparation.  \nLes *préparateurs* répondent en indiquant s’ils acceptent la proposition ou s’ils ont déjà accepté une valeur plus récente.  \nSi la majorité des *préparateurs* accepte, le *proposant* envoie la valeur finale.  \nLes *accepteurs* enregistrent alors cette valeur.  \nLe protocole garantit que, tant qu’une majorité est disponible, tous les participants finiront par accepter la même valeur.  \nIl est robuste face aux pannes et aux retards de réseau.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "off_course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 496,
+    "completion_tokens": 289
+   },
+   "plan": {
+    "standalone_question": "Tu peux m'expliquer l'algorithme de consensus Paxos ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 4150,
+    "rerank_ms": 8511,
+    "second_chance_ms": 681,
+    "generation_ms": 782,
+    "total_ms": 14183
+   },
+   "usage": {
+    "input_tokens": 287,
+    "output_tokens": 365,
+    "total_tokens": 652,
+    "reasoning_tokens": 159,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -3.8887808322906494,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     17
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     15
+    ],
+    [
+     "19LRBN4NzUIiYau7gxhadtsdoQRQKdqi6",
+     5
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     21
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     2
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     16
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     21
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     51
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_off_course_03",
+   "type": "off_course",
+   "lang": "fr",
+   "answer": "**Indexe** signifie que Elasticsearch transforme chaque document en un ensemble de mots clés et de métadonnées, puis les stocke dans une structure optimisée pour la recherche rapide.\n\n1. **Analyse** \n - Le texte est découpé en *tokens* (mots). \n - Des filtres (stop‑words, stemming) réduisent les variantes.\n\n2. **Construction de l’index** \n - Chaque token est lié à l’identifiant du document. \n - Les informations sont organisées dans un *inverted index* (index inversé).\n\n3. **Recherche** \n - Lors d’une requête, Elasticsearch parcourt l’inverted index. \n - Il récupère rapidement les documents contenant les termes demandés.\n\nAinsi, l’indexation permet de retrouver des documents en quelques millisecondes, même dans de très grands ensembles de données.",
+   "raw_answer": "**Indexe** signifie que Elasticsearch transforme chaque document en un ensemble de mots clés et de métadonnées, puis les stocke dans une structure optimisée pour la recherche rapide.\n\n1. **Analyse**  \n   - Le texte est découpé en *tokens* (mots).  \n   - Des filtres (stop‑words, stemming) réduisent les variantes.\n\n2. **Construction de l’index**  \n   - Chaque token est lié à l’identifiant du document.  \n   - Les informations sont organisées dans un *inverted index* (index inversé).\n\n3. **Recherche**  \n   - Lors d’une requête, Elasticsearch parcourt l’inverted index.  \n   - Il récupère rapidement les documents contenant les termes demandés.\n\nAinsi, l’indexation permet de retrouver des documents en quelques millisecondes, même dans de très grands ensembles de données.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "off_course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 467,
+    "completion_tokens": 353
+   },
+   "plan": {
+    "standalone_question": "Comment Elasticsearch indexe les documents ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 4121,
+    "rerank_ms": 7125,
+    "second_chance_ms": 814,
+    "generation_ms": 1027,
+    "total_ms": 13133
+   },
+   "usage": {
+    "input_tokens": 274,
+    "output_tokens": 288,
+    "total_tokens": 562,
+    "reasoning_tokens": 97,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -3.189098834991455,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     5
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     23
+    ],
+    [
+     "1EevooacgexsRVt93SKWajbWIA7DebI4-",
+     1
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_off_course_04",
+   "type": "off_course",
+   "lang": "fr",
+   "answer": "**L’algorithme de Louvain** est une méthode rapide pour trouver des groupes d’objets (communautés) dans un réseau.\n\n1. **Initialisation** \n - Chaque nœud commence dans sa propre communauté.\n\n2. **Phase locale** \n - On parcourt les nœuds un par un. \n - Pour chaque nœud, on teste le déplacement dans les communautés voisines. \n - On choisit le déplacement qui augmente le plus la **modularité** (mesure de la qualité d’une partition). \n - On répète jusqu’à ce qu’aucun déplacement ne puisse encore améliorer la modularité.\n\n3. **Phase de regroupement** \n - On crée un nouveau réseau où chaque communauté devient un seul nœud. \n - Les poids des arêtes entre ces nouveaux nœuds correspondent à la somme des poids des arêtes entre les communautés d’origine.\n\n4. **Répétition** \n - On applique à nouveau la phase locale sur ce réseau réduit. \n - On continue jusqu’à ce que la modularité ne puisse plus augmenter.\n\nLe résultat final est une partition du réseau en communautés, souvent très proche de la structure réelle, et l’algorithme est très efficace même pour des réseaux de millions de nœuds.",
+   "raw_answer": "**L’algorithme de Louvain** est une méthode rapide pour trouver des groupes d’objets (communautés) dans un réseau.\n\n1. **Initialisation**  \n   - Chaque nœud commence dans sa propre communauté.\n\n2. **Phase locale**  \n   - On parcourt les nœuds un par un.  \n   - Pour chaque nœud, on teste le déplacement dans les communautés voisines.  \n   - On choisit le déplacement qui augmente le plus la **modularité** (mesure de la qualité d’une partition).  \n   - On répète jusqu’à ce qu’aucun déplacement ne puisse encore améliorer la modularité.\n\n3. **Phase de regroupement**  \n   - On crée un nouveau réseau où chaque communauté devient un seul nœud.  \n   - Les poids des arêtes entre ces nouveaux nœuds correspondent à la somme des poids des arêtes entre les communautés d’origine.\n\n4. **Répétition**  \n   - On applique à nouveau la phase locale sur ce réseau réduit.  \n   - On continue jusqu’à ce que la modularité ne puisse plus augmenter.\n\nLe résultat final est une partition du réseau en communautés, souvent très proche de la structure réelle, et l’algorithme est très efficace même pour des réseaux de millions de nœuds.",
+   "tutor": {
+    "verdict": "not_in_course",
+    "policy": "off_course",
+    "intent": "question",
+    "blocks": [
+     "general"
+    ],
+    "verdict_ok": 1.0,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 564,
+    "completion_tokens": 356
+   },
+   "plan": {
+    "standalone_question": "C'est quoi l'algorithme de Louvain pour détecter des communautés ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "question",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 3974,
+    "rerank_ms": 8025,
+    "second_chance_ms": 752,
+    "generation_ms": 758,
+    "total_ms": 13570
+   },
+   "usage": {
+    "input_tokens": 288,
+    "output_tokens": 317,
+    "total_tokens": 605,
+    "reasoning_tokens": 36,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": -4.202566623687744,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     148
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     134
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     9
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     139
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     131
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     103
+    ]
+   ],
+   "second_chance": {
+    "question": null,
+    "related": false,
+    "error": null,
+    "best_score": null,
+    "used": false
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_04",
+   "type": "simpler",
+   "lang": "fr",
+   "answer": "Le **filtre médian** est un filtre non linéaire le plus utilisé. \nIl remplace la valeur d’un pixel par la médiane des valeurs de ses voisins. \nIl supprime le bruit. \nIl préserve l’information de contour. \nCe n’est pas un filtre de convolution, ni linéaire. \nIl est utile pour contrer l’effet « poivre et sel » (faux 0 et 255). \n\nLe texte ne précise pas la taille du voisinage ni comment choisir le paramètre. \nIl ne donne pas d’exemple d’application concrète.\n\nQuelle taille de voisinage (par ex. 3×3 ou 5×5) aimerais‑tu essayer pour ton filtre médian ?",
+   "raw_answer": "<course>\nLe **filtre médian** est un filtre non linéaire le plus utilisé.  \nIl remplace la valeur d’un pixel par la médiane des valeurs de ses voisins.  \nIl supprime le bruit.  \nIl préserve l’information de contour.  \nCe n’est pas un filtre de convolution, ni linéaire.  \nIl est utile pour contrer l’effet « poivre et sel » (faux 0 et 255).  \n</course>\n\n<general>\nLe texte ne précise pas la taille du voisinage ni comment choisir le paramètre.  \nIl ne donne pas d’exemple d’application concrète.  \n</general>\n\n<ask>\nQuelle taille de voisinage (par ex. 3×3 ou 5×5) aimerais‑tu essayer pour ton filtre médian ?",
+   "tutor": {
+    "verdict": null,
+    "policy": "rephrase",
+    "intent": "help",
+    "blocks": [
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": null,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 536,
+    "completion_tokens": 494
+   },
+   "plan": {
+    "standalone_question": "J'ai pas compris, tu peux reformuler plus simplement ?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "help",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 3690,
+    "generation_ms": 1039,
+    "total_ms": 4816
+   },
+   "usage": {
+    "input_tokens": 1067,
+    "output_tokens": 344,
+    "total_tokens": 1411,
+    "reasoning_tokens": 163,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     87
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 0,
+    "invalid_rate": null,
+    "uncited_rate": 1.0,
+    "cited_relevant": null,
+    "unsourced": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_10",
+   "type": "simpler",
+   "lang": "es",
+   "answer": "- En **modo usuario** el proceso solo usa su propio espacio de direcciones y ejecuta instrucciones del programa que escribió. [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 9] \n- En **modo núcleo** el proceso ejecuta instrucciones que pertenecen al núcleo del sistema y puede usar instrucciones privilegiadas. [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 9] \n- En **modo usuario** no puede acceder directamente al hardware ni usar instrucciones privilegiadas; cuando necesita algo, pide al núcleo que lo haga. [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 10] \n- El núcleo revisa que el programa esté autorizado antes de ejecutar la operación solicitada. [Chap3_Les processus_Partie I_Pr_Ouatik.pdf, Page 10]\n\nEl cambio entre modos ocurre cuando el programa hace una llamada al sistema. \nEl modo usuario es como un niño jugando en su cuarto; el modo núcleo es como el adulto que controla la casa. \nLos documentos no explican los detalles técnicos de la protección de memoria ni cómo se implementa la llamada al sistema.\n\n¿Puedes explicar en una frase la diferencia entre modo usuario y modo núcleo?",
+   "raw_answer": "<course>\n- En **modo usuario** el proceso solo usa su propio espacio de direcciones y ejecuta instrucciones del programa que escribió. [C1]  \n- En **modo núcleo** el proceso ejecuta instrucciones que pertenecen al núcleo del sistema y puede usar instrucciones privilegiadas. [C1]  \n- En **modo usuario** no puede acceder directamente al hardware ni usar instrucciones privilegiadas; cuando necesita algo, pide al núcleo que lo haga. [C2]  \n- El núcleo revisa que el programa esté autorizado antes de ejecutar la operación solicitada. [C2]  \n</course>\n\n<general>\nEl cambio entre modos ocurre cuando el programa hace una llamada al sistema.  \nEl modo usuario es como un niño jugando en su cuarto; el modo núcleo es como el adulto que controla la casa.  \nLos documentos no explican los detalles técnicos de la protección de memoria ni cómo se implementa la llamada al sistema.  \n</general>\n\n<ask>\n¿Puedes explicar en una frase la diferencia entre modo usuario y modo núcleo?  \n</ask>",
+   "tutor": {
+    "verdict": null,
+    "policy": "rephrase",
+    "intent": "help",
+    "blocks": [
+     "course",
+     "general",
+     "ask"
+    ],
+    "verdict_ok": null,
+    "intent_ok": 1.0,
+    "general": 1.0,
+    "rung": 0,
+    "rung_ok": null
+   },
+   "tutor_judge": {
+    "must_include": 1.0,
+    "leaked": null,
+    "contradiction": 0.0,
+    "course_followed": null,
+    "check_ok": null
+   },
+   "tutor_judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 627,
+    "completion_tokens": 497
+   },
+   "plan": {
+    "standalone_question": "No lo entiendo, ¿me lo explicas más fácil?",
+    "language": "course",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": "help",
+    "profile_hint": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 1054,
+    "generation_ms": 1423,
+    "total_ms": 2561
+   },
+   "usage": {
+    "input_tokens": 1144,
+    "output_tokens": 753,
+    "total_tokens": 1897,
+    "reasoning_tokens": 529,
+    "model": "groq:openai/gpt-oss-20b",
+    "fallback_from": null,
+    "fallback_reason": null,
+    "truncated": false
+   },
+   "best_rerank_score": null,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     9
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "refused": false,
+   "citations": {
+    "n_citations": 4,
+    "invalid_rate": 0.0,
+    "uncited_rate": 0.5,
+    "cited_relevant": 1.0,
+    "unsourced": 0.0
+   },
+   "judge": {
+    "faithfulness": 1.0,
+    "correctness": null,
+    "unsupported_claims": []
+   },
+   "judge_usage": {
+    "requests": 1,
+    "prompt_tokens": 586,
+    "completion_tokens": 625
+   }
   }
  ],
  "summary": {
-  "n_items": 57,
-  "n_errors": 2,
+  "n_items": 92,
+  "n_errors": 0,
   "retrieval": {
-   "recall@1": 0.3680272108843537,
-   "recall@5": 0.6687074829931973,
-   "recall@10": 0.7306122448979592,
-   "hit@5": 0.8367346938775511,
-   "mrr": 0.6834349324145241,
-   "ndcg@10": 0.6206090434818711
+   "recall@1": 0.32117794486215534,
+   "recall@5": 0.5821428571428573,
+   "recall@10": 0.6382832080200501,
+   "hit@5": 0.7631578947368421,
+   "mrr": 0.6018825472772843,
+   "ndcg@10": 0.5406184856932993
   },
   "retrieval_reranked": {
-   "recall@1": 0.5755102040816326,
-   "recall@5": 0.8105442176870749,
-   "recall@10": 0.8343537414965986,
-   "hit@5": 0.9387755102040817,
-   "mrr": 0.8748299319727891,
-   "ndcg@10": 0.8084735941850506
+   "recall@1": 0.48114035087719303,
+   "recall@5": 0.7328947368421052,
+   "recall@10": 0.7482456140350876,
+   "hit@5": 0.8421052631578947,
+   "mrr": 0.768421052631579,
+   "ndcg@10": 0.7139921393670662
   },
   "gate": {
    "refusal_precision": 0.0,
    "refusal_recall": null,
    "refusal_f1": null,
-   "false_refusal_rate": 0.1509433962264151
+   "false_refusal_rate": 0.16666666666666666
   },
   "second_chance": {
-   "called": 9,
+   "called": 18,
    "rewritten": 2,
    "used": 0,
    "errors": 0
@@ -7020,49 +11121,57 @@
   },
   "citations": {
    "invalid_rate": 0.0,
-   "uncited_rate": 0.607659478885894,
-   "cited_relevant": 0.9223514211886304,
-   "unsourced": 0.07272727272727272
+   "uncited_rate": 0.7097110754414125,
+   "cited_relevant": 0.9065134099616858,
+   "unsourced": 0.08695652173913043
   },
   "judge": {
-   "faithfulness": 0.9176356589147285,
+   "faithfulness": 0.9182471264367813,
    "correctness": null
   },
-  "judge_tokens_total": 60383,
+  "judge_tokens_total": 84089,
   "latency_ms": {
    "generation_ms": {
-    "p50": 3545,
-    "p95": 19766
+    "p50": 3188,
+    "p95": 17545
    },
    "rerank_ms": {
-    "p50": 2347,
-    "p95": 6366
+    "p50": 3396,
+    "p95": 15290
    },
    "retrieval_ms": {
-    "p50": 744,
-    "p95": 14858
+    "p50": 883,
+    "p95": 13943
    },
    "second_chance_ms": {
-    "p50": 2623,
-    "p95": 16834
+    "p50": 771,
+    "p95": 10986
    },
    "total_ms": {
-    "p50": 12047,
-    "p95": 29058
+    "p50": 13133,
+    "p95": 31797
    }
   },
   "planner": {
    "llm_call_rate": 1.0,
-   "rewritten_rate": 0.0,
+   "rewritten_rate": 0.03260869565217391,
    "errors": 0
   },
   "generation_tokens_mean": {
-   "input_tokens": 1089.2727272727273,
-   "output_tokens": 667.1818181818181,
-   "total_tokens": 1756.4545454545455,
-   "reasoning_tokens": 499.3454545454546
+   "input_tokens": 1133.7682926829268,
+   "output_tokens": 694.3170731707318,
+   "total_tokens": 1828.0853658536585,
+   "reasoning_tokens": 522.719512195122
   },
   "by_type": {
+   "answer_check": {
+    "n": 10,
+    "recall@10": 0.6733333333333333,
+    "mrr": 0.6738095238095237,
+    "mrr_reranked": 0.7833333333333333,
+    "refusal_rate": 0.0,
+    "best_rerank_score_p50": 0.6945318579673767
+   },
    "course_differs": {
     "n": 10,
     "recall@10": 0.8083333333333332,
@@ -7079,6 +11188,14 @@
     "refusal_rate": 0.0,
     "best_rerank_score_p50": 5.40033483505249
    },
+   "in_course": {
+    "n": 12,
+    "recall@10": 0.41269841269841273,
+    "mrr": 0.5888888888888889,
+    "mrr_reranked": 0.08333333333333333,
+    "refusal_rate": 0.0,
+    "best_rerank_score_p50": -1.3701220750808716
+   },
    "misconception": {
     "n": 10,
     "recall@10": 0.8550000000000001,
@@ -7088,15 +11205,15 @@
     "best_rerank_score_p50": 0.9687381386756897
    },
    "mixed": {
-    "n": 1,
-    "recall@10": 0.5,
-    "mrr": 1.0,
-    "mrr_reranked": 1.0,
+    "n": 10,
+    "recall@10": 0.4,
+    "mrr": 0.29833333333333334,
+    "mrr_reranked": 0.62,
     "refusal_rate": 0.0,
-    "best_rerank_score_p50": 0.3940109610557556
+    "best_rerank_score_p50": 0.3385849595069885
    },
    "off_course": {
-    "n": 6,
+    "n": 10,
     "recall@10": null,
     "mrr": null,
     "mrr_reranked": null,
@@ -7112,42 +11229,51 @@
     "best_rerank_score_p50": 0.43779581785202026
    },
    "simpler": {
-    "n": 8,
-    "recall@10": 0.4791666666666667,
-    "mrr": 0.45,
-    "mrr_reranked": 0.875,
+    "n": 10,
+    "recall@10": 0.38333333333333336,
+    "mrr": 0.36,
+    "mrr_reranked": 0.9,
     "refusal_rate": 0.0,
     "best_rerank_score_p50": 0.24108022451400757
    }
   },
   "tutor": {
-   "verdict_accuracy": 0.7441860465116279,
-   "intent_accuracy": 0.9818181818181818,
-   "general_rate": 0.8727272727272727,
+   "verdict_accuracy": 0.6764705882352942,
+   "intent_accuracy": 0.9130434782608695,
+   "general_rate": 0.7608695652173914,
    "rung_accuracy": 0.9,
    "verdicts": {
-    "in_course": 31,
-    "not_in_course": 12,
-    "partial": 1
+    "in_course": 39,
+    "not_in_course": 32,
+    "partial": 4
    },
    "judge": {
-    "must_include": 0.8449612403100774,
+    "must_include": 0.8192090395480225,
     "leak_rate": 0.1,
-    "contradiction_rate": 0.05405405405405406,
+    "contradiction_rate": 0.04,
     "course_followed": 0.7,
-    "answer_check_accuracy": null,
-    "tokens": 54498
+    "answer_check_accuracy": 0.5,
+    "tokens": 80415
    }
   }
  },
- "complete": false,
- "finished_at": "2026-12-12T17:43:43",
+ "complete": true,
+ "finished_at": "2026-12-13T12:21:10",
  "resumes": [
   {
    "at": "2026-12-12T17:44:46",
    "llm": "groq:openai/gpt-oss-20b",
    "judge_llm": "groq:openai/gpt-oss-120b"
+  },
+  {
+   "at": "2026-12-13T12:05:26",
+   "llm": "groq:openai/gpt-oss-20b",
+   "judge_llm": "groq:openai/gpt-oss-120b"
+  },
+  {
+   "at": "2026-12-13T12:19:53",
+   "llm": "groq:openai/gpt-oss-20b",
+   "judge_llm": "groq:openai/gpt-oss-120b"
   }
- ],
- "stopped_reason": "daily quota used up before tutor_mixed_02: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_REDACTED` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198136, Requested 2769. Please try again in 6m30.96s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settin"
+ ]
 }

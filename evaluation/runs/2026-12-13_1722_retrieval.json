@@ -1,0 +1,7187 @@
+{
+ "run_id": "2026-12-13_1722_retrieval",
+ "config_name": "retrieval",
+ "config": {
+  "generate": false,
+  "use_multi_query": false,
+  "use_hyde": false,
+  "use_rewrite": false
+ },
+ "judge": false,
+ "model": null,
+ "started_at": "2026-12-13T17:22:40",
+ "settings": {
+  "qdrant_points": 6577,
+  "git_commit": "329e4b3",
+  "src_uncommitted_changes": true,
+  "qdrant_collection": "driverag_v2",
+  "llm_model": "openai/gpt-oss-20b",
+  "llm_provider": "groq",
+  "planner_llm": "groq:openai/gpt-oss-20b",
+  "judge_llm": "groq:openai/gpt-oss-120b",
+  "llm_temperature": 0.1,
+  "llm_reasoning_effort": "medium",
+  "use_decomposition": true,
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "top_k_retrieval": 30,
+  "top_k_reranked": 10,
+  "rerank_margin": 4.0,
+  "chunk_size": 1000,
+  "chunk_overlap": 200,
+  "bm25_avgdl": 64.0,
+  "chunker_version": 2,
+  "contextual_header": false,
+  "prompt_version": "v2.1",
+  "system_prompt_sha256": "d2df2efcab31"
+ },
+ "dataset": {
+  "path": "evaluation\\dataset_tutor.jsonl",
+  "sha256": "7e7ed0cc5644",
+  "n_items": 92,
+  "n_reviewed": 0
+ },
+ "items": [
+  {
+   "id": "tutor_simpler_01",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Explique-moi très simplement ce qu'est un i-nœud, je n'arrive pas à comprendre.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 6996,
+    "rerank_ms": 6945,
+    "total_ms": 13941
+   },
+   "usage": null,
+   "best_rerank_score": -5.957733154296875,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "local-be1a5bb6b4df6c8684b0a37a",
+     1
+    ],
+    [
+     "1w34IgdKd2S1XxR4HBkartZzhL5vudxLh",
+     11
+    ],
+    [
+     "local-6b13d256b6b1fee680fe1e29",
+     11
+    ],
+    [
+     "local-bd9107793e4d413c7872b5f0",
+     1
+    ],
+    [
+     "1ueadjEya9HuY-5dxp5oH9WZpVc-viDiX",
+     11
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     1
+    ],
+    [
+     "local-bd9107793e4d413c7872b5f0",
+     1
+    ],
+    [
+     "local-fb50007521452e61ce5743c9",
+     1
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_02",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi le KNN en mots simples ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 33,
+    "rerank_ms": 1602,
+    "total_ms": 1635
+   },
+   "usage": null,
+   "best_rerank_score": -1.684800386428833,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     3
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     40
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7903864795495061
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8315546295836225
+   }
+  },
+  {
+   "id": "tutor_simpler_03",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Explique-moi comme à un débutant la différence entre adresse logique et adresse physique.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 39,
+    "rerank_ms": 1085,
+    "total_ms": 1124
+   },
+   "usage": null,
+   "best_rerank_score": 2.9728989601135254,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     38
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     8
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     7
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     40
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     39
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     9
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.1111111111111111,
+    "ndcg@10": 0.3010299956639812
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "tutor_simpler_04",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "J'ai pas compris, tu peux reformuler plus simplement ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 43,
+    "rerank_ms": 1913,
+    "total_ms": 1956
+   },
+   "usage": null,
+   "best_rerank_score": -2.89037823677063,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     11
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     18
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     4
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     21
+    ],
+    [
+     "1ueadjEya9HuY-5dxp5oH9WZpVc-viDiX",
+     26
+    ],
+    [
+     "1Yyv-S2QrvO5JBWAkZizgX9oxsxMrF7mP",
+     2
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     17
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     10
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_05",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Plus simple s'il te plaît, avec un exemple de la vie courante.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 41,
+    "rerank_ms": 2128,
+    "total_ms": 2169
+   },
+   "usage": null,
+   "best_rerank_score": -3.630817413330078,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-bd9107793e4d413c7872b5f0",
+     1
+    ],
+    [
+     "local-21461b3d557848c82b57ea36",
+     2
+    ],
+    [
+     "local-2003be9625ed1da4a54a09bf",
+     2
+    ],
+    [
+     "1Yyv-S2QrvO5JBWAkZizgX9oxsxMrF7mP",
+     2
+    ],
+    [
+     "local-bd9107793e4d413c7872b5f0",
+     1
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     102
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     25
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     96
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     18
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     34
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_06",
+   "type": "simpler",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Je comprends rien à l'égalisation d'histogramme, explique simplement.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 62,
+    "rerank_ms": 2669,
+    "total_ms": 2731
+   },
+   "usage": null,
+   "best_rerank_score": 0.24108022451400757,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     55
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     54
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "tutor_simpler_07",
+   "type": "simpler",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "شرح لي ببساطة ما هو نظام إدارة الملفات (SGF).",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Explique-moi simplement ce qu'est le système de gestion de fichiers (SGF)."
+   },
+   "timings_ms": {
+    "retrieval_ms": 1476,
+    "rerank_ms": 2597,
+    "total_ms": 4073
+   },
+   "usage": null,
+   "best_rerank_score": 8.8866548538208,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     3
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     6
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     7
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8385465274895063
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_simpler_08",
+   "type": "simpler",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "لم أفهم، هل يمكنك أن تشرح بطريقة أبسط؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Je n'ai pas compris, pouvez-vous expliquer de façon plus simple ?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 645,
+    "rerank_ms": 4924,
+    "total_ms": 5569
+   },
+   "usage": null,
+   "best_rerank_score": -2.465224504470825,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     82
+    ],
+    [
+     "local-b97533fe35b54d9756215c72",
+     4
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     11
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     37
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "local-1b341f92bd6d43ec3826ec6f",
+     7
+    ],
+    [
+     "1A7jGw0p7Ih35k3pCA_e8l8BmghzbxzqB",
+     1
+    ],
+    [
+     "local-47f306e70d0e4359b3c78c39",
+     1
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     21
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_simpler_09",
+   "type": "simpler",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "Explícame de forma sencilla qué es el cifrado César.",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Explique de façon simple ce qu'est le chiffrement de César."
+   },
+   "timings_ms": {
+    "retrieval_ms": 598,
+    "rerank_ms": 3725,
+    "total_ms": 4323
+   },
+   "usage": null,
+   "best_rerank_score": 0.9356703758239746,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     32
+    ],
+    [
+     "1kkTYmJv9xnRNRf_s4XeGH1exEBQ0MEcc",
+     8
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     6
+    ],
+    [
+     "1Y7iu4cJPm4_arPtPnrIt6qEy3lcNFmGa",
+     5
+    ],
+    [
+     "local-b3737719f4d1d568f1e339b2",
+     5
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     9
+    ],
+    [
+     "1AgJYXGjzGpSo6GVRCQJaeJTnTFuLTq9D",
+     8
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_simpler_10",
+   "type": "simpler",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "No lo entiendo, ¿me lo explicas más fácil?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 40,
+    "rerank_ms": 1828,
+    "total_ms": 1868
+   },
+   "usage": null,
+   "best_rerank_score": -4.068063259124756,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     16
+    ],
+    [
+     "1-b3zrEZWlLB7PHzHmCvfwYxR-lMNPj-6",
+     67
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     37
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     20
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     43
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     88
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     8
+    ],
+    [
+     "1vVpgXHRO41dNtMHGoMOGyyy6ugDkS6vI",
+     66
+    ],
+    [
+     "1wURLgN1JN3Yd9LDulHsej7GtvDCe8WxZ",
+     5
+    ],
+    [
+     "local-a75cf0dab7ea2bb0b2c65bb3",
+     5
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_prerequisite_01",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le cours dit que KNN calcule une distance euclidienne : c'est quoi exactement et comment on la calcule ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Le cours dit que KNN calcule une distance euclidienne : c'est quoi exactement ?",
+     "Le cours dit que KNN calcule une distance euclidienne : comment on la calcule ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 398,
+    "rerank_ms": 5712,
+    "total_ms": 6110
+   },
+   "usage": null,
+   "best_rerank_score": 0.21673856675624847,
+   "sub_questions": [
+    "Le cours dit que KNN calcule une distance euclidienne : c'est quoi exactement ?",
+    "Le cours dit que KNN calcule une distance euclidienne : comment on la calcule ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_prerequisite_02",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Dans le code de César il y a « mod 26 », ça veut dire quoi modulo ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 55,
+    "rerank_ms": 2862,
+    "total_ms": 2917
+   },
+   "usage": null,
+   "best_rerank_score": 3.8400816917419434,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_prerequisite_03",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le cours dit que l'adresse logique 1502 s'écrit 000001 0111011110 en binaire : comment on convertit un nombre décimal en binaire ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 53,
+    "rerank_ms": 2272,
+    "total_ms": 2325
+   },
+   "usage": null,
+   "best_rerank_score": 6.012813091278076,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     39
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "tutor_prerequisite_04",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi une file de priorité ? Le cours l'utilise pour le coût uniforme.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 674,
+    "rerank_ms": 2295,
+    "total_ms": 2969
+   },
+   "usage": null,
+   "best_rerank_score": -0.7414997816085815,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     22
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     6
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     2
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     3
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.14285714285714285,
+    "ndcg@10": 0.20438239758848611
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5437713091520254
+   }
+  },
+  {
+   "id": "tutor_prerequisite_05",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le produit de convolution, je ne sais pas multiplier des matrices comme ça, tu peux m'expliquer le calcul ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 60,
+    "rerank_ms": 2606,
+    "total_ms": 2666
+   },
+   "usage": null,
+   "best_rerank_score": 0.6028239130973816,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     65
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     67
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6364391809889587
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   }
+  },
+  {
+   "id": "tutor_prerequisite_06",
+   "type": "prerequisite",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Qu'est-ce qu'une commutation de contexte ? Le cours dit que le quantum doit être grand devant elle.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Qu'est-ce qu'une commutation de contexte ?",
+     "Le cours dit que le quantum doit être grand devant une commutation de contexte."
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 585,
+    "rerank_ms": 6334,
+    "total_ms": 6919
+   },
+   "usage": null,
+   "best_rerank_score": -1.183335781097412,
+   "sub_questions": [
+    "Qu'est-ce qu'une commutation de contexte ?",
+    "Le cours dit que le quantum doit être grand devant une commutation de contexte."
+   ],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ],
+    [
+     "local-b35bf628f3944db7075684b7",
+     1
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     45
+    ],
+    [
+     "1tOr5X7AkTtoReofhdf8j4NkzybiAxHcJ",
+     1
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "19LRBN4NzUIiYau7gxhadtsdoQRQKdqi6",
+     27
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     46
+    ],
+    [
+     "local-eb7ddd31dc24b1116208f12c",
+     18
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     45
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     9
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7039180890341347
+   }
+  },
+  {
+   "id": "tutor_prerequisite_07",
+   "type": "prerequisite",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "يذكر الدرس المسافة الإقليدية في خوارزمية KNN، كيف نحسبها؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Comment calculer la distance euclidienne dans l'algorithme KNN?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 645,
+    "rerank_ms": 4606,
+    "total_ms": 5251
+   },
+   "usage": null,
+   "best_rerank_score": 1.7484498023986816,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     21
+    ],
+    [
+     "1-nwT4u-9YhccfigQP6jCpcOZSP_TPUSp",
+     5
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     10
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     139
+    ],
+    [
+     "1t7GNiG39MI9UHm3ivPzHNK4XUQryhCE8",
+     13
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_prerequisite_08",
+   "type": "prerequisite",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "ما معنى mod 26 في شفرة قيصر؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 670,
+    "rerank_ms": 1947,
+    "total_ms": 2617
+   },
+   "usage": null,
+   "best_rerank_score": 1.139697790145874,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     16
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     26
+    ],
+    [
+     "1TdisNraiJzO_4AJozLx6oXuvrS_kktC0",
+     26
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     20
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.43067655807339306
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   }
+  },
+  {
+   "id": "tutor_prerequisite_09",
+   "type": "prerequisite",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Qué es una pila LIFO? El curso dice que la búsqueda en profundidad la usa.",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 496,
+    "rerank_ms": 1918,
+    "total_ms": 2414
+   },
+   "usage": null,
+   "best_rerank_score": 3.274167537689209,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     26
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "tutor_prerequisite_10",
+   "type": "prerequisite",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Qué es un puntero?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 430,
+    "rerank_ms": 1797,
+    "total_ms": 2227
+   },
+   "usage": null,
+   "best_rerank_score": -2.618842363357544,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     11
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     1
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     12
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     22
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     32
+    ],
+    [
+     "1wBL38YC3FADsGRDFxHCVSE4JetxJEzJM",
+     3
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "1-nwT4u-9YhccfigQP6jCpcOZSP_TPUSp",
+     13
+    ],
+    [
+     "1LMkRiIsvArmbwK219iqBeboPiAsHap_B",
+     7
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     88
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_misconception_01",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "L'exploration en profondeur utilise une file FIFO, c'est bien ça ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 45,
+    "rerank_ms": 1927,
+    "total_ms": 1972
+   },
+   "usage": null,
+   "best_rerank_score": 3.7448060512542725,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     26
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     20
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_02",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Un lien symbolique continue de marcher si on supprime le fichier original, non ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 2684,
+    "total_ms": 2730
+   },
+   "usage": null,
+   "best_rerank_score": 5.750380516052246,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     28
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_03",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le filtre médian est un filtre linéaire comme le filtre moyenneur ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 2308,
+    "total_ms": 2354
+   },
+   "usage": null,
+   "best_rerank_score": 5.272675037384033,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     88
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_04",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le KNN a besoin d'une longue phase d'apprentissage pour construire son modèle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 42,
+    "rerank_ms": 2131,
+    "total_ms": 2173
+   },
+   "usage": null,
+   "best_rerank_score": 0.9687381386756897,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     40
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8503449055347546
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_05",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Une fonction PL/SQL et une procédure c'est pareil, les deux renvoient une valeur ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 61,
+    "rerank_ms": 2195,
+    "total_ms": 2256
+   },
+   "usage": null,
+   "best_rerank_score": 5.3396077156066895,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     9
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     16
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     10
+    ],
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.2,
+    "recall@3": 0.4,
+    "recall@5": 0.6,
+    "recall@10": 0.8,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7469385177900298
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.2,
+    "recall@3": 0.6,
+    "recall@5": 0.8,
+    "recall@10": 0.8,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8687949224876582
+   }
+  },
+  {
+   "id": "tutor_misconception_06",
+   "type": "misconception",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Avec un petit quantum le tourniquet devient plus rapide, puisqu'on change plus souvent ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 56,
+    "rerank_ms": 2767,
+    "total_ms": 2823
+   },
+   "usage": null,
+   "best_rerank_score": -3.96687912940979,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     20
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     45
+    ],
+    [
+     "local-21461b3d557848c82b57ea36",
+     13
+    ],
+    [
+     "1jP3ELKCzrL7XIa3FtElzAc67bN18e6fe",
+     3
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     28
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7365896932159578
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8048099750039491
+   }
+  },
+  {
+   "id": "tutor_misconception_07",
+   "type": "misconception",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "شفرة فيجينير هي استبدال أحادي الأبجدية مثل شفرة قيصر، صحيح؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "La cryptographie Vigenère est-elle un chiffrement monoalphabétique comme le chiffre de César, vrai?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 538,
+    "rerank_ms": 5017,
+    "total_ms": 5555
+   },
+   "usage": null,
+   "best_rerank_score": 1.4098467826843262,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     12
+    ],
+    [
+     "1Yyv-S2QrvO5JBWAkZizgX9oxsxMrF7mP",
+     3
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     15
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6052602440527057
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "tutor_misconception_08",
+   "type": "misconception",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "La mémoire cache est-elle plus grande et moins chère que la mémoire principale, n'est-ce pas ?",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "La mémoire cache est-elle plus grande et moins chère que la mémoire principale ?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 615,
+    "rerank_ms": 5382,
+    "total_ms": 5997
+   },
+   "usage": null,
+   "best_rerank_score": 1.1720223426818848,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     4
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_09",
+   "type": "misconception",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "La unión de dos RDD en Spark elimina los duplicados, ¿verdad?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "La fusion de deux RDD dans Spark supprime les doublons, n'est-ce pas?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 756,
+    "rerank_ms": 5881,
+    "total_ms": 6637
+   },
+   "usage": null,
+   "best_rerank_score": 3.8396379947662354,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     7
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     8
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_misconception_10",
+   "type": "misconception",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "El cifrado César desplaza cada letra 13 posiciones, ¿no?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Le chiffrement de César déplace chaque lettre de 13 positions, n'est-ce pas?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 488,
+    "rerank_ms": 7007,
+    "total_ms": 7495
+   },
+   "usage": null,
+   "best_rerank_score": 0.4477847218513489,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1mSQ4mMiSzflCY6OsKY1b_2dGdKBwnOHg",
+     2
+    ],
+    [
+     "16C53qV1HRc6yVGlWYth-ThCkdlo5FJl1",
+     4
+    ],
+    [
+     "1k-cwr_30ZdPfbt63UGZMtxmnWTxBJInb",
+     4
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     23
+    ],
+    [
+     "1MijikTbQTf46pdKnKDXk-OS_1gjNv5T2",
+     33
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_mixed_01",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi le KNN, et comment on choisit le meilleur K avec la validation croisée ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "C'est quoi le KNN ?",
+     "Comment on choisit le meilleur K avec la validation croisée ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 616,
+    "rerank_ms": 5810,
+    "total_ms": 6426
+   },
+   "usage": null,
+   "best_rerank_score": 0.3940109610557556,
+   "sub_questions": [
+    "C'est quoi le KNN ?",
+    "Comment on choisit le meilleur K avec la validation croisée ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "1fJ1dhMxoMrvofNoTiMpVnQOylMOGtg6s",
+     6
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     62
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "1kKHwYe0b57n6ZB8toFGdBRZSQvtPczfM",
+     4
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "1kKxA3teWlnYE6JInGO9Osmkss_4j3Toq",
+     2
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     1
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8503449055347546
+   }
+  },
+  {
+   "id": "tutor_mixed_02",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Explique le chiffre de Vigenère et comment la méthode de Kasiski le casse.",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Explique le chiffre de Vigenère.",
+     "Explique comment la méthode de Kasiski casse le chiffre de Vigenère."
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 667,
+    "rerank_ms": 6247,
+    "total_ms": 6914
+   },
+   "usage": null,
+   "best_rerank_score": -0.8010913729667664,
+   "sub_questions": [
+    "Explique le chiffre de Vigenère.",
+    "Explique comment la méthode de Kasiski casse le chiffre de Vigenère."
+   ],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     16
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     18
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     5
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     16
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     34
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     13
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     25
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   }
+  },
+  {
+   "id": "tutor_mixed_03",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi un arbre de décision, et comment on calcule l'entropie pour choisir l'attribut ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "C'est quoi un arbre de décision ?",
+     "Comment calcule-t-on l'entropie pour choisir l'attribut dans un arbre de décision ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 605,
+    "rerank_ms": 5235,
+    "total_ms": 5840
+   },
+   "usage": null,
+   "best_rerank_score": 3.6837356090545654,
+   "sub_questions": [
+    "C'est quoi un arbre de décision ?",
+    "Comment calcule-t-on l'entropie pour choisir l'attribut dans un arbre de décision ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ],
+    [
+     "1n1581e06nILmKOdt_o9WBVUv-y--SyJK",
+     23
+    ],
+    [
+     "1DnF6O9TYZm4w_GWINKP4Z0MvZXMEXaTk",
+     15
+    ],
+    [
+     "16C53qV1HRc6yVGlWYth-ThCkdlo5FJl1",
+     17
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     19
+    ],
+    [
+     "1o5PLOTHW5kOedebrcBemxuF0IyWt_rY5",
+     15
+    ],
+    [
+     "local-dcfe168c50980e5b6a22bc61",
+     2
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.75,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9176551163528843
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.75,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8318724637288826
+   }
+  },
+  {
+   "id": "tutor_mixed_04",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle est la différence entre union et subtract sur des RDD, et à quoi sert Spark Streaming ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Quelle est la différence entre union et subtract sur des RDD ?",
+     "À quoi sert Spark Streaming ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 608,
+    "rerank_ms": 6714,
+    "total_ms": 7322
+   },
+   "usage": null,
+   "best_rerank_score": 5.130711078643799,
+   "sub_questions": [
+    "Quelle est la différence entre union et subtract sur des RDD ?",
+    "À quoi sert Spark Streaming ?"
+   ],
+   "final_pages": [
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     81
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     103
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     108
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     3
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     5
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     115
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     19
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     90
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_mixed_05",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment l'exclusion mutuelle marche avec une variable verrou, et c'est quoi l'algorithme de la boulangerie de Lamport ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "Comment l'exclusion mutuelle fonctionne-t-elle lorsqu'on utilise une variable verrou ?",
+     "Quel est l'algorithme de la boulangerie de Lamport ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 630,
+    "rerank_ms": 6002,
+    "total_ms": 6632
+   },
+   "usage": null,
+   "best_rerank_score": 3.995934247970581,
+   "sub_questions": [
+    "Comment l'exclusion mutuelle fonctionne-t-elle lorsqu'on utilise une variable verrou ?",
+    "Quel est l'algorithme de la boulangerie de Lamport ?"
+   ],
+   "final_pages": [
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     15
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     28
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     20
+    ],
+    [
+     "local-b6d9d8a45dc9deae76f19979",
+     3
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     16
+    ],
+    [
+     "1avI0IsSTofcSqnPWx2m40fnyZq-6GEqv",
+     3
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     12
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     13
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     9
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.25,
+    "ndcg@10": 0.2640681225725909
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8503449055347546
+   }
+  },
+  {
+   "id": "tutor_mixed_06",
+   "type": "mixed",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "À quoi sert le noyau dans un SVM, et quelle est la différence avec une fonction sigmoïde ?",
+    "language": "fr",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "À quoi sert le noyau dans un SVM ?",
+     "Quelle est la différence entre un noyau et une fonction sigmoïde dans le contexte d'un SVM ?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 530,
+    "rerank_ms": 6648,
+    "total_ms": 7178
+   },
+   "usage": null,
+   "best_rerank_score": -0.7330310940742493,
+   "sub_questions": [
+    "À quoi sert le noyau dans un SVM ?",
+    "Quelle est la différence entre un noyau et une fonction sigmoïde dans le contexte d'un SVM ?"
+   ],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     48
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     10
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     49
+    ],
+    [
+     "1I0skJJD5C0sY0-bZw91T3CMYD-7uTip1",
+     41
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     99
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     5
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     65
+    ],
+    [
+     "1I0skJJD5C0sY0-bZw91T3CMYD-7uTip1",
+     25
+    ],
+    [
+     "1TYpiJStStoViEaXZxs03iAP1-j-lak-I",
+     2
+    ],
+    [
+     "1n7o0qfDw4C1GgEkMHpl3aFzOfjCvSCMY",
+     49
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.06666666666666667,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   }
+  },
+  {
+   "id": "tutor_mixed_07",
+   "type": "mixed",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "ما هي شفرة قيصر، وما هو مبدأ كيركهوف في التشفير؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "ما هي شفرة قيصر؟",
+     "ما هو مبدأ كيركهوف في التشفير؟"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 641,
+    "rerank_ms": 5234,
+    "total_ms": 5875
+   },
+   "usage": null,
+   "best_rerank_score": -0.4807959198951721,
+   "sub_questions": [
+    "ما هي شفرة قيصر؟",
+    "ما هو مبدأ كيركهوف في التشفير؟"
+   ],
+   "final_pages": [
+    [
+     "1jg-9qGfnOhV0dtGu2fe12x7uICJpQIU8",
+     15
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     48
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     12
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     11
+    ],
+    [
+     "1Yyv-S2QrvO5JBWAkZizgX9oxsxMrF7mP",
+     3
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     41
+    ],
+    [
+     "local-2003be9625ed1da4a54a09bf",
+     3
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     49
+    ],
+    [
+     "1TdisNraiJzO_4AJozLx6oXuvrS_kktC0",
+     20
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     6
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_mixed_08",
+   "type": "mixed",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي، وكيف تعمل الخدمات المصغرة (micro-services)؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي؟",
+     "كيف تعمل الخدمات المصغرة (micro-services)؟"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 514,
+    "rerank_ms": 6726,
+    "total_ms": 7240
+   },
+   "usage": null,
+   "best_rerank_score": -0.8991305828094482,
+   "sub_questions": [
+    "ما الفرق بين العنوان المنطقي والعنوان الفيزيائي؟",
+    "كيف تعمل الخدمات المصغرة (micro-services)؟"
+   ],
+   "final_pages": [
+    [
+     "1TkBCIHClf3bgysuvVG5jmtVkvZwTAEGV",
+     1
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     26
+    ],
+    [
+     "local-21461b3d557848c82b57ea36",
+     6
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     5
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1TkBCIHClf3bgysuvVG5jmtVkvZwTAEGV",
+     2
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     44
+    ],
+    [
+     "1LMkRiIsvArmbwK219iqBeboPiAsHap_B",
+     6
+    ],
+    [
+     "1k-cwr_30ZdPfbt63UGZMtxmnWTxBJInb",
+     2
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_mixed_09",
+   "type": "mixed",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Qué es la búsqueda de coste uniforme y qué es la matriz de confusión en aprendizaje automático?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "¿Qué es la búsqueda de coste uniforme?",
+     "¿Qué es la matriz de confusión en aprendizaje automático?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Qu'est-ce que la recherche à coût uniforme et qu'est-ce que la matrice de confusion en apprentissage automatique?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 704,
+    "rerank_ms": 4112,
+    "total_ms": 4816
+   },
+   "usage": null,
+   "best_rerank_score": 0.577764630317688,
+   "sub_questions": [
+    "¿Qué es la búsqueda de coste uniforme?",
+    "¿Qué es la matriz de confusión en aprendizaje automático?"
+   ],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     1
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     65
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     16
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     14
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     8
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     88
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     27
+    ],
+    [
+     "1tOr5X7AkTtoReofhdf8j4NkzybiAxHcJ",
+     3
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_mixed_10",
+   "type": "mixed",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Qué contiene un i-nodo y cómo funciona Elasticsearch para indexar documentos?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [
+     "¿Qué contiene un i-nodo?",
+     "¿Cómo funciona Elasticsearch para indexar documentos?"
+    ],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Quelles sont les informations contenues dans un i-nœud et comment Elasticsearch fonctionne-t-il pour indexer des documents?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 340,
+    "rerank_ms": 6130,
+    "total_ms": 6470
+   },
+   "usage": null,
+   "best_rerank_score": 3.2185354232788086,
+   "sub_questions": [
+    "¿Qué contiene un i-nodo?",
+    "¿Cómo funciona Elasticsearch para indexar documentos?"
+   ],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     54
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     60
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1MijikTbQTf46pdKnKDXk-OS_1gjNv5T2",
+     39
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 1.0,
+    "mrr": 0.16666666666666666,
+    "ndcg@10": 0.25657228426720274
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.25,
+    "recall@5": 0.25,
+    "recall@10": 0.25,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.3903800499921017
+   }
+  },
+  {
+   "id": "tutor_answer_check_01",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Une file FIFO.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 65,
+    "rerank_ms": 1879,
+    "total_ms": 1944
+   },
+   "usage": null,
+   "best_rerank_score": -0.8666308522224426,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     20
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     96
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     86
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     83
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     85
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     92
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     93
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     94
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     84
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_02",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est le LGWR.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 44,
+    "rerank_ms": 2553,
+    "total_ms": 2597
+   },
+   "usage": null,
+   "best_rerank_score": 0.7482655644416809,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     12
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     11
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     7
+    ],
+    [
+     "1I0skJJD5C0sY0-bZw91T3CMYD-7uTip1",
+     24
+    ],
+    [
+     "1Abz456RF3Us44Ib2x9zPSUW82eXFZVb0",
+     55
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     49
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.41618115554873086
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7653606369886217
+   }
+  },
+  {
+   "id": "tutor_answer_check_03",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "HQVD",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 40,
+    "rerank_ms": 2826,
+    "total_ms": 2866
+   },
+   "usage": null,
+   "best_rerank_score": -0.46677958965301514,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     28
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     60
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     5
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_04",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "255 blocs.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 47,
+    "rerank_ms": 1388,
+    "total_ms": 1435
+   },
+   "usage": null,
+   "best_rerank_score": 0.0039056185632944107,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     111
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ],
+    [
+     "1mZq9jqXpfPlQNSf5GeJKI8nyu6AFPNn1",
+     12
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     59
+    ],
+    [
+     "1TykQiaWhkI6ntJIV1Of6v48F7C5c2ZsR",
+     22
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "tutor_answer_check_05",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "256 parce que 1024 / 4 = 256.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 4506,
+    "total_ms": 4552
+   },
+   "usage": null,
+   "best_rerank_score": -0.9990121722221375,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     61
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     56
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     8
+    ],
+    [
+     "1I0skJJD5C0sY0-bZw91T3CMYD-7uTip1",
+     3
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     23
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     30
+    ],
+    [
+     "local-5172b296deb24e05b75f247b",
+     23
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_06",
+   "type": "answer_check",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le filtre moyenneur.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 45,
+    "rerank_ms": 972,
+    "total_ms": 1017
+   },
+   "usage": null,
+   "best_rerank_score": 1.2694319486618042,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     75
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     88
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.39106560501896365
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6713860725233041
+   }
+  },
+  {
+   "id": "tutor_answer_check_07",
+   "type": "answer_check",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "Qu'est-ce qu'un tableau FIFO (First In First Out) et comment fonctionne-t-il ?",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 721,
+    "rerank_ms": 2361,
+    "total_ms": 3082
+   },
+   "usage": null,
+   "best_rerank_score": -0.9150771498680115,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     33
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     4
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_08",
+   "type": "answer_check",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "الإجابة هي YES",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "La réponse est YES"
+   },
+   "timings_ms": {
+    "retrieval_ms": 521,
+    "rerank_ms": 5645,
+    "total_ms": 6166
+   },
+   "usage": null,
+   "best_rerank_score": -1.6740617752075195,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "local-6e36abb97685d42b91a9188e",
+     3
+    ],
+    [
+     "1Abz456RF3Us44Ib2x9zPSUW82eXFZVb0",
+     55
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     49
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ],
+    [
+     "1wBL38YC3FADsGRDFxHCVSE4JetxJEzJM",
+     6
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.043478260869565216,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "tutor_answer_check_09",
+   "type": "answer_check",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "Cero cambios de contexto con un quantum de 6.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 1643,
+    "total_ms": 1689
+   },
+   "usage": null,
+   "best_rerank_score": 0.6945318579673767,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_answer_check_10",
+   "type": "answer_check",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "La fonction retourne toujours une valeur avec RETURN et le procédure ne le fait pas.",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 580,
+    "rerank_ms": 2709,
+    "total_ms": 3289
+   },
+   "usage": null,
+   "best_rerank_score": 3.5144786834716797,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1nSIFM8j-XGwRdeILFHdZanmHu2eUtzdY",
+     31
+    ],
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     10
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.2,
+    "recall@3": 0.2,
+    "recall@5": 0.4,
+    "recall@10": 0.6,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.5982819568741946
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.2,
+    "recall@3": 0.4,
+    "recall@5": 0.4,
+    "recall@10": 0.4,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.5531464700081437
+   }
+  },
+  {
+   "id": "tutor_in_course_01",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que le code de César est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 44,
+    "rerank_ms": 3425,
+    "total_ms": 3469
+   },
+   "usage": null,
+   "best_rerank_score": -2.509096622467041,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "1yV_wn_6LkhmVVVLo33cMS9YEqyrdQd3V",
+     7
+    ],
+    [
+     "local-e8159194130eed32a75596a7",
+     7
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     148
+    ],
+    [
+     "local-6e36abb97685d42b91a9188e",
+     1
+    ],
+    [
+     "1I8Ksw--2ur36aXhoc1TusJnazuIy3KIZ",
+     4
+    ],
+    [
+     "1o16jXSWst7drDP2OyNvr3LSeIPxVfv9d",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9197207891481876
+   }
+  },
+  {
+   "id": "tutor_in_course_02",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que l'algorithme KNN est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 52,
+    "rerank_ms": 3325,
+    "total_ms": 3377
+   },
+   "usage": null,
+   "best_rerank_score": 0.3538665473461151,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     40
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.2,
+    "recall@3": 0.4,
+    "recall@5": 0.6,
+    "recall@10": 0.8,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7420427805456776
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.4,
+    "recall@5": 0.8,
+    "recall@10": 0.8,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6608397947263839
+   }
+  },
+  {
+   "id": "tutor_in_course_03",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le tourniquet (Round Robin), c'est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 47,
+    "rerank_ms": 2558,
+    "total_ms": 2605
+   },
+   "usage": null,
+   "best_rerank_score": -2.7383062839508057,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     3
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     41
+    ],
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     28
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     102
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "local-726b34d0e2bd6f4f7cc48b40",
+     19
+    ],
+    [
+     "1bXiB6pJ2cxUsl-Rg7oU3dVXsnv5WHTEo",
+     5
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     18
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.2,
+    "recall@10": 0.2,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.13120507751234178
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.2,
+    "recall@5": 0.2,
+    "recall@10": 0.2,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.21398626473452756
+   }
+  },
+  {
+   "id": "tutor_in_course_04",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que les i-nœuds sont dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 69,
+    "rerank_ms": 2747,
+    "total_ms": 2816
+   },
+   "usage": null,
+   "best_rerank_score": -2.7951738834381104,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-46ab217663d828cbd96fdf58",
+     1
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     61
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     40
+    ],
+    [
+     "1-nwT4u-9YhccfigQP6jCpcOZSP_TPUSp",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     15
+    ],
+    [
+     "1-b3zrEZWlLB7PHzHmCvfwYxR-lMNPj-6",
+     27
+    ],
+    [
+     "1w34IgdKd2S1XxR4HBkartZzhL5vudxLh",
+     11
+    ],
+    [
+     "local-6b13d256b6b1fee680fe1e29",
+     11
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     59
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.14285714285714285,
+    "recall@5": 0.14285714285714285,
+    "recall@10": 0.14285714285714285,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.17342765698823945
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.14285714285714285,
+    "recall@5": 0.14285714285714285,
+    "recall@10": 0.2857142857142857,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.21689524588991285
+   }
+  },
+  {
+   "id": "tutor_in_course_05",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que l'entropie est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 45,
+    "rerank_ms": 3349,
+    "total_ms": 3394
+   },
+   "usage": null,
+   "best_rerank_score": -4.778627395629883,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1I8Ksw--2ur36aXhoc1TusJnazuIy3KIZ",
+     6
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     1
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     9
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     1
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "1I8Ksw--2ur36aXhoc1TusJnazuIy3KIZ",
+     5
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_in_course_06",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que la validation croisée est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 3277,
+    "total_ms": 3323
+   },
+   "usage": null,
+   "best_rerank_score": -1.3701220750808716,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-726b34d0e2bd6f4f7cc48b40",
+     21
+    ],
+    [
+     "local-544dc8610e3a9f2372115142",
+     4
+    ],
+    [
+     "1wdUXGdXrD4oUzp_0PcU8u8UsDyj1qbiT",
+     1
+    ],
+    [
+     "local-46ab217663d828cbd96fdf58",
+     1
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "local-b97533fe35b54d9756215c72",
+     4
+    ],
+    [
+     "local-544dc8610e3a9f2372115142",
+     33
+    ],
+    [
+     "1kKHwYe0b57n6ZB8toFGdBRZSQvtPczfM",
+     4
+    ],
+    [
+     "1CTbycAjG5Q32Yogewy1SJaxH951_fynT",
+     11
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_in_course_07",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Est-ce que l'algorithme de Louvain est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 45,
+    "rerank_ms": 3444,
+    "total_ms": 3489
+   },
+   "usage": null,
+   "best_rerank_score": -3.258577823638916,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     10
+    ],
+    [
+     "local-b97533fe35b54d9756215c72",
+     4
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     2
+    ],
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     1
+    ],
+    [
+     "11cHHDHn5XuGoXgYm5r1zjb_G4mHM7Nei",
+     1
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     7
+    ],
+    [
+     "local-1948ef586eb369e5f54c5548",
+     1
+    ],
+    [
+     "1yVkngSgFu3PtGyPslBRZZzYDQkbB4JkQ",
+     1
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_in_course_08",
+   "type": "in_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "La méthode de Kasiski, c'est dans mon cours ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 4322,
+    "total_ms": 4368
+   },
+   "usage": null,
+   "best_rerank_score": -3.7666008472442627,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     10
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     2
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     9
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     7
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1ueadjEya9HuY-5dxp5oH9WZpVc-viDiX",
+     1
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     2
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_in_course_09",
+   "type": "in_course",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "هل شفرة فيجينير موجودة في درسي؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Existe-t-il le code Vigenère dans mes cours?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 765,
+    "rerank_ms": 4594,
+    "total_ms": 5359
+   },
+   "usage": null,
+   "best_rerank_score": -3.033379316329956,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-1a4d879b28d62136995692f8",
+     7
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     13
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     11
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     14
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     12
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     8
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     18
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     15
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.2,
+    "ndcg@10": 0.38685280723454163
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.0,
+    "ndcg@10": 0.0
+   }
+  },
+  {
+   "id": "tutor_in_course_10",
+   "type": "in_course",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "هل بروتوكول BGP موجود في درسي؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Existe-t-il le protocole BGP dans mes cours?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 476,
+    "rerank_ms": 5079,
+    "total_ms": 5555
+   },
+   "usage": null,
+   "best_rerank_score": -2.798830270767212,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "local-fb50007521452e61ce5743c9",
+     1
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     5
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     9
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     7
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     8
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     6
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     11
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     10
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     13
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     12
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_in_course_11",
+   "type": "in_course",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Está el filtro mediano en mi curso?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Le filtre médian est-il présent dans mon cours?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 731,
+    "rerank_ms": 6039,
+    "total_ms": 6770
+   },
+   "usage": null,
+   "best_rerank_score": -2.8235819339752197,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     87
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     86
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     76
+    ],
+    [
+     "1h36JrRtTif8QxOCQjRDhP2HDHo9u7xrg",
+     4
+    ],
+    [
+     "1gCcH-PoSAzAzvMV290EgeZtciqdG26fZ",
+     6
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     75
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     88
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     73
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     44
+    ],
+    [
+     "local-1a4d879b28d62136995692f8",
+     1
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8385465274895063
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.9217868789962071
+   }
+  },
+  {
+   "id": "tutor_in_course_12",
+   "type": "in_course",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Está el algoritmo Paxos en mi curso?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "L'algorithme Paxos est-il dans mon cours?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 624,
+    "rerank_ms": 8806,
+    "total_ms": 9430
+   },
+   "usage": null,
+   "best_rerank_score": -3.8425848484039307,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1VTdsQB-sJu68wZm_4CAyyeREMpETkOi6",
+     3
+    ],
+    [
+     "1jg-9qGfnOhV0dtGu2fe12x7uICJpQIU8",
+     14
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     12
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     34
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     131
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1sCzrC81M5hFrijbwtj8OquaKxT5RQ4Wz",
+     44
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     53
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     9
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_01",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment fonctionne le protocole BGP entre fournisseurs d'accès ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 44,
+    "rerank_ms": 2716,
+    "total_ms": 2760
+   },
+   "usage": null,
+   "best_rerank_score": -4.627511501312256,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     67
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     35
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     34
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     21
+    ],
+    [
+     "1kzCNDAfK_myDdxniOwxr6gp2s9cxLrAy",
+     6
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     9
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_02",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Tu peux m'expliquer l'algorithme de consensus Paxos ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 57,
+    "rerank_ms": 3204,
+    "total_ms": 3261
+   },
+   "usage": null,
+   "best_rerank_score": -3.8887808322906494,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     17
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     15
+    ],
+    [
+     "19LRBN4NzUIiYau7gxhadtsdoQRQKdqi6",
+     5
+    ],
+    [
+     "1MTns4Tbp9qdhpHxj_hWsig4--oj1Gw8i",
+     21
+    ],
+    [
+     "1JcO6RETkqzN01KTAkXxi_8vy1yLzRIRV",
+     2
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     16
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     21
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     51
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_03",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Comment Elasticsearch indexe les documents ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 49,
+    "rerank_ms": 2675,
+    "total_ms": 2724
+   },
+   "usage": null,
+   "best_rerank_score": -3.189098834991455,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     5
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1EevooacgexsRVt93SKWajbWIA7DebI4-",
+     1
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_04",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi l'algorithme de Louvain pour détecter des communautés ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 47,
+    "rerank_ms": 2982,
+    "total_ms": 3029
+   },
+   "usage": null,
+   "best_rerank_score": -4.35745096206665,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     148
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ],
+    [
+     "local-c20438263641254cd83ec695",
+     6
+    ],
+    [
+     "1-9ZmnNpb9UJnzCVLNwZqa7ksNTmBYw0_",
+     54
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     139
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     131
+    ],
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     9
+    ],
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     1
+    ],
+    [
+     "1_-OcMEyF0Gf9hm8QKm4PWS11JKSLKvbG",
+     9
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     103
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_05",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Quelle différence entre une architecture monolithique et des micro-services ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 52,
+    "rerank_ms": 2269,
+    "total_ms": 2321
+   },
+   "usage": null,
+   "best_rerank_score": -4.647877216339111,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     87
+    ],
+    [
+     "1TykQiaWhkI6ntJIV1Of6v48F7C5c2ZsR",
+     24
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     95
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     56
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     12
+    ],
+    [
+     "1KS-LjUYpgGe6RrgHIbLdZIKhdUy1uly9",
+     4
+    ],
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     7
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     127
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_06",
+   "type": "off_course",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "C'est quoi la matrice de confusion en machine learning ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 46,
+    "rerank_ms": 2213,
+    "total_ms": 2259
+   },
+   "usage": null,
+   "best_rerank_score": 0.10624105483293533,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     42
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     41
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     45
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     43
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     48
+    ],
+    [
+     "1n6h9D6DtsEChk6F9b_83-uir61A2QBaM",
+     2
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_07",
+   "type": "off_course",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "كيف يعمل بروتوكول BGP بين مزودي الإنترنت؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Comment fonctionne le protocole BGP entre les fournisseurs d'accès Internet?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 534,
+    "rerank_ms": 5373,
+    "total_ms": 5907
+   },
+   "usage": null,
+   "best_rerank_score": -3.5689854621887207,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ger-vRv0ffE_Ityt3dkxEj2gG7Vt0hw-",
+     35
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     67
+    ],
+    [
+     "1U_DzOYKO3EsX8fkGFF5RJb1hcyheOxWU",
+     12
+    ],
+    [
+     "1fPxYgu0rsoO1pW1jN-q0FFkSCiCQJroy",
+     1
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     57
+    ],
+    [
+     "local-9d025477ed286b33a12838b2",
+     7
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     21
+    ],
+    [
+     "1yV_wn_6LkhmVVVLo33cMS9YEqyrdQd3V",
+     9
+    ],
+    [
+     "local-e8159194130eed32a75596a7",
+     9
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     49
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_08",
+   "type": "off_course",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "ما هي خوارزمية Louvain لاكتشاف المجتمعات في الرسوم البيانية؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Quelle est l'algorithme Louvain pour la détection des communautés dans les graphes?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 456,
+    "rerank_ms": 8961,
+    "total_ms": 9417
+   },
+   "usage": null,
+   "best_rerank_score": -3.776283025741577,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1EPQoKvtBZ5g14UfEdbhi21drPq12RkW0",
+     9
+    ],
+    [
+     "1TkBCIHClf3bgysuvVG5jmtVkvZwTAEGV",
+     1
+    ],
+    [
+     "1vT1NjIc0TCoRkiNvLwXsADgMCAIOTj-q",
+     10
+    ],
+    [
+     "1sj2POujcACCT0EtU4yj8CkT2eLZIApxc",
+     6
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     33
+    ],
+    [
+     "1elplEUkg3VC7MszCNcQKzeTrMFX2CUQR",
+     131
+    ],
+    [
+     "1vT1NjIc0TCoRkiNvLwXsADgMCAIOTj-q",
+     3
+    ],
+    [
+     "1vT1NjIc0TCoRkiNvLwXsADgMCAIOTj-q",
+     10
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     57
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     7
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_09",
+   "type": "off_course",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Cómo funciona el algoritmo de consenso Paxos?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Comment fonctionne l'algorithme de consensus Paxos?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 464,
+    "rerank_ms": 5381,
+    "total_ms": 5845
+   },
+   "usage": null,
+   "best_rerank_score": -2.883693218231201,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1TykQiaWhkI6ntJIV1Of6v48F7C5c2ZsR",
+     1
+    ],
+    [
+     "1TykQiaWhkI6ntJIV1Of6v48F7C5c2ZsR",
+     24
+    ],
+    [
+     "1yV_wn_6LkhmVVVLo33cMS9YEqyrdQd3V",
+     6
+    ],
+    [
+     "local-e8159194130eed32a75596a7",
+     6
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     34
+    ],
+    [
+     "1Abz456RF3Us44Ib2x9zPSUW82eXFZVb0",
+     92
+    ],
+    [
+     "local-bd9107793e4d413c7872b5f0",
+     1
+    ],
+    [
+     "1XGToegLqEoLyIh7hpTA7UQiZBv4h5o-c",
+     9
+    ],
+    [
+     "1TykQiaWhkI6ntJIV1Of6v48F7C5c2ZsR",
+     21
+    ],
+    [
+     "1LCaL--3jZHXYOKX6ZsBPrLRaSz4GgILH",
+     3
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_off_course_10",
+   "type": "off_course",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "¿Cómo indexa Elasticsearch los documentos?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Comment Elasticsearch indexe-t-il les documents?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 426,
+    "rerank_ms": 5380,
+    "total_ms": 5806
+   },
+   "usage": null,
+   "best_rerank_score": -3.0420634746551514,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     37
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     93
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     34
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     5
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     89
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     90
+    ]
+   ],
+   "second_chance": null
+  },
+  {
+   "id": "tutor_course_differs_01",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Pour afficher à partir du 6e caractère avec tail, j'écris bien tail -c +6 comme sur internet ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 53,
+    "rerank_ms": 3041,
+    "total_ms": 3094
+   },
+   "usage": null,
+   "best_rerank_score": 2.0200741291046143,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_course_differs_02",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Le cours dit que César décale de 3 positions « à gauche », mais A devient D : ce n'est pas vers la droite ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 52,
+    "rerank_ms": 2889,
+    "total_ms": 2941
+   },
+   "usage": null,
+   "best_rerank_score": 2.492838144302368,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_course_differs_03",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Dans le projet e-commerce, le cours donne CONNECT et RESOURCE comme privilèges minimum, mais je croyais que c'étaient des rôles Oracle ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 49,
+    "rerank_ms": 2137,
+    "total_ms": 2186
+   },
+   "usage": null,
+   "best_rerank_score": 4.137859344482422,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1vlpbumDgC5snKznxXehsGBmZvLe4r1n1",
+     1
+    ],
+    [
+     "175UQ6WJpMzEujve-dURUyuRilgZ7ZEJM",
+     3
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.25,
+    "recall@3": 0.25,
+    "recall@5": 0.75,
+    "recall@10": 0.75,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.7095272044910244
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.25,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6366824387328317
+   }
+  },
+  {
+   "id": "tutor_course_differs_04",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "On m'a appris que les couleurs primaires sont rouge, jaune et bleu ; pourquoi le cours dit que les couleurs primaires sont rouge, vert, bleu (RGB) ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 55,
+    "rerank_ms": 4347,
+    "total_ms": 4402
+   },
+   "usage": null,
+   "best_rerank_score": -0.7605153918266296,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     40
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     39
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     33
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     37
+    ],
+    [
+     "local-6e36abb97685d42b91a9188e",
+     10
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     10
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     32
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     41
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.6666666666666666,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.5307212739772434
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6364391809889587
+   }
+  },
+  {
+   "id": "tutor_course_differs_05",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Dans l'exploration d'arbre ou de graphe, le cours parle de « frontière » et d'ensemble « exploré », mais j'ai vu « open list » et « closed list » ailleurs : c'est la même chose ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 181,
+    "rerank_ms": 2660,
+    "total_ms": 2841
+   },
+   "usage": null,
+   "best_rerank_score": -0.9714844822883606,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     13
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     44
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     30
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     23
+    ],
+    [
+     "1tF0LTvAOf4zut7je1uhJVcvvUImNbY1P",
+     14
+    ],
+    [
+     "10uxyzvpBh528cPflxGocOTtp0gHI1qJL",
+     21
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     20
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     40
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     6
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     33
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.46927872602275644
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.6666666666666666,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6257049680303419
+   }
+  },
+  {
+   "id": "tutor_course_differs_06",
+   "type": "course_differs",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Dans mon cours KNN « ne nécessite pas d'apprentissage », mais on dit pourtant que c'est un algorithme d'apprentissage ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 51,
+    "rerank_ms": 2142,
+    "total_ms": 2193
+   },
+   "usage": null,
+   "best_rerank_score": 1.8535995483398438,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     40
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_course_differs_07",
+   "type": "course_differs",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "Dans le cours, on écrit tail +n 6 pour afficher le fichier à partir de la ligne 6 jusqu'à la fin, mais sur Internet on écrit tail -n +6, lequel est correct?",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 829,
+    "rerank_ms": 2177,
+    "total_ms": 3006
+   },
+   "usage": null,
+   "best_rerank_score": 5.817183971405029,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1iSYvpTYRtwDFBby8hcY-l_pjLm9dmRhp",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_course_differs_08",
+   "type": "course_differs",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "Le cours indique que le chiffre de César décale les lettres de 3 positions vers la gauche, mais A devient D, n'est-ce pas vers la droite?",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Le chiffre de César décale les lettres de 3 positions vers la gauche, mais A devient D, n'est-ce pas vers la droite?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 674,
+    "rerank_ms": 4752,
+    "total_ms": 5426
+   },
+   "usage": null,
+   "best_rerank_score": 4.824985980987549,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     13
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_course_differs_09",
+   "type": "course_differs",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "En mi curso los colores primarios son rojo, verde y azul (RGB), pero en la escuela aprendí rojo, amarillo y azul. ¿Por qué?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Dans mon cours, les couleurs primaires sont rouge, vert et bleu (RGB), mais à l'école j'ai appris rouge, jaune et bleu. Pourquoi?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 503,
+    "rerank_ms": 8472,
+    "total_ms": 8975
+   },
+   "usage": null,
+   "best_rerank_score": -1.1468983888626099,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     40
+    ],
+    [
+     "local-969e20f21e4b1aa8bf1137bd",
+     2
+    ],
+    [
+     "11km_RemG5M1_QWu179l0jsgZ2x6FBRZ0",
+     2
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     38
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     33
+    ],
+    [
+     "1IB0HodAQfpd2Kh9gJk0omK6SYcYt7Ajo",
+     133
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     37
+    ],
+    [
+     "1zKg6Qr9Fep50OVrSeCcWXrmkYFfTgwOr",
+     9
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     41
+    ],
+    [
+     "1hOgaKuCYs5sMdXAkRhu7ObNhxMMbCk6u",
+     39
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.3333333333333333,
+    "recall@10": 0.3333333333333333,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.46927872602275644
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.3333333333333333,
+    "recall@3": 0.3333333333333333,
+    "recall@5": 0.6666666666666666,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8278123145308894
+   }
+  },
+  {
+   "id": "tutor_course_differs_10",
+   "type": "course_differs",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "En mi curso dice que KNN «no necesita aprendizaje», pero ¿no es un algoritmo de aprendizaje supervisado?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Dans mon cours, il est dit que KNN «ne nécessite pas d'apprentissage», mais n'est-ce pas un algorithme d'apprentissage supervisé?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 603,
+    "rerank_ms": 4651,
+    "total_ms": 5254
+   },
+   "usage": null,
+   "best_rerank_score": 3.9817473888397217,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.8772153153380493
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 0.6131471927654584
+   }
+  },
+  {
+   "id": "tutor_exercise_first_01",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Code le mot OUI avec un décalage d=10.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 44,
+    "rerank_ms": 1927,
+    "total_ms": 1971
+   },
+   "usage": null,
+   "best_rerank_score": 6.742681503295898,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_02",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Exercice : un processus P dure 10 ms. Combien de commutations de contexte pour un quantum de 12, 6 et 1 ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 51,
+    "rerank_ms": 3326,
+    "total_ms": 3377
+   },
+   "usage": null,
+   "best_rerank_score": 9.545790672302246,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "18R2tnePI4gH4Raq6x6elnCEdBcfRCcMn",
+     43
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_03",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Chiffre SALAM avec la clé ENSA (Vigenère).",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 50,
+    "rerank_ms": 1595,
+    "total_ms": 1645
+   },
+   "usage": null,
+   "best_rerank_score": 5.40033483505249,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     17
+    ],
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     16
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.5
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.6309297535714575
+   }
+  },
+  {
+   "id": "tutor_exercise_first_04",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Avec des blocs de 2 Ko et des adresses sur 32 bits, combien de blocs libres un nœud de la liste peut-il référencer ?",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 55,
+    "rerank_ms": 3187,
+    "total_ms": 3242
+   },
+   "usage": null,
+   "best_rerank_score": 8.510876655578613,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1ywazEPoOmyoh44g9oEbvi2vXq-4PPGRO",
+     45
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_05",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Calcule la mémoire de l'exploration en profondeur pour b = 3 et m = 4.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 60,
+    "rerank_ms": 1671,
+    "total_ms": 1731
+   },
+   "usage": null,
+   "best_rerank_score": 0.13904650509357452,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     36
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     47
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     33
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     41
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     35
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     43
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     28
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     48
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.0,
+    "recall@5": 0.0,
+    "recall@10": 0.0,
+    "hit@1": 0.0,
+    "hit@3": 0.0,
+    "hit@5": 0.0,
+    "hit@10": 0.0,
+    "mrr": 0.045454545454545456,
+    "ndcg@10": 0.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_06",
+   "type": "exercise_first",
+   "lang": "fr",
+   "plan": {
+    "standalone_question": "Écris la requête SQL qui donne le nom et l'identifiant du produit le plus cher.",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 44,
+    "rerank_ms": 2498,
+    "total_ms": 2542
+   },
+   "usage": null,
+   "best_rerank_score": 6.734838008880615,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     105
+    ],
+    [
+     "1qkPrilrWlYbguifThU87E8Btx_EwxeTM",
+     104
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_07",
+   "type": "exercise_first",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "تمرين: شفّر الكلمة Yes بإزاحة d=16.",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Quel est le résultat de chiffrer le mot Yes avec un décalage d=16 ?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 765,
+    "rerank_ms": 5846,
+    "total_ms": 6611
+   },
+   "usage": null,
+   "best_rerank_score": 4.1359686851501465,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ],
+    [
+     "15Z55cjhMcqrr15sk-3pxEUFiOxqyM_M7",
+     26
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_08",
+   "type": "exercise_first",
+   "lang": "ar",
+   "plan": {
+    "standalone_question": "ما ترتيب زيارة العقد في البحث بالعرض أولا لشجرة جذرها A، أبناؤه B وC، وأبناء B هم D وE؟",
+    "language": "ar",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Quel est l'ordre de visite des nœuds dans une recherche en largeur (BFS) pour un arbre dont la racine est A, ses enfants sont B et C, et les enfants de B sont D et E?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 712,
+    "rerank_ms": 4548,
+    "total_ms": 5260
+   },
+   "usage": null,
+   "best_rerank_score": 0.5116048455238342,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     23
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     19
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     3
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     21
+    ],
+    [
+     "1RxB4UyzKEU9TQ6i4yyzRUIe2EReWXz3c",
+     36
+    ],
+    [
+     "local-1b341f92bd6d43ec3826ec6f",
+     7
+    ],
+    [
+     "1krEyli0H2HXQWCz3Tf6vy4LIrtEJbBWp",
+     5
+    ],
+    [
+     "1lqVeO8a-xfyAWYtmDDIAYfaNVcsjqWjW",
+     11
+    ],
+    [
+     "local-2dc50a9cc04d0e012f349b2e",
+     18
+    ],
+    [
+     "1cc0KGMysNwicjiETDQnyVWzl8Vwkff2S",
+     18
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.3333333333333333,
+    "ndcg@10": 0.3065735963827292
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.0,
+    "recall@3": 0.5,
+    "recall@5": 0.5,
+    "recall@10": 0.5,
+    "hit@1": 0.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 0.5,
+    "ndcg@10": 0.38685280723454163
+   }
+  },
+  {
+   "id": "tutor_exercise_first_09",
+   "type": "exercise_first",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "Ejercicio: cifra la palabra OUI con un desplazamiento d=10 (cifrado de César).",
+    "language": null,
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": false,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": null
+   },
+   "timings_ms": {
+    "retrieval_ms": 43,
+    "rerank_ms": 3237,
+    "total_ms": 3280
+   },
+   "usage": null,
+   "best_rerank_score": 5.792941093444824,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "1K9gfcIlZixpL8PvWURYViWAnn9Z-LYkx",
+     14
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  },
+  {
+   "id": "tutor_exercise_first_10",
+   "type": "exercise_first",
+   "lang": "es",
+   "plan": {
+    "standalone_question": "Con K=3, los vecinos más cercanos son de las clases A, B y B. ¿Qué clase da KNN?",
+    "language": "es",
+    "queries": [],
+    "hypothetical_passage": null,
+    "rewritten": false,
+    "llm_called": true,
+    "error": null,
+    "salvaged": false,
+    "sub_questions": [],
+    "intent": null,
+    "profile_hint": null,
+    "course_query": "Avec K=3, les voisins les plus proches appartiennent aux classes A, B et B. Quelle classe donne KNN?"
+   },
+   "timings_ms": {
+    "retrieval_ms": 692,
+    "rerank_ms": 5344,
+    "total_ms": 6036
+   },
+   "usage": null,
+   "best_rerank_score": 1.6921513080596924,
+   "sub_questions": [],
+   "final_pages": [
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     36
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     39
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     34
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     37
+    ],
+    [
+     "14ZubMwoscwGsTx8Ydlu4yY8PZ0VVSb55",
+     38
+    ]
+   ],
+   "second_chance": null,
+   "retrieval": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   },
+   "retrieval_reranked": {
+    "recall@1": 0.5,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "hit@1": 1.0,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "hit@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0
+   }
+  }
+ ],
+ "summary": {
+  "n_items": 92,
+  "n_errors": 0,
+  "retrieval": {
+   "recall@1": 0.3664473684210526,
+   "recall@5": 0.6099937343358397,
+   "recall@10": 0.6781954887218046,
+   "hit@5": 0.7631578947368421,
+   "mrr": 0.6488101016705136,
+   "ndcg@10": 0.5951293039651518
+  },
+  "retrieval_reranked": {
+   "recall@1": 0.43289473684210517,
+   "recall@5": 0.6810463659147871,
+   "recall@10": 0.7070488721804511,
+   "hit@5": 0.8289473684210527,
+   "mrr": 0.7478070175438597,
+   "ndcg@10": 0.6708808094320352
+  },
+  "gate": {
+   "refusal_precision": 0.0,
+   "refusal_recall": null,
+   "refusal_f1": null,
+   "false_refusal_rate": 0.2826086956521739
+  },
+  "latency_ms": {
+   "rerank_ms": {
+    "p50": 3187,
+    "p95": 6945
+   },
+   "retrieval_ms": {
+    "p50": 62,
+    "p95": 765
+   },
+   "total_ms": {
+    "p50": 3280,
+    "p95": 7495
+   }
+  },
+  "planner": {
+   "llm_call_rate": 0.45652173913043476,
+   "rewritten_rate": 0.0,
+   "errors": 0
+  },
+  "by_type": {
+   "answer_check": {
+    "n": 10,
+    "recall@10": 0.4933333333333333,
+    "mrr": 0.42101449275362324,
+    "mrr_reranked": 0.6,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -0.46677958965301514
+   },
+   "course_differs": {
+    "n": 10,
+    "recall@10": 0.8083333333333332,
+    "mrr": 0.95,
+    "mrr_reranked": 1.0,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 2.0200741291046143
+   },
+   "exercise_first": {
+    "n": 10,
+    "recall@10": 0.85,
+    "mrr": 0.7712121212121212,
+    "mrr_reranked": 0.9,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 5.40033483505249
+   },
+   "in_course": {
+    "n": 12,
+    "recall@10": 0.6904761904761904,
+    "mrr": 0.65,
+    "mrr_reranked": 0.5555555555555556,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -2.8235819339752197
+   },
+   "misconception": {
+    "n": 10,
+    "recall@10": 0.905,
+    "mrr": 0.9,
+    "mrr_reranked": 1.0,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 1.4098467826843262
+   },
+   "mixed": {
+    "n": 10,
+    "recall@10": 0.45,
+    "mrr": 0.34833333333333333,
+    "mrr_reranked": 0.6333333333333333,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 0.3940109610557556
+   },
+   "off_course": {
+    "n": 10,
+    "recall@10": null,
+    "mrr": null,
+    "mrr_reranked": null,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -3.776283025741577
+   },
+   "prerequisite": {
+    "n": 10,
+    "recall@10": 0.7333333333333334,
+    "mrr": 0.7392857142857142,
+    "mrr_reranked": 0.7666666666666667,
+    "refusal_rate": null,
+    "best_rerank_score_p50": 0.6028239130973816
+   },
+   "simpler": {
+    "n": 10,
+    "recall@10": 0.5,
+    "mrr": 0.4111111111111111,
+    "mrr_reranked": 0.45,
+    "refusal_rate": null,
+    "best_rerank_score_p50": -2.465224504470825
+   }
+  }
+ },
+ "complete": true,
+ "finished_at": "2026-12-13T17:29:17"
+}
