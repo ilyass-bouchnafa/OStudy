@@ -35,7 +35,7 @@ export const partOf = (hash) => {
 };
 
 export default function SettingsPage({ part, onNavigate, onClose, onSourcesChanged, onModelChanged, theme = null,
-                                      onOpenThread }) {
+                                      onOpenThread, onNotionAction = null }) {
   const t = useT();
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState(null);
@@ -85,7 +85,7 @@ export default function SettingsPage({ part, onNavigate, onClose, onSourcesChang
             {current.id === "security" && <SecuritySection />}
             {current.id === "appearance" && theme && <AppearanceSection theme={theme} />}
             {current.id === "memory" && <MemorySection onOpenThread={onOpenThread} />}
-            {current.id === "progress" && <ProgressSection />}
+            {current.id === "progress" && <ProgressSection onNotionAction={onNotionAction} />}
             {!ACCOUNT_PARTS.includes(current.id) && error && <p className="st-result st-result--error"><CircleAlert size={12} /> {error}</p>}
             {!ACCOUNT_PARTS.includes(current.id) && !settings && !error && (
               <p className="st-note"><Loader2 size={13} className="st-spin" /> {t("Loading…")}</p>

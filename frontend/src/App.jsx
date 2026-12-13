@@ -543,9 +543,39 @@ export default function App({ account = null, onSignOut }) {
       setScopeView(view);
       closeSidebarIfNarrow();
     } catch (err) {
-      window.alert(`A conversation about "${item.name}" could not be started: ${err.message}`);
+      window.alert(t("A conversation about \"{name}\" could not be started: {error}", { name: item.name, error: err.message }));
     }
   }, []);
+
+  // A notion clicked in "My progress": a new conversation limited to its document, then a quiz,
+  // a revision sheet or an explanation of it, once that conversation is open
+  const pendingNotion = useRef(null);
+  const handleNotionAction = useCallback(async (doc, notion, action) => {
+    const newThread = crypto.randomUUID();
+    try {
+      const view = await api.setScope(newThread, [{ type: "file", id: doc.drive_id }]);
+      pendingNotion.current = { thread: newThread, notion, action };
+      closeSettingsPage();
+      setThreadId(newThread);
+      setMessages([]);
+      setScopeView(view);
+      closeSidebarIfNarrow();
+    } catch (err) {
+      window.alert(t("A conversation about \"{name}\" could not be started: {error}", { name: notion, error: err.message }));
+    }
+  }, [closeSettingsPage]);
+  useEffect(() => {
+    const pending = pendingNotion.current;
+    if (!pending || pending.thread !== threadId) return;
+    pendingNotion.current = null;
+    if (pending.action === "explain") {
+      setMode("tutor");
+      handleSend(t("Explain {notion}", { notion: pending.notion }), "tutor");
+      return;
+    }
+    const skill = skills.find(s => s.id === pending.action) || DEFAULT_SKILLS.find(s => s.id === pending.action);
+    if (skill) handleStudy(skill, pending.notion);
+  }, [threadId, handleSend, handleStudy, skills]);
 
   // "Add files to this conversation": they join the library and this conversation's
   // scope (the conversation they were imported in, even if another one is open now)
@@ -760,7 +790,8 @@ export default function App({ account = null, onSignOut }) {
                                      theme={{ choice: themeChoice, choose: chooseTheme }}
                                      onSourcesChanged={() => { checkHealth(); loadFiles(); }}
                                      onModelChanged={checkHealth}
-                                     onOpenThread={(id) => { closeSettingsPage(); handleSelectThread(id); }} />}
+                                     onOpenThread={(id) => { closeSettingsPage(); handleSelectThread(id); }}
+                                     onNotionAction={handleNotionAction} />}
       {skillsOpen && (
         <SkillsPanel skills={skills} threadId={threadId} onChange={setSkills} onReload={loadSkills}
                      onClose={() => setSkillsOpen(false)} />

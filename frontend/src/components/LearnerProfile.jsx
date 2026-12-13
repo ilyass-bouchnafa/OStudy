@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Download, Loader2, X } from "lucide-react";
+import { BookOpen, Check, Download, GraduationCap, HelpCircle, Loader2, X } from "lucide-react";
 import { api } from "../api";
 import { t, useI18n, useT } from "../i18n";
 import { Notice } from "./States";
@@ -364,7 +364,14 @@ function Legend({ counts }) {
   );
 }
 
-function NotionChip({ n }) {
+// What a clicked notion can open: each starts a conversation on its document
+const NOTION_ACTIONS = [
+  { id: "quiz", icon: HelpCircle, label: () => t("Test me") },
+  { id: "sheet", icon: BookOpen, label: () => t("Revision sheet") },
+  { id: "explain", icon: GraduationCap, label: () => t("Explain") },
+];
+
+function NotionChip({ n, chosen, onChoose }) {
   const t = useT();
   const state = notionState(n);
   const detail = [STATE_LABELS[state](),
@@ -372,17 +379,23 @@ function NotionChip({ n }) {
     n.answers > 0 ? t("{correct} right out of {n}", { correct: n.correct, n: n.answers }) : null,
     n.cards_known > 0 || n.cards_to_review > 0 ? t("{knew} known · {review} to review", { knew: n.cards_known, review: n.cards_to_review }) : null,
   ].filter(Boolean).join(" · ");
-  return (
-    <li className={`lp-chip lp-chip--${state}`} title={detail}>
+  const inside = (
+    <>
       <span className={`lp-dot lp-dot--${state}`} aria-hidden="true" />
       <span dir="auto">{n.notion}</span>
       <span className="lp-sr">{` — ${detail}`}</span>
+    </>
+  );
+  return (
+    <li className={`lp-chip lp-chip--${state}${chosen ? " lp-chip--chosen" : ""}`} title={detail}>
+      {onChoose ? <button className="lp-chip-btn" aria-pressed={chosen} onClick={onChoose}>{inside}</button> : inside}
     </li>
   );
 }
 
-function FileProgress({ doc }) {
+function FileProgress({ doc, onNotionAction }) {
   const t = useT();
+  const [chosen, setChosen] = useState(null);
   const counts = emptyCounts();
   for (const n of doc.notions) counts[notionState(n)] += 1;
   const tried = total(counts) - counts.untried;
@@ -393,12 +406,27 @@ function FileProgress({ doc }) {
         <span className="lp-file-name" dir="auto">{doc.name}</span>
         <span className="st-note">{t("{n} notions", { n: doc.notions.length })}</span>
       </summary>
-      <ul className="lp-chips">{doc.notions.map(n => <NotionChip key={n.notion} n={n} />)}</ul>
+      <ul className="lp-chips">
+        {doc.notions.map(n => (
+          <NotionChip key={n.notion} n={n} chosen={chosen === n.notion}
+                      onChoose={onNotionAction ? () => setChosen(c => (c === n.notion ? null : n.notion)) : null} />
+        ))}
+      </ul>
+      {chosen && onNotionAction && (
+        <div className="lp-actions-bar" role="group" aria-label={t("What to do with {notion}", { notion: chosen })}>
+          <span className="lp-actions-name" dir="auto">{chosen}</span>
+          {NOTION_ACTIONS.map(action => (
+            <button key={action.id} className="os-btn os-btn--secondary lp-action" onClick={() => onNotionAction(doc, chosen, action.id)}>
+              {React.createElement(action.icon, { size: 14 })}{action.label()}
+            </button>
+          ))}
+        </div>
+      )}
     </details>
   );
 }
 
-function FolderProgress({ node, depth }) {
+function FolderProgress({ node, depth, onNotionAction }) {
   const t = useT();
   const all = total(node.counts);
   return (
@@ -409,14 +437,14 @@ function FolderProgress({ node, depth }) {
         <span className="st-note">{t("{m} of {n} notions mastered", { m: node.counts.mastered, n: all })}</span>
       </summary>
       <div className="lp-folder-body">
-        {node.folders.map(f => <FolderProgress key={f.name} node={f} depth={depth + 1} />)}
-        {node.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} />)}
+        {node.folders.map(f => <FolderProgress key={f.name} node={f} depth={depth + 1} onNotionAction={onNotionAction} />)}
+        {node.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} onNotionAction={onNotionAction} />)}
       </div>
     </details>
   );
 }
 
-export function ProgressSection() {
+export function ProgressSection({ onNotionAction = null }) {
   const t = useT();
   const [documents, setDocuments] = useState(null);
   const [error, setError] = useState(null);
@@ -433,6 +461,7 @@ export function ProgressSection() {
     <>
       <p className="sp-lead">
         {t("Each course, its files and the notions they teach. A notion moves forward with your answers to “Test me” (two are needed) and your flashcards.")}
+        {onNotionAction && <>{" "}{t("Click a notion to test yourself on it, revise it or have it explained.")}</>}
       </p>
       {!documents.length ? <p className="st-note">{t("No document read yet.")}</p> : (
         <>
@@ -444,8 +473,8 @@ export function ProgressSection() {
               <Legend counts={tree.counts} />
             </div>
           </div>
-          {tree.folders.map(f => <FolderProgress key={f.name} node={f} depth={0} />)}
-          {tree.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} />)}
+          {tree.folders.map(f => <FolderProgress key={f.name} node={f} depth={0} onNotionAction={onNotionAction} />)}
+          {tree.files.map(doc => <FileProgress key={doc.drive_id} doc={doc} onNotionAction={onNotionAction} />)}
         </>
       )}
     </>

@@ -165,6 +165,32 @@ test("my progress: a ring for all the courses, then each course, its files and t
   expect(container.querySelector("[data-testid=progress-crypto]").open).toBe(false);
 });
 
+test("my progress: a notion clicked offers to test it, revise it or have it explained", async () => {
+  const { ProgressSection } = require("./LearnerProfile");
+  const doc = { drive_id: "crypto", name: "Crypto.pdf", path: "Crypto.pdf", notions: [notion("César"), notion("Vigenère")] };
+  api.learnerProgress = jest.fn(() => Promise.resolve({ documents: [doc] }));
+  const onNotionAction = jest.fn();
+  await act(async () => root.render(<ProgressSection onNotionAction={onNotionAction} />));
+  const chip = () => [...container.querySelectorAll(".lp-chip-btn")].find(b => b.textContent.includes("Vigenère"));
+  expect(container.querySelector(".lp-actions-bar")).toBeNull();
+  act(() => chip().click());
+  expect(chip().getAttribute("aria-pressed")).toBe("true");
+  const bar = container.querySelector(".lp-actions-bar");
+  expect([...bar.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Test me", "Revision sheet", "Explain"]);
+  act(() => [...bar.querySelectorAll("button")][0].click());
+  expect(onNotionAction).toHaveBeenCalledWith(expect.objectContaining({ drive_id: "crypto" }), "Vigenère", "quiz");
+  act(() => chip().click());
+  expect(container.querySelector(".lp-actions-bar")).toBeNull();
+});
+
+test("my progress without a chat to open: the notions are not buttons", async () => {
+  const { ProgressSection } = require("./LearnerProfile");
+  api.learnerProgress = jest.fn(() => Promise.resolve({ documents: [
+    { drive_id: "c", name: "C.pdf", path: "C.pdf", notions: [notion("César")] }] }));
+  await act(async () => root.render(<ProgressSection />));
+  expect(container.querySelector(".lp-chip-btn")).toBeNull();
+});
+
 test("what do you know about me: what is kept now, and the way to the page", async () => {
   const { MemoryRecap } = require("./LearnerProfile");
   api.learnerProfile = jest.fn(() => Promise.resolve({ items: [
