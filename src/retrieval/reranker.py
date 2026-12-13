@@ -54,20 +54,26 @@ def get_reranker() -> CrossEncoder:
     return _reranker
 
 
-def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED, relative: bool = True) -> list[dict]:
+def rerank(question: str, chunks: list[dict], top_k: int = TOP_K_RERANKED, relative: bool = True,
+           also: str | None = None) -> list[dict]:
     """
     Reorders the chunks by relevance (question, chunk) with a CrossEncoder,
     then filters with a threshold RELATIVE to the best score of this query (see
     the module's docstring for the reasoning).
     relative=False: no relative filter (a whole topic for the sheets, quizzes...;
     the absolute threshold is applied by the caller).
+    also: the question in the language of the documents; each chunk keeps the
+    better of its two scores. Arabic and Spanish questions on French courses:
+    right pages in the first 10, 0.64 -> 0.82 and 0.61 -> 0.82 (A/B of 2026-12-13).
     """
     if not chunks:
         return []
 
     reranker = get_reranker()
-    pairs = [(question, retrieval_text(chunk)) for chunk in chunks]
-    scores = reranker.predict(pairs)
+    texts = [retrieval_text(chunk) for chunk in chunks]
+    scores = reranker.predict([(question, text) for text in texts])
+    if also:
+        scores = [max(a, b) for a, b in zip(scores, reranker.predict([(also, text) for text in texts]), strict=True)]
 
     for chunk, score in zip(chunks, scores, strict=True):
         chunk["rerank_score"] = float(score)

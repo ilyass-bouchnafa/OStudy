@@ -383,7 +383,8 @@ def rerank_retrieval(retrieval, top_k: int) -> list[dict]:
     duplicates, within top_k.
     """
     if not retrieval.groups:
-        return rerank(retrieval.plan.standalone_question, retrieval.chunks, top_k)
+        return rerank(retrieval.plan.standalone_question, retrieval.chunks, top_k,
+                      **_also(retrieval, retrieval.plan.standalone_question))
     return _interleave([part.chunks for part in rank_parts(retrieval, top_k)], top_k)
 
 
@@ -421,8 +422,15 @@ def rank_parts(retrieval, top_k: int) -> list[Part]:
     """Each part reranked against its own question: the gate can then be applied part by part."""
     if not retrieval.groups:
         question = retrieval.plan.standalone_question
-        return [Part(question, rerank(question, retrieval.chunks, top_k))]
-    return [Part(sub_question, rerank(sub_question, chunks, top_k)) for sub_question, chunks in retrieval.groups]
+        return [Part(question, rerank(question, retrieval.chunks, top_k, **_also(retrieval, question)))]
+    return [Part(sub_question, rerank(sub_question, chunks, top_k, **_also(retrieval, sub_question)))
+            for sub_question, chunks in retrieval.groups]
+
+
+def _also(retrieval, question: str) -> dict:
+    """The question in the documents' language, for the reranker, when it was translated."""
+    translated = getattr(retrieval, "translated", None) or {}
+    return {"also": translated[question]} if question in translated else {}
 
 
 async def second_chance_parts(parts: list[Part], drive_ids=None) -> None:

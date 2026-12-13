@@ -61,6 +61,9 @@ class QueryPlan:
     # Tutor mode: what the student explicitly says about themselves, {"question", "value"} taken from the closed
     # choices of the questionnaire (src/learner_store.py); None = nothing
     profile_hint: Optional[dict] = None
+    # The standalone question in the language of the documents, when the student writes in another one
+    # (src/retrieval/translate.py): searched and reranked too
+    course_query: Optional[str] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -265,7 +268,8 @@ _LANGUAGE_WORDS = {
     "en": {"the", "is", "are", "of", "and", "what", "how", "why", "which", "does", "do", "to", "in", "with", "they",
            "this", "explain", "between", "my", "i", "it", "for", "when"},
     "es": {"el", "los", "las", "es", "una", "del", "qué", "cómo", "cuál", "cuáles", "por", "para", "y", "son", "con",
-           "explica", "entre", "mi", "cuando", "al"},
+           "explica", "entre", "mi", "cuando", "al", "lo", "me", "más", "pero", "está", "están", "esta", "este",
+           "hay", "según", "también", "ejercicio", "palabra", "cambios", "entiendo", "explicas"},
 }
 
 

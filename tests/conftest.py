@@ -206,6 +206,13 @@ class FakeLLM:
 
 
 @pytest.fixture(autouse=True)
+def documents_language_unknown(monkeypatch):
+    """The language of the documents is never read from a real index: a test sets it when it needs one."""
+    from src.retrieval import query_processor
+    monkeypatch.setattr(query_processor, "documents_language", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_real_llm(monkeypatch):
     """No test calls a real provider: it has to go through fake_llm."""
     from src.llm import client
