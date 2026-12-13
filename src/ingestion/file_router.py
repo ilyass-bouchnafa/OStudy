@@ -13,6 +13,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from src.config import OCR_ENABLED, OCR_MAX_PAGES, OCR_MIN_CHARS
 from src.ingestion import ocr
+from src.ingestion.glyphs import clean_glyphs
 
 logger = logging.getLogger(__name__)
 
@@ -253,5 +254,5 @@ def extract_text_from_bytes(file_bytes: bytes, file_name: str, file_format: str)
     # ---------------------------------------------------------
     logger.info(f"{file_name} ({file_format}): {len(pages)} page(s)/section(s) extracted")
 
-    # Return structured extracted content
-    return pages
+    # Bullets and symbols of fonts like Wingdings, glued to the words (src/ingestion/glyphs.py)
+    return [{**page, "text": clean_glyphs(page["text"])} for page in pages]
