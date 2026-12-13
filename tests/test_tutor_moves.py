@@ -529,3 +529,14 @@ def test_without_a_question_from_the_tutor_the_planner_decides(course, fake_llm)
     say(fake_llm, {**_plan("question"), "standalone_question": "Le décalage."}, "<course>Le décalage d [C1].</course>")
     result = asyncio.run(llm_chain.ask_async("Le décalage.", "t", mode="tutor"))
     assert result["policy"] != "check"
+
+
+def test_the_first_hint_shows_no_excerpt_and_the_next_one_does(course, fake_llm):
+    say(fake_llm, _plan("exercise"), "<ask>Qu'as-tu déjà essayé ?</ask>")
+    asyncio.run(llm_chain.ask_async("Code le mot OUI avec d=10.", "t", mode="tutor"))
+    first = _move_requests(fake_llm)[-1]["messages"][-1]["content"]
+    assert "(no excerpt)" in first and COURSE["text"] not in first
+    assert store.last_tutor_turn("t")["context"]                       # the passages stay saved for the next rungs
+    say(fake_llm, "<course>César décale de d [C1].</course><ask>Et pour O ?</ask>")
+    asyncio.run(llm_chain.ask_async("Indice suivant", "t", mode="tutor", move="next_hint"))
+    assert COURSE["text"] in _move_requests(fake_llm)[-1]["messages"][-1]["content"]

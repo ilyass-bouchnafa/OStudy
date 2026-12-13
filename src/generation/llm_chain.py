@@ -307,8 +307,11 @@ async def generate_move_answer(policy: str, state: tutor.TutorState, question: s
     """
     kept, dropped = filter_chunks(chunks) if chunks else ([], [])
     asked = tutor.TutorState(**{**state.to_dict(), "language": _answer_language(state.language, kept)})
-    messages, id_to_chunk = tutor.build_move_messages(policy, asked, question, kept, history, move=move,
-                                                      locked=locked)
+    # First rung: no excerpt is shown to the model. It copied the passages that hold the answer into its
+    # course block (2 exercises of 10: the SQL query, the majority rule); they stay saved for the next rungs
+    first_rung = policy == tutor.HINT and not locked and state.rung <= tutor.FIRST_RUNG
+    messages, id_to_chunk = tutor.build_move_messages(policy, asked, question, [] if first_rung else kept, history,
+                                                      move=move, locked=locked)
     trusted = [c["text"] for c in kept]
 
     def render(raw: str):
