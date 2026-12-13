@@ -383,6 +383,45 @@ class Forgotten(BaseModel):
     created_at: float
 
 
+class MemoryTrace(BaseModel):
+    id: int
+    kind: Literal["quiz", "flashcard"]
+    correct: Optional[bool] = Field(description="quiz: right or not; flashcard: knew it (None: mark removed)")
+    notion: str
+    drive_id: Optional[str] = None
+    document: Optional[str] = Field(None, description="The name of its document, when it is still indexed")
+    page: Optional[int] = None
+    thread_id: str
+    message_id: int
+    created_at: float
+
+
+class MemoryFact(BaseModel):
+    notion: str
+    drive_id: Optional[str] = None
+    document: Optional[str] = None
+    state: Literal["mastered", "working", "weak"]
+    mastery: float
+    answers: int
+    correct: int
+    traces: int = Field(description="Traces (L1) behind this fact")
+    updated_at: float
+
+
+class MemoryCounts(BaseModel):
+    traces: int
+    facts: int
+    profile: int
+
+
+class MemoryLayers(BaseModel):
+    """L1 traces, L2 facts concluded from them by the code, L3 the profile."""
+    traces: list[MemoryTrace] = Field(description="The newest traces, 50 at most")
+    facts: list[MemoryFact]
+    profile: list[ProfileItem]
+    counts: MemoryCounts
+
+
 class LearnerExport(BaseModel):
     questionnaire: QuestionnaireView
     answers: list[ProfileItem]

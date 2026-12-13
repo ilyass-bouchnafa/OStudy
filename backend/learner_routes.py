@@ -11,8 +11,8 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, ProfileAnswerRequest, ProfileQuestion, ProfileView,
-                             ProgressView, QuestionnaireView, SkipRequest)
+from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, MemoryLayers, ProfileAnswerRequest,
+                             ProfileQuestion, ProfileView, ProgressView, QuestionnaireView, SkipRequest)
 from src import learner_store
 from src.generation.conversation_store import delete_turn
 from src.ingestion import file_registry
@@ -106,6 +106,16 @@ def progress():
     documents = [{**d, "name": names[d["drive_id"]], "path": paths[d["drive_id"]]}
                  for d in learner_store.progress() if d["drive_id"] in names]
     return {"documents": documents}
+
+
+@router.get("/memory", response_model=MemoryLayers)
+def memory():
+    """The memory in three layers: traces (L1), facts concluded from them (L2), the profile (L3)."""
+    layers = learner_store.memory_layers()
+    names = {f["drive_id"]: f["name"] for f in file_registry.list_files() if f["status"] == "indexed"}
+    for entry in (*layers["traces"], *layers["facts"]):
+        entry["document"] = names.get(entry.get("drive_id"))
+    return layers
 
 
 @router.get("/export", response_model=LearnerExport)

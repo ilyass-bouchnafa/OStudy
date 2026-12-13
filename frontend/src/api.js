@@ -187,6 +187,8 @@ export const api = {
   skipQuestion: (question) => sendJson("POST", "/learner/questionnaire/skip", { question }),
   skipAllQuestions: () => sendJson("POST", "/learner/questionnaire/skip-all", {}),
   learnerProfile: () => call(`${BASE}/learner/profile`).then(handle),
+  // The memory in three layers: traces (L1), facts concluded from them (L2), the profile (L3)
+  learnerMemory: () => call(`${BASE}/learner/memory`).then(handle),
   confirmAnswer: (question) => sendJson("POST", `/learner/answers/${question}/confirm`, {}),
   // withMessage: the question it was deduced from, and its answer, are deleted too
   forgetAnswer: (question, withMessage = false) =>

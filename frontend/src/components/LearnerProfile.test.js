@@ -191,6 +191,44 @@ test("my progress without a chat to open: the notions are not buttons", async ()
   expect(container.querySelector(".lp-chip-btn")).toBeNull();
 });
 
+test("the memory in three layers: traces, the facts they show, the profile", async () => {
+  const { MemoryLayers } = require("./LearnerProfile");
+  api.learnerMemory = jest.fn(() => Promise.resolve({
+    counts: { traces: 3, facts: 1, profile: 2 },
+    traces: [
+      { id: 3, kind: "flashcard", correct: false, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
+        thread_id: "t1", message_id: 4, created_at: 1765000000 },
+      { id: 2, kind: "quiz", correct: true, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
+        thread_id: "t1", message_id: 4, created_at: 1765000000 }],
+    facts: [{ notion: "César", drive_id: "c", document: "Crypto.pdf", state: "mastered", mastery: 0.85, answers: 2,
+              correct: 2, traces: 3, updated_at: 1765000000 }],
+    profile: [] }));
+  const onOpenThread = jest.fn();
+  await act(async () => root.render(<MemoryLayers onOpenThread={onOpenThread} />));
+  const card = (id) => container.querySelector(`[data-testid=layer-${id}]`);
+  expect(["traces", "facts", "profile"].map(id => card(id).textContent.slice(0, 3))).toEqual(["L13", "L21", "L32"]);
+  act(() => card("facts").click());
+  const facts = container.querySelector("[data-testid=layer-facts-body]");
+  expect(facts.textContent).toContain("César");
+  expect(facts.textContent).toContain("Mastered · Crypto.pdf · 2 right out of 2 · 3 traces");
+  act(() => card("traces").click());
+  expect(container.querySelector("[data-testid=layer-facts-body]")).toBeNull();
+  const traces = container.querySelector("[data-testid=layer-traces-body]");
+  expect([...traces.querySelectorAll(".lp-trace-result")].map(r => r.textContent)).toEqual(["To review", "Right"]);
+  expect(traces.textContent).toContain("The 2 newest of 3.");
+  act(() => [...traces.querySelectorAll("button")][0].click());
+  expect(onOpenThread).toHaveBeenCalledWith("t1");
+});
+
+test("the memory page still shows the profile when the layers cannot be read", async () => {
+  const { MemorySection } = require("./LearnerProfile");
+  api.learnerProfile = jest.fn(() => Promise.resolve({ items: [], deducing: { allowed: true, locked: false, choice: true } }));
+  api.learnerMemory = jest.fn(() => Promise.reject(new Error("down")));
+  await act(async () => root.render(<MemorySection />));
+  expect(container.querySelector(".lp-layers")).toBeNull();
+  expect(container.querySelector("#memory-profile")).not.toBeNull();
+});
+
 test("what do you know about me: what is kept now, and the way to the page", async () => {
   const { MemoryRecap } = require("./LearnerProfile");
   api.learnerProfile = jest.fn(() => Promise.resolve({ items: [

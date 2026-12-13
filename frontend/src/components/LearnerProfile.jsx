@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { BookOpen, Check, Download, GraduationCap, HelpCircle, Loader2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Download, GraduationCap, HelpCircle, Layers, Loader2, X } from "lucide-react";
 import { api } from "../api";
 import { t, useI18n, useT } from "../i18n";
 import { Notice } from "./States";
@@ -153,6 +153,96 @@ const day = (seconds, lang) => new Date(seconds * 1000).toLocaleDateString(lang,
 
 // Settings, "What OStudy knows about you": each answer with its source and date, the switch for deducing,
 // export and erase.
+// ── The memory in three layers (the idea of DeepTutor's memory) ──
+// L1 the traces (answers to "Test me", flashcard marks), L2 the facts the code concludes from
+// them per notion, L3 the profile (the answers below): each layer rests on the one before.
+const LAYERS = [
+  { id: "traces", level: "L1", label: () => t("Traces"), hint: () => t("Your answers to the quizzes and your flashcards") },
+  { id: "facts", level: "L2", label: () => t("Facts"), hint: () => t("What your answers show, notion by notion") },
+  { id: "profile", level: "L3", label: () => t("Profile"), hint: () => t("How you like to learn, below") },
+];
+
+function traceResult(trace) {
+  if (trace.kind === "quiz") return trace.correct ? t("Right") : t("Wrong");
+  return trace.correct === null ? t("Mark removed") : trace.correct ? t("Knew it") : t("To review");
+}
+
+export function MemoryLayers({ onOpenThread }) {
+  const { t, lang } = useI18n();
+  const [memory, setMemory] = useState(null);
+  const [open, setOpen] = useState(null);
+  // Shown above the profile: if it cannot be read, the page shows the profile alone
+  useEffect(() => { Promise.resolve().then(() => api.learnerMemory()).then(setMemory).catch(() => setMemory(false)); }, []);
+  if (!memory) return null;
+
+  const choose = (id) => {
+    if (id === "profile") {
+      setOpen(null);
+      document.getElementById("memory-profile")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setOpen(o => (o === id ? null : id));
+  };
+  return (
+    <section className="lp-layers" aria-label={t("Memory in three layers")}>
+      <div className="lp-layers-flow">
+        {LAYERS.map((layer, i) => (
+          <React.Fragment key={layer.id}>
+            {i > 0 && <ArrowRight size={16} className="lp-layers-arrow flip-rtl" aria-hidden="true" />}
+            <button className={`lp-layer${open === layer.id ? " lp-layer--open" : ""}`} onClick={() => choose(layer.id)}
+                    aria-expanded={layer.id === "profile" ? undefined : open === layer.id} data-testid={`layer-${layer.id}`}>
+              <span className="lp-layer-level">{layer.level}</span>
+              <span className="lp-layer-count">{memory.counts[layer.id]}</span>
+              <span className="lp-layer-label">{layer.label()}</span>
+              <small>{layer.hint()}</small>
+            </button>
+          </React.Fragment>
+        ))}
+      </div>
+      {open === "facts" && (
+        <div className="lp-layer-body" data-testid="layer-facts-body">
+          {!memory.facts.length && <p className="st-note">{t("No fact yet: a notion needs two answers to “Test me”.")}</p>}
+          <ul className="lp-facts">
+            {memory.facts.map(f => (
+              <li key={`${f.drive_id}-${f.notion}`} className={`lp-fact lp-chip--${f.state}`}>
+                <span className={`lp-dot lp-dot--${f.state}`} aria-hidden="true" />
+                <span className="lp-fact-text">
+                  <b dir="auto">{f.notion}</b>
+                  <small>{[STATE_LABELS[f.state](), f.document,
+                    t("{correct} right out of {n}", { correct: f.correct, n: f.answers }),
+                    t("{n} traces", { n: f.traces })].filter(Boolean).join(" · ")}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {open === "traces" && (
+        <div className="lp-layer-body" data-testid="layer-traces-body">
+          {!memory.traces.length && <p className="st-note">{t("No trace yet: they come with your answers to “Test me” and your flashcards.")}</p>}
+          <ul className="lp-traces">
+            {memory.traces.map(trace => (
+              <li key={trace.id} className="lp-trace">
+                <span className="st-note">{day(trace.created_at, lang)}</span>
+                <span className="st-badge">{trace.kind === "quiz" ? t("Quiz") : t("Flashcards")}</span>
+                <span className="lp-trace-notion" dir="auto">{trace.notion}</span>
+                <span className={`lp-trace-result lp-trace-result--${trace.correct ? "right" : "other"}`}>{traceResult(trace)}</span>
+                {onOpenThread && (
+                  <button className="lp-link" onClick={() => onOpenThread(trace.thread_id)}>{t("Open the conversation")}</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {memory.counts.traces > memory.traces.length && (
+            <p className="st-note">{t("The {n} newest of {total}.", { n: memory.traces.length, total: memory.counts.traces })}</p>
+          )}
+          <p className="st-note">{t("Deleting a conversation deletes its traces, and the facts are computed again without them.")}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function MemorySection({ onOpenThread }) {
   const { t, lang } = useI18n();
   const [view, setView] = useState(null);
@@ -203,6 +293,8 @@ export function MemorySection({ onOpenThread }) {
         {t("Your answers, and what the tutor deduced from your messages. Only the tutor and the Direct mode use them, and they are sent only to providers whose terms say they do not train on your data.")}
       </p>
       {error && <Notice tone="danger" title={t("Your change could not be saved")}>{error}</Notice>}
+      <MemoryLayers onOpenThread={onOpenThread} />
+      <h3 className="lp-section-title" id="memory-profile"><Layers size={15} aria-hidden="true" /> {t("Profile")} · L3</h3>
       <ul className="lp-list">
         {QUESTION_IDS.map(question => {
           const item = view.items.find(i => i.question === question);

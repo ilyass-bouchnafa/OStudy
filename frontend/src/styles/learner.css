@@ -110,3 +110,32 @@
 .lp-actions-name { font-size: 13px; font-weight: 600; color: var(--ink); margin-inline-end: auto; }
 
 .lp-action { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+
+/* ── The memory in three layers ── */
+.lp-layers { margin-bottom: var(--space-4); }
+.lp-layers-flow { display: flex; align-items: stretch; gap: var(--space-2); }
+.lp-layers-arrow { align-self: center; flex-shrink: 0; color: var(--ink-3); }
+.lp-layer { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas); text-align: start; color: var(--ink-2); cursor: pointer; transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
+.lp-layer:hover { border-color: var(--teal-line); }
+.lp-layer--open { border-color: var(--teal-strong); background: var(--teal-tint); }
+.lp-layer-level { font: 600 11px/1 var(--font-sans); letter-spacing: 0.06em; color: var(--teal-strong); }
+.lp-layer-count { font: 600 22px/28px var(--font-sans); color: var(--ink); }
+.lp-layer-label { font-weight: 600; color: var(--ink); }
+.lp-layer small { font-size: 12px; color: var(--ink-3); }
+.lp-layer-body { margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas); }
+.lp-facts, .lp-traces { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.lp-fact { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--hairline); }
+.lp-fact-text { display: flex; flex-direction: column; min-width: 0; }
+.lp-fact-text b { font-size: 13px; color: var(--ink); }
+.lp-fact-text small { font-size: 12px; color: var(--ink-3); }
+.lp-trace { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+.lp-trace:last-child { border-bottom: 0; }
+.lp-trace-notion { font-weight: 600; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 160px; }
+.lp-trace-result--right { color: var(--success); font-weight: 600; }
+.lp-trace-result--other { color: var(--ink-2); }
+.lp-section-title { display: flex; align-items: center; gap: 6px; margin: var(--space-3) 0 var(--space-2); font: 600 14px/20px var(--font-sans); color: var(--ink); }
+@media (max-width: 640px) {
+  .lp-layers-flow { flex-direction: column; }
+  .lp-layers-arrow { transform: rotate(90deg); }
+}
+

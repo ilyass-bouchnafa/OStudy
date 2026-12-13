@@ -692,6 +692,38 @@ def forget_conversation(thread_id: str, message_ids: Optional[list[int]] = None)
 
 # ─── Export, erase ──────────────────────────
 
+TRACES_SHOWN = 50
+
+
+def memory_layers(limit: int = TRACES_SHOWN) -> dict:
+    """
+    What is kept about the student, in three layers (the idea of DeepTutor's memory):
+    traces (L1): the answers to "Test me" and the flashcard marks, newest first, each
+    with its conversation; facts (L2): what the code concludes from them per notion,
+    once EVIDENCE_NEEDED answers rest on it, with the number of traces behind it;
+    profile (L3): the answers kept (declared or deduced, see items()).
+    """
+    with _connect() as conn:
+        traces = [{"id": r[0], "kind": r[1], "correct": None if r[2] is None else bool(r[2]), "notion": r[3],
+                   "drive_id": r[4], "page": r[5], "thread_id": r[6], "message_id": r[7], "created_at": r[8]}
+                  for r in conn.execute("SELECT id, kind, correct, notion, drive_id, page, thread_id, message_id, created_at "
+                                        "FROM learner_events ORDER BY id DESC LIMIT ?", (limit,))]
+        total = conn.execute("SELECT COUNT(*) FROM learner_events").fetchone()[0]
+        behind = {(d or "", n): k for d, n, k in conn.execute(
+            "SELECT COALESCE(drive_id, ''), notion, COUNT(*) FROM learner_events GROUP BY 1, 2")}
+        facts = []
+        for drive_id, notion, p_known, graded, right, at in conn.execute(
+                "SELECT drive_id, notion, p_known, graded, correct, updated_at FROM mastery WHERE graded >= ? "
+                "ORDER BY p_known DESC, notion", (EVIDENCE_NEEDED,)):
+            state = "mastered" if p_known >= STRONG else "weak" if p_known < WEAK else "working"
+            facts.append({"notion": notion, "drive_id": drive_id or None, "state": state, "mastery": p_known,
+                          "answers": graded, "correct": right, "traces": behind.get((drive_id or "", notion), 0),
+                          "updated_at": at})
+    profile = [item for item in items() if item.get("active", True)]
+    return {"traces": traces, "facts": facts, "profile": profile,
+            "counts": {"traces": total, "facts": len(facts), "profile": len(profile)}}
+
+
 def export() -> dict:
     """Everything kept about the student, as JSON."""
     return {"questionnaire": questionnaire(), "answers": items(), "forgotten": tombstones(), "progress": progress(),
