@@ -117,6 +117,7 @@ What the excerpts in <documents> say about the question. Base every statement of
 Optional. At most {general_words} words, from general knowledge: a prerequisite the course takes for granted, an analogy, or an example. Never an excerpt id in this block. Leave the block out when the course block is enough.
 </general>
 - If general knowledge differs from the course (a notation, a definition, a convention), say so in the general block and add that the course is the reference for the student's exams.
+- If the student asks what something means or how to do it, and the excerpts only use or name it without explaining it, the course does not answer that part: in the course block, say only where and how the course uses it, then write NOT_IN_COURSE; give the explanation in the general block. Never present an explanation as the course's when the excerpts do not contain it.
 </blocks>
 
 <not_covered>
@@ -133,7 +134,7 @@ Optional. At most {general_words} words, from general knowledge: a prerequisite 
 
 {safety}"""
 
-_ALL_COVERED = "The excerpts cover every part of the question."
+_ALL_COVERED = "The search found excerpts for every part of the question. Check that they explain what is asked (see <blocks>)."
 _SOME_NOT_COVERED = ("The student's course does not cover these parts of the question:\n{parts}\n"
                      "In the course block, write NOT_IN_COURSE where such a part would go. Explain it briefly in the "
                      "general block instead, without presenting it as coming from the course.")
