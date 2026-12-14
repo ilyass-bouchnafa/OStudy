@@ -11,11 +11,14 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, MemoryLayers, NoteRequest, ProfileAnswerRequest,
+from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, MemoryLayers, NewNoteRequest, NoteRequest,
+                             ProfileAnswerRequest,
                              ProfileQuestion, ProfileView, ProgressView, QuestionnaireView, SkipRequest)
 from src import learner_store, student_memory
 from src.generation.conversation_store import delete_turn
 from src.ingestion import file_registry
+from src.llm import client as llm
+from src.llm.providers import PROVIDERS
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +119,17 @@ def memory():
     for entry in (*layers["traces"], *layers["facts"], *(n for period in layers["recent"] for n in period["notions"]),
                   *(n for group in layers["knowledge"].values() for n in group)):
         entry["document"] = names.get(entry.get("drive_id"))
+    layers["reader"] = _reader()
     return layers
+
+
+def _reader() -> dict | None:
+    """None: no model can be read (no key yet)."""
+    try:
+        provider = PROVIDERS[llm.model_for("tutor").provider]
+    except Exception:
+        return None
+    return {"provider": provider.label, "receives": provider.no_training}
 
 
 def _change_note(change, *args) -> dict:
@@ -124,6 +137,16 @@ def _change_note(change, *args) -> dict:
         change(*args)
     except learner_store.LearnerError as e:
         raise HTTPException(404, detail=str(e)) from e
+    return memory()
+
+
+@router.post("/notes", response_model=MemoryLayers, responses={409: {"model": ErrorResponse}})
+def add_note(req: NewNoteRequest):
+    """A sentence the student adds about themself: the tutor reads it, the model never changes it."""
+    try:
+        student_memory.write_note(req.category, req.text)
+    except learner_store.LearnerError as e:
+        raise HTTPException(409, detail=str(e)) from e
     return memory()
 
 

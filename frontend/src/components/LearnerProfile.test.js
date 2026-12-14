@@ -239,7 +239,7 @@ describe("the notes the AI wrote", () => {
   test("each says who wrote it and opens the conversations it rests on", async () => {
     const onOpenThread = jest.fn();
     await show(onOpenThread);
-    expect(note().textContent).toContain("Recurring difficultyWritten by the AI");
+    expect(note().textContent).toContain("Recurring difficultyDeduced, to confirm");
     expect(note().textContent).toContain("3 traces");
     act(() => button("Evidence 2").click());
     expect(onOpenThread).toHaveBeenCalledWith("b");
@@ -248,9 +248,10 @@ describe("the notes the AI wrote", () => {
   test("the student confirms it, writes it again or forgets it", async () => {
     await show(jest.fn());
     api.confirmNote = jest.fn(() => Promise.resolve(memory([{ ...written, confirmed: true }])));
-    await act(async () => button("OK").click());
+    await act(async () => button("That's right").click());
     expect(api.confirmNote).toHaveBeenCalledWith(7);
-    expect(button("OK")).toBeUndefined();
+    expect(button("That's right")).toBeUndefined();
+    expect(note().textContent).toContain("Deduced, confirmed by you");
     act(() => button("Edit").click());
     const box = note().querySelector("textarea");
     act(() => {
@@ -291,10 +292,13 @@ test("what do you know about me: what is kept now, and the way to the page", asy
   api.learnerProfile = jest.fn(() => Promise.resolve({ items: [
     { question: "goal", value: "exam_soon", source: "inferred", evidence: null },
     { question: "length", value: "short", source: "declared", evidence: null }] }));
+  api.learnerMemory = jest.fn(() => Promise.resolve({ notes: [
+    { id: 4, category: "explanation", text: "Tu préfères des exemples.", edited: false, confirmed: false, evidence: [] }] }));
   const onOpen = jest.fn();
   await act(async () => root.render(<MemoryRecap onOpen={onOpen} />));
   const recap = container.querySelector("[data-testid=memory-recap]");
-  expect(recap.querySelectorAll("li")).toHaveLength(2);
+  expect(recap.querySelectorAll("li")).toHaveLength(3);
+  expect(recap.textContent).toContain("Tu préfères des exemples.Deduced, to confirm");
   expect(recap.textContent).toContain("Deduced");
   expect(recap.textContent).toContain("Your answer");
   act(() => [...recap.querySelectorAll("button")].pop().click());

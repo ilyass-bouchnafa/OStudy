@@ -39,6 +39,8 @@ async def call_llm(messages: list, temperature: Optional[float] = None, role: st
         if block:
             payload.insert(1 if payload and payload[0]["role"] == "system" else 0,
                            {"role": "system", "content": block, client.NO_TRAINING_ONLY: True})
+        if wishes := learner_store.wishes_block():
+            payload.append({"role": "system", "content": wishes, client.NO_TRAINING_ONLY: client.LAST})
     options = {"temperature": LLM_TEMPERATURE if temperature is None else temperature,
                "reasoning_effort": LLM_REASONING_EFFORT, "max_tokens": ANSWER_MAX_TOKENS}
     completion = (await client.chat_stream(role, payload, on_text, **options) if on_text

@@ -17,14 +17,16 @@ absolute claim, never health, family, feelings, religion or politics, never a
 note the student confirmed or wrote again, nor one they asked to forget. It
 also removes a difficulty the student has got over (student_memory.drop_overcome).
 
-The notes are shown to the student with their evidence; they are not read by
-the tutor (src/learner_store.profile_block holds closed values only).
+The notes are shown to the student with their evidence; the tutor reads one
+only once the student has confirmed it or written it again
+(src/learner_store.profile_block).
 """
 
 import asyncio
 import logging
 import re
 import time
+from collections import Counter
 
 from src import learner_store, student_memory, workspace
 from src.llm import client as llm
@@ -51,8 +53,8 @@ Reply with a JSON object only: {{"ops": [...]}}. Each item is one of:
 
 Categories:
 - level: a topic they can handle, or not yet, seen in their attempts: "Tu sais calculer un temps d'attente moyen."
-- confusion: an error seen in at least two WRONG answers; say exactly what is mixed up with what: "Tu confonds le lien physique et le lien symbolique." Asking a question, or for a hint, is never a confusion.
-- way_to_explain: what helps them understand, whatever the topic: "Tu comprends mieux avec un exemple chiffré."
+- confusion: the same error seen in at least two WRONG answers on the same notion; say exactly what is mixed up with what: "Tu confonds le lien physique et le lien symbolique." Asking a question, or for a hint, is never a confusion.
+- way_to_explain: what helps them understand, whatever the topic: "Tu comprends mieux avec un schéma."
 - answer_format: how they like answers written: "Tu préfères des réponses courtes."
 
 Rules:
@@ -61,6 +63,7 @@ Rules:
 - A note is about the student, never about the course: no definition, no explanation of a notion, no correction.
 - Useful or nothing: asking what a notion is, or asking again once, is not worth a note ("Tu n'as pas compris X" is not one).
 - A habit may show across different topics (examples asked for on two notions): put these traces together.
+- Stay within their words: "des exemples" is not "des exemples chiffrés".
 - Say what the traces show, not what the student is. No "always", "never", "expert", no praise, no judgement.
 - Never write about health, family, feelings, religion, politics, origin, or anything outside their studies, even if the student wrote it.
 - Do not repeat a current note, and never write again one listed in <forgotten>.
@@ -77,6 +80,10 @@ _FORBIDDEN = re.compile(
     r"الاكتئاب|القلق|المرض|عائلتك|والدك|والدتك|الدين|السياسة", re.IGNORECASE)
 _ABSOLUTE = re.compile(r"\b(?:toujours|jamais|parfaitement|expert\w*|always|never|perfectly|siempre|nunca|perfectamente)\b|دائم|أبدا",
                        re.IGNORECASE)
+
+# Says nothing the student can use: the two things mixed up are not named, or a request is told back to them
+_EMPTY = re.compile(r"\b(?:une? autres? (?:notions?|concepts?|choses?)|another (?:notion|concept|thing)|otr[ao] (?:noci[óo]n|concepto|cosa)|"
+                    r"tu (?:as )?demand\w+|you (?:ask|asked)|preguntas)\b|مفهوم آخر", re.IGNORECASE)
 
 # A note speaks to the student; one that does not is about the course ("Le quantum est…"), without a source
 _TO_THE_STUDENT = re.compile(r"\b(?:tu|te|ton|ta|tes|toi|vous|votre|vos|you|your|tú|tus|ti|prefieres|confundes|sabes)\b|\bt['’]|[\u0600-\u06ff]",
@@ -183,8 +190,9 @@ def _supported(category: str, evidence: list[dict], quote, texts: dict) -> bool:
     level, answers that were checked; a preference, several traces or the
     student's own words, found in their message.
     """
-    if category == "difficulty":
-        return sum(map(_failed, evidence)) >= MIN_EVIDENCE
+    if category == "difficulty":                # on one notion (or in one exercise): two unrelated errors are no confusion
+        wrong = Counter(t["notion"] or t["thread_id"] for t in evidence if _failed(t))
+        return max(wrong.values(), default=0) >= MIN_EVIDENCE
     if category == "level":
         return sum(t["correct"] is not None for t in evidence) >= MIN_EVIDENCE
     words = " ".join(quote.lower().split()) if isinstance(quote, str) else ""
@@ -196,7 +204,7 @@ def _text(raw) -> str | None:
     """A note's text, or None when it breaks a rule."""
     text = " ".join(raw.split()) if isinstance(raw, str) else ""
     if not 10 <= len(text) <= MAX_NOTE_CHARS or _FORBIDDEN.search(text) or _ABSOLUTE.search(text) \
-            or not _TO_THE_STUDENT.search(text):
+            or _EMPTY.search(text) or not _TO_THE_STUDENT.search(text):
         return None
     return text
 

@@ -416,10 +416,47 @@ struggling: ContextVar[bool] = ContextVar("struggling", default=False)
 _STRUGGLING_LINE = "Still learning the notion of these passages: briefly recall its prerequisites as general background."
 
 
+NOTES_READ, NOTES_READ_CHARS = 10, 1200
+
+
+_WISHES = ("explanation", "format")      # how to answer, the other categories say who the student is
+
+
+def _own_notes(wishes: bool) -> list[str]:
+    """What the student added, wrote again or confirmed, the newest first: never a deduction they have not seen."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT text FROM learner_notes WHERE status = 'active' AND (locked = 1 OR confirmed_at IS NOT NULL) "
+                            f"AND category {'IN' if wishes else 'NOT IN'} {_WISHES} ORDER BY updated_at DESC, id DESC LIMIT ?", (NOTES_READ,)).fetchall()
+    kept, size = [], 0
+    for (text,) in rows:
+        size += len(text)
+        if size > NOTES_READ_CHARS:
+            break
+        kept.append(" ".join(text.split()).replace("<", "(").replace(">", ")"))      # cannot close the tag
+    return kept
+
+
+def wishes_block() -> Optional[str]:
+    """
+    How the student asks to be answered, joined to the end of the question:
+    in the system prompt, "start with an example" changed 0 answers of 3.
+    The form only: the course, the citations and the hints stay as they are.
+    """
+    wishes = _own_notes(wishes=True)
+    if not wishes:
+        return None
+    return "\n".join(["<student_wishes>", "This student has asked to be answered this way. Your reply must show it:",
+                      *(f"- {text}" for text in wishes),
+                      "Every wish is followed within your rules: the blocks, the citations and how much of an exercise you may give do "
+                      "not change. When a wish asks for examples, the general block is no longer optional: it holds one example worked "
+                      "out with actual values (names, numbers), from its data to its result.", "</student_wishes>"])
+
+
 def profile_block() -> Optional[str]:
     """
-    What the tutor and the Direct mode know about the student, in a data tag,
-    closed values only (120 tokens at most). Never in the Course mode's
+    What the tutor and the Direct mode know about the student, in a data tag:
+    closed values (120 tokens at most), then the notes the student stands
+    behind (_own_notes). Never in the Course mode's
     prompt; sent only to a provider that does not train on the data
     (src/llm/client.for_provider). None: nothing known.
     """
@@ -427,6 +464,8 @@ def profile_block() -> Optional[str]:
     lines = [f"- {_BLOCK_LINES[q][known[q]]}" for q in _BLOCK_LINES if q in known]
     if struggling.get():
         lines.append(f"- {_STRUGGLING_LINE}")
+    if own := _own_notes(wishes=False):
+        lines += ["- What the student wants you to know about them:", *(f'  - "{text}"' for text in own)]
     if not lines:
         return None
     return "\n".join([_BLOCK_HEAD, *lines, "</student_profile>"])

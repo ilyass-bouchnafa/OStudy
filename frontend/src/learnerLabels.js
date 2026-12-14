@@ -56,5 +56,5 @@ export function traceResult(trace) {
 
 export const NOTE_CATEGORIES = {
   level: () => t("Level"), difficulty: () => t("Recurring difficulty"), explanation: () => t("What works for you"),
-  format: () => t("Form you prefer"),
+  format: () => t("Form you prefer"), about: () => t("Good to know"),
 };

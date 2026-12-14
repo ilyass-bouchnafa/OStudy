@@ -46,7 +46,7 @@ const Notions = ({ list, state }) => (
 export default function MemorySheets({ memory, act, onOpenThread }) {
   const t = useT();
   const notes = (...categories) => memory.notes.filter(n => categories.includes(n.category));
-  const about = notes("level", "difficulty");
+  const about = notes("level", "difficulty", "about");
   const form = notes("explanation", "format");
   const known = KNOWLEDGE.filter(([id]) => memory.knowledge[id].length);
   const list = (some) => some.length > 0 && (

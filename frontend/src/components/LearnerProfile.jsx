@@ -3,7 +3,8 @@ import { BookOpen, Check, Download, GraduationCap, HelpCircle, Loader2, X } from
 import { api } from "../api";
 import { t, useI18n, useT } from "../i18n";
 import { answerLabel, day, QUESTION_IDS, QUESTIONS, STATE_LABELS } from "../learnerLabels";
-import MemoryLayers from "./MemoryLayers";
+import MemoryBoard from "./MemoryBoard";
+import MemoryLayers, { useMemory } from "./MemoryLayers";
 import { Notice } from "./States";
 
 export function ProfileQuestions({ pending, onFinished }) {
@@ -100,16 +101,26 @@ export function LearnedNotice({ learned, onConfirm, onForget, onChange }) {
 export function MemoryRecap({ onOpen }) {
   const t = useT();
   const [items, setItems] = useState(null);
+  const [notes, setNotes] = useState([]);
   useEffect(() => {
     let live = true;
     api.learnerProfile().then(view => live && setItems(view.items)).catch(() => live && setItems([]));
+    Promise.resolve().then(() => api.learnerMemory()).then(m => live && setNotes(m.notes)).catch(() => {});
     return () => { live = false; };
   }, []);
   if (!items) return null;
   return (
     <div className="lp-recap" data-testid="memory-recap">
-      {items.length > 0 && (
+      {items.length + notes.length > 0 && (
         <ul>
+          {notes.map(note => (
+            <li key={note.id}>
+              <span dir="auto">{note.text}</span>
+              <span className={`st-badge${note.confirmed ? "" : " st-badge--warn"}`}>
+                {note.edited ? t("Your words") : note.confirmed ? t("Deduced, confirmed by you") : t("Deduced, to confirm")}
+              </span>
+            </li>
+          ))}
           {items.map(item => (
             <li key={item.question}>
               <span>{QUESTIONS[item.question].title()} : {answerLabel(item.question, item.value)}</span>
@@ -145,6 +156,7 @@ export function MemorySection({ onOpenThread }) {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  const shared = useMemory(view?.items);
   const act = async (action) => {
     try {
       const next = await action();
@@ -179,7 +191,7 @@ export function MemorySection({ onOpenThread }) {
         {t("Your answers, and what the tutor deduced from your messages. Only the tutor and the Direct mode use them, and they are sent only to providers whose terms say they do not train on your data.")}
       </p>
       {error && <Notice tone="danger" title={t("Your change could not be saved")}>{error}</Notice>}
-      <MemoryLayers onOpenThread={onOpenThread} answers={view.items} />
+      {shared.memory && <MemoryBoard {...shared} onOpenThread={onOpenThread} />}
       <h3 className="lp-section-title" id="memory-profile">{t("Your answers")}</h3>
       <ul className="lp-list">
         {QUESTION_IDS.map(question => {
@@ -237,9 +249,16 @@ export function MemorySection({ onOpenThread }) {
         </label>
         <span className="st-note">
           {deducing.locked ? t("Off under 15, or while your age is not given.")
-            : t("Only these closed choices, from what you write plainly or the help you keep asking for. Each deduction is announced once.")}
+            : t("The choices above, announced once when they are deduced, and short sentences on how you learn, written after a few questions or exercises. These sentences are used only once you confirm them.")}
         </span>
       </div>
+
+      {shared.memory && (
+        <details className="lp-source" data-testid="memory-source">
+          <summary>{t("Where this comes from: your traces, the facts, the synthesis")}</summary>
+          <MemoryLayers onOpenThread={onOpenThread} shared={shared} />
+        </details>
+      )}
 
       <div className="st-row lp-end">
         <button className="st-btn" onClick={download}><Download size={13} /> {t("Export (JSON)")}</button>

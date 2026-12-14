@@ -20,7 +20,7 @@ from typing import Callable, Literal, Optional
 
 from langsmith import traceable
 
-from src import learner_store
+from src import learner_store, student_memory
 from src.notions import notion_of
 from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
@@ -1212,7 +1212,7 @@ def _tutor_memory(question: str, thread_id: str, *, plan, scope_summary, timings
     the answer points to the memory page, and the interface lists under it
     what is kept, as it is now.
     """
-    text = tutor.memory_answer(plan.language, known=bool(learner_store.items()))
+    text = tutor.memory_answer(plan.language, known=bool(learner_store.items() or student_memory.notes()))
     state = tutor.TutorState(language=plan.language).to_dict()
     message_ids = [append_message(thread_id, "human", question, mode="tutor"),
                    append_message(thread_id, "ai", text, mode="tutor", scope=scope_summary, policy=tutor.MEMORY,

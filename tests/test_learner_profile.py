@@ -46,6 +46,11 @@ def test_only_a_provider_that_does_not_train_on_the_data_receives_it():
     assert sent == [{"role": "system", "content": "Rules.\n\nPROFILE"}, {"role": "user", "content": "Q"}]
     sent = client.request_kwargs(ModelRef("gemini", "gemini-flash-latest"), messages)["messages"]
     assert sent == [{"role": "system", "content": "Rules."}, {"role": "user", "content": "Q"}]
+    messages.append({"role": "system", "content": "WISHES", client.NO_TRAINING_ONLY: client.LAST})
+    sent = client.request_kwargs(ModelRef("groq", "openai/gpt-oss-120b"), messages)["messages"]
+    assert sent == [{"role": "system", "content": "Rules.\n\nPROFILE"}, {"role": "user", "content": "Q\n\nWISHES"}]
+    sent = client.request_kwargs(ModelRef("gemini", "gemini-flash-latest"), messages)["messages"]
+    assert sent == [{"role": "system", "content": "Rules."}, {"role": "user", "content": "Q"}]
     assert [n for n, p in PROVIDERS.items() if p.no_training] == ["groq", "ollama"]
 
 

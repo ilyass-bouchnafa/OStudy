@@ -4,7 +4,7 @@
 // rests on it (else in "recent"), so that the links stay short.
 
 export const SHEETS = ["profile", "preferences", "knowledge", "recent"];
-const NOTE_SHEET = { level: "profile", difficulty: "profile", explanation: "preferences", format: "preferences" };
+const NOTE_SHEET = { level: "profile", difficulty: "profile", explanation: "preferences", format: "preferences", about: "profile" };
 export const RADIUS = { sheet: 34, fact: 92, trace: 146 };
 const MIN_SECTOR = 55;
 

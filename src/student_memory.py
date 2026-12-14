@@ -12,8 +12,10 @@ functions directly).
 
 Notes (L2): short sentences a model writes from the traces (src/observer.py),
 in four closed categories, each with the traces it rests on. The student can
-confirm one, write it again (it is then locked: the model no longer changes it)
-or forget it (kept as forgotten, so that it is not written again).
+confirm one, write it again (it is then locked: the model no longer changes it),
+forget it (kept as forgotten, so that it is not written again), or add their own.
+The tutor reads the notes the student added, wrote again or confirmed
+(learner_store.profile_block), never a deduction they have not seen.
 """
 
 import json
@@ -24,7 +26,7 @@ from typing import Optional
 from src import learner_store
 from src.learner_store import DEDUCTION_LIFETIME_S, LearnerError
 
-CATEGORIES = ("level", "difficulty", "explanation", "format")
+CATEGORIES = ("level", "difficulty", "explanation", "format", "about")      # about: written by the student only
 MAX_NOTES = 20
 MAX_NOTE_CHARS = 200
 
@@ -202,6 +204,23 @@ def edit_note(note_id: int, text: str) -> None:
     _by_student(note_id, "text = ?, locked = 1, confirmed_at = ?, updated_at = ?", (text, now, now))
 
 
+def write_note(category: str, text: str) -> None:
+    """A sentence the student adds about themself: theirs, without evidence, never changed by the model."""
+    text = " ".join(text.split())[:MAX_NOTE_CHARS]
+    if category not in CATEGORIES or not text:
+        raise LearnerError("A note cannot be empty.")
+    written = notes()
+    if _plain(text) in {_plain(n["text"]) for n in written}:
+        raise LearnerError("This is already noted.")
+    if sum(n["edited"] for n in written) >= MAX_NOTES:
+        raise LearnerError(f"{MAX_NOTES} notes of your own at most: remove one first.")
+    now = time.time()
+    with learner_store._connect() as conn:
+        conn.execute("INSERT INTO learner_notes (category, text, locked, confirmed_at, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)",
+                     (category, text, now, now, now))
+        conn.commit()
+
+
 def forget_note(note_id: int) -> None:
     _by_student(note_id, "status = 'forgotten', updated_at = ?", (time.time(),))
     with learner_store._connect() as conn:
@@ -267,7 +286,7 @@ def layers(limit: int = TRACES_SHOWN) -> dict:
     traces, facts, written = recent(limit), learner_store.facts(), notes()
     profile = [item for item in learner_store.items() if item.get("active", True)]
     recently, knowledge = recent_sheet(), knowledge_sheet()
-    about = [n for n in written if n["category"] in ("level", "difficulty")]
+    about = [n for n in written if n["category"] in ("level", "difficulty", "about")]
     sheets = (recently, any(knowledge.values()), about, profile or len(written) > len(about))
     return {"traces": traces, "facts": facts, "notes": written, "profile": profile,
             "recent": recently, "knowledge": knowledge,

@@ -18,14 +18,24 @@ const LAYERS = [
   { id: "profile", level: "L3", of: 4, label: () => t("Synthesis"), hint: () => t("Recent, knowledge, profile, preferences") },
 ];
 
-export default function MemoryLayers({ onOpenThread, answers = null }) {
-  const { t, lang } = useI18n();
+// One reading of the memory, shared by the parts of the page. act(change): true once it is saved
+export function useMemory(answers = null, off = false) {
   const [memory, setMemory] = useState(null);
   const [error, setError] = useState(null);
+  const act = (change) => change().then(m => { setMemory(m); setError(null); return true; })
+    .catch(err => { setError(err.message); return false; });
+  // If it cannot be read, the page shows the questionnaire alone
+  useEffect(() => {
+    if (!off) Promise.resolve().then(() => api.learnerMemory()).then(setMemory).catch(() => setMemory(false));
+  }, [answers, off]);
+  return { memory, act, error };
+}
+
+export default function MemoryLayers({ onOpenThread, answers = null, shared = null }) {
+  const { t, lang } = useI18n();
+  const own = useMemory(answers, Boolean(shared));
+  const { memory, act, error } = shared || own;
   const [open, setOpen] = useState(null);       // the layer read, or "graph"
-  const act = (change) => change().then(m => { setMemory(m); setError(null); }).catch(err => setError(err.message));
-  // Shown above the profile: if it cannot be read, the page shows the profile alone
-  useEffect(() => { Promise.resolve().then(() => api.learnerMemory()).then(setMemory).catch(() => setMemory(false)); }, [answers]);
   if (!memory) return null;
 
   const choose = (id) => setOpen(o => (o === id ? null : id));
@@ -63,7 +73,7 @@ export default function MemoryLayers({ onOpenThread, answers = null }) {
             </ul>
           ) : <p className="st-note">{t("Nothing noted yet. The AI writes a few sentences here after several questions or exercises, if “Deduce from my conversations” is on.")}</p>}
           {memory.notes.length > 0 && (
-            <p className="st-note">{t("The tutor does not use these notes yet. A note you edit is no longer changed by the AI; one you forget is never written again.")}</p>
+            <p className="st-note">{t("A note you edit is no longer changed by the AI; one you forget is never written again.")}</p>
           )}
           <h4 className="lp-layer-title">{t("What your answers show")}</h4>
           {!memory.facts.length && <p className="st-note">{t("No fact yet: a notion needs two answers to “Test me”.")}</p>}

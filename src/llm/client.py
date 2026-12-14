@@ -264,16 +264,23 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
 # A message marked so (what OStudy knows about the student) reaches only a provider that does not
 # train on the data (Provider.no_training): joined to the system prompt there, left out elsewhere,
 # so a switch to another provider drops it too.
-NO_TRAINING_ONLY = "no_training_only"
+# With the value LAST, it is joined to the end of the last message instead: a small model follows what it reads last.
+NO_TRAINING_ONLY, LAST = "no_training_only", "last"
 
 
 def for_provider(messages: list[dict], ref: ModelRef) -> list[dict]:
-    private = [m["content"] for m in messages if m.get(NO_TRAINING_ONLY)]
-    if not private:
+    marked = [m for m in messages if m.get(NO_TRAINING_ONLY)]
+    if not marked:
         return messages
     kept = [m for m in messages if not m.get(NO_TRAINING_ONLY)]
     provider = PROVIDERS.get(ref.provider)
     if not (provider and provider.no_training):
+        return kept
+    private = [m["content"] for m in marked if m[NO_TRAINING_ONLY] != LAST]
+    last = [m["content"] for m in marked if m[NO_TRAINING_ONLY] == LAST]
+    if last and kept:
+        kept = [*kept[:-1], {**kept[-1], "content": "\n\n".join([kept[-1]["content"], *last])}]
+    if not private:
         return kept
     if kept and kept[0]["role"] == "system":
         return [{**kept[0], "content": "\n\n".join([kept[0]["content"], *private])}, *kept[1:]]

@@ -12,7 +12,9 @@ export default function MemoryNote({ note, act, onOpenThread }) {
     <li className="lp-note" data-testid={`note-${note.id}`}>
       <div className="lp-note-head">
         <span className="lp-note-category">{(NOTE_CATEGORIES[note.category] || NOTE_CATEGORIES.level)()}</span>
-        <span className={`st-badge${note.edited ? "" : " st-badge--warn"}`}>{note.edited ? t("Your words") : t("Written by the AI")}</span>
+        <span className={`st-badge${note.confirmed ? "" : " st-badge--warn"}`}>
+          {note.edited ? t("Your words") : note.confirmed ? t("Deduced, confirmed by you") : t("Deduced, to confirm")}
+        </span>
         <span className="st-note">{day(note.updated_at, lang)}</span>
       </div>
       {draft === null ? <p dir="auto" className="lp-note-text">{note.text}</p> : (
@@ -30,8 +32,8 @@ export default function MemoryNote({ note, act, onOpenThread }) {
               {threads.length > 1 ? t("Evidence {n}", { n: i + 1 }) : t("See the evidence")}
             </button>
           ))}
-          <span className="st-note">{t("{n} traces", { n: note.evidence.length })}</span>
-          {!note.confirmed && <button className="lp-link" onClick={() => act(() => api.confirmNote(note.id))}>{t("OK")}</button>}
+          {note.evidence.length > 0 && <span className="st-note">{t("{n} traces", { n: note.evidence.length })}</span>}
+          {!note.confirmed && <button className="lp-link" onClick={() => act(() => api.confirmNote(note.id))}>{t("That's right")}</button>}
           <button className="lp-link" onClick={() => setDraft(note.text)}>{t("Edit")}</button>
           <button className="lp-link" onClick={() => act(() => api.forgetNote(note.id))}>{t("Forget")}</button>
         </div>

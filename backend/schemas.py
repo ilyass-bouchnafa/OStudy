@@ -440,10 +440,13 @@ class NoteEvidence(BaseModel):
     message_id: int
 
 
+NoteCategory = Literal["level", "difficulty", "explanation", "format", "about"]
+
+
 class MemoryNote(BaseModel):
-    """A sentence a model wrote from the traces (src/observer.py), or the student's own words once edited."""
+    """A sentence a model wrote from the traces (src/observer.py), or the student's own words (added, or edited)."""
     id: int
-    category: Literal["level", "difficulty", "explanation", "format"]
+    category: NoteCategory
     text: str
     edited: bool = Field(description="Written again by the student: the model no longer changes it")
     confirmed: bool
@@ -454,6 +457,10 @@ class MemoryNote(BaseModel):
 
 class NoteRequest(BaseModel):
     text: str = Field(min_length=1, max_length=200)
+
+
+class NewNoteRequest(NoteRequest):
+    category: NoteCategory = "about"
 
 
 class RecentNotion(BaseModel):
@@ -489,6 +496,12 @@ class MemoryCounts(BaseModel):
     profile: int = Field(description="Sheets of the synthesis that hold something, out of 4")
 
 
+class MemoryReader(BaseModel):
+    """Who answers first in the tutor mode, and whether it receives what is kept about the student."""
+    provider: str
+    receives: bool = Field(description="Its terms say that it never trains on the data")
+
+
 class MemoryLayers(BaseModel):
     """
     L1 traces, L2 what is concluded from them (facts computed by the code, notes
@@ -502,6 +515,7 @@ class MemoryLayers(BaseModel):
     recent: list[RecentPeriod]
     knowledge: KnowledgeSheet
     counts: MemoryCounts
+    reader: Optional[MemoryReader] = None
 
 
 class LearnerExport(BaseModel):

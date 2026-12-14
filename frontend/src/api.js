@@ -193,6 +193,7 @@ export const api = {
   confirmNote: (id) => call(`${BASE}/learner/notes/${id}/confirm`, { method: "POST" }).then(handle),
   editNote: (id, text) => call(`${BASE}/learner/notes/${id}`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then(handle),
+  addNote: (category, text) => sendJson("POST", "/learner/notes", { category, text }),
   forgetNote: (id) => call(`${BASE}/learner/notes/${id}`, { method: "DELETE" }).then(handle),
   confirmAnswer: (question) => sendJson("POST", `/learner/answers/${question}/confirm`, {}),
   // withMessage: the question it was deduced from, and its answer, are deleted too
