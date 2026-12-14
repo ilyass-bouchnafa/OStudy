@@ -55,3 +55,6 @@ docs/
 *~
 .DS_Store
 Thumbs.db
+
+# Conversations replayed on the student's own courses (evaluation/scenarios.py)
+evaluation/runs/scenarios_*.json
