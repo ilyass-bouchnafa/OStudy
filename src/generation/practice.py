@@ -74,6 +74,10 @@ _NO_ANSWER = re.compile(r"^\W*(?:(?:je )?(?:ne )?s(?:ais|ait) pas|jsp|aucune id[
                         r"no (?:lo )?s[ée]|ni idea|لا أعرف|لا ادري|لا أدري)\W*$", re.IGNORECASE)
 
 
+_SAYS_NOT_KNOWN = re.compile(r"\b(?:sa(?:is|it) pas|jsp|idk|don'?t know|no idea|aucune id[ée]e|no (?:lo )?s[ée]|ni idea)\b|لا أعرف|لا أدري",
+                             re.IGNORECASE)
+
+
 def _plain(text: str) -> str:
     """Lower case, without accents, in any script."""
     letters = unicodedata.normalize("NFKD", text or "")
@@ -208,6 +212,8 @@ def covers(points: list[dict], question: dict) -> bool:
     asked = set(re.findall(r"\w+", _plain(question["question"])))
     wanted = {w for w in re.findall(r"\w+", _plain(question["answer"])) if len(w) > 3 and w not in asked and w not in _SMALL_WORDS}
     held = set(re.findall(r"\w+", _plain(" ".join(p["text"] for p in points))))
+    if len(points) < 2 and len(wanted) >= 8:    # a whole paragraph in one point: "1 / 1" for half an answer
+        return False
     return len(wanted) < 4 or len(wanted & held) / len(wanted) >= 0.4
 
 
@@ -262,7 +268,8 @@ def mark(data: dict, answer: str, question: Optional[dict] = None, passage: str 
     if not points:
         return None
     mistakes = [{"quote": " ".join(str(m["quote"]).split())[:300], "why": " ".join(str(m["why"]).split())[:400]}
-                for m in data.get("mistakes") or [] if isinstance(m, dict) and m.get("why") and not _OMISSION.search(str(m["why"])) and _said(m.get("quote"), answer)]
+                for m in data.get("mistakes") or [] if isinstance(m, dict) and m.get("why") and not _OMISSION.search(str(m["why"])) and _said(m.get("quote"), answer)
+                and not _SAYS_NOT_KNOWN.search(str(m["quote"]))]
     result = " ".join(str(data.get("result") or "").split())
     wrong_result = False
     if (question or {}).get("kind") == "exercise" and 0 < len(result) <= 60:
@@ -298,7 +305,7 @@ async def correct(question: dict, answer: str) -> dict:
             marked = mark(read_json(completion.content), answer, question, passage)
         except ValueError:
             marked = None
-        if marked and question.get("kind") != "exercise" and marked["verdict"] == CORRECT and not covers(marked["points"], question):
+        if marked and question.get("kind") != "exercise" and marked["verdict"] != INCORRECT and not covers(marked["points"], question):
             incomplete = {**marked, "verdict": PARTIAL}
             messages = [*messages[:2], {"role": "assistant", "content": completion.content},
                         {"role": "user", "content": "Your points leave out parts of <expected_answer>. Write the whole object again with "

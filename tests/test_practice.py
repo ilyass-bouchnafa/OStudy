@@ -303,3 +303,16 @@ def test_the_judge_speaks_the_language_of_the_question(fake_llm):
     fake_llm.reply(POINTS)
     asyncio.run(practice.correct({**EXAM, "question": "What does the inode of a file contain?"}, "the rights"))
     assert "Write in English" in fake_llm.requests[0]["messages"][0]["content"] and llm
+
+
+def test_half_of_a_long_answer_is_not_one_point_of_one(api, fake_llm):
+    """Seen on 2026-12-14: "partial, 1 / 1", and "the other I don't know" counted as a mistake."""
+    question = {**EXAM, "question": "Comparez les formes canonique et standard.", "answer":
+                "La première garde des inégalités sans variables d'écart ; la seconde introduit des variables d'écart positives "
+                "ou nulles pour transformer chaque contrainte en égalité."}
+    said = "l'une garde les inégalités, l'autre je sais pas"
+    first = {"point": "La première garde des inégalités sans variables d'écart", "got": True, "quote": "l'une garde les inégalités"}
+    one = {"points": [first], "mistakes": [{"quote": "l'autre je sais pas", "why": "La différence n'est pas expliquée."}], "advice": "a"}
+    fake_llm.reply(one, {**one, "points": [first, {"point": "La seconde introduit des variables d'écart", "got": False}]})
+    body = send(api, exam(question), said).json()
+    assert (body["verdict"], body["score"], body["out_of"], body["mistakes"]) == ("partial", 1, 2, [])
