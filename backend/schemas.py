@@ -116,7 +116,7 @@ class Suggestion(BaseModel):
 
 Verdict = Literal["in_course", "partial", "not_in_course", "not_in_selection", "no_documents"]
 TutorPolicy = Literal["course", "partial", "off_course", "outside_selection", "no_documents",
-                      "hint", "check", "rephrase", "lookup", "quiz", "memory", "identity"]
+                      "hint", "check", "rephrase", "lookup", "quiz", "memory", "identity", "overview"]
 
 
 class Segment(BaseModel):
@@ -201,6 +201,7 @@ class QuizQuestion(BaseModel):
     source: Source
     picked: Optional[int] = Field(default=None, description="A quiz checked by the server: the student's first choice")
     correct: Optional[bool] = Field(default=None, description="A quiz checked by the server: was that choice right")
+    hints: list[str] = Field(default=[], description="The hints the student asked for (/study/hint)")
 
 
 class Flashcard(BaseModel):
@@ -224,6 +225,28 @@ class CompareTable(BaseModel):
     rows: list[TableRow]
 
 
+class ExamPoint(BaseModel):
+    text: str = Field(description="One thing the question gives marks for")
+    got: bool = Field(description="The student said it (their words were found in the answer)")
+
+
+class ExamMistake(BaseModel):
+    quote: str = Field(description="The student's words")
+    why: str
+
+
+class ExamCorrection(BaseModel):
+    answer: str = Field(description="What the student wrote")
+    verdict: Literal["correct", "partial", "incorrect"]
+    score: int = Field(description="Points found, counted by the code")
+    out_of: int = Field(description="0: nothing was answered")
+    points: list[ExamPoint] = []
+    mistakes: list[ExamMistake] = []
+    advice: str = ""
+    expected_wrong: bool = Field(default=False, description="The judge found an error in the generated solution")
+    counted: bool = Field(default=False, description="It counts in the mastery of its notion")
+
+
 class ExamQuestion(BaseModel):
     kind: Literal["question", "exercise"] = Field(
         default="question", description="exercise: a method of the course applied to a new case; its answer is worked out")
@@ -231,6 +254,8 @@ class ExamQuestion(BaseModel):
     answer: str = Field(description="Expected answer, supported by the cited page (course or answer key)")
     source: Source
     from_exam: Optional[Source] = Field(default=None, description="The past exam question it is modelled on, if any")
+    hints: list[str] = Field(default=[], description="The hints the student asked for (/study/hint)")
+    attempt: Optional[ExamCorrection] = Field(default=None, description="The last answer the student wrote, corrected")
 
 
 class MindMapNode(BaseModel):
@@ -385,8 +410,8 @@ class Forgotten(BaseModel):
 
 class MemoryTrace(BaseModel):
     ref: str = Field(description="Its name in the evidence of a note")
-    kind: Literal["quiz", "flashcard", "question", "exercise", "hint", "check", "simpler", "lookup", "study"]
-    correct: Optional[bool] = Field(description="quiz, check: right or not; flashcard: knew it; None: does not apply")
+    kind: Literal["quiz", "flashcard", "question", "exercise", "hint", "check", "simpler", "lookup", "study", "exam"]
+    correct: Optional[bool] = Field(description="quiz, check, exam: right or not; flashcard: knew it; None: does not apply")
     notion: Optional[str] = None
     detail: dict = Field(default_factory=dict, description="mode, verdict, rung of the hint, study tool")
     drive_id: Optional[str] = None
@@ -536,6 +561,26 @@ class QuizAnswerResponse(BaseModel):
     correct: bool
     answer: int
     explanation: str = ""
+
+
+class HintRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    message_id: int
+    question: int = Field(ge=0)
+
+
+class HintResponse(BaseModel):
+    question: int
+    hints: list[str] = Field(description="The hints of this question so far, the newest last")
+    more: bool = Field(description="Another one can be asked")
+
+
+class ExamAnswerRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=100)
+    message_id: int
+    question: int = Field(ge=0)
+    answer: str = Field(min_length=1, max_length=6000)
+    answer_seen: bool = Field(default=False, description="The expected answer had been shown: not counted in the mastery")
 
 
 class StudyRequest(BaseModel):

@@ -83,3 +83,74 @@ test("an exam of the course outside the documents is suggested, added on a click
   act(() => line.querySelector("button").click());
   expect(onAddExam).toHaveBeenCalledWith({ drive_id: "qcm", name: "QCM_VF.pdf" });
 });
+
+describe("answering", () => {
+  const attempt = {
+    answer: "Les droits", verdict: "partial", score: 1, out_of: 2, advice: "Ajoute la taille.", counted: false, expected_wrong: false,
+    points: [{ text: "Les droits", got: true }, { text: "La taille", got: false }],
+    mistakes: [{ quote: "le nom aussi", why: "Il est dans le répertoire." }],
+  };
+  const write = (text) => {
+    const box = container.querySelector("textarea");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, text);
+    act(() => { box.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+  const one = (q = {}) => [{ ...QUESTIONS[1], hints: [], ...q }];
+
+  test("the student writes, the answer is corrected point by point, beside the expected one", async () => {
+    const onAnswer = jest.fn(() => Promise.resolve());
+    render({ questions: one(), onAnswer, draftKey: "a" });
+    expect(button("Correct my answer").disabled).toBe(true);
+    write("Les droits");
+    await act(async () => button("Correct my answer").click());
+    expect(onAnswer).toHaveBeenCalledWith(0, "Les droits", false);
+    render({ questions: one({ attempt }), onAnswer, draftKey: "a" });
+    expect(container.querySelector(".ex-mark-head").textContent).toContain("Partly right");
+    expect(container.querySelector(".ex-mark-score").textContent).toBe("1 / 2 points");
+    expect(container.querySelectorAll(".ex-point--got, .ex-point--missing")).toHaveLength(2);
+    expect(container.querySelector(".ex-mistake").textContent).toContain("le nom aussi");
+    expect(container.querySelector(".ex-both .ex-answer").textContent).toContain("Tout sauf le contenu.");
+    expect(container.querySelector("textarea")).toBeNull();
+    act(() => button("Write it again").click());
+    expect(container.querySelector("textarea").value).toBe("Les droits");
+    expect(container.querySelector(".ex-answer")).toBeNull();          // written again without the answer in sight
+  });
+
+  test("an answer written after reading the expected one says so", async () => {
+    const onAnswer = jest.fn(() => Promise.resolve());
+    render({ questions: one(), onAnswer, draftKey: "b" });
+    act(() => button("Show the answer").click());
+    write("Tout sauf le contenu");
+    await act(async () => button("Correct my answer").click());
+    expect(onAnswer).toHaveBeenCalledWith(0, "Tout sauf le contenu", true);
+  });
+
+  test("a failed correction keeps the text, even after leaving the conversation", async () => {
+    const onAnswer = jest.fn(() => Promise.reject(new Error("no model answered")));
+    render({ questions: one(), onAnswer, draftKey: "c" });
+    write("Ma longue réponse");
+    await act(async () => button("Correct my answer").click());
+    expect(container.querySelector("[role=alert]").textContent).toContain("no model answered");
+    act(() => root.render(<div />));
+    render({ questions: one(), onAnswer, draftKey: "c" });
+    expect(container.querySelector("textarea").value).toBe("Ma longue réponse");
+  });
+
+  test("hints come one at a time, at most two", async () => {
+    const onHint = jest.fn(() => Promise.resolve());
+    render({ questions: one(), onAnswer: jest.fn(), onHint });
+    await act(async () => button("A hint").click());
+    expect(onHint).toHaveBeenCalledWith(0);
+    render({ questions: one({ hints: ["Pense à ls -l."] }), onAnswer: jest.fn(), onHint });
+    expect(container.querySelector(".hn").textContent).toContain("Pense à ls -l.");
+    expect(button("Another hint")).toBeTruthy();
+    render({ questions: one({ hints: ["a", "b"] }), onAnswer: jest.fn(), onHint });
+    expect(button("hint")).toBeUndefined();
+  });
+
+  test("a skill being tried has no box and no hint", () => {
+    render({});
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(button("A hint")).toBeUndefined();
+  });
+});

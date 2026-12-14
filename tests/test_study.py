@@ -53,7 +53,8 @@ def test_a_quiz_keeps_only_the_questions_that_pass_the_checks(fake_llm, document
     body = response.json()
     questions = body["study"]["questions"]
     assert [q["question"] for q in questions] == ["A quoi sert une sequence ?", "Que stocke un BLOB ?"]
-    first = questions[0]
+    assert questions[0]["answer"] is None and questions[0]["explanation"] == ""     # on the server until answered
+    _, first = conversation_store.practice_question("t1", body["message_ids"][1], 0)
     assert first["choices"][first["answer"]] == "Generer des numeros uniques"       # still right once shuffled
     assert first["source"]["page"] == 5 and questions[1]["source"]["page"] == 22
     assert body["title"] == "Quiz · Cours Final.pdf"

@@ -46,6 +46,10 @@ from backend.schemas import (
     ChatRequest,
     FlashcardMarkRequest,
     FlashcardMarkResponse,
+    ExamAnswerRequest,
+    ExamCorrection,
+    HintRequest,
+    HintResponse,
     QuizAnswerRequest,
     QuizAnswerResponse,
     ChatResponse,
@@ -96,8 +100,10 @@ from src.config import (FFMPEG_DIR, LOG_FORMAT, LOG_LEVEL, MAX_AUDIO_MB, MAX_UPL
 
 logging_setup.configure(LOG_LEVEL, LOG_FORMAT)
 from src.document_view import build_view
-from src.generation.conversation_store import (answer_quiz, append_message, delete_messages, mark_flashcard, get_messages, get_scope, list_threads, set_feedback,
-                                                  set_scope)
+from src.generation import practice
+from src.generation.conversation_store import (answer_quiz, append_message, delete_messages, get_messages, get_scope, hints_of,
+                                               list_threads, mark_flashcard, practice_question, public_study, save_exam_answer,
+                                               save_hint, set_feedback, set_scope)
 from src.generation.llm_chain import ask_async, clear_memory
 from src.generation.llm_direct import ask_direct
 from src.export_docx import markdown_to_docx
@@ -389,7 +395,7 @@ def _remember(record, *args, **kwargs) -> None:
 
 async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
     result = await _ask(req, thread_id, on_event)
-    _remember(student_memory.record_answer, thread_id, req.mode, result)
+    _remember(student_memory.record_answer, thread_id, req.mode, result, req.move)
     return result
 
 
@@ -447,6 +453,8 @@ async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None,
         raise _http_error("Running the skill", e) from e
     topic = (topic or "").strip() or None
     study_data = result.study(topic)
+    if save and study_data.get("kind") == "quiz":
+        study_data["graded"] = True             # answered here: each first answer counts in what the student knows
     scope_summary = scope.summary() if not topic or scope.active else None
     message_ids = [append_message(thread_id, "human", result.title, mode="study"),
                    append_message(thread_id, "ai", result.content, mode="study", sources=result.sources,
@@ -455,7 +463,7 @@ async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None,
         _remember(student_memory.record_trace, "study", thread_id=thread_id, message_id=message_ids[0],
                   source=(result.sources or [None])[0], detail={"skill": skill.id})
     usage = result.usage or {}
-    return {"title": result.title, "answer": result.content, "sources": result.sources, "study": study_data,
+    return {"title": result.title, "answer": result.content, "sources": result.sources, "study": public_study(study_data),
             "message_ids": message_ids, "thread_id": thread_id, "model": usage.get("model"),
             "notice": _fallback_notice(usage), "scope": scope_summary}
 
@@ -497,6 +505,50 @@ def study_answer(req: QuizAnswerRequest):
     if result is None:
         raise HTTPException(404, detail="No such question to answer in this conversation.")
     return result
+
+
+@app.post("/study/hint", response_model=HintResponse, responses={404: {"model": ErrorResponse}})
+async def study_hint(req: HintRequest):
+    """A hint on a question of a quiz or of an exam, when the student asks for one; it never gives the answer."""
+    found = practice_question(req.thread_id, req.message_id, req.question)
+    if found is None:
+        raise HTTPException(404, detail="No such question in this conversation.")
+    kind, question = found
+    hints, most = hints_of(req.thread_id, req.message_id, req.question), practice.HINTS_MAX[kind]
+    if len(hints) < most and (hint := await practice.write_hint(kind, question, len(hints), hints)) is None:
+        most = len(hints)                       # nothing more to say without giving the answer
+    elif len(hints) < most:
+        hints = save_hint(req.thread_id, req.message_id, req.question, len(hints), hint)
+        _remember(student_memory.record_trace, "hint", thread_id=req.thread_id, message_id=req.message_id,
+                  source=question.get("source"), detail={"skill": kind, "rung": len(hints), "button": "hint"})
+    return {"question": req.question, "hints": hints, "more": len(hints) < most}
+
+
+@app.post("/study/exam/answer", response_model=ExamCorrection,
+          responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+async def study_exam_answer(req: ExamAnswerRequest):
+    """The student's own answer to an exam question, corrected point by point (src/generation/practice.py)."""
+    found = practice_question(req.thread_id, req.message_id, req.question)
+    if found is None or found[0] != "exam":
+        raise HTTPException(404, detail="No such question to answer in this conversation.")
+    question = found[1]
+    if not req.answer.strip():
+        raise HTTPException(422, detail="Write your answer first.")
+    try:
+        correction = await practice.correct(question, req.answer)
+    except StudyError as e:
+        raise HTTPException(422, detail=str(e)) from e
+    except Exception as e:
+        raise _http_error("Correcting the answer", e) from e
+    saved = save_exam_answer(req.thread_id, req.message_id, req.question, question.get("source"), req.answer, correction,
+                             req.answer_seen)
+    detail = {"correct": None if saved["verdict"] == "partial" else saved["verdict"] == "correct",
+              "marks": f"{saved['score']}/{saved['out_of']}" if saved["out_of"] else None,
+              "hints": len(hints_of(req.thread_id, req.message_id, req.question)) or None,
+              "missing": "; ".join(p["text"] for p in saved["points"] if not p["got"])[:200] or None}
+    _remember(student_memory.record_trace, "exam", thread_id=req.thread_id, message_id=req.message_id,
+              source=question.get("source"), detail={k: v for k, v in detail.items() if v is not None})
+    return saved
 
 
 @app.post("/study/flashcard", response_model=FlashcardMarkResponse, responses={404: {"model": ErrorResponse}})

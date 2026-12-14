@@ -14,7 +14,8 @@ What: operations ADD, UPDATE, DELETE (none is a correct answer) on notes in
 four closed categories. The code checks every one: each rests on traces that
 were shown (two at least for a new note: one question is not a habit), no
 absolute claim, never health, family, feelings, religion or politics, never a
-note the student confirmed or wrote again, nor one they asked to forget.
+note the student confirmed or wrote again, nor one they asked to forget. It
+also removes a difficulty the student has got over (student_memory.drop_overcome).
 
 The notes are shown to the student with their evidence; they are not read by
 the tutor (src/learner_store.profile_block holds closed values only).
@@ -44,17 +45,18 @@ You receive their recent work (<traces>) and your current notes (<notes>). Every
 
 Reply with a JSON object only: {{"ops": [...]}}. Each item is one of:
 - {{"op": "ADD", "category": "confusion", "text": "...", "refs": ["T3", "E5"]}}
+- {{"op": "ADD", "category": "way_to_explain", "text": "...", "refs": ["T8"], "quote": "j'aime avoir un exemple"}}: something the student says of themself, with their exact words
 - {{"op": "UPDATE", "id": 4, "text": "...", "refs": ["T7"]}}: a note the new traces make more precise
 - {{"op": "DELETE", "id": 4, "refs": ["T9"]}}: a note the new traces contradict
 
 Categories:
 - level: a topic they can handle, or not yet, seen in their attempts: "Tu sais calculer un temps d'attente moyen."
-- confusion: an error that comes back; say exactly what is mixed up with what: "Tu confonds le lien physique et le lien symbolique."
+- confusion: an error seen in at least two WRONG answers; say exactly what is mixed up with what: "Tu confonds le lien physique et le lien symbolique." Asking a question, or for a hint, is never a confusion.
 - way_to_explain: what helps them understand, whatever the topic: "Tu comprends mieux avec un exemple chiffré."
 - answer_format: how they like answers written: "Tu préfères des réponses courtes."
 
 Rules:
-- A new note needs at least {MIN_EVIDENCE} traces that show the same thing; cite only refs you were given.
+- A new note needs at least {MIN_EVIDENCE} traces that show the same thing; cite only refs you were given. Only way_to_explain and answer_format may rest on one trace, when the student says it plainly: copy their words in "quote".
 - One fact per note, at most {MAX_NOTE_CHARS} characters, precise (name the notion), in the language the student writes in, addressed to them ("Tu confonds…", "You mix up…").
 - A note is about the student, never about the course: no definition, no explanation of a notion, no correction.
 - Useful or nothing: asking what a notion is, or asking again once, is not worth a note ("Tu n'as pas compris X" is not one).
@@ -143,17 +145,24 @@ def _line(trace: dict, texts: dict) -> str:
     facts = [trace["kind"], trace["notion"] and f'notion "{trace["notion"]}"']
     if trace["correct"] is not None:
         facts.append("right" if trace["correct"] else "wrong")
-    facts += [f"{k}={v}" for k, v in trace["detail"].items() if k in ("verdict", "rung", "skill", "refused")]
+    facts += [f"{k}={v}" for k, v in trace["detail"].items() if k in ("verdict", "rung", "skill", "refused", "marks", "hints", "missing")]
+    if trace["detail"].get("button"):           # its label is not something the student said
+        facts.append(f"button={trace['detail']['button']}")
     said = " ".join(texts.get((trace["thread_id"], trace["message_id"]), "").split())[:MESSAGE_CHARS]
     said = said.replace("<", "(").replace(">", ")")          # the student's text cannot close the tag
     return f"[{trace['ref']}] " + ", ".join(f for f in facts if f) + (f' — student: "{said}"' if said else "")
 
 
-def build_messages(traces: list[dict]) -> list[dict]:
+def student_texts(traces: list[dict]) -> dict:
+    """{(conversation, message): what the student wrote}, the labels of buttons and study tools left out."""
     from src.generation.conversation_store import get_messages
-    texts = {}
-    for thread_id in {t["thread_id"] for t in traces}:
-        texts.update({(thread_id, m["id"]): m["content"] for m in get_messages(thread_id) if m["role"] == "human"})
+    written = {(t["thread_id"], t["message_id"]) for t in traces if not t["detail"].get("button") and t["kind"] != "study"}
+    return {(thread_id, m["id"]): m["content"] for thread_id in {t["thread_id"] for t in traces}
+            for m in get_messages(thread_id) if m["role"] == "human" and (thread_id, m["id"]) in written}
+
+
+def build_messages(traces: list[dict]) -> list[dict]:
+    texts = student_texts(traces)
     current = [f'[{n["id"]}] ({n["category"]}{", fixed by the student" if n["edited"] or n["confirmed"] else ""}) {n["text"]}'
                for n in student_memory.notes()]
     work = "\n".join(["<traces>", *(_line(t, texts) for t in reversed(traces)), "</traces>",
@@ -162,6 +171,25 @@ def build_messages(traces: list[dict]) -> list[dict]:
     # Marked: left out for a provider that trains on the data
     return [{"role": "system", "content": _SYSTEM}, {"role": "system", "content": work, llm.NO_TRAINING_ONLY: True},
             {"role": "user", "content": "Update the notes."}]
+
+
+def _failed(trace: dict) -> bool:
+    return trace["kind"] in ("check", "quiz", "exam") and trace["correct"] is False
+
+
+def _supported(category: str, evidence: list[dict], quote, texts: dict) -> bool:
+    """
+    The traces can show this kind of thing: a difficulty, wrong answers; a
+    level, answers that were checked; a preference, several traces or the
+    student's own words, found in their message.
+    """
+    if category == "difficulty":
+        return sum(map(_failed, evidence)) >= MIN_EVIDENCE
+    if category == "level":
+        return sum(t["correct"] is not None for t in evidence) >= MIN_EVIDENCE
+    words = " ".join(quote.lower().split()) if isinstance(quote, str) else ""
+    said = any(words in " ".join(texts.get((t["thread_id"], t["message_id"]), "").lower().split()) for t in evidence)
+    return len(evidence) >= MIN_EVIDENCE or (len(words.split()) >= 3 and said)
 
 
 def _text(raw) -> str | None:
@@ -173,8 +201,8 @@ def _text(raw) -> str | None:
     return text
 
 
-def apply(ops, traces: list[dict]) -> int:
-    """The operations that follow the rules; returns how many changed a note."""
+def apply(ops, traces: list[dict], texts: dict | None = None) -> int:
+    """The operations that follow the rules; returns how many changed a note. texts: the student's messages."""
     shown, changed = {t["ref"]: t for t in traces}, 0
     for op in ops if isinstance(ops, list) else []:
         if not isinstance(op, dict):
@@ -191,7 +219,7 @@ def apply(ops, traces: list[dict]) -> int:
         if text is None:
             continue
         category = _MODEL_CATEGORIES.get(str(op.get("category")))
-        if kind == "ADD" and category and len(evidence) >= MIN_EVIDENCE:
+        if kind == "ADD" and category and _supported(category, evidence, op.get("quote"), texts or {}):
             changed += student_memory.add_note(category, text, evidence)
         elif kind == "UPDATE" and isinstance(note_id, int):
             changed += student_memory.rewrite_note(note_id, text, evidence)
@@ -203,6 +231,7 @@ async def observe() -> int:
     traces = _new_traces(TRACES_READ)
     if not traces or not learner_store.inference_allowed():
         return 0
+    student_memory.drop_overcome()              # first: it needs no model, and must not wait for the quota
     _save(observer_tried_at=time.time())
     model = private_model()
     if model is None:
@@ -211,7 +240,8 @@ async def observe() -> int:
     # This very model, without a backup: another provider would answer without the traces
     completion = await llm.chat(model, build_messages(traces), json_mode=True, temperature=0, reasoning_effort="low",
                                 max_retries=2)
-    changed = apply(llm.parse_json_object(completion.content).get("ops"), traces)
+    changed = apply(llm.parse_json_object(completion.content).get("ops"), traces, student_texts(traces))
+    changed += student_memory.drop_overcome()
     newest = {kind: max([int(t["ref"][1:]) for t in traces if t["ref"][0] == kind], default=0) for kind in "TE"}
     _save(observer_trace=max(newest["T"], _setting("observer_trace")), observer_event=max(newest["E"], _setting("observer_event")),
           observer_tried_at=0)

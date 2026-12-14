@@ -336,6 +336,18 @@ describe("the tutor's test me", () => {
     expect(container.textContent).toContain("Page 12.");
     expect(container.textContent).not.toContain("Start again");
   });
+
+  test("a hint is asked before choosing, then stays under the question", async () => {
+    const onHint = jest.fn(() => Promise.resolve());
+    const button = () => container.querySelector(".hn-btn");
+    const message = graded([open]);
+    act(() => root.render(<MessageBubble message={message} onQuizAnswer={jest.fn()} onHint={onHint} />));
+    await act(async () => button().click());
+    expect(onHint).toHaveBeenCalledWith(message, 0);
+    act(() => root.render(<MessageBubble message={graded([{ ...open, hints: ["Pense à la clé."] }])} onQuizAnswer={jest.fn()} onHint={onHint} />));
+    expect(container.querySelector(".hn").textContent).toContain("Pense à la clé.");
+    expect(button()).toBeNull();                                      // one hint for a quiz question
+  });
 });
 
 test("what the tutor just deduced is announced under its answer, only with its actions", () => {

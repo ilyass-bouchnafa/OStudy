@@ -78,7 +78,7 @@ def test_direct_mode_error_is_an_http_error_not_an_answer(client, monkeypatch):
 
     monkeypatch.setattr(llm_direct, "call_llm", failing_llm)
     monkeypatch.setattr(llm_direct, "get_history", lambda *args, **kwargs: [])
-    response = client.post("/chat", json={"message": "bonjour", "mode": "direct"})
+    response = client.post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"})
     assert response.status_code == 500 and "boom" not in response.json()["detail"]
 
 

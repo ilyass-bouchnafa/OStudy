@@ -206,6 +206,13 @@ class FakeLLM:
 
 
 @pytest.fixture(autouse=True)
+def quizzes_not_read_again(monkeypatch):
+    """A quiz is one call: a test sets VERIFY_QUIZ when it needs the second reading."""
+    from src.generation import study
+    monkeypatch.setattr(study, "VERIFY_QUIZ", False)
+
+
+@pytest.fixture(autouse=True)
 def no_observer(monkeypatch):
     """No note on the student is asked to a model after an answer: a test sets ENABLED when it needs one."""
     from src import observer

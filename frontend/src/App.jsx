@@ -477,16 +477,35 @@ export default function App({ account = null, onSignOut }) {
     api.markFlashcard(threadId, message.dbId, card, mark).catch(() => {});
   }, [threadId]);
 
+  // What the server says of a question of a quiz or of an exam, put on it
+  const updateQuestion = useCallback((message, question, change) => {
+    const list = message.study?.kind === "exam" ? "exam_questions" : "questions";
+    setMessages(prev => prev.map(m => (m.id !== message.id ? m : {
+      ...m, study: { ...m.study, [list]: m.study[list].map((q, i) => (i === question ? { ...q, ...change } : q)) },
+    })));
+  }, []);
+
   const handleQuizAnswer = useCallback(async (message, question, choice) => {
     try {
-      const checked = await api.answerQuiz(threadId, message.dbId, question, choice);
-      setMessages(prev => prev.map(m => (m.id !== message.id ? m : {
-        ...m, study: { ...m.study, questions: m.study.questions.map((q, i) => (i === question ? { ...q, ...checked } : q)) },
-      })));
+      updateQuestion(message, question, await api.answerQuiz(threadId, message.dbId, question, choice));
     } catch (err) {
       window.alert(t("Your answer could not be checked: {error}", { error: err.message }));
     }
-  }, [threadId]);
+  }, [threadId, updateQuestion]);
+
+  // An error stays under the box, with the text written (components/ExamQuestions.jsx)
+  const handleExamAnswer = useCallback(async (message, question, answer, answerSeen) => {
+    updateQuestion(message, question, { attempt: await api.answerExam(threadId, message.dbId, question, answer, answerSeen) });
+  }, [threadId, updateQuestion]);
+
+  const handleHint = useCallback(async (message, question) => {
+    try {
+      const { hints } = await api.studyHint(threadId, message.dbId, question);
+      updateQuestion(message, question, { hints });
+    } catch (err) {
+      window.alert(t("No hint could be given: {error}", { error: err.message }));
+    }
+  }, [threadId, updateQuestion]);
 
   // ── Rating of an answer ───────────────────────────────────────────────────
   // Shown at once; put back if the server did not save it
@@ -846,6 +865,8 @@ export default function App({ account = null, onSignOut }) {
               onExplainAnyway={handleExplainAnyway}
               onMove={handleMove}
               onQuizAnswer={handleQuizAnswer}
+              onExamAnswer={handleExamAnswer}
+              onHint={handleHint}
               onLearned={learnedActions}
               onOpenMemory={() => openSettingsPart("memory")}
               onFlashcardMark={handleFlashcardMark}

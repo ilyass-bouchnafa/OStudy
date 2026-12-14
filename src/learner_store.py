@@ -84,8 +84,35 @@ def _connect():
         conn.close()
 
 
+_EVENTS = """
+        CREATE TABLE IF NOT EXISTS learner_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK (kind IN ('quiz', 'flashcard', 'exam')),
+            thread_id TEXT NOT NULL,
+            message_id INTEGER NOT NULL,
+            item INTEGER NOT NULL,
+            correct INTEGER,
+            choices INTEGER,
+            chunk_uid TEXT,
+            drive_id TEXT,
+            page INTEGER,
+            notion TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+"""
+
+
+def _accept_exam_events(conn) -> None:
+    """A file made before the exam answers: its events are copied to a table that accepts them (same ids)."""
+    made = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'learner_events'").fetchone()
+    if made and "'exam'" not in made[0]:
+        conn.executescript("BEGIN IMMEDIATE; ALTER TABLE learner_events RENAME TO learner_events_before;" + _EVENTS
+                           + "INSERT INTO learner_events SELECT * FROM learner_events_before; DROP TABLE learner_events_before; COMMIT;")
+
+
 def _create(conn) -> None:
-    conn.executescript("""
+    _accept_exam_events(conn)
+    conn.executescript(_EVENTS + """
         CREATE TABLE IF NOT EXISTS profile_answers (
             question_id TEXT PRIMARY KEY,
             value TEXT NOT NULL,
@@ -115,20 +142,6 @@ def _create(conn) -> None:
             value TEXT NOT NULL,
             count INTEGER NOT NULL,
             PRIMARY KEY (question_id, value)
-        );
-        CREATE TABLE IF NOT EXISTS learner_events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL CHECK (kind IN ('quiz', 'flashcard')),
-            thread_id TEXT NOT NULL,
-            message_id INTEGER NOT NULL,
-            item INTEGER NOT NULL,
-            correct INTEGER,
-            choices INTEGER,
-            chunk_uid TEXT,
-            drive_id TEXT,
-            page INTEGER,
-            notion TEXT NOT NULL,
-            created_at REAL NOT NULL
         );
         CREATE INDEX IF NOT EXISTS learner_events_thread ON learner_events (thread_id, message_id);
         CREATE TABLE IF NOT EXISTS chunk_notion (
@@ -591,7 +604,8 @@ def _notion(conn, source: dict) -> str:
                            (source["drive_id"], source["page"])).fetchone()
         if row:
             return row[0]
-    return notion_of_source(source)
+    metadata = {"section_title": source.get("section_title"), "source": source.get("file")}
+    return notion_finder.heading(source.get("excerpt") or "", metadata) or notion_of_source({**source, "excerpt": ""})
 
 
 def bkt(p_known: float, correct: bool, choices: int) -> float:
@@ -607,7 +621,7 @@ def bkt(p_known: float, correct: bool, choices: int) -> float:
 def _rebuild(conn, keys: Optional[set] = None) -> None:
     """The mastery of these notions (all when None), replayed from their events in order."""
     rows = conn.execute("SELECT drive_id, notion, correct, choices, created_at FROM learner_events "
-                        "WHERE kind = 'quiz' AND correct IS NOT NULL ORDER BY id").fetchall()
+                        "WHERE kind IN ('quiz', 'exam') AND correct IS NOT NULL ORDER BY id").fetchall()
     states: dict = {}
     for drive_id, notion, correct, choices, at in rows:
         key = (drive_id or "", notion)
@@ -634,8 +648,12 @@ def record_event(kind: str, *, thread_id: str, message_id: int, item: int, sourc
                  correct: Optional[bool] = None, choices: Optional[int] = None) -> None:
     """
     An answer of the student: "quiz" (the first answer to a question of
-    "test me", checked by the server: counted in the mastery), "flashcard"
+    "test me", checked by the server: counted in the mastery), "exam" (the
+    first answer written to an exam question; None when it is partly right, or
+    written after the expected answer was shown: not counted), "flashcard"
     (a mark, correct = knew, None = mark removed: a signal, not counted).
+    choices: how easily the answer is found without knowing it (1 chance in
+    `choices`); a hint taken makes it easier.
     """
     source = source or {}
     with _connect() as conn:
@@ -644,7 +662,7 @@ def record_event(kind: str, *, thread_id: str, message_id: int, item: int, sourc
                      "drive_id, page, notion, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                      (kind, thread_id, message_id, item, None if correct is None else int(correct), choices,
                       source.get("chunk_uid"), source.get("drive_id"), source.get("page"), notion, time.time()))
-        if kind == "quiz":
+        if kind in ("quiz", "exam"):
             _rebuild(conn, {(source.get("drive_id") or "", notion)})
         conn.commit()
 

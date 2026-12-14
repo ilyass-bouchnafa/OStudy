@@ -161,6 +161,30 @@ def _create(conn) -> None:
             PRIMARY KEY (message_id, question)
         )
     """)
+    # Exam questions: every answer the student wrote, with its correction (the last one is shown)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS exam_answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id INTEGER NOT NULL,
+            question INTEGER NOT NULL,
+            thread_id TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            correction_json TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )
+    """)
+    # The hints the student asked for, on a quiz or an exam question
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS study_hints (
+            message_id INTEGER NOT NULL,
+            question INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            thread_id TEXT NOT NULL,
+            hint TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            PRIMARY KEY (message_id, question, position)
+        )
+    """)
     conn.commit()
 
 
@@ -201,17 +225,23 @@ def get_messages(thread_id: str) -> List[Dict]:
             (thread_id,),
         ).fetchall()
         answers = _quiz_answers(conn, thread_id)
+        hints, corrections = _hints(conn, thread_id), _corrections(conn, thread_id)
     marks = learner_store.flashcard_marks(thread_id)
     return [
         {"id": r[0], "role": r[1], "content": r[2], "mode": r[3],
          "sources": json.loads(r[4]) if r[4] else [], "refused": bool(r[5]), "unsourced": bool(r[6]),
          "scope": json.loads(r[7]) if r[7] else None, "suggestions": json.loads(r[8]) if r[8] else [],
          "feedback": {"rating": _RATING_NAMES[r[9]], "comment": r[10]} if r[9] is not None else None,
-         "study": _with_marks(public_study(json.loads(r[11]), answers.get(r[0])), marks.get(r[0])) if r[11] else None,
+         "study": _with_marks(public_study(json.loads(r[11]), answers.get(r[0]), hints.get(r[0]), corrections.get(r[0])),
+                              marks.get(r[0])) if r[11] else None,
          "segments": json.loads(r[12]) if r[12] else None, "verdict": r[13], "policy": r[14],
          "tutor_state": json.loads(r[15]) if r[15] else None}
         for r in rows
     ]
+
+
+# What the student did on the quizzes and exam questions of a conversation: deleted with it
+_PRACTICE_TABLES = ("quiz_answers", "exam_answers", "study_hints")
 
 
 def answer_quiz(thread_id: str, message_id: int, question: int, choice: int) -> Optional[Dict]:
@@ -240,9 +270,76 @@ def answer_quiz(thread_id: str, message_id: int, question: int, choice: int) -> 
     if first:       # the first answer only is an event of the student (src/learner_store.py)
         learner_store.record_event("quiz", thread_id=thread_id, message_id=message_id, item=question,
                                    source=questions[question].get("source"), correct=bool(correct),
-                                   choices=len(questions[question]["choices"]))
+                                   choices=HINTED if hints_of(thread_id, message_id, question) else len(questions[question]["choices"]))
     return {"question": question, "picked": picked, "correct": bool(correct), "answer": expected,
             "explanation": questions[question].get("explanation", "")}
+
+
+# Found without knowing it, 1 time in...: an answer after a hint proves less, one written from nothing proves more
+HINTED, WRITTEN = 2, 10
+
+
+def practice_question(thread_id: str, message_id: int, question: int) -> Optional[tuple[str, dict]]:
+    """("quiz" | "exam", the question as it was written) of a study of this conversation, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT study_json FROM messages WHERE id = ? AND thread_id = ? AND role = 'ai'",
+                           (message_id, thread_id)).fetchone()
+    study = json.loads(row[0]) if row and row[0] else {}
+    kind = study.get("kind")
+    items = study.get({"quiz": "questions", "exam": "exam_questions"}.get(kind, "")) or []
+    return (kind, items[question]) if 0 <= question < len(items) else None
+
+
+def hints_of(thread_id: str, message_id: int, question: int) -> List[str]:
+    with _connect() as conn:
+        return _hints(conn, thread_id).get(message_id, {}).get(question, [])
+
+
+def save_hint(thread_id: str, message_id: int, question: int, position: int, hint: str) -> List[str]:
+    """Two clicks at once keep one hint; returns the hints of the question."""
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO study_hints (message_id, question, position, thread_id, hint, created_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (message_id, question, position, thread_id, hint, time.time()))
+        conn.commit()
+    return hints_of(thread_id, message_id, question)
+
+
+def save_exam_answer(thread_id: str, message_id: int, question: int, source: Optional[dict], answer: str, correction: dict,
+                     answer_seen: bool) -> dict:
+    """
+    Keeps an answer and its correction. The first one counts in the mastery of
+    its notion when it is right or wrong; not when it is partly right, nor when
+    the expected answer had been shown. Returns what is shown of it.
+    """
+    with _connect() as conn:
+        first = not conn.execute("SELECT 1 FROM exam_answers WHERE message_id = ? AND question = ?", (message_id, question)).fetchone()
+        correction = {**correction, "counted": first and not answer_seen and correction["verdict"] != "partial"}
+        conn.execute("INSERT INTO exam_answers (message_id, question, thread_id, answer, correction_json, created_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     (message_id, question, thread_id, answer, json.dumps(correction, ensure_ascii=False), time.time()))
+        conn.commit()
+    if first:
+        learner_store.record_event("exam", thread_id=thread_id, message_id=message_id, item=question, source=source,
+                                   correct=correction["verdict"] == "correct" if correction["counted"] else None,
+                                   choices=HINTED if hints_of(thread_id, message_id, question) else WRITTEN)
+    return {"answer": answer, **correction}
+
+
+def _hints(conn, thread_id: str) -> Dict[int, Dict[int, List[str]]]:
+    found: Dict[int, Dict[int, List[str]]] = {}
+    for message_id, question, hint in conn.execute("SELECT message_id, question, hint FROM study_hints WHERE thread_id = ? "
+                                                   "ORDER BY position", (thread_id,)):
+        found.setdefault(message_id, {}).setdefault(question, []).append(hint)
+    return found
+
+
+def _corrections(conn, thread_id: str) -> Dict[int, Dict[int, dict]]:
+    """The last answer written to each exam question, with its correction."""
+    found: Dict[int, Dict[int, dict]] = {}
+    for message_id, question, answer, correction in conn.execute(
+            "SELECT message_id, question, answer, correction_json FROM exam_answers WHERE thread_id = ? ORDER BY id", (thread_id,)):
+        found.setdefault(message_id, {})[question] = {"answer": answer, **json.loads(correction)}
+    return found
 
 
 def mark_flashcard(thread_id: str, message_id: int, card: int, mark: Optional[str]) -> bool:
@@ -276,12 +373,21 @@ def _quiz_answers(conn, thread_id: str) -> Dict[int, Dict[int, tuple]]:
     return answers
 
 
-def public_study(study: Optional[dict], answered: Optional[Dict[int, tuple]] = None) -> Optional[dict]:
+def public_study(study: Optional[dict], answered: Optional[Dict[int, tuple]] = None, hints: Optional[Dict[int, List[str]]] = None,
+                 corrections: Optional[Dict[int, dict]] = None) -> Optional[dict]:
     """
     A quiz checked by the server, as the student may see it: a question not
     answered yet has neither its answer nor its explanation; an answered one
-    has them, with the student's first choice. Other studies: unchanged.
+    has them, with the student's first choice. A hint is there once asked.
+    Exam questions: with the hints asked and the last answer corrected.
     """
+    hints = hints or {}
+    if study and study.get("exam_questions"):
+        return {**study, "exam_questions": [
+            {**q, "hints": hints.get(i, []), "attempt": (corrections or {}).get(i)} for i, q in enumerate(study["exam_questions"])]}
+    if study and study.get("questions"):
+        study = {**study, "questions": [{**{k: v for k, v in q.items() if k != "hint"}, "hints": hints.get(i, [])}
+                                        for i, q in enumerate(study["questions"])]}
     if not study or not study.get("graded"):
         return study
     questions = []
@@ -412,8 +518,8 @@ def delete_messages(thread_id: str, ids: List[int]) -> int:
             f"DELETE FROM messages WHERE thread_id = ? AND id IN ({placeholders})",
             (thread_id, *ids),
         ).rowcount
-        conn.execute(f"DELETE FROM quiz_answers WHERE thread_id = ? AND message_id IN ({placeholders})",
-                     (thread_id, *ids))
+        for table in _PRACTICE_TABLES:
+            conn.execute(f"DELETE FROM {table} WHERE thread_id = ? AND message_id IN ({placeholders})", (thread_id, *ids))
         conn.commit()
     learner_store.forget_conversation(thread_id, list(ids))
     return deleted
@@ -484,7 +590,8 @@ def clear_thread(thread_id: str):
     """Erases the thread of ONE conversation (every mode), not the others."""
     with _connect() as conn:
         conn.execute("DELETE FROM messages WHERE thread_id = ?", (thread_id,))
-        conn.execute("DELETE FROM quiz_answers WHERE thread_id = ?", (thread_id,))
+        for table in _PRACTICE_TABLES:
+            conn.execute(f"DELETE FROM {table} WHERE thread_id = ?", (thread_id,))
         conn.execute("DELETE FROM thread_scopes WHERE thread_id = ?", (thread_id,))
         conn.commit()
     learner_store.forget_conversation(thread_id)

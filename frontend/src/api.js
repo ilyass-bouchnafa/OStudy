@@ -211,6 +211,12 @@ export const api = {
   answerQuiz: (threadId, messageId, question, choice) =>
     sendJson("POST", "/study/answer", { thread_id: threadId, message_id: messageId, question, choice }),
 
+  // A hint on a question of a quiz or of an exam; the answer to an exam question, corrected
+  studyHint: (threadId, messageId, question) =>
+    sendJson("POST", "/study/hint", { thread_id: threadId, message_id: messageId, question }),
+  answerExam: (threadId, messageId, question, answer, answerSeen) =>
+    sendJson("POST", "/study/exam/answer", { thread_id: threadId, message_id: messageId, question, answer, answer_seen: answerSeen }),
+
   rateAnswer: (threadId, messageId, rating, comment) =>
     sendJson("PUT", `/messages/${messageId}/feedback`, { thread_id: threadId, rating, comment: comment || null }),
 

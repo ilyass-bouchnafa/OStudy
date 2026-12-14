@@ -73,7 +73,7 @@ export const STAGE_LABELS = {
   get writing() { return t("Writing…"); },
 };
 
-export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onLearned, onOpenMemory, onFlashcardMark, onEditQuestion, onRate, onStudy, onAddExam }) {
+export default function ChatWindow({ messages, loading, stage = null, progress, files, scoped = false, onSuggestion, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onExamAnswer, onHint, onLearned, onOpenMemory, onFlashcardMark, onEditQuestion, onRate, onStudy, onAddExam }) {
   const t = useT();
   const bottomRef = useRef(null);
   // Once the first words are on screen, the answer itself shows the progress
@@ -147,6 +147,8 @@ export default function ChatWindow({ messages, loading, stage = null, progress, 
           onExplainAnyway={onExplainAnyway}
           onMove={i === lastAnswer ? onMove : undefined}
           onQuizAnswer={onQuizAnswer}
+          onExamAnswer={onExamAnswer}
+          onHint={onHint}
           onLearned={onLearned}
           onOpenMemory={onOpenMemory}
           onFlashcardMark={onFlashcardMark}

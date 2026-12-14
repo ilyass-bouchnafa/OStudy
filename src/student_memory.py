@@ -47,8 +47,8 @@ def record_trace(kind: str, *, thread_id: str, message_id: int, source: Optional
         conn.commit()
 
 
-def record_answer(thread_id: str, mode: str, result: dict) -> None:
-    """The trace of one answer of the chat, whatever its mode."""
+def record_answer(thread_id: str, mode: str, result: dict, button: Optional[str] = None) -> None:
+    """The trace of one answer of the chat, whatever its mode. button: the quick reply pressed, if any."""
     ids, policy = result.get("message_ids") or [], result.get("policy")
     if not ids or policy in _NO_TRACE:
         return
@@ -57,7 +57,7 @@ def record_answer(thread_id: str, mode: str, result: dict) -> None:
     if kind == "hint" and state.get("rung") == 1 and not state.get("attempts"):
         kind = "exercise"
     detail = {"mode": mode, "verdict": result.get("verdict"), "refused": bool(result.get("refused")) or None,
-              "rung": state.get("rung") if kind in ("exercise", "hint") else None,
+              "button": button, "rung": state.get("rung") if kind in ("exercise", "hint") else None,
               "correct": bool(state.get("solved")) if kind == "check" else None}
     record_trace(kind, thread_id=thread_id, message_id=ids[0], source=(result.get("sources") or [None])[0],
                  detail={k: v for k, v in detail.items() if v is not None})
@@ -66,7 +66,8 @@ def record_answer(thread_id: str, mode: str, result: dict) -> None:
 def recent(limit: int, *, after_trace: int = 0, after_event: int = 0) -> list[dict]:
     """
     The newest traces, the answers to the quizzes and the flashcard marks
-    included; "ref" names each one ("T12" a trace, "E5" an event).
+    included; "ref" names each one ("T12" a trace, "E5" an event). An exam
+    answer is a trace (with what was missing): its event is only for the mastery.
     """
     with learner_store._connect() as conn:
         traces = [{"ref": f"T{r[0]}", "kind": r[1], "correct": (json.loads(r[7]) if r[7] else {}).get("correct"),
@@ -78,14 +79,14 @@ def recent(limit: int, *, after_trace: int = 0, after_event: int = 0) -> list[di
         events = [{"ref": f"E{r[0]}", "kind": r[1], "correct": None if r[2] is None else bool(r[2]), "notion": r[3],
                    "drive_id": r[4], "page": r[5], "thread_id": r[6], "message_id": r[7], "detail": {}, "created_at": r[8]}
                   for r in conn.execute("SELECT id, kind, correct, notion, drive_id, page, thread_id, message_id, created_at "
-                                        "FROM learner_events WHERE id > ? ORDER BY id DESC LIMIT ?", (after_event, limit))]
+                                        "FROM learner_events WHERE id > ? AND kind != 'exam' ORDER BY id DESC LIMIT ?", (after_event, limit))]
     return sorted([*traces, *events], key=lambda t: -t["created_at"])[:limit]
 
 
 def count() -> int:
     with learner_store._connect() as conn:
         return sum(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                   for table in ("learner_traces", "learner_events"))
+                   for table in ("learner_traces", "learner_events WHERE kind != 'exam'"))
 
 
 # ─── Notes of the observer (L2) ──────────────────────────
@@ -158,6 +159,26 @@ def drop_note(note_id: int) -> bool:
             conn.execute("DELETE FROM note_evidence WHERE note_id = ?", (note_id,))
         conn.commit()
     return bool(done)
+
+
+OVERCOME_AFTER = 3
+
+
+def drop_overcome() -> int:
+    """
+    A difficulty the student has got over leaves: on its notions, the last
+    OVERCOME_AFTER checked answers are right. Decided by the code: the model
+    kept "you mix up…" after seven right answers. A note the student confirmed
+    or wrote again stays.
+    """
+    checked = [t for t in recent(1000) if t["correct"] is not None and t["notion"]]      # the newest first
+    notion_of, dropped = {t["ref"]: t["notion"] for t in checked}, 0
+    for note in notes():
+        notions = {notion_of[e["ref"]] for e in note["evidence"] if e["ref"] in notion_of}
+        last = [t["correct"] for t in checked if t["notion"] in notions][:OVERCOME_AFTER]
+        if note["category"] == "difficulty" and len(last) == OVERCOME_AFTER and all(last):
+            dropped += drop_note(note["id"])
+    return dropped
 
 
 def _by_student(note_id: int, change: str, values: tuple) -> None:

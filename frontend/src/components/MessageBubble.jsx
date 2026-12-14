@@ -10,6 +10,7 @@ import { driveUrl } from "../api";
 import { VIEWABLE_FORMATS, ViewerContext } from "../viewerContext";
 import Flashcards from "./Flashcards";
 import ExamQuestions from "./ExamQuestions";
+import { HintButton, HintNotes } from "./StudyHints";
 import MindMap from "./MindMap";
 import { TutorAvatar } from "./Brand";
 import { Notice } from "./States";
@@ -124,7 +125,8 @@ const fileName = (topic) => ["flashcards", ...(topic || "").normalize("NFD").rep
 // A quiz: pick a choice to see if it is right, why, and the page it comes from
 // onAnswer: a quiz checked by the server (the tutor's "test me"): the answers arrive once a choice is sent,
 // the first choice stays (no starting again). Otherwise the answers are in the quiz, checked here.
-function Quiz({ questions, pages, onAnswer }) {
+// onHint(question): a hint before choosing, kept under the question.
+function Quiz({ questions, pages, onAnswer, onHint }) {
   const t = useT();
   const graded = Boolean(onAnswer);
   const [local, setLocal] = useState({});
@@ -165,6 +167,8 @@ function Quiz({ questions, pages, onAnswer }) {
                 );
               })}
             </div>
+            <HintNotes hints={q.hints} />
+            {!done && <HintButton count={q.hints?.length} most={1} onHint={onHint && (() => onHint(i))} disabled={sending === i} />}
             {done && (
               <div className={`os-verdict quiz-feedback ${picked[i] === q.answer ? "quiz-feedback--right" : "quiz-feedback--wrong"}`}
                    role="status">
@@ -432,7 +436,7 @@ export function StudyCoverage({ study, disabled, onStudy }) {
   );
 }
 
-export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onLearned, onOpenMemory, onFlashcardMark, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
+export default function MessageBubble({ message, onAskDirect, onSearchAll, onExplainAnyway, onMove, onQuizAnswer, onExamAnswer, onHint, onLearned, onOpenMemory, onFlashcardMark, onEditQuestion, onRate, onStudy, onAddExam, hasFollowUps, disabled }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const [showSources, setShowSources] = useState(false);
@@ -559,13 +563,16 @@ export default function MessageBubble({ message, onAskDirect, onSearchAll, onExp
             </div>
           ) : message.study?.kind === "quiz" && message.study.questions?.length ? (
             <Quiz questions={message.study.questions} pages={pages}
-                  onAnswer={message.study.graded && onQuizAnswer ? (i, c) => onQuizAnswer(message, i, c) : undefined} />
+                  onAnswer={message.study.graded && onQuizAnswer ? (i, c) => onQuizAnswer(message, i, c) : undefined}
+                  onHint={onHint && message.dbId ? (i) => onHint(message, i) : undefined} />
           ) : message.study?.kind === "mindmap" && message.study.mindmap?.branches?.length ? (
             <MindMap map={message.study.mindmap} renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "exam" && message.study.exam_questions?.length ? (
             <ExamQuestions questions={message.study.exam_questions} examFiles={message.study.exam_files}
                            suggestions={message.study.exam_suggestions || []} disabled={disabled}
-                           onAddExam={onAddExam && ((exam) => onAddExam(message.study, exam))}
+                           onAddExam={onAddExam && ((exam) => onAddExam(message.study, exam))} draftKey={message.dbId}
+                           onAnswer={onExamAnswer && message.dbId ? (i, text, seen) => onExamAnswer(message, i, text, seen) : undefined}
+                           onHint={onHint && message.dbId ? (i) => onHint(message, i) : undefined}
                            renderSource={(src) => chipFor(pages, src)} />
           ) : message.study?.kind === "flashcards" && message.study.cards?.length ? (
             <Flashcards cards={message.study.cards} renderSource={(card) => chipFor(pages, card.source)}
@@ -929,6 +936,7 @@ ${scope.notice}` : "")}>
         .quiz-choice:disabled:hover { border-color: var(--hairline); }
         .quiz-choice.os-choice--correct:hover { border-color: var(--success); }
         .quiz-choice.os-choice--wrong:hover { border-color: var(--danger); }
+        .quiz-q > .hn-btn { align-self: flex-start; }
         .quiz-choice-text { flex: 1; min-width: 0; }
         .quiz-choice--off { opacity: 0.55; }
         .quiz-feedback {

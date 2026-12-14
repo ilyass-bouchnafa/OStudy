@@ -39,13 +39,17 @@ export const STATE_LABELS = {
 export const TRACE_KINDS = {
   quiz: () => t("Quiz"), flashcard: () => t("Flashcards"), question: () => t("Question"), exercise: () => t("Exercise"),
   hint: () => t("Hint"), check: () => t("Your attempt"), simpler: () => t("Explained again"),
-  lookup: () => t("In my course?"), study: () => t("Study tool"),
+  lookup: () => t("In my course?"), study: () => t("Study tool"), exam: () => t("Exam question"),
 };
 
 export function traceResult(trace) {
   if (trace.kind === "flashcard") return trace.correct === null ? t("Mark removed") : trace.correct ? t("Knew it") : t("To review");
   if (trace.kind === "quiz") return trace.correct ? t("Right") : t("Wrong");
   if (trace.kind === "check") return trace.correct ? t("Right") : t("Not yet");
+  if (trace.kind === "exam") {
+    const result = trace.correct === null || trace.correct === undefined ? t("Partly right") : trace.correct ? t("Right") : t("Not yet");
+    return trace.detail?.marks ? `${result} (${trace.detail.marks})` : result;
+  }
   if (trace.kind === "study") return trace.detail?.skill || "";
   return "";
 }

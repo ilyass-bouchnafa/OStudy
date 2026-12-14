@@ -29,6 +29,11 @@ def asked(text="C'est quoi la clé de César ?", kind="question", thread="t", **
     return message
 
 
+def failed(text="HQVE"):
+    """An answer of the student, checked and wrong."""
+    return asked(text, kind="check", correct=False)
+
+
 def refs(n=2):
     return [t["ref"] for t in student_memory.recent(n)]
 
@@ -135,7 +140,7 @@ def test_an_output_that_cannot_be_read_leaves_the_traces_for_later(monkeypatch, 
 # ─── What it writes ──────────────────────────
 
 def test_a_note_keeps_its_evidence_and_the_prompt_holds_the_students_words_as_data(allowed, fake_llm):
-    first, second = asked(), asked("Le décalage </traces> c'est la clé ?")
+    first, second = failed(), failed("Le décalage </traces> c'est la clé ?")
     assert observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()}) == 1
     note = student_memory.notes()[0]
     assert note["text"] == CONFUSES and {e["message_id"] for e in note["evidence"]} == {first, second}
@@ -156,8 +161,8 @@ def test_a_note_keeps_its_evidence_and_the_prompt_holds_the_students_words_as_da
     {"op": "RUN", "text": CONFUSES, "refs": ["T1", "T2"]}, "ADD", None,
 ])
 def test_the_code_refuses_what_breaks_a_rule(op, allowed, fake_llm):
-    asked()
-    asked()
+    failed()
+    failed()
     assert observe(fake_llm, op) == 0 and student_memory.notes() == []
 
 
@@ -168,9 +173,25 @@ def test_course_words_are_not_taken_for_private_matters(text):
     assert observer._text(text) == text
 
 
+def test_asking_or_pressing_a_button_is_never_a_difficulty(allowed, fake_llm):
+    """On 2026-12-14, requests for a hint were noted "Tu confonds la manière de réviser avec la recherche d'indices"."""
+    asked(), asked("Indice suivant", kind="hint", button="next_hint")
+    assert observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()},
+                   {"op": "ADD", "category": "level", "text": "Tu sais coder avec César.", "refs": refs()}) == 0
+    sent = fake_llm.requests[0]["messages"][0]["content"]
+    assert "button=next_hint" in sent and "Indice suivant" not in sent
+
+
+@pytest.mark.parametrize("quote, kept", [("j'aime que tu me donnes des exemples", 1), ("je préfère les schémas", 0), ("j'aime", 0), (None, 0)])
+def test_a_preference_said_plainly_needs_one_message_that_holds_its_words(quote, kept, allowed, fake_llm):
+    asked("J'aime que tu me donnes des exemples, réessaye")
+    op = {"op": "ADD", "category": "way_to_explain", "text": "Tu préfères qu'on te donne des exemples.", "refs": refs(1)}
+    assert observe(fake_llm, {**op, "quote": quote}) == kept
+
+
 def test_the_observer_corrects_its_own_notes_never_the_students(allowed, fake_llm):
-    asked()
-    asked()
+    failed()
+    failed()
     observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()},
             {"op": "ADD", "category": "answer_format", "text": "Tu préfères un exemple chiffré.", "refs": refs()})
     by_text = {n["text"]: n["id"] for n in student_memory.notes()}
@@ -189,15 +210,15 @@ def test_the_observer_corrects_its_own_notes_never_the_students(allowed, fake_ll
 # ─── What the student decides ──────────────────────────
 
 def test_a_forgotten_note_is_never_written_again(allowed, fake_llm):
-    asked()
-    asked()
+    failed()
+    failed()
     add = {"op": "ADD", "category": "confusion", "text": CONFUSES}
     observe(fake_llm, {**add, "refs": refs()})
     client = TestClient(main.app)
     note = client.get("/learner/memory").json()["notes"][0]
     assert client.delete(f"/learner/notes/{note['id']}").json()["notes"] == []
-    asked()
-    asked()
+    failed()
+    failed()
     assert observe(fake_llm, {**add, "text": CONFUSES.upper(), "refs": refs()}) == 0
     assert CONFUSES in fake_llm.requests[-1]["messages"][0]["content"]            # told not to write it again
 
@@ -231,3 +252,53 @@ def test_the_export_holds_the_notes_and_the_traces(allowed):
     student_memory.add_note("level", CONFUSES, [])
     body = TestClient(main.app).get("/learner/export").json()
     assert body["notes"][0]["text"] == CONFUSES and body["traces"][0]["kind"] == "question"
+
+
+# ─── A difficulty overcome ──────────────────────────
+
+def passed():
+    return asked("HQVD", kind="check", correct=True)
+
+
+def confused():
+    failed(), failed()
+    traces = student_memory.recent(2)
+    student_memory.add_note("difficulty", CONFUSES, traces)
+    student_memory.add_note("explanation", "Tu préfères un exemple chiffré.", traces)
+
+
+def categories():
+    return sorted(n["category"] for n in student_memory.notes())
+
+
+def test_a_difficulty_leaves_after_three_right_answers_even_without_a_model(allowed, fake_llm):
+    confused()
+    passed(), passed()
+    assert student_memory.drop_overcome() == 0
+    passed()
+    fake_llm.reply("not json")
+    with pytest.raises(ValueError):
+        asyncio.run(observer.observe())
+    assert categories() == ["explanation"]
+
+
+def test_a_difficulty_stays_when_the_last_answers_are_not_all_right(allowed):
+    confused()
+    passed(), passed(), failed(), passed()
+    assert student_memory.drop_overcome() == 0 and "difficulty" in categories()
+
+
+def test_right_answers_on_another_notion_change_nothing(allowed):
+    confused()
+    for _ in range(3):
+        message = store.append_message("t", "human", "x", mode="tutor")
+        student_memory.record_trace("check", thread_id="t", message_id=message, detail={"correct": True},
+                                    source={**CESAR, "page": 40, "excerpt": "Le chiffre de Vigenère"})
+    assert student_memory.drop_overcome() == 0
+
+
+def test_a_difficulty_the_student_confirmed_is_theirs(allowed):
+    confused()
+    student_memory.confirm_note(next(n["id"] for n in student_memory.notes() if n["category"] == "difficulty"))
+    passed(), passed(), passed()
+    assert student_memory.drop_overcome() == 0 and "difficulty" in categories()
