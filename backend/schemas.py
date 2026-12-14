@@ -384,10 +384,11 @@ class Forgotten(BaseModel):
 
 
 class MemoryTrace(BaseModel):
-    id: int
-    kind: Literal["quiz", "flashcard"]
-    correct: Optional[bool] = Field(description="quiz: right or not; flashcard: knew it (None: mark removed)")
-    notion: str
+    ref: str = Field(description="Its name in the evidence of a note")
+    kind: Literal["quiz", "flashcard", "question", "exercise", "hint", "check", "simpler", "lookup", "study"]
+    correct: Optional[bool] = Field(description="quiz, check: right or not; flashcard: knew it; None: does not apply")
+    notion: Optional[str] = None
+    detail: dict = Field(default_factory=dict, description="mode, verdict, rung of the hint, study tool")
     drive_id: Optional[str] = None
     document: Optional[str] = Field(None, description="The name of its document, when it is still indexed")
     page: Optional[int] = None
@@ -408,6 +409,28 @@ class MemoryFact(BaseModel):
     updated_at: float
 
 
+class NoteEvidence(BaseModel):
+    ref: str
+    thread_id: str
+    message_id: int
+
+
+class MemoryNote(BaseModel):
+    """A sentence a model wrote from the traces (src/observer.py), or the student's own words once edited."""
+    id: int
+    category: Literal["level", "difficulty", "explanation", "format"]
+    text: str
+    edited: bool = Field(description="Written again by the student: the model no longer changes it")
+    confirmed: bool
+    created_at: float
+    updated_at: float
+    evidence: list[NoteEvidence]
+
+
+class NoteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+
+
 class MemoryCounts(BaseModel):
     traces: int
     facts: int
@@ -415,9 +438,10 @@ class MemoryCounts(BaseModel):
 
 
 class MemoryLayers(BaseModel):
-    """L1 traces, L2 facts concluded from them by the code, L3 the profile."""
+    """L1 traces, L2 what is concluded from them (facts computed by the code, notes a model wrote), L3 the profile."""
     traces: list[MemoryTrace] = Field(description="The newest traces, 50 at most")
     facts: list[MemoryFact]
+    notes: list[MemoryNote]
     profile: list[ProfileItem]
     counts: MemoryCounts
 
@@ -427,6 +451,9 @@ class LearnerExport(BaseModel):
     answers: list[ProfileItem]
     forgotten: list[Forgotten] = Field(description="Deductions the student removed: never made again")
     progress: list[dict] = Field(description="Per document, the mastery of each notion")
+    notes: list[MemoryNote] = Field(description="Written by the observer, or by the student once edited")
+    forgotten_notes: list[str] = Field(description="Notes the student removed: never written again")
+    traces: list[MemoryTrace]
     deducing: Deducing
 
 

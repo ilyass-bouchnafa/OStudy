@@ -6,7 +6,7 @@ them per notion (L2), the profile (L3); each fact counts the traces behind it.
 from fastapi.testclient import TestClient
 
 import backend.main as main
-from src import learner_store
+from src import learner_store, student_memory
 from src.ingestion import file_registry
 
 
@@ -22,7 +22,7 @@ def test_the_layers_hold_the_traces_the_facts_and_the_profile():
     answer(2, True)
     answer(3, True)
     answer(1, False, kind="flashcard")
-    layers = learner_store.memory_layers()
+    layers = student_memory.layers()
     assert layers["counts"] == {"traces": 4, "facts": 1, "profile": 1}
     assert [t["kind"] for t in layers["traces"]] == ["flashcard", "quiz", "quiz", "quiz"]     # newest first
     fact = layers["facts"][0]
@@ -33,22 +33,22 @@ def test_the_layers_hold_the_traces_the_facts_and_the_profile():
 
 def test_one_answer_is_a_trace_but_not_yet_a_fact():
     answer(1, False)
-    layers = learner_store.memory_layers()
+    layers = student_memory.layers()
     assert layers["counts"] == {"traces": 1, "facts": 0, "profile": 0}
 
 
 def test_wrong_answers_make_a_notion_to_work_on():
     for item in range(3):
         answer(item, False)
-    assert learner_store.memory_layers()["facts"][0]["state"] == "weak"
+    assert student_memory.layers()["facts"][0]["state"] == "weak"
 
 
 def test_the_traces_shown_are_the_newest_ones():
     for item in range(5):
         answer(item, True)
-    layers = learner_store.memory_layers(limit=2)
+    layers = student_memory.layers(limit=2)
     assert len(layers["traces"]) == 2 and layers["counts"]["traces"] == 5
-    assert layers["traces"][0]["id"] > layers["traces"][1]["id"]
+    assert [t["ref"] for t in layers["traces"]] == ["E5", "E4"]
 
 
 def test_the_api_names_the_documents_still_indexed():

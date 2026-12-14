@@ -159,6 +159,35 @@ def _create(conn) -> None:
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS learner_traces (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL,
+            thread_id TEXT NOT NULL,
+            message_id INTEGER NOT NULL,
+            drive_id TEXT,
+            page INTEGER,
+            notion TEXT,
+            detail_json TEXT,
+            created_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS learner_traces_thread ON learner_traces (thread_id, message_id);
+        CREATE TABLE IF NOT EXISTS learner_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            text TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'forgotten')),
+            locked INTEGER NOT NULL DEFAULT 0,
+            confirmed_at REAL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS note_evidence (
+            note_id INTEGER NOT NULL,
+            ref TEXT NOT NULL,
+            thread_id TEXT NOT NULL,
+            message_id INTEGER NOT NULL,
+            PRIMARY KEY (note_id, ref)
+        );
     """)
     conn.commit()
 
@@ -672,11 +701,20 @@ def progress() -> list[dict]:
 
 def forget_conversation(thread_id: str, message_ids: Optional[list[int]] = None) -> None:
     """
-    A conversation deleted (or some of its messages): its events go, the
-    mastery is replayed without them, and what was deduced from its
-    messages goes too (what the student declared stays).
+    A conversation deleted (or some of its messages): its events and traces go,
+    the mastery is replayed without them, and what was deduced from its
+    messages goes too (what the student declared stays). A note of the
+    observer left without any evidence goes, unless the student wrote it again.
     """
     with _connect() as conn:
+        for table in ("learner_traces", "note_evidence"):
+            if message_ids is None:
+                conn.execute(f"DELETE FROM {table} WHERE thread_id = ?", (thread_id,))
+            else:
+                conn.execute(f"DELETE FROM {table} WHERE thread_id = ? AND message_id IN ({','.join('?' * len(message_ids))})",
+                             (thread_id, *message_ids))
+        conn.execute("DELETE FROM learner_notes WHERE locked = 0 AND status = 'active' "
+                     "AND id NOT IN (SELECT note_id FROM note_evidence)")
         if message_ids is None:
             conn.execute("DELETE FROM learner_events WHERE thread_id = ?", (thread_id,))
             conn.execute("DELETE FROM profile_answers WHERE source = 'inferred' AND evidence_thread_id = ?", (thread_id,))
@@ -692,41 +730,28 @@ def forget_conversation(thread_id: str, message_ids: Optional[list[int]] = None)
 
 # ─── Export, erase ──────────────────────────
 
-TRACES_SHOWN = 50
-
-
-def memory_layers(limit: int = TRACES_SHOWN) -> dict:
+def facts() -> list[dict]:
     """
-    What is kept about the student, in three layers (the idea of DeepTutor's memory):
-    traces (L1): the answers to "Test me" and the flashcard marks, newest first, each
-    with its conversation; facts (L2): what the code concludes from them per notion,
-    once EVIDENCE_NEEDED answers rest on it, with the number of traces behind it;
-    profile (L3): the answers kept (declared or deduced, see items()).
+    What the code concludes per notion from the quizzes and the flashcards, once
+    EVIDENCE_NEEDED answers rest on it, with the number of answers and marks behind it.
     """
     with _connect() as conn:
-        traces = [{"id": r[0], "kind": r[1], "correct": None if r[2] is None else bool(r[2]), "notion": r[3],
-                   "drive_id": r[4], "page": r[5], "thread_id": r[6], "message_id": r[7], "created_at": r[8]}
-                  for r in conn.execute("SELECT id, kind, correct, notion, drive_id, page, thread_id, message_id, created_at "
-                                        "FROM learner_events ORDER BY id DESC LIMIT ?", (limit,))]
-        total = conn.execute("SELECT COUNT(*) FROM learner_events").fetchone()[0]
         behind = {(d or "", n): k for d, n, k in conn.execute(
             "SELECT COALESCE(drive_id, ''), notion, COUNT(*) FROM learner_events GROUP BY 1, 2")}
-        facts = []
-        for drive_id, notion, p_known, graded, right, at in conn.execute(
-                "SELECT drive_id, notion, p_known, graded, correct, updated_at FROM mastery WHERE graded >= ? "
-                "ORDER BY p_known DESC, notion", (EVIDENCE_NEEDED,)):
-            state = "mastered" if p_known >= STRONG else "weak" if p_known < WEAK else "working"
-            facts.append({"notion": notion, "drive_id": drive_id or None, "state": state, "mastery": p_known,
-                          "answers": graded, "correct": right, "traces": behind.get((drive_id or "", notion), 0),
-                          "updated_at": at})
-    profile = [item for item in items() if item.get("active", True)]
-    return {"traces": traces, "facts": facts, "profile": profile,
-            "counts": {"traces": total, "facts": len(facts), "profile": len(profile)}}
+        rows = conn.execute("SELECT drive_id, notion, p_known, graded, correct, updated_at FROM mastery WHERE graded >= ? "
+                            "ORDER BY p_known DESC, notion", (EVIDENCE_NEEDED,)).fetchall()
+    return [{"notion": notion, "drive_id": drive_id or None,
+             "state": "mastered" if p_known >= STRONG else "weak" if p_known < WEAK else "working", "mastery": p_known,
+             "answers": graded, "correct": right, "traces": behind.get((drive_id or "", notion), 0), "updated_at": at}
+            for drive_id, notion, p_known, graded, right, at in rows]
 
 
 def export() -> dict:
     """Everything kept about the student, as JSON."""
+    from src import student_memory
     return {"questionnaire": questionnaire(), "answers": items(), "forgotten": tombstones(), "progress": progress(),
+            "notes": student_memory.notes(), "forgotten_notes": student_memory.forgotten(),
+            "traces": student_memory.recent(100_000),
             "deducing": {"allowed": inference_allowed(), "locked": inference_locked(), "choice": inference_choice()}}
 
 
@@ -734,7 +759,7 @@ def erase_all() -> None:
     """"Erase everything": the file is emptied (the questionnaire will be asked again)."""
     with _connect() as conn:
         for table in ("profile_answers", "questionnaire_state", "memory_tombstones", "deduction_counts",
-                      "learner_settings", "learner_events", "mastery"):
+                      "learner_settings", "learner_events", "mastery", "learner_traces", "learner_notes", "note_evidence"):
             conn.execute(f"DELETE FROM {table}")
         conn.commit()
         conn.execute("VACUUM")

@@ -90,7 +90,7 @@ from backend.schemas import (
     ThreadSummary,
     Transcription,
 )
-from src import logging_setup, workspace
+from src import logging_setup, observer, student_memory, workspace
 from src.config import (FFMPEG_DIR, LOG_FORMAT, LOG_LEVEL, MAX_AUDIO_MB, MAX_UPLOAD_MB, PRELOAD_MODELS,
                         SUPPORTED_MIME_TYPES)
 
@@ -378,7 +378,22 @@ async def chat_stream(req: ChatRequest, request: Request):
     return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 
+def _remember(record, *args, **kwargs) -> None:
+    """The trace of what the student just did, then the observer when it is due: never at the cost of the answer."""
+    try:
+        record(*args, **kwargs)
+        observer.schedule()
+    except Exception:
+        logger.warning("trace not recorded", exc_info=True)
+
+
 async def _answer(req: ChatRequest, thread_id: str, on_event=None) -> dict:
+    result = await _ask(req, thread_id, on_event)
+    _remember(student_memory.record_answer, thread_id, req.mode, result)
+    return result
+
+
+async def _ask(req: ChatRequest, thread_id: str, on_event=None) -> dict:
     followed = {"on_event": on_event} if on_event else {}
     token = llm_client.prefer(parse_model_ref(req.model) if req.model else None)  # checked by ChatRequest
     try:
@@ -436,6 +451,9 @@ async def _run_skill(skill, thread_id: str, topic, count, save: bool, part=None,
     message_ids = [append_message(thread_id, "human", result.title, mode="study"),
                    append_message(thread_id, "ai", result.content, mode="study", sources=result.sources,
                                   scope=scope_summary, study=study_data)] if save else []
+    if message_ids and not part:
+        _remember(student_memory.record_trace, "study", thread_id=thread_id, message_id=message_ids[0],
+                  source=(result.sources or [None])[0], detail={"skill": skill.id})
     usage = result.usage or {}
     return {"title": result.title, "answer": result.content, "sources": result.sources, "study": study_data,
             "message_ids": message_ids, "thread_id": thread_id, "model": usage.get("model"),

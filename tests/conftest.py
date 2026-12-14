@@ -206,6 +206,13 @@ class FakeLLM:
 
 
 @pytest.fixture(autouse=True)
+def no_observer(monkeypatch):
+    """No note on the student is asked to a model after an answer: a test sets ENABLED when it needs one."""
+    from src import observer
+    monkeypatch.setattr(observer, "ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
 def notions_from_headings(monkeypatch):
     """Indexing calls no model for the notions of a document: a test sets WITH_MODEL when it needs one."""
     from src import notions

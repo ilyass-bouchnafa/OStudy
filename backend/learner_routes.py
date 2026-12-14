@@ -11,9 +11,9 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, MemoryLayers, ProfileAnswerRequest,
+from backend.schemas import (DeducingRequest, ErrorResponse, LearnerExport, MemoryLayers, NoteRequest, ProfileAnswerRequest,
                              ProfileQuestion, ProfileView, ProgressView, QuestionnaireView, SkipRequest)
-from src import learner_store
+from src import learner_store, student_memory
 from src.generation.conversation_store import delete_turn
 from src.ingestion import file_registry
 
@@ -110,12 +110,37 @@ def progress():
 
 @router.get("/memory", response_model=MemoryLayers)
 def memory():
-    """The memory in three layers: traces (L1), facts concluded from them (L2), the profile (L3)."""
-    layers = learner_store.memory_layers()
+    """The memory in three layers: traces (L1), facts and notes concluded from them (L2), the profile (L3)."""
+    layers = student_memory.layers()
     names = {f["drive_id"]: f["name"] for f in file_registry.list_files() if f["status"] == "indexed"}
     for entry in (*layers["traces"], *layers["facts"]):
         entry["document"] = names.get(entry.get("drive_id"))
     return layers
+
+
+def _change_note(change, *args) -> dict:
+    try:
+        change(*args)
+    except learner_store.LearnerError as e:
+        raise HTTPException(404, detail=str(e)) from e
+    return memory()
+
+
+@router.put("/notes/{note_id}", response_model=MemoryLayers, responses={404: {"model": ErrorResponse}})
+def edit_note(note_id: int, req: NoteRequest):
+    """The student's words instead of the model's: it no longer changes this note."""
+    return _change_note(student_memory.edit_note, note_id, req.text)
+
+
+@router.post("/notes/{note_id}/confirm", response_model=MemoryLayers, responses={404: {"model": ErrorResponse}})
+def confirm_note(note_id: int):
+    return _change_note(student_memory.confirm_note, note_id)
+
+
+@router.delete("/notes/{note_id}", response_model=MemoryLayers, responses={404: {"model": ErrorResponse}})
+def forget_note(note_id: int):
+    """Forgotten: the model never writes it again."""
+    return _change_note(student_memory.forget_note, note_id)
 
 
 @router.get("/export", response_model=LearnerExport)

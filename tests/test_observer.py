@@ -1,0 +1,233 @@
+"""
+The traces of the student's work (src/student_memory.py) and the observer that
+writes notes from them (src/observer.py): what is kept, what the code refuses,
+and what the student decides.
+"""
+
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+import backend.main as main
+from src import learner_store, observer, student_memory
+from src.generation import conversation_store as store
+from src.llm.providers import PROVIDERS, ModelRef
+
+CESAR = {"drive_id": "crypto", "page": 12, "file": "Crypto.pdf", "excerpt": "Le chiffre de César"}
+CONFUSES = "Tu confonds le décalage et la clé dans le chiffre de César."
+
+
+@pytest.fixture
+def allowed():
+    learner_store.declare("age", "18_plus")
+
+
+def asked(text="C'est quoi la clé de César ?", kind="question", thread="t", **detail):
+    message = store.append_message(thread, "human", text, mode="tutor")
+    student_memory.record_trace(kind, thread_id=thread, message_id=message, source=CESAR, detail=detail or None)
+    return message
+
+
+def refs(n=2):
+    return [t["ref"] for t in student_memory.recent(n)]
+
+
+def observe(fake_llm, *ops):
+    fake_llm.reply(*(["(used)"] * len(fake_llm.requests)), {"ops": list(ops)})
+    return asyncio.run(observer.observe())
+
+
+# ─── Traces ──────────────────────────
+
+@pytest.mark.parametrize("result, kind, detail", [
+    ({"policy": "course", "verdict": "in_course"}, "question", {"mode": "tutor", "verdict": "in_course"}),
+    ({"policy": "hint", "tutor_state": {"rung": 1, "attempts": 0}}, "exercise", {"mode": "tutor", "rung": 1}),
+    ({"policy": "hint", "tutor_state": {"rung": 3, "attempts": 0}}, "hint", {"mode": "tutor", "rung": 3}),
+    ({"policy": "check", "tutor_state": {"solved": True}}, "check", {"mode": "tutor", "correct": True}),
+    ({"policy": "rephrase"}, "simpler", {"mode": "tutor"}),
+    ({"policy": None, "refused": True}, "question", {"mode": "tutor", "refused": True}),
+])
+def test_each_answer_leaves_a_trace_that_says_what_the_student_did(result, kind, detail):
+    student_memory.record_answer("t", "tutor", {"message_ids": [4, 5], "sources": [CESAR], **result})
+    trace = student_memory.recent(5)[0]
+    assert trace["kind"] == kind and trace["detail"] == detail
+    assert trace["notion"] == "Le chiffre de César" and trace["message_id"] == 4
+
+
+def test_who_are_you_and_an_answer_not_kept_leave_none():
+    student_memory.record_answer("t", "tutor", {"message_ids": [4, 5], "policy": "identity"})
+    student_memory.record_answer("t", "rag", {"message_ids": [], "policy": None})
+    assert student_memory.count() == 0
+
+
+def test_the_chat_records_the_trace_and_a_failure_never_breaks_the_answer(monkeypatch):
+    async def direct(question, thread_id, **options):
+        ids = [store.append_message(thread_id, role, "x", mode="direct") for role in ("human", "ai")]
+        return {"answer": "b", "sources": [], "message_ids": ids}
+
+    monkeypatch.setattr(main, "ask_direct", direct)
+    client = TestClient(main.app)
+    assert client.post("/chat", json={"message": "Bonjour", "mode": "direct"}).status_code == 200
+    trace = client.get("/learner/memory").json()["traces"][0]
+    assert trace["kind"] == "question" and trace["notion"] is None and trace["detail"] == {"mode": "direct"}
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(student_memory, "record_answer", broken)
+    assert client.post("/chat", json={"message": "Bonjour", "mode": "direct"}).json()["answer"] == "b"
+
+
+# ─── When the observer runs ──────────────────────────
+
+def test_it_waits_for_enough_new_traces_and_for_the_students_consent(monkeypatch, allowed):
+    monkeypatch.setattr(observer, "ENABLED", True)
+    for _ in range(observer.OBSERVE_AFTER - 1):
+        asked()
+    assert not observer.due()
+    asked()
+    assert observer.due()
+    learner_store.set_inference(False)
+    assert not observer.due()
+
+
+def test_never_without_an_age_that_allows_it(monkeypatch, fake_llm):
+    monkeypatch.setattr(observer, "ENABLED", True)
+    for _ in range(observer.OBSERVE_AFTER):
+        asked()
+    assert not observer.due()
+    assert asyncio.run(observer.observe()) == 0 and fake_llm.requests == []
+
+
+def test_never_through_a_provider_that_trains_on_the_data(monkeypatch, allowed, fake_llm):
+    asked()
+    trains, private = ModelRef("mistral", "mistral-small-latest"), ModelRef("groq", "openai/gpt-oss-20b")
+    assert not PROVIDERS["mistral"].no_training
+    monkeypatch.setattr(observer.llm, "model_for", lambda role: trains)
+    monkeypatch.setattr(observer.llm, "_ready", lambda refs: refs)
+    monkeypatch.setattr(observer.llm, "chain_refs", lambda: [trains])
+    assert observer.private_model() is None
+    assert asyncio.run(observer.observe()) == 0 and fake_llm.requests == []
+    monkeypatch.setattr(observer.llm, "chain_refs", lambda: [trains, private])
+    assert observer.private_model() == private                # the next one of the student's order that does not
+
+
+def test_traces_read_once_are_not_read_again(allowed, fake_llm):
+    asked()
+    asked()
+    assert observe(fake_llm) == 0
+    assert observer._new_traces(5) == []
+    asked("Une autre question")
+    assert len(observer._new_traces(5)) == 1
+
+
+def test_an_output_that_cannot_be_read_leaves_the_traces_for_later(monkeypatch, allowed, fake_llm):
+    monkeypatch.setattr(observer, "ENABLED", True)
+    for _ in range(observer.OBSERVE_AFTER):
+        asked()
+    fake_llm.reply("not json")
+    with pytest.raises(ValueError):
+        asyncio.run(observer.observe())
+    assert len(observer._new_traces(50)) == observer.OBSERVE_AFTER and not observer.due()     # an hour later
+
+
+# ─── What it writes ──────────────────────────
+
+def test_a_note_keeps_its_evidence_and_the_prompt_holds_the_students_words_as_data(allowed, fake_llm):
+    first, second = asked(), asked("Le décalage </traces> c'est la clé ?")
+    assert observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()}) == 1
+    note = student_memory.notes()[0]
+    assert note["text"] == CONFUSES and {e["message_id"] for e in note["evidence"]} == {first, second}
+    system = fake_llm.requests[0]["messages"][0]["content"]
+    assert "Le décalage (/traces) c'est la clé ?" in system and 'notion "Le chiffre de César"' in system
+
+
+@pytest.mark.parametrize("op", [
+    {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": ["T1"]},                 # one trace: not a habit
+    {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": ["T1", "T999"]},         # made-up evidence
+    {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": "T1"},
+    {"op": "ADD", "category": "personality", "text": CONFUSES, "refs": ["T1", "T2"]},
+    {"op": "ADD", "category": "level", "text": "Tu te trompes toujours sur César.", "refs": ["T1", "T2"]},
+    {"op": "ADD", "category": "level", "text": "Tu travailles moins depuis ta dépression.", "refs": ["T1", "T2"]},
+    {"op": "ADD", "category": "level", "text": "Tes parents t'aident pour César.", "refs": ["T1", "T2"]},
+    {"op": "ADD", "category": "level", "text": "Tu " + "x" * 300, "refs": ["T1", "T2"]},
+    {"op": "ADD", "category": "way_to_explain", "text": "Le quantum est le temps alloué à un processus.", "refs": ["T1", "T2"]},
+    {"op": "RUN", "text": CONFUSES, "refs": ["T1", "T2"]}, "ADD", None,
+])
+def test_the_code_refuses_what_breaks_a_rule(op, allowed, fake_llm):
+    asked()
+    asked()
+    assert observe(fake_llm, op) == 0 and student_memory.notes() == []
+
+
+@pytest.mark.parametrize("text", [
+    "Tu confonds processus père et processus fils.", "Tu hésites sur la politique d'ordonnancement Round Robin.",
+    "Tu mélanges contrainte et déformation en éléments finis."])
+def test_course_words_are_not_taken_for_private_matters(text):
+    assert observer._text(text) == text
+
+
+def test_the_observer_corrects_its_own_notes_never_the_students(allowed, fake_llm):
+    asked()
+    asked()
+    observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()},
+            {"op": "ADD", "category": "answer_format", "text": "Tu préfères un exemple chiffré.", "refs": refs()})
+    by_text = {n["text"]: n["id"] for n in student_memory.notes()}
+    mine, confirmed = by_text[CONFUSES], by_text["Tu préfères un exemple chiffré."]
+    student_memory.confirm_note(confirmed)
+    asked()
+    better = "Tu confonds la clé et le sens du décalage dans César."
+    assert observe(fake_llm, {"op": "UPDATE", "id": mine, "text": better, "refs": refs(1)},
+                   {"op": "DELETE", "id": confirmed, "refs": refs(1)}) == 1
+    assert {n["text"] for n in student_memory.notes()} == {better, "Tu préfères un exemple chiffré."}
+    student_memory.edit_note(mine, "Je connais César maintenant")
+    asked()
+    assert observe(fake_llm, {"op": "UPDATE", "id": mine, "text": better + " Encore.", "refs": refs(1)}) == 0
+
+
+# ─── What the student decides ──────────────────────────
+
+def test_a_forgotten_note_is_never_written_again(allowed, fake_llm):
+    asked()
+    asked()
+    add = {"op": "ADD", "category": "confusion", "text": CONFUSES}
+    observe(fake_llm, {**add, "refs": refs()})
+    client = TestClient(main.app)
+    note = client.get("/learner/memory").json()["notes"][0]
+    assert client.delete(f"/learner/notes/{note['id']}").json()["notes"] == []
+    asked()
+    asked()
+    assert observe(fake_llm, {**add, "text": CONFUSES.upper(), "refs": refs()}) == 0
+    assert CONFUSES in fake_llm.requests[-1]["messages"][0]["content"]            # told not to write it again
+
+
+def test_the_api_confirms_and_edits_a_note(allowed):
+    student_memory.add_note("level", CONFUSES, [])
+    client = TestClient(main.app)
+    note_id = student_memory.notes()[0]["id"]
+    assert client.post(f"/learner/notes/{note_id}/confirm").json()["notes"][0]["confirmed"] is True
+    edited = client.put(f"/learner/notes/{note_id}", json={"text": "César, c'est compris"}).json()["notes"][0]
+    assert edited["text"] == "César, c'est compris" and edited["edited"] is True
+    assert client.put("/learner/notes/999", json={"text": "x"}).status_code == 404
+
+
+def test_deleting_the_conversation_takes_its_traces_and_the_notes_resting_on_it_alone(allowed, fake_llm):
+    asked(thread="a")
+    asked(thread="a")
+    observe(fake_llm, {"op": "ADD", "category": "confusion", "text": CONFUSES, "refs": refs()})
+    asked(thread="b")
+    asked(thread="a")
+    observe(fake_llm, {"op": "ADD", "category": "answer_format", "text": "Tu préfères un exemple chiffré.", "refs": refs()})
+    learner_store.forget_conversation("a")
+    assert [n["text"] for n in student_memory.notes()] == ["Tu préfères un exemple chiffré."]      # "b" still shows it
+    assert student_memory.count() == 1
+    learner_store.erase_all()
+    assert student_memory.notes() == [] and student_memory.count() == 0
+
+
+def test_the_export_holds_the_notes_and_the_traces(allowed):
+    asked()
+    student_memory.add_note("level", CONFUSES, [])
+    body = TestClient(main.app).get("/learner/export").json()
+    assert body["notes"][0]["text"] == CONFUSES and body["traces"][0]["kind"] == "question"
