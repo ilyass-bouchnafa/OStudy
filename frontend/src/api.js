@@ -189,6 +189,11 @@ export const api = {
   learnerProfile: () => call(`${BASE}/learner/profile`).then(handle),
   // The memory in three layers: traces (L1), facts concluded from them (L2), the profile (L3)
   learnerMemory: () => call(`${BASE}/learner/memory`).then(handle),
+  // A note the AI wrote: confirmed, written again (it no longer changes it), or forgotten (never written again)
+  confirmNote: (id) => call(`${BASE}/learner/notes/${id}/confirm`, { method: "POST" }).then(handle),
+  editNote: (id, text) => call(`${BASE}/learner/notes/${id}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).then(handle),
+  forgetNote: (id) => call(`${BASE}/learner/notes/${id}`, { method: "DELETE" }).then(handle),
   confirmAnswer: (question) => sendJson("POST", `/learner/answers/${question}/confirm`, {}),
   // withMessage: the question it was deduced from, and its answer, are deleted too
   forgetAnswer: (question, withMessage = false) =>

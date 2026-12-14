@@ -196,13 +196,13 @@ test("the memory in three layers: traces, the facts they show, the profile", asy
   api.learnerMemory = jest.fn(() => Promise.resolve({
     counts: { traces: 3, facts: 1, profile: 2 },
     traces: [
-      { id: 3, kind: "flashcard", correct: false, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
+      { ref: "E3", kind: "flashcard", correct: false, detail: {}, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
         thread_id: "t1", message_id: 4, created_at: 1765000000 },
-      { id: 2, kind: "quiz", correct: true, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
+      { ref: "E2", kind: "quiz", correct: true, detail: {}, notion: "César", drive_id: "c", document: "Crypto.pdf", page: 12,
         thread_id: "t1", message_id: 4, created_at: 1765000000 }],
     facts: [{ notion: "César", drive_id: "c", document: "Crypto.pdf", state: "mastered", mastery: 0.85, answers: 2,
               correct: 2, traces: 3, updated_at: 1765000000 }],
-    profile: [] }));
+    notes: [], profile: [] }));
   const onOpenThread = jest.fn();
   await act(async () => root.render(<MemoryLayers onOpenThread={onOpenThread} />));
   const card = (id) => container.querySelector(`[data-testid=layer-${id}]`);
@@ -218,6 +218,63 @@ test("the memory in three layers: traces, the facts they show, the profile", asy
   expect(traces.textContent).toContain("The 2 newest of 3.");
   act(() => [...traces.querySelectorAll("button")][0].click());
   expect(onOpenThread).toHaveBeenCalledWith("t1");
+});
+
+describe("the notes the AI wrote", () => {
+  const written = { id: 7, category: "difficulty", text: "Tu confonds la clé et le décalage.", edited: false, confirmed: false,
+                    created_at: 1765000000, updated_at: 1765000000,
+                    evidence: [{ ref: "T1", thread_id: "a", message_id: 1 }, { ref: "T2", thread_id: "a", message_id: 3 },
+                               { ref: "T3", thread_id: "b", message_id: 2 }] };
+  const memory = (notes) => ({ counts: { traces: 3, facts: notes.length, profile: 0 }, facts: [], notes, profile: [], traces: [
+    { ref: "T3", kind: "check", correct: false, notion: null, detail: {}, thread_id: "b", message_id: 2, created_at: 1765000000 }] });
+  const note = () => container.querySelector("[data-testid=note-7]");
+  const button = (label) => [...note().querySelectorAll("button")].find(b => b.textContent === label);
+  const show = async (onOpenThread) => {
+    const { MemoryLayers } = require("./LearnerProfile");
+    api.learnerMemory = jest.fn(() => Promise.resolve(memory([written])));
+    await act(async () => root.render(<MemoryLayers onOpenThread={onOpenThread} />));
+    act(() => container.querySelector("[data-testid=layer-facts]").click());
+  };
+
+  test("each says who wrote it and opens the conversations it rests on", async () => {
+    const onOpenThread = jest.fn();
+    await show(onOpenThread);
+    expect(note().textContent).toContain("Recurring difficultyWritten by the AI");
+    expect(note().textContent).toContain("3 traces");
+    act(() => button("Evidence 2").click());
+    expect(onOpenThread).toHaveBeenCalledWith("b");
+  });
+
+  test("the student confirms it, writes it again or forgets it", async () => {
+    await show(jest.fn());
+    api.confirmNote = jest.fn(() => Promise.resolve(memory([{ ...written, confirmed: true }])));
+    await act(async () => button("OK").click());
+    expect(api.confirmNote).toHaveBeenCalledWith(7);
+    expect(button("OK")).toBeUndefined();
+    act(() => button("Edit").click());
+    const box = note().querySelector("textarea");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "C'est compris");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    api.editNote = jest.fn(() => Promise.resolve(memory([{ ...written, text: "C'est compris", edited: true, confirmed: true }])));
+    await act(async () => button("Save").click());
+    expect(api.editNote).toHaveBeenCalledWith(7, "C'est compris");
+    expect(note().textContent).toContain("Your words");
+    api.forgetNote = jest.fn(() => Promise.reject(new Error("offline")));
+    await act(async () => button("Forget").click());
+    expect(container.textContent).toContain("offline");
+    api.forgetNote = jest.fn(() => Promise.resolve(memory([])));
+    await act(async () => button("Forget").click());
+    expect(note()).toBeNull();
+    expect(container.textContent).toContain("Nothing noted yet");
+  });
+
+  test("a trace says what was done, even outside the course", async () => {
+    await show(jest.fn());
+    act(() => container.querySelector("[data-testid=layer-traces]").click());
+    expect(container.querySelector(".lp-trace").textContent).toContain("Your attemptOutside your courseNot yet");
+  });
 });
 
 test("the memory page still shows the profile when the layers cannot be read", async () => {
