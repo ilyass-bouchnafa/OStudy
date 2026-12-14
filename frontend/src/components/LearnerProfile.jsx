@@ -1,35 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, BookOpen, Check, Download, GraduationCap, HelpCircle, Layers, Loader2, X } from "lucide-react";
+import { BookOpen, Check, Download, GraduationCap, HelpCircle, Loader2, X } from "lucide-react";
 import { api } from "../api";
 import { t, useI18n, useT } from "../i18n";
+import { answerLabel, day, QUESTION_IDS, QUESTIONS, STATE_LABELS } from "../learnerLabels";
+import MemoryLayers from "./MemoryLayers";
 import { Notice } from "./States";
 
-// The welcome questionnaire (src/learner_store.py): six closed choices, each can be skipped.
-// Labels are read when shown, in the language of the moment.
-export const QUESTIONS = {
-  age: { title: () => t("Your age"), choices: [
-    ["under_15", () => t("Under 15")], ["15_17", () => t("15 to 17")], ["18_plus", () => t("18 or older")]] },
-  level: { title: () => t("You study in…"), choices: [
-    ["middle_school", () => t("Middle school")], ["high_school", () => t("High school")],
-    ["undergraduate", () => t("University, years 1 to 3")],
-    ["graduate_or_vocational", () => t("Master's and beyond, or vocational training")]] },
-  goal: { title: () => t("Your goal"), choices: [
-    ["exam_soon", () => t("An exam soon")], ["follow_course", () => t("Follow the course")],
-    ["catch_up", () => t("Catch up on the basics")]] },
-  stuck: { title: () => t("Stuck on an exercise, you prefer"), choices: [
-    ["hint", () => t("A hint")], ["method", () => t("The method")], ["worked_example", () => t("A similar worked example")]] },
-  length: { title: () => t("Length of answers"), choices: [
-    ["short", () => t("Short")], ["balanced", () => t("Balanced")], ["detailed", () => t("Detailed, with examples")]] },
-  language: { title: () => t("Course and question in two languages"), choices: [
-    ["mine", () => t("My language")], ["course", () => t("The course's language")],
-    ["mine_with_course_terms", () => t("My language, with the course's terms")]] },
-};
-export const QUESTION_IDS = Object.keys(QUESTIONS);
-
-export const answerLabel = (question, value) =>
-  (QUESTIONS[question]?.choices.find(([v]) => v === value)?.[1] || (() => value))();
-
-// The questions still to ask, one at a time: a choice is saved at once, "Skip" moves on, "Skip all" ends.
 export function ProfileQuestions({ pending, onFinished }) {
   const t = useT();
   const [index, setIndex] = useState(0);
@@ -149,165 +125,10 @@ export function MemoryRecap({ onOpen }) {
   );
 }
 
-const day = (seconds, lang) => new Date(seconds * 1000).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
+
 
 // Settings, "What OStudy knows about you": each answer with its source and date, the switch for deducing,
 // export and erase.
-// ── The memory in three layers (the idea of DeepTutor's memory) ──
-// L1 the traces (questions, exercises, quizzes, flashcards), L2 what is concluded from them (notes
-// the AI writes, facts the code computes per notion), L3 the profile (the answers below): each
-// layer rests on the one before.
-const LAYERS = [
-  { id: "traces", level: "L1", label: () => t("Traces"), hint: () => t("Your questions, exercises, quizzes and flashcards") },
-  { id: "facts", level: "L2", label: () => t("Facts"), hint: () => t("What the AI noted and what your answers show") },
-  { id: "profile", level: "L3", label: () => t("Profile"), hint: () => t("How you like to learn, below") },
-];
-
-const TRACE_KINDS = {
-  quiz: () => t("Quiz"), flashcard: () => t("Flashcards"), question: () => t("Question"), exercise: () => t("Exercise"),
-  hint: () => t("Hint"), check: () => t("Your attempt"), simpler: () => t("Explained again"),
-  lookup: () => t("In my course?"), study: () => t("Study tool"),
-};
-
-function traceResult(trace) {
-  if (trace.kind === "flashcard") return trace.correct === null ? t("Mark removed") : trace.correct ? t("Knew it") : t("To review");
-  if (trace.kind === "quiz") return trace.correct ? t("Right") : t("Wrong");
-  if (trace.kind === "check") return trace.correct ? t("Right") : t("Not yet");
-  if (trace.kind === "study") return trace.detail?.skill || "";
-  return "";
-}
-
-const NOTE_CATEGORIES = {
-  level: () => t("Level"), difficulty: () => t("Recurring difficulty"), explanation: () => t("What works for you"),
-  format: () => t("Form you prefer"),
-};
-
-// A sentence the AI wrote about how the student learns, with what it rests on; the student has the last word
-function MemoryNote({ note, act, onOpenThread }) {
-  const { t, lang } = useI18n();
-  const [draft, setDraft] = useState(null);
-  const threads = [...new Set(note.evidence.map(e => e.thread_id))];
-  return (
-    <li className="lp-note" data-testid={`note-${note.id}`}>
-      <div className="lp-note-head">
-        <span className="lp-note-category">{(NOTE_CATEGORIES[note.category] || NOTE_CATEGORIES.level)()}</span>
-        <span className={`st-badge${note.edited ? "" : " st-badge--warn"}`}>{note.edited ? t("Your words") : t("Written by the AI")}</span>
-        <span className="st-note">{day(note.updated_at, lang)}</span>
-      </div>
-      {draft === null ? <p dir="auto" className="lp-note-text">{note.text}</p> : (
-        <form className="lp-note-edit" onSubmit={(e) => { e.preventDefault(); act(() => api.editNote(note.id, draft)); setDraft(null); }}>
-          <textarea className="st-input" dir="auto" rows={2} maxLength={200} value={draft} aria-label={t("Edit")} autoFocus
-                    onChange={(e) => setDraft(e.target.value)} />
-          <button className="lp-link" type="submit" disabled={!draft.trim()}>{t("Save")}</button>
-          <button className="lp-link" type="button" onClick={() => setDraft(null)}>{t("Cancel")}</button>
-        </form>
-      )}
-      {draft === null && (
-        <div className="lp-row-meta">
-          {onOpenThread && threads.map((thread, i) => (
-            <button key={thread} className="lp-link" onClick={() => onOpenThread(thread)}>
-              {threads.length > 1 ? t("Evidence {n}", { n: i + 1 }) : t("See the evidence")}
-            </button>
-          ))}
-          <span className="st-note">{t("{n} traces", { n: note.evidence.length })}</span>
-          {!note.confirmed && <button className="lp-link" onClick={() => act(() => api.confirmNote(note.id))}>{t("OK")}</button>}
-          <button className="lp-link" onClick={() => setDraft(note.text)}>{t("Edit")}</button>
-          <button className="lp-link" onClick={() => act(() => api.forgetNote(note.id))}>{t("Forget")}</button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function MemoryLayers({ onOpenThread }) {
-  const { t, lang } = useI18n();
-  const [memory, setMemory] = useState(null);
-  const [error, setError] = useState(null);
-  const [open, setOpen] = useState(null);
-  const act = (change) => change().then(m => { setMemory(m); setError(null); }).catch(err => setError(err.message));
-  // Shown above the profile: if it cannot be read, the page shows the profile alone
-  useEffect(() => { Promise.resolve().then(() => api.learnerMemory()).then(setMemory).catch(() => setMemory(false)); }, []);
-  if (!memory) return null;
-
-  const choose = (id) => {
-    if (id === "profile") {
-      setOpen(null);
-      document.getElementById("memory-profile")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-      return;
-    }
-    setOpen(o => (o === id ? null : id));
-  };
-  return (
-    <section className="lp-layers" aria-label={t("Memory in three layers")}>
-      <div className="lp-layers-flow">
-        {LAYERS.map((layer, i) => (
-          <React.Fragment key={layer.id}>
-            {i > 0 && <ArrowRight size={16} className="lp-layers-arrow flip-rtl" aria-hidden="true" />}
-            <button className={`lp-layer${open === layer.id ? " lp-layer--open" : ""}`} onClick={() => choose(layer.id)}
-                    aria-expanded={layer.id === "profile" ? undefined : open === layer.id} data-testid={`layer-${layer.id}`}>
-              <span className="lp-layer-level">{layer.level}</span>
-              <span className="lp-layer-count">{memory.counts[layer.id]}</span>
-              <span className="lp-layer-label">{layer.label()}</span>
-              <small>{layer.hint()}</small>
-            </button>
-          </React.Fragment>
-        ))}
-      </div>
-      {open === "facts" && (
-        <div className="lp-layer-body" data-testid="layer-facts-body">
-          {error && <Notice tone="danger" title={t("Your change could not be saved")}>{error}</Notice>}
-          <h4 className="lp-layer-title">{t("What the AI noted")}</h4>
-          {memory.notes.length > 0 ? (
-            <ul className="lp-notes">
-              {memory.notes.map(note => <MemoryNote key={note.id} note={note} act={act} onOpenThread={onOpenThread} />)}
-            </ul>
-          ) : <p className="st-note">{t("Nothing noted yet. The AI writes a few sentences here after several questions or exercises, if “Deduce from my conversations” is on.")}</p>}
-          {memory.notes.length > 0 && (
-            <p className="st-note">{t("The tutor does not use these notes yet. A note you edit is no longer changed by the AI; one you forget is never written again.")}</p>
-          )}
-          <h4 className="lp-layer-title">{t("What your answers show")}</h4>
-          {!memory.facts.length && <p className="st-note">{t("No fact yet: a notion needs two answers to “Test me”.")}</p>}
-          <ul className="lp-facts">
-            {memory.facts.map(f => (
-              <li key={`${f.drive_id}-${f.notion}`} className={`lp-fact lp-chip--${f.state}`}>
-                <span className={`lp-dot lp-dot--${f.state}`} aria-hidden="true" />
-                <span className="lp-fact-text">
-                  <b dir="auto">{f.notion}</b>
-                  <small>{[STATE_LABELS[f.state](), f.document,
-                    t("{correct} right out of {n}", { correct: f.correct, n: f.answers }),
-                    t("{n} traces", { n: f.traces })].filter(Boolean).join(" · ")}</small>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {open === "traces" && (
-        <div className="lp-layer-body" data-testid="layer-traces-body">
-          {!memory.traces.length && <p className="st-note">{t("No trace yet: they come with your questions, exercises, quizzes and flashcards.")}</p>}
-          <ul className="lp-traces">
-            {memory.traces.map(trace => (
-              <li key={trace.ref} className="lp-trace">
-                <span className="st-note">{day(trace.created_at, lang)}</span>
-                <span className="st-badge">{(TRACE_KINDS[trace.kind] || TRACE_KINDS.question)()}</span>
-                <span className="lp-trace-notion" dir="auto">{trace.notion || t("Outside your course")}</span>
-                <span className={`lp-trace-result lp-trace-result--${trace.correct ? "right" : "other"}`}>{traceResult(trace)}</span>
-                {onOpenThread && (
-                  <button className="lp-link" onClick={() => onOpenThread(trace.thread_id)}>{t("Open the conversation")}</button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {memory.counts.traces > memory.traces.length && (
-            <p className="st-note">{t("The {n} newest of {total}.", { n: memory.traces.length, total: memory.counts.traces })}</p>
-          )}
-          <p className="st-note">{t("Deleting a conversation deletes its traces, and the facts are computed again without them.")}</p>
-        </div>
-      )}
-    </section>
-  );
-}
-
 export function MemorySection({ onOpenThread }) {
   const { t, lang } = useI18n();
   const [view, setView] = useState(null);
@@ -358,8 +179,8 @@ export function MemorySection({ onOpenThread }) {
         {t("Your answers, and what the tutor deduced from your messages. Only the tutor and the Direct mode use them, and they are sent only to providers whose terms say they do not train on your data.")}
       </p>
       {error && <Notice tone="danger" title={t("Your change could not be saved")}>{error}</Notice>}
-      <MemoryLayers onOpenThread={onOpenThread} />
-      <h3 className="lp-section-title" id="memory-profile"><Layers size={15} aria-hidden="true" /> {t("Profile")} · L3</h3>
+      <MemoryLayers onOpenThread={onOpenThread} answers={view.items} />
+      <h3 className="lp-section-title" id="memory-profile">{t("Your answers")}</h3>
       <ul className="lp-list">
         {QUESTION_IDS.map(question => {
           const item = view.items.find(i => i.question === question);
@@ -442,10 +263,6 @@ export function MemorySection({ onOpenThread }) {
 // rest on it) and the answers and cards behind it.
 // The state of a notion, from the student's answers (src/learner_store.py: WEAK, STRONG)
 const STATES = ["mastered", "working", "weak", "untried"];
-const STATE_LABELS = {
-  mastered: () => t("Mastered"), working: () => t("In progress"), weak: () => t("To work on"), untried: () => t("Not tested yet"),
-};
-
 export function notionState(n) {
   if (n.mastery != null && n.mastery >= 0.8) return "mastered";
   if (n.mastery != null && n.mastery < 0.4) return "weak";

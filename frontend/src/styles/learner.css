@@ -150,3 +150,48 @@
 .lp-note-edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .lp-note-edit textarea { flex: 1 1 260px; resize: vertical; }
 
+/* The synthesis (L3): four sheets */
+.lp-layer-count small { font-size: 14px; color: var(--ink-3); }
+.lp-sheets { margin-top: var(--space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--space-2); align-items: start; }
+.lp-sheet { min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas); }
+.lp-sheet-head { display: flex; align-items: flex-start; gap: var(--space-2); margin-bottom: var(--space-2); color: var(--teal-strong); }
+.lp-sheet-head > svg { flex-shrink: 0; margin-top: 2px; }
+.lp-sheet-head > div { flex: 1; min-width: 0; }
+.lp-sheet-head h4 { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.lp-sheet-head small { display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.lp-sheet-chips { padding: 0; }
+.lp-period { margin-bottom: var(--space-2); font-size: 13px; color: var(--ink); }
+.lp-period > b { margin-inline-end: var(--space-2); }
+.lp-period-kinds { margin: 2px 0 6px; font-size: 12.5px; color: var(--ink-2); }
+.lp-answers { margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.lp-answers > div { display: flex; justify-content: space-between; gap: var(--space-2); }
+.lp-answers dt { color: var(--ink-3); }
+.lp-answers dd { margin: 0; font-weight: 600; color: var(--ink); text-align: end; }
+
+/* The memory as rings */
+.lp-graph-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--space-2); }
+.lp-graph { margin-top: var(--space-2); padding: var(--space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--canvas); }
+.lp-graph-svg { flex: 1 1 340px; min-width: 0; max-width: 560px; aspect-ratio: 1; }
+.lp-graph-side { flex: 1 1 220px; min-width: 0; }
+.lp-graph-ring { fill: none; stroke: var(--hairline); }
+.lp-graph-sector { stroke: var(--hairline); stroke-dasharray: 2 4; }
+.lp-graph-link { stroke: var(--teal-line); stroke-width: 0.7; transition: opacity var(--dur-2) var(--ease-out); }
+.lp-graph-link--lit { stroke: var(--teal-strong); stroke-width: 1.4; }
+.lp-dim { opacity: 0.18; }
+.lp-node { cursor: pointer; outline: none; transition: opacity var(--dur-2) var(--ease-out); }
+.lp-node-touch { fill: transparent; }
+.lp-node-dot { stroke: var(--canvas); stroke-width: 1.5; }
+.lp-node--sheet { color: var(--on-teal); }
+.lp-node--sheet .lp-node-dot { fill: var(--teal-strong); }
+.lp-node--note .lp-node-dot { fill: var(--ink-2); }
+.lp-node--fact .lp-node-dot { fill: var(--teal-strong); }
+.lp-node--mastered .lp-node-dot { fill: var(--success); }
+.lp-node--weak .lp-node-dot { fill: var(--warning); }
+.lp-node--trace .lp-node-dot { fill: var(--ink-3); stroke-width: 1; }
+.lp-node:hover .lp-node-dot, .lp-node:focus-visible .lp-node-dot, .lp-node--chosen .lp-node-dot { stroke: var(--teal-strong); stroke-width: 2.5; }
+.lp-graph-legend { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lp-graph-sheet { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-full); background: var(--canvas-tint); font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.lp-graph-sheet:hover, .lp-graph-sheet--chosen { border-color: var(--teal-strong); color: var(--ink); }
+.lp-graph-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; font-size: 13.5px; color: var(--ink); }
+.lp-graph-detail p { margin: 0; color: var(--ink-2); }
+

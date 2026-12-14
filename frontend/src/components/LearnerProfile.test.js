@@ -192,7 +192,7 @@ test("my progress without a chat to open: the notions are not buttons", async ()
 });
 
 test("the memory in three layers: traces, the facts they show, the profile", async () => {
-  const { MemoryLayers } = require("./LearnerProfile");
+  const MemoryLayers = require("./MemoryLayers").default;
   api.learnerMemory = jest.fn(() => Promise.resolve({
     counts: { traces: 3, facts: 1, profile: 2 },
     traces: [
@@ -202,7 +202,7 @@ test("the memory in three layers: traces, the facts they show, the profile", asy
         thread_id: "t1", message_id: 4, created_at: 1765000000 }],
     facts: [{ notion: "César", drive_id: "c", document: "Crypto.pdf", state: "mastered", mastery: 0.85, answers: 2,
               correct: 2, traces: 3, updated_at: 1765000000 }],
-    notes: [], profile: [] }));
+    notes: [], profile: [], recent: [], knowledge: { familiar: [], practicing: [], unsure: [], met: [] } }));
   const onOpenThread = jest.fn();
   await act(async () => root.render(<MemoryLayers onOpenThread={onOpenThread} />));
   const card = (id) => container.querySelector(`[data-testid=layer-${id}]`);
@@ -230,7 +230,7 @@ describe("the notes the AI wrote", () => {
   const note = () => container.querySelector("[data-testid=note-7]");
   const button = (label) => [...note().querySelectorAll("button")].find(b => b.textContent === label);
   const show = async (onOpenThread) => {
-    const { MemoryLayers } = require("./LearnerProfile");
+    const MemoryLayers = require("./MemoryLayers").default;
     api.learnerMemory = jest.fn(() => Promise.resolve(memory([written])));
     await act(async () => root.render(<MemoryLayers onOpenThread={onOpenThread} />));
     act(() => container.querySelector("[data-testid=layer-facts]").click());
