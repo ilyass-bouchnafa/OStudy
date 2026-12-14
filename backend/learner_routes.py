@@ -113,7 +113,8 @@ def memory():
     """The memory in three layers: traces (L1), facts and notes concluded from them (L2), the profile (L3)."""
     layers = student_memory.layers()
     names = {f["drive_id"]: f["name"] for f in file_registry.list_files() if f["status"] == "indexed"}
-    for entry in (*layers["traces"], *layers["facts"]):
+    for entry in (*layers["traces"], *layers["facts"], *(n for period in layers["recent"] for n in period["notions"]),
+                  *(n for group in layers["knowledge"].values() for n in group)):
         entry["document"] = names.get(entry.get("drive_id"))
     return layers
 

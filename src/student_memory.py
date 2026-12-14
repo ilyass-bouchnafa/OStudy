@@ -18,6 +18,7 @@ or forget it (kept as forgotten, so that it is not written again).
 
 import json
 import time
+from collections import Counter
 from typing import Optional
 
 from src import learner_store
@@ -190,15 +191,63 @@ def forget_note(note_id: int) -> None:
 # ─── The three layers together ──────────────────────────
 
 TRACES_SHOWN = 50
+RECENT_DAYS, WEEK_DAYS = 28, 7
+NOTIONS_SHOWN = 6
+_DAY_S = 24 * 3600
+
+
+def _period(traces: list[dict], name: str) -> dict:
+    """What a stretch of days was about: how much, on how many days, which work, which notions."""
+    kinds, notions = Counter(t["kind"] for t in traces), Counter()
+    for trace in traces:
+        if trace["notion"]:
+            notions[(trace["drive_id"], trace["notion"])] += 1
+    return {"period": name, "traces": len(traces), "kinds": dict(kinds.most_common()),
+            "days": len({time.strftime("%Y-%m-%d", time.localtime(t["created_at"])) for t in traces}),
+            "notions": [{"notion": n, "drive_id": d, "traces": k} for (d, n), k in notions.most_common(NOTIONS_SHOWN)]}
+
+
+def recent_sheet(now: Optional[float] = None) -> list[dict]:
+    """The last seven days, then the three weeks before them; a period without any work is left out."""
+    now = now or time.time()
+    traces = [t for t in recent(100_000) if t["created_at"] > now - RECENT_DAYS * _DAY_S]
+    week = [t for t in traces if t["created_at"] > now - WEEK_DAYS * _DAY_S]
+    earlier = [t for t in traces if t["created_at"] <= now - WEEK_DAYS * _DAY_S]
+    return [_period(part, name) for part, name in ((week, "week"), (earlier, "earlier")) if part]
+
+
+def knowledge_sheet() -> dict[str, list[dict]]:
+    """
+    The notions by how well they are known: familiar, practicing, unsure (the
+    answers to the quizzes decide, learner_store.facts), met: worked on, never
+    tested enough to say.
+    """
+    sheet: dict[str, list[dict]] = {"familiar": [], "practicing": [], "unsure": [], "met": []}
+    names = {"mastered": "familiar", "working": "practicing", "weak": "unsure"}
+    known = set()
+    for fact in learner_store.facts():
+        known.add((fact["drive_id"], fact["notion"]))
+        sheet[names[fact["state"]]].append({k: fact[k] for k in ("notion", "drive_id", "answers", "correct", "traces")})
+    met = Counter((t["drive_id"], t["notion"]) for t in recent(100_000) if t["notion"])
+    sheet["met"] = [{"notion": n, "drive_id": d, "answers": 0, "correct": 0, "traces": k}
+                    for (d, n), k in met.most_common() if (d, n) not in known]
+    return sheet
 
 
 def layers(limit: int = TRACES_SHOWN) -> dict:
     """
     What is kept about the student: the traces (L1), what is concluded from
     them (L2: the facts computed per notion, the notes the model wrote), the
-    profile (L3: the answers kept, declared or deduced).
+    synthesis (L3) in four sheets: recent and knowledge, computed here; profile
+    (the notes on the level and the difficulties) and preferences (the answers
+    kept, the notes on the form), which are the lists below sorted by category:
+    nothing is said in a sheet that has no evidence in the layer before.
     """
     traces, facts, written = recent(limit), learner_store.facts(), notes()
     profile = [item for item in learner_store.items() if item.get("active", True)]
+    recently, knowledge = recent_sheet(), knowledge_sheet()
+    about = [n for n in written if n["category"] in ("level", "difficulty")]
+    sheets = (recently, any(knowledge.values()), about, profile or len(written) > len(about))
     return {"traces": traces, "facts": facts, "notes": written, "profile": profile,
-            "counts": {"traces": count(), "facts": len(facts) + len(written), "profile": len(profile)}}
+            "recent": recently, "knowledge": knowledge,
+            "counts": {"traces": count(), "facts": len(facts) + len(written), "profile": sum(map(bool, sheets))}}

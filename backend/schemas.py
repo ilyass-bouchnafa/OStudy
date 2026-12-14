@@ -431,18 +431,51 @@ class NoteRequest(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
 
+class RecentNotion(BaseModel):
+    notion: str
+    drive_id: Optional[str] = None
+    document: Optional[str] = None
+    traces: int
+
+
+class RecentPeriod(BaseModel):
+    period: Literal["week", "earlier"] = Field(description="The last 7 days, or the 3 weeks before them")
+    traces: int
+    days: int = Field(description="Days with some work")
+    kinds: dict[str, int]
+    notions: list[RecentNotion]
+
+
+class KnownNotion(RecentNotion):
+    answers: int
+    correct: int
+
+
+class KnowledgeSheet(BaseModel):
+    familiar: list[KnownNotion]
+    practicing: list[KnownNotion]
+    unsure: list[KnownNotion]
+    met: list[KnownNotion] = Field(description="Worked on, not tested enough to say")
+
+
 class MemoryCounts(BaseModel):
     traces: int
     facts: int
-    profile: int
+    profile: int = Field(description="Sheets of the synthesis that hold something, out of 4")
 
 
 class MemoryLayers(BaseModel):
-    """L1 traces, L2 what is concluded from them (facts computed by the code, notes a model wrote), L3 the profile."""
+    """
+    L1 traces, L2 what is concluded from them (facts computed by the code, notes
+    a model wrote), L3 the synthesis: recent, knowledge, and the notes and
+    answers sorted into a profile and preferences.
+    """
     traces: list[MemoryTrace] = Field(description="The newest traces, 50 at most")
     facts: list[MemoryFact]
     notes: list[MemoryNote]
     profile: list[ProfileItem]
+    recent: list[RecentPeriod]
+    knowledge: KnowledgeSheet
     counts: MemoryCounts
 
 
