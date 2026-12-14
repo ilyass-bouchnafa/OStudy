@@ -12,6 +12,7 @@ The answer pipeline of the Course and Tutor modes:
 
 import asyncio
 import logging
+import re
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -23,11 +24,12 @@ from src import learner_store
 from src.notions import notion_of
 from src.config import (PLANNER_MAX_TOKENS, REFUSAL_THRESHOLD, SECOND_CHANCE, TOP_K_RERANKED, TOP_K_RETRIEVAL, USE_HYDE,
                         USE_MULTI_QUERY)
-from src.generation import tutor
+from src.generation import overview, tutor
 from src.generation.llm_call import call_llm
 from src.retrieval.query_planner import QueryPlan, question_language
 from src.retrieval.query_processor import advanced_retrieve_async
 from src.retrieval.reranker import rerank
+from src.retrieval import named
 from src.retrieval.scope import ResolvedScope
 from src.retrieval.second_chance import SecondChance, reformulate
 from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, count_invalid_citations,
@@ -35,7 +37,7 @@ from src.generation.citation_guard import (EXCERPT_CHARS, bracket_bare_ids, coun
                                            detect_dominant_language, resolve_citations,
                                            strip_cx_for_eval)
 from src.generation.conversation_store import get_history, append_message, init_db, last_tutor_turn, public_study
-from src.generation.identity import asked_in, identity_answer
+from src.generation.identity import small_talk
 from src.generation.injection_guard import filter_chunks, strip_untrusted_urls
 from src.generation.prompts import NO_ANSWER, build_messages, is_no_answer, replace_inline_no_answer
 
@@ -283,7 +285,16 @@ async def generate_tutor_answer(question: str, chunks: list[dict], history: list
             if on_text else None)
     raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
                                else call_llm(messages, role="tutor"))
+    if tutor.forgot_its_pages(bracket_bare_ids(raw_answer, id_to_chunk), id_to_chunk):
+        # 2 answers of 8 with a small model: the course told rightly, no page to open
+        messages[-1].content += ("\n\nEvery sentence of the course block ends with the id of the excerpt it comes from, e.g. [C2]. "
+                                 "A sentence no excerpt holds goes to the general block.")
+        again, usage_again = await call_llm(messages, role="tutor")
+        if not tutor.forgot_its_pages(again, id_to_chunk) and again.strip():
+            raw_answer, usage = again, usage_again
     segments, sources, marked = _tutor_segments(raw_answer, id_to_chunk, trusted, language)
+    if not tutor.joined_text(segments).strip():          # an empty course block: nothing to show ("1 + 1")
+        return await generate_general_answer(question, history, language, tutor.OFF_COURSE, on_text, dropped)
     course = tutor.course_text(segments)
     return Generation(
         answer=tutor.joined_text(segments),
@@ -310,19 +321,59 @@ async def generate_move_answer(policy: str, state: tutor.TutorState, question: s
     # First rung: no excerpt is shown to the model. It copied the passages that hold the answer into its
     # course block (2 exercises of 10: the SQL query, the majority rule); they stay saved for the next rungs
     first_rung = policy == tutor.HINT and not locked and state.rung <= tutor.FIRST_RUNG
-    messages, id_to_chunk = tutor.build_move_messages(policy, asked, question, [] if first_rung else kept, history,
+    # "Simpler", too: with the excerpts at hand, the model copied them again ("simpler" was longer and as hard)
+    from_memory = first_rung or (policy == tutor.REPHRASE and move != "example")
+    messages, id_to_chunk = tutor.build_move_messages(policy, asked, question, [] if from_memory else kept, history,
                                                       move=move, locked=locked)
     trusted = [c["text"] for c in kept]
 
-    def render(raw: str):
-        body, _ = tutor.read_result(raw, streaming=True)
-        return _tutor_preview(body, id_to_chunk, trusted, state.language) if body else None
+    written = "\n".join([question, state.exercise, *(m.content for m in history if m.type == "human")])
 
-    show = _previewer(on_text, render) if on_text else None
+    def shown(raw: str, streaming: bool) -> tuple[str, Optional[str]]:
+        """What the student may read of a move, and the result of a check."""
+        body, result = tutor.read_result(raw, streaming=streaming)
+        if policy != tutor.CHECK or not body:
+            return body, result
+        body, expected = tutor.read_expected(body, streaming=streaming)
+        return (body if result == "correct" else tutor.hide_answer(body, expected, written)), result
+
+    def render(raw: str):
+        body, _ = shown(raw, True)
+        return _tutor_preview(body, id_to_chunk, trusted, state.language) if body.strip() else None
+
+    simpler = policy == tutor.REPHRASE and move != "example"
+    # "Simpler" may be written twice: shown once it is kept
+    show = _previewer(on_text, render) if on_text and not simpler else None
     raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
                                else call_llm(messages, role="tutor"))
-    body, result = tutor.read_result(raw_answer)
+    before = next((m.content for m in reversed(history) if m.type == "ai"), "")
+    copied = policy == tutor.REPHRASE and not simpler and bool(before) and tutor.copies(raw_answer, before)
+    if (simpler and before and tutor.says_it_again(raw_answer, before)) or copied or not raw_answer.strip():
+        messages[-1].content += ("\n\nYou have just copied the previous answer. Write only the example: the values first, then "
+                                 "what happens at each step, to the result.") if copied else ("\n\nYou have just answered with the previous explanation again. Leave its list and its wording "
+                                 "aside. One idea, one image, at most 70 words.") if simpler else ""
+        raw_answer, usage = await call_llm(messages, role="tutor", temperature=0.6)
+    body, result = shown(raw_answer, False)
+    if policy == tutor.CHECK and result is None:
+        # The first line was forgotten: without it, a right answer stayed "not yet" in what the student knows
+        messages[-1].content += "\n\nStart with the line RESULT: correct or RESULT: not_yet, then the line EXPECTED:."
+        raw_answer, usage = await call_llm(messages, role="tutor")
+        body, result = shown(raw_answer, False)
+    if policy == tutor.CHECK and tutor.contradicts_itself(raw_answer, question):
+        messages[-1].content += ("\n\nYou wrote not_yet, but the right answer you gave is the student's. Work the exercise out again, "
+                                 "then write the whole reply, its two first lines included.")
+        raw_answer, usage = await call_llm(messages, role="tutor")
+        body, result = shown(raw_answer, False)
+        if tutor.contradicts_itself(raw_answer, question) and tutor.same_answer(
+                tutor.read_expected(tutor.read_result(raw_answer)[0])[1], question):
+            body, result = "", "correct"        # worked out twice, found twice: only its first line is wrong
+    if policy == tutor.CHECK and result == "correct" and not re.sub(r"<[^>]*>", "", body).strip():
+        body = f"<general>{tutor.well_done(state.language)}</general>"
+    if policy == tutor.CHECK and result != "correct" and len(body.split()) < 5:
+        body = f"<general>{tutor.not_yet(state.language)}</general>"
     segments, sources, _ = _tutor_segments(body, id_to_chunk, trusted, state.language)
+    if policy == tutor.REPHRASE:
+        segments = tutor.without_offers(segments)
     course = tutor.course_text(segments)
     return Generation(
         answer=tutor.joined_text(segments),
@@ -340,13 +391,13 @@ async def generate_general_answer(question: str, history: list, language: Option
 
     def render(raw: str):
         end = max(raw.rfind(" "), raw.rfind("\n"))
-        text = strip_untrusted_urls(remove_citation_ids(raw[:end + 1]), [])
+        text = tutor.without_tags(strip_untrusted_urls(remove_citation_ids(raw[:end + 1]), []))
         return (text, [], [{"kind": "general", "text": text}]) if text else None
 
     show = _previewer(on_text, render) if on_text else None
     raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show
                                else call_llm(messages, role="tutor"))
-    text = strip_untrusted_urls(remove_citation_ids(raw_answer), [])
+    text = tutor.without_tags(strip_untrusted_urls(remove_citation_ids(raw_answer), [])).strip()
     return Generation(answer=text, answer_for_eval=text, sources=[], raw_answer=raw_answer, context_ids=[],
                       kept_chunks=[], dropped_chunks=list(dropped), usage=usage,
                       segments=[{"kind": "general", "text": text}] if text else [])
@@ -445,6 +496,11 @@ async def second_chance_parts(parts: list[Part], drive_ids=None) -> None:
         part.second_chance = attempt
         if final is not None:
             part.chunks = final
+
+
+def plan_covers(retrieval) -> bool:
+    """The passages found answer at least one part of the question (the gate, before anything is written)."""
+    return bool(retrieval.chunks) and any(part.covered for part in rank_parts(retrieval, TOP_K_RERANKED))
 
 
 def passes_gate(chunks: list[dict]) -> bool:
@@ -657,10 +713,25 @@ async def _answer(
         return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=move,
                                  chunks=chunks, history=history, plan=None, scope_summary=scope_summary,
                                  timings=timings, start=start, emit=emit, followed=followed, with_trace=with_trace)
-    if who := asked_in(question):
-        return _who_are_you(question, thread_id, language=who, mode=mode, previous_turn=previous_turn,
-                            scope_summary=scope_summary, with_trace=with_trace, timings=timings, start=start)
+    if said := small_talk(question, mode):
+        return _talk(question, thread_id, text=said, mode=mode, previous_turn=previous_turn,
+                     scope_summary=scope_summary, with_trace=with_trace, timings=timings, start=start)
     emit({"type": "stage", "stage": "searching"})
+
+    # A course or a document named in the question: the search is limited to it, and the answer says so.
+    # It stays the subject of the conversation: the next questions look there first, then everywhere
+    course, focus = None, None
+    if not scoped:
+        if found := await asyncio.to_thread(named.find, question):
+            scope, scoped, course = found, True, named.label(found)
+            scope_summary = scope.summary()
+        elif previous and previous.course:
+            course, focus = previous.course, await asyncio.to_thread(named.find, f"cours {previous.course}")
+    overview_args = dict(scope=scope, scoped=scoped, scope_summary=scope_summary, timings=timings, start=start, emit=emit,
+                         followed=followed, with_trace=with_trace)
+    if mode == "tutor" and scoped and overview.asks_for_one(question) and not in_course and tutor.lookup_notion(question) is None:
+        return await _tutor_overview(question, thread_id, plan=QueryPlan(standalone_question=question, intent="overview",
+                                                                         language=question_language(question)), **overview_args)
 
     # STEP 1: planning (rewriting, multi-query, HyDE), then parallel searches.
     # "Is X in my course?" (Tutor mode): X alone is searched, without planning
@@ -668,8 +739,15 @@ async def _answer(
     retrieval = await advanced_retrieve_async(
         notion or question, k=TOP_K_RETRIEVAL, use_multi_query=use_multi_query and not notion,
         use_hyde=use_hyde and not notion, history=planner_history if use_rewrite and not notion else None,
-        drive_ids=scope.drive_ids if scoped else None, tutor=mode == "tutor" and not notion,
+        drive_ids=scope.drive_ids if scoped else focus.drive_ids if focus else None, tutor=mode == "tutor" and not notion,
     )
+    if focus and plan_covers(retrieval):
+        scope, scoped, scope_summary = focus, True, focus.summary()
+    elif focus:                                 # not in this course: everywhere, with the same plan
+        planned = retrieval.plan
+        retrieval = await advanced_retrieve_async(planned.standalone_question, k=TOP_K_RETRIEVAL, use_multi_query=False,
+                                                  use_hyde=False, history=None)
+        retrieval.plan = planned
     candidates, plan = retrieval.chunks, retrieval.plan
     if notion:
         plan.intent, plan.language = "in_course", plan.language or question_language(question)
@@ -678,12 +756,27 @@ async def _answer(
         _heard.get()["hint"] = plan.profile_hint
     if mode == "tutor" and plan.intent == "memory":
         return _tutor_memory(question, thread_id, plan=plan, scope_summary=scope_summary, timings=timings, start=start)
+    if plan.intent == "overview" and not (scoped or focus or overview.asks_for_one(question)):
+        plan.intent = "question"                # "what are the graph algorithms?" names a notion, not a course
+    if mode == "tutor" and plan.intent == "overview":
+        if focus:                               # "and its exams?": of the course the conversation is about
+            overview_args.update(scope=focus, scoped=True, scope_summary=focus.summary())
+        return await _tutor_overview(question, thread_id, plan=plan, **overview_args)
     if mode == "tutor":
         _note_focus(candidates)
 
-    if (mode == "tutor" and plan.intent in (None, "question", "exercise") and tutor.asked_the_student(previous_turn)
-            and tutor.reads_as_answer(question)):
-        plan.intent = "answer"                  # read by the code: the tutor asked, this is the reply
+    # What the planner reads is checked by the code against the conversation
+    if mode == "tutor":
+        asked = tutor.asked_the_student(previous_turn)
+        if plan.intent in (None, "question", "exercise") and asked and tutor.reads_as_answer(question):
+            plan.intent = "answer"              # the tutor asked, this is the reply
+        elif plan.intent == "answer" and (not asked or tutor.asks_for_material(question)):
+            plan.intent = "question"            # nothing was asked, or a request: there is no answer to check
+        elif plan.intent == "in_course" and not notion and not tutor.speaks_of_the_course(question):
+            plan.intent = "question"            # "1 + 1" was told that the course does not cover it
+        if tutor.is_a_sum(question) and plan.intent != "answer":
+            # "1 + 1": no method to hint at, and the closest passage was a matrix full of 1s, explained at length
+            plan.intent, candidates = "question", []
     if mode == "tutor":
         # An exercise, a request for help, an answer of the student: a pedagogical move
         policy, state = tutor.plan_move(previous, intent=plan.intent, question=plan.standalone_question or question,
@@ -697,7 +790,8 @@ async def _answer(
             if not chunks and candidates:
                 parts = await asyncio.to_thread(rank_parts, retrieval, TOP_K_RERANKED)
                 chunks = _interleave([part.chunks for part in parts if part.covered], TOP_K_RERANKED)
-            return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous, move=None,
+            return await _tutor_move(question, thread_id, policy=policy, state=state, previous=previous,
+                                     move="example" if policy == tutor.REPHRASE and tutor.wants_an_example(question) else None,
                                      chunks=chunks, history=history, plan=plan, scope_summary=scope_summary,
                                      timings=timings, start=start, emit=emit, followed=followed,
                                      with_trace=with_trace, candidates=candidates)
@@ -710,7 +804,8 @@ async def _answer(
                                    **lookup_args)
 
     if not candidates and mode == "tutor":
-        policy = tutor.choose_policy(has_passages=False, covered=[], scoped=scoped, explain_anyway=explain_anyway)
+        policy = (tutor.OFF_COURSE if tutor.is_a_sum(question)
+                  else tutor.choose_policy(has_passages=False, covered=[], scoped=scoped, explain_anyway=explain_anyway))
         return await _tutor_without_course(question, thread_id, plan=plan, policy=policy, history=history,
                                            scope_summary=scope_summary, candidates=[], final_chunks=[],
                                            suggestions=[], parts=None, attempt=None, timings=timings, start=start,
@@ -868,7 +963,8 @@ async def _answer(
             plan.language or question_language(question), scoped=True)
 
     # STEP 6: the history is saved (scoped by thread_id)
-    tutor_state = tutor.TutorState(language=plan.language, topic=plan.standalone_question or question).to_dict() if parts is not None else None
+    tutor_state = (tutor.TutorState(language=plan.language, topic=plan.standalone_question or question, course=course).to_dict()
+                   if parts is not None else None)
     tutor_fields = ({"course_text": generation.course_text, "segments": generation.segments, "verdict": verdict,
                      "policy": policy, "context": [_context_ref(c) for c in generation.kept_chunks],
                      "tutor_state": tutor_state}
@@ -1000,6 +1096,11 @@ async def _tutor_quiz(question: str, thread_id: str, *, topic: Optional[str], st
     from src.generation.study import make_study
     emit({"type": "stage", "stage": "writing"})
     step = time.perf_counter()
+    # The last answer was on a whole course: a quiz on it, not on the words of the request
+    if not (scope and scope.active) and state.course and (found := await asyncio.to_thread(named.find, f"cours {state.course}")):
+        scope, scope_summary = found, found.summary()
+        topic = None if topic == state.course else topic
+    topic = tutor.short_topic(topic)
     made = await make_study("quiz", topic, scope, tutor.QUIZ_QUESTIONS)
     timings["generation_ms"] = _elapsed_ms(step)
     study = {**made.study(topic), "graded": True}
@@ -1017,14 +1118,73 @@ async def _tutor_quiz(question: str, thread_id: str, *, topic: Optional[str], st
     }
 
 
-def _who_are_you(question: str, thread_id: str, *, language: str, mode: str, previous_turn: Optional[dict],
-                 scope_summary, with_trace: bool, timings: dict, start: float) -> dict:
+async def _tutor_overview(question: str, thread_id: str, *, plan, scope, scoped: bool, scope_summary, timings: dict, start: float,
+                          emit, followed: bool, with_trace: bool) -> dict:
     """
-    "Who are you?", "who made you?": no search and no model call. In Tutor
+    Tutor mode, a whole course to understand or revise (src/generation/overview.py):
+    what it covers, its exams, what to prepare first, from its own files. No course
+    named or chosen: the code asks which one, without a model call.
+    """
+    language, course = plan.language, named.label(scope) if scoped else None
+    if scoped:
+        material = await asyncio.to_thread(overview.gather, scope.drive_ids)
+    if not scoped or not material["passages"]:
+        text = overview.which_course(language, await asyncio.to_thread(named.courses))
+        generation = Generation(answer=text, answer_for_eval=text, sources=[], raw_answer=None, context_ids=[], kept_chunks=[],
+                                dropped_chunks=[], usage=None)
+    else:
+        kept, dropped = filter_chunks(material["passages"])
+        messages, id_to_chunk = overview.build_messages(question, course, {**material, "passages": kept}, _answer_language(language, kept))
+        trusted = [c["text"] for c in kept]
+        emit({"type": "stage", "stage": "writing"})
+        step = time.perf_counter()
+        show = (_previewer(_text_event(emit), lambda raw: _tutor_preview(raw, id_to_chunk, trusted, language)) if followed else None)
+        raw_answer, usage = await (call_llm(messages, role="tutor", on_text=show) if show else call_llm(messages, role="tutor"))
+        segments, sources, _ = _tutor_segments(raw_answer, id_to_chunk, trusted, language)
+        if not sources:                         # a whole course told without one page to open: asked once more
+            messages[-1].content += "\n\nEvery line on the course or its exams ends with the id of its excerpt, e.g. [C2]."
+            again, usage_again = await call_llm(messages, role="tutor")
+            found = _tutor_segments(again, id_to_chunk, trusted, language)
+            if found[1]:
+                raw_answer, usage, (segments, sources, _) = again, usage_again, found
+        timings["generation_ms"] = _elapsed_ms(step)
+        course_text = tutor.course_text(segments)
+        generation = Generation(answer=tutor.joined_text(segments),
+                                answer_for_eval=strip_citations_for_eval(course_text) if course_text else tutor.joined_text(segments),
+                                sources=sources, raw_answer=raw_answer, context_ids=list(id_to_chunk), kept_chunks=kept,
+                                dropped_chunks=list(dropped), usage=usage, segments=segments, course_text=course_text,
+                                invalid_citations=count_invalid_citations(raw_answer, id_to_chunk))
+    state = tutor.TutorState(language=language, topic=course or question, course=course).to_dict()
+    message_ids = [append_message(thread_id, "human", question, mode="tutor"),
+                   append_message(thread_id, "ai", generation.answer, mode="tutor", sources=generation.sources, scope=scope_summary,
+                                  course_text=generation.course_text, segments=generation.segments, policy=tutor.OVERVIEW,
+                                  context=[_context_ref(c) for c in generation.kept_chunks], tutor_state=state)]
+    timings["total_ms"] = _elapsed_ms(start)
+    _log_answer(f"tutor ({tutor.OVERVIEW})", timings, candidates=0, passages=generation.kept_chunks, generation=generation)
+    result = {
+        "answer": generation.answer, "answer_for_eval": generation.answer_for_eval, "sources": generation.sources,
+        "raw_contexts": [c["text"] for c in generation.kept_chunks],
+        "dominant_doc_language": detect_dominant_language(generation.kept_chunks) if generation.kept_chunks else "unknown",
+        "refused_by_gate": False, "refused": False, "unsourced": False, "message_ids": message_ids, "scope": scope_summary,
+        "suggestions": [], "parts": None, "verdict": None, "policy": tutor.OVERVIEW, "segments": generation.segments,
+        "tutor_state": state, "usage": generation.usage,
+    }
+    if with_trace:
+        result["trace"] = {"plan": plan.to_dict(), "candidates": [], "final_chunks": [_chunk_ref(c) for c in generation.kept_chunks],
+                           "raw_answer": generation.raw_answer, "context_ids": generation.context_ids, "timings_ms": timings,
+                           "usage": generation.usage, "second_chance": None}
+    return result
+
+
+def _talk(question: str, thread_id: str, *, text: str, mode: str, previous_turn: Optional[dict],
+          scope_summary, with_trace: bool, timings: dict, start: float) -> dict:
+    """
+    "Who are you?", "what can you do?", "how are you?", "thanks": the code
+    answers (src/generation/identity.py), no search and no model call. In Tutor
     mode, the exercise in progress and its passages are carried over: the next
     message continues it.
     """
-    text = identity_answer(language, mode)
+    language = question_language(question)
     state, context, policy = None, None, None
     if mode == "tutor":
         state = (previous_turn or {}).get("state") or tutor.TutorState(language=language).to_dict()

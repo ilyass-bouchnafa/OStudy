@@ -103,7 +103,7 @@ def test_a_retired_model_is_set_aside_and_said(fake_llm, keys):
 def test_a_provider_asking_for_a_payment_hands_over(fake_llm, keys):
     model_chain.save([{"name": "A", "refs": ["openrouter:openai/gpt-oss-20b", "groq:openai/gpt-oss-20b"]}])
     fake_llm.reply_for("openrouter", _error(openai.APIStatusError, 402, "A payment method is required"))
-    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct"}).json()
+    body = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"}).json()
     assert body["model"] == "groq:openai/gpt-oss-20b"
     assert body["notice"].startswith("OpenRouter now asks for a payment")
 
@@ -111,7 +111,7 @@ def test_a_provider_asking_for_a_payment_hands_over(fake_llm, keys):
 def test_a_conversation_can_impose_its_model(fake_llm, keys):
     model_chain.save([{"name": "A", "refs": ["groq:openai/gpt-oss-20b"]},
                       {"name": "B", "refs": ["openrouter:meta-llama/llama-3.3-70b-instruct"]}])
-    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct",
+    body = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct",
                                                     "model": "openrouter:meta-llama/llama-3.3-70b-instruct"}).json()
     assert body["model"] == "openrouter:meta-llama/llama-3.3-70b-instruct"
     assert fake_llm.requests[0]["model"] == "meta-llama/llama-3.3-70b-instruct"
@@ -121,13 +121,13 @@ def test_a_conversation_can_impose_its_model(fake_llm, keys):
 def test_an_imposed_model_that_fails_hands_over_to_the_order(fake_llm, keys):
     model_chain.save([{"name": "A", "refs": ["groq:openai/gpt-oss-20b"]}])
     fake_llm.reply_for("openrouter", _error(openai.RateLimitError, 429, TPD))
-    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct",
+    body = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct",
                                                     "model": "openrouter:openai/gpt-oss-20b"}).json()
     assert body["model"] == "groq:openai/gpt-oss-20b" and body["notice"]
 
 
 def test_an_imposed_model_must_be_provider_model(fake_llm, keys):
-    response = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct", "model": "gpt-4"})
+    response = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct", "model": "gpt-4"})
     assert response.status_code == 422
 
 

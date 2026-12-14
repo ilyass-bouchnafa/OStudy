@@ -45,6 +45,30 @@ _LOOSE_IDS_RE = re.compile(r"(?<=[.!?:;)\]])([ \t]*)(C\d+(?:\s*[,;&]\s*C\d+)*)(?
                            r"\((C\d+(?:\s*[,;&]\s*C\d+)*)\)")
 
 
+# "[C11-C15]", "(C11-C15)", "(C12 suite)"
+_RANGE_RE = re.compile(r"[\[(]C(\d+)(?:\s*[-–à]\s*C?(\d+)|\s+(?:suite|cont\w*|page \d+))[\])]")
+
+# The excerpt as the subject of the sentence ("**C2** et **C4** indiquent que…"): a verb of telling is required,
+# a capacitor C1 "stores" but does not "say"
+_ID = r"(?:\*\*)?C\d+(?:\*\*)?"
+_TELLING_IDS_RE = re.compile(
+    rf"(?<![\w\[])({_ID}(?:\s*(?:,|;|&|et|and|y)\s*{_ID})*)(?=\s+(?:indiqu|pr[ée]cis|mentionn|expliqu|dit\b|disent\b|montr|d[ée]cri|"
+    r"d[ée]fini|says?\b|states?\b|mentions?\b|explains?\b|describes?\b|shows?\b|indica|explica|menciona|dice))", re.IGNORECASE)
+
+
+# Any other run of ids in a sentence ("Exercices 1 de C11, C14, C15", "l'algorithme C4 et C5"); what is
+# already between brackets is read first, and left as it is
+_PLAIN_IDS_RE = re.compile(rf"[\[【][^\[\]【】\n]*[\]】]|(?<![\w.])({_ID}(?:\s*(?:,|;|&|\bet\b|\band\b|\by\b)\s*{_ID})*)(?![\w]|\.\w)")
+
+
+def _not_in_the_course(known: dict) -> set[str]:
+    """The ids no excerpt uses as a word: they can only name an excerpt (a C1 read in a passage may be a capacitor)."""
+    texts = [chunk.get("text") for chunk in known.values()]
+    if not all(texts):
+        return set()
+    return set(known) - set(re.findall(r"\bC\d+\b", " ".join(texts)))
+
+
 def bracket_bare_ids(answer: str, known=None) -> str:
     """
     Puts the identifiers cited in plain text between brackets, so that they are
@@ -63,7 +87,26 @@ def bracket_bare_ids(answer: str, known=None) -> str:
         return (match.group(1) or "") + "".join(f"[{cid}]" for cid in ids)
 
     answer = _BARE_ID_RE.sub(_bracket, answer)
-    return _LOOSE_IDS_RE.sub(_loose, answer) if known else answer
+    if not known:
+        return answer
+
+    def _range(match: re.Match) -> str:
+        first, last = int(match.group(1)), int(match.group(2) or match.group(1))
+        ids = [f"C{n}" for n in range(first, last + 1)]
+        return "".join(f"[{cid}]" for cid in ids) if 0 < len(ids) <= 10 and all(cid in known for cid in ids) else match.group(0)
+
+    def _telling(match: re.Match) -> str:
+        ids = re.findall(r"C\d+", match.group(1))
+        return "".join(f"[{cid}]" for cid in ids) if all(cid in known for cid in ids) else match.group(0)
+
+    answer = _TELLING_IDS_RE.sub(_telling, _LOOSE_IDS_RE.sub(_loose, _RANGE_RE.sub(_range, answer)))
+    only_ids = _not_in_the_course(known)
+
+    def _plain_run(match: re.Match) -> str:
+        ids = re.findall(r"C\d+", match.group(1) or "")
+        return "".join(f"[{cid}]" for cid in ids) if ids and only_ids.issuperset(ids) else match.group(0)
+
+    return _PLAIN_IDS_RE.sub(_plain_run, answer)
 
 
 def _attr(value) -> str:

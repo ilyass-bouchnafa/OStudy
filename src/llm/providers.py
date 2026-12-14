@@ -40,6 +40,7 @@ class Capabilities:
     reasoning_effort: bool = False   # accepts low / medium / high
     json_mode: bool = False          # response_format {"type": "json_object"}
     context_window: int = 8192       # tokens (input + output)
+    thinking_switch: bool = False    # reasons at length unless told not to (chat_template_kwargs.enable_thinking)
     streaming: bool = True
 
 
@@ -104,8 +105,10 @@ PROVIDERS: dict[str, Provider] = {
         signup_url="https://build.nvidia.com/",
         offer="Free access for developers, with rate limits. Its models change often: pick them from its list.",
         models={
-            # Answered on 10/12/2026; window not documented there, a conservative one is used
-            "nvidia/nemotron-3.5-lightning-30b-a3b": Capabilities(context_window=32_768),
+            # Answered on 10/12/2026; window not documented there, a conservative one is used.
+            # Left to think, it used the whole output cap and answered nothing (14/12/2026: 2048 tokens,
+            # against 82 without), so its reasoning is switched off
+            "nvidia/nemotron-3.5-lightning-30b-a3b": Capabilities(context_window=32_768, thinking_switch=True),
         },
     ),
     "cerebras": Provider(

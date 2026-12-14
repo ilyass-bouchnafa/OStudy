@@ -252,6 +252,8 @@ def request_kwargs(ref: ModelRef, messages: list[dict], *, temperature: Optional
             kwargs["extra_body"] = {"reasoning": {"effort": reasoning_effort}}
         else:
             kwargs["reasoning_effort"] = reasoning_effort
+    if caps.thinking_switch:
+        kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
     if json_mode and caps.json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     if max_tokens:
@@ -638,6 +640,10 @@ def _completion(role, ref: ModelRef, primary: ModelRef, content: str, response, 
     return Completion(content, usage, ref, fallback_from)
 
 
+class EmptyAnswer(Exception):
+    """The provider answered without any text (all its output spent on reasoning)."""
+
+
 def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
     """
     A candidate failed: its reason, after setting aside the model for a while
@@ -647,6 +653,9 @@ def _on_failure(ref: ModelRef, primary: ModelRef, error: Exception) -> str:
     """
     if isinstance(error, SharedQuotaUsed):
         return "shared"                  # the account's own keys, if any, come next
+    if isinstance(error, EmptyAnswer):
+        logger.warning("%s answered nothing; trying the next provider", ref)
+        return "empty"
     reason = failure_reason(error)
     now = time.time()
     exhausted, paused_book = _books(ref)
@@ -708,17 +717,23 @@ async def chat(role_or_ref: Union[str, ModelRef], messages: list[dict], *, tempe
                max_retries: Optional[int] = None, timeout: Optional[float] = None) -> Completion:
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
     reasoning_effort = stored_reasoning(role_or_ref) or reasoning_effort
-    failures = []
+    failures, empty = [], None
     for ref in _candidates(role_or_ref, primary):
         started = time.monotonic()
         try:
             raw = await _client_for(ref, True, max_retries, timeout).chat.completions.with_raw_response.create(
                 **request_kwargs(ref, messages, temperature=temperature, reasoning_effort=reasoning_effort,
                                  json_mode=json_mode, max_tokens=max_tokens))
+            if not isinstance(raw.parse(), str):
+                completion = _finish(role_or_ref, ref, primary, raw, _fallback_reason(primary, ref, failures), started)
+                if completion.content.strip():
+                    return completion
+                empty = empty or completion
+            raise EmptyAnswer(str(ref))
         except Exception as e:
             failures.append((ref, e, _on_failure(ref, primary, e)))
-            continue
-        return _finish(role_or_ref, ref, primary, raw, _fallback_reason(primary, ref, failures), started)
+    if empty:
+        return empty                     # no one did better: the caller handles an empty text
     raise _none_answered(primary, failures)
 
 
@@ -733,7 +748,7 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
     """
     primary = role_or_ref if isinstance(role_or_ref, ModelRef) else model_for(role_or_ref)
     reasoning_effort = stored_reasoning(role_or_ref) or reasoning_effort
-    failures = []
+    failures, empty = [], None
     for ref in _candidates(role_or_ref, primary):
         text, usage, finish_reason = "", None, None
         started = time.monotonic()
@@ -752,11 +767,16 @@ async def chat_stream(role_or_ref: Union[str, ModelRef], messages: list[dict], o
                     shown = without_thinking(text)
                     if shown:
                         on_text(shown)
+            completion = _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
+                                     raw.headers, finish_reason, _fallback_reason(primary, ref, failures), started)
+            if completion.content.strip():
+                return completion
+            empty = empty or completion
+            raise EmptyAnswer(str(ref))
         except Exception as e:
             failures.append((ref, e, _on_failure(ref, primary, e)))
-            continue
-        return _completion(role_or_ref, ref, primary, without_thinking(text), SimpleNamespace(usage=usage),
-                           raw.headers, finish_reason, _fallback_reason(primary, ref, failures), started)
+    if empty:
+        return empty
     raise _none_answered(primary, failures)
 
 

@@ -151,10 +151,10 @@ def test_the_reasoning_level_of_a_role_is_chosen_in_settings(api, fake_llm):
     roles = {r["role"]: r for r in api.get("/settings").json()["roles"]}
     assert roles["planner"]["reasoning_default"] == "low" and roles["direct"]["reasoning"] is None
     api.put("/settings/models", json={"reasoning": {"direct": "high"}})
-    api.post("/chat", json={"message": "Salut", "mode": "direct"})
+    api.post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"})
     assert fake_llm.requests[-1]["reasoning_effort"] == "high"
     api.put("/settings/models", json={"reasoning": {"direct": None}})
-    api.post("/chat", json={"message": "Salut", "mode": "direct"})
+    api.post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"})
     assert fake_llm.requests[-1]["reasoning_effort"] == config.LLM_REASONING_EFFORT
 
 

@@ -79,7 +79,7 @@ def render_history(history) -> str:
     lines = []
     for message in list(history)[-2 * HISTORY_TURNS:]:
         role = getattr(message, "type", None) or message.get("role")
-        content = getattr(message, "content", None) or message.get("content", "")
+        content = message.content if hasattr(message, "content") else message.get("content", "")
         if role in ("human", "user"):
             lines.append(f"Etudiant : {content}")
         else:
@@ -121,12 +121,13 @@ def looks_multipart(question: str) -> bool:
 
 
 # What the student wants in Tutor mode (the tutor's router chooses its policy from it)
-INTENTS = ("question", "exercise", "help", "answer", "in_course", "memory")
+INTENTS = ("question", "exercise", "help", "answer", "in_course", "overview", "memory")
 _INTENT_FIELD = (
     '"intent": ce que veut l\'etudiant, UNE valeur parmi : "question" (comprendre une notion, une definition), '
     '"exercise" (il donne un exercice ou un enonce a resoudre), "help" (il est bloque ou demande une autre '
     'explication : plus simple, un exemple, un indice), "answer" (il repond a une question que le tuteur vient de '
-    'lui poser), "in_course" (il demande seulement si une notion est dans son cours), "memory" (il demande ce que '
+    'lui poser), "in_course" (il demande seulement si une notion est dans son cours), "overview" (il veut comprendre, '
+    'resumer ou reviser un cours ou un document entier, savoir comment reviser, quoi preparer, ou comment sont les examens), "memory" (il demande ce que '
     "l'application sait de lui). Si le dernier message de l'assistant pose une question a l'etudiant et que CE "
     'message y repond (souvent court, sans point d\'interrogation : « Un arbre binaire. », « 42 secondes. »), c\'est '
     '"answer", meme si la reponse est fausse. Un nouvel enonce a resoudre est "exercise", pas "help". Pour '

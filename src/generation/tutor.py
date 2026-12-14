@@ -52,6 +52,7 @@ REPHRASE = "rephrase"                    # the previous answer, simpler or throu
 LOOKUP = "lookup"                        # "is this in my course?": yes or no, with the pages
 QUIZ = "quiz"                            # "Test me": a quiz corrected by the server
 IDENTITY = "identity"                    # "who are you?": written by the code (src/generation/identity.py)
+OVERVIEW = "overview"                    # understand or revise a whole course: what it covers, its exams, what first
 MEMORY = "memory"                        # "what do you know about me?": the memory page, written by the code
 
 VERDICTS = ("in_course", "partial", "not_in_course", "not_in_selection", "no_documents")
@@ -129,6 +130,7 @@ Optional. At most {general_words} words, from general knowledge: a prerequisite 
 <style>
 - Reply in {answer_language}. Keep a technical term in the document's language, in parentheses, when translating it would lose precision.
 - Explain like a patient tutor: simple words, one idea per sentence, the steps in order.
+- Speak to the student informally and always the same way: "tu" in French, "tú" in Spanish.
 {format_rules}
 </style>
 
@@ -142,6 +144,8 @@ _SOME_NOT_COVERED = ("The student's course does not cover these parts of the que
 GENERAL_SYSTEM_PROMPT = """You are OStudy's tutor. {situation} Give a short general explanation of the student's question: at most {general_words} words, from general knowledge.
 
 - Do not present anything as coming from the student's course, and do not cite documents.
+- Never describe a course, a document or an exam of the student: you have not seen it. If that is what they ask, say that it was not found in their documents, and nothing more.
+- In French say "tu" to the student, in Spanish "tú".
 - Earlier conversation turns help you understand what the student is referring to.
 - Reply in {answer_language}. Explain like a patient tutor: simple words, one idea per sentence.
 {format_rules}
@@ -185,8 +189,21 @@ def build_general_messages(question: str, history: list, language: Optional[str]
 _TAG_RE = re.compile(r"(?P<mark>\*{1,3}|`+|)<\s*(/?)\s*(course|cours|general|g[ée]n[ée]rale?|ask)\s*>(?P=mark)", re.IGNORECASE)
 # A tag still being written at the end of a streamed answer: "<gen", "</cour"
 _OPEN_TAG_RE = re.compile(r"<\s*/?\s*[a-z]*$", re.IGNORECASE)
-_SENTENCE_RE = re.compile(r"[^.!?؟\n]+(?:[.!?؟]+|\n+|$)\s*")
+# A dot inside a word ends nothing: "QCM_21.pdf" and "3.5" were cut in two
+_SENTENCE_RE = re.compile(r"(?:(?<=\w)\.(?=[a-z0-9])|[^.!?؟\n])+(?:[.!?؟]+|\n+|$)\s*")
+# A block filled in to say it is empty
+_EMPTY_BLOCK_RE = re.compile(r"^\W*(?:non applicable|not applicable|n/a|aucune?|none|no aplica|néant)\W*$", re.IGNORECASE)
 _NOT_IN_COURSE_RE = re.compile(r"[*`\"']*\bNOT_IN_COURSE\b[*`\"'.:]*")
+
+
+# A tag the instructions do not have ("<what_the_course_covers>"): the model's, never shown
+_INVENTED_TAG_RE = re.compile(r"</?(?!(?:course|cours|general|g[ée]n[ée]rale?|ask)\b)(?:[a-z]+(?:_[a-z]+)+|title|outline|exams?|documents?|material|student|exercise|question|answer)>",
+                              re.IGNORECASE)
+
+
+def without_tags(text: str) -> str:
+    """A general answer has no blocks: a model that writes their tags anyway does not show them."""
+    return _INVENTED_TAG_RE.sub("", _TAG_RE.sub("", text))
 
 
 def split_blocks(raw: str) -> list[tuple[str, str]]:
@@ -195,7 +212,7 @@ def split_blocks(raw: str) -> list[tuple[str, str]]:
     A tag left open runs to the end (a streamed answer, or a model that
     forgets to close it); text outside any block is "loose".
     """
-    raw = _OPEN_TAG_RE.sub("", raw)
+    raw = _INVENTED_TAG_RE.sub("", _OPEN_TAG_RE.sub("", raw))
     blocks, kind, position = [], "loose", 0
     for match in _TAG_RE.finditer(raw):
         text = raw[position:match.start()]
@@ -226,6 +243,8 @@ def classify(raw: str, id_to_chunk: dict, streaming: bool = False) -> list[tuple
     """
     pieces = []
     for kind, text in split_blocks(raw):
+        if _EMPTY_BLOCK_RE.match(text):
+            continue
         if kind == "course":
             pieces.append(("course" if streaming or valid_citation_ids(text, id_to_chunk) else "general", text))
         elif kind == "ask":
@@ -246,6 +265,12 @@ def classify(raw: str, id_to_chunk: dict, streaming: bool = False) -> list[tuple
         else:
             joined.append((kind, text))
     return [(kind, text.strip()) for kind, text in joined if text.strip()]
+
+
+def forgot_its_pages(raw: str, id_to_chunk: dict) -> bool:
+    """A course block is written, without one valid citation: the student would read their own course as "general"."""
+    course = " ".join(text for kind, text in split_blocks(raw) if kind == "course")
+    return len(course.split()) >= 12 and not valid_citation_ids(course, id_to_chunk) and not _NOT_IN_COURSE_RE.search(raw)
 
 
 def mark_not_in_course(text: str, note: str) -> tuple[str, bool]:
@@ -320,6 +345,8 @@ class TutorState:
     attempts: int = 0
     awaiting_answer: bool = False
     solved: bool = False
+    rephrased: int = 0              # how many times the last explanation was asked again in a row
+    course: Optional[str] = None    # the course the conversation is about, once a message has named it
 
     @property
     def active(self) -> bool:
@@ -349,6 +376,21 @@ def solution_locked(previous: Optional[TutorState], state: TutorState) -> bool:
             and previous.rung == state.rung == SOLUTION_RUNG - 1 and state.attempts == 0)
 
 
+_STUCK_ON = re.compile(r"\b(?:bloqu\w+|coinc\w+|stuck|atascad[oa])\s+(?:sur|à|on|at|with|en|con)\b.{8,}|(?:عالق|توقفت) (?:في|عند).{8,}",
+                       re.IGNORECASE | re.DOTALL)
+# A bare calculation ("1 + 1"): answered, there is no method to hint at
+_SUM = re.compile(r"^[\d\s.,()+\-*/×÷^=?]+$")
+
+
+def wants_an_example(question: str) -> bool:
+    """Typed instead of pressing the button: "I like examples, try again"."""
+    return bool(re.search(r"\b(?:exemples?|examples?|ejemplos?)\b|مثال|أمثلة", question, re.IGNORECASE))
+
+
+def is_a_sum(question: str) -> bool:
+    return bool(_SUM.match(question) and re.search(r"\d\s*[+\-*/×÷^]\s*\d", question))
+
+
 def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Optional[str] = None,
               question: str = "", language: Optional[str] = None,
               start_rung: int = FIRST_RUNG) -> tuple[Optional[str], Optional[TutorState]]:
@@ -369,25 +411,30 @@ def plan_move(previous: Optional[TutorState], *, intent: Optional[str], move: Op
         return QUIZ, TutorState(**{**kept.to_dict(), "language": language})
     if move in ("simpler", "example"):
         kept = previous or TutorState()
-        return REPHRASE, TutorState(**{**kept.to_dict(), "language": language})
+        return REPHRASE, TutorState(**{**kept.to_dict(), "language": language, "rephrased": kept.rephrased + 1})
     if move == "next_hint" or (intent == "help" and previous and previous.active):
         if previous and previous.active:
             return HINT, TutorState(**{**climb(previous).to_dict(), "language": language})
         if move == "next_hint":                 # no exercise left to hint at: the last answer, more simply
             return REPHRASE, TutorState(language=language, topic=previous.topic if previous else "")
+    if intent == "help" and not (previous and previous.topic) and _STUCK_ON.search(question):
+        intent = "exercise"                     # "I am stuck on: code OUI with d=10": the exercise is in the message
+    if intent == "help" and not (previous and previous.topic):
+        return None, None                       # nothing to help with yet: an ordinary answer, not an exercise
     if intent == "help" and previous and previous.topic and not previous.active:
         # Typed instead of the "simpler" button, after an explanation: that explanation again
-        return REPHRASE, TutorState(**{**previous.to_dict(), "language": language})
+        return REPHRASE, TutorState(**{**previous.to_dict(), "language": language, "rephrased": previous.rephrased + 1})
     if intent == "answer":
         if previous and previous.active:
             return CHECK, TutorState(**{**previous.to_dict(), "language": language,
                                         "attempts": previous.attempts + 1})
         # An answer to a question asked earlier, without an exercise in progress
         return CHECK, TutorState(language=language, topic=question, exercise_id=uuid.uuid4().hex[:12],
-                                 rung=start_rung, attempts=1)
-    if intent in ("exercise", "help"):
+                                 rung=start_rung, attempts=1, course=previous.course if previous else None)
+    if intent == "exercise":
         return HINT, TutorState(language=language, topic=question, exercise_id=uuid.uuid4().hex[:12],
-                                exercise=question, rung=start_rung, awaiting_answer=True)
+                                exercise=question, rung=start_rung, awaiting_answer=True,
+                                course=previous.course if previous else None)
     return None, None
 
 
@@ -403,6 +450,9 @@ _REQUEST_START = re.compile(
     r"explica|explicame|dame|muestra|calcula|resuelve|escribe|encuentra|compara|dime|ayuda|puedes|que|como|"
     r"por que|cual|no entiendo|otro|otra|mas facil|un ejemplo|una pista|la solucion|"
     r"اشرح|اعط|اعطني|وضح|احسب|حل|اكتب|قارن|عرف|قل|ساعد|ما|ماذا|كيف|لماذا|هل|لم افهم|لا افهم|مثال|تلميح)(?:\s|$)")
+# The course's material, asked for with no verb
+_MATERIAL = re.compile(r"^(?:et )?(?:(?:les|des|mes|the|my|los|las) )?(?:questions?|qcm|quiz|exercices?|examens?|annales|sujets?|exams?|exercises?|"
+                       r"preguntas?|examenes|ejercicios?|اسئلة|الاسئلة|تمارين|امتحانات)(?: \S+)+$")
 # A yes or a no ("oui merci") answers an offer ("Do you want an example?"): the planner reads what it accepts
 _YES_NO = re.compile(r"^(?:oui|non|ok|okay|d accord|yes|no|yeah|sure|si|vale|claro|نعم|لا|ايوه|اه|واخا)(?: \S+){0,2}$")
 ANSWER_MAX_WORDS = 15
@@ -446,12 +496,51 @@ def lookup_notion(message: str) -> Optional[str]:
     return None
 
 
+# A question that offers something or asks what the student wants or has done: its reply is not an
+# answer to check ("Quel exercice aimerais-tu revoir ?" — "les questions QCM qui se répètent")
+_OFFER = re.compile(
+    r"aimer(?:ais|iez)|(?:veux|voulez|voudrais|voudriez|souhait\w+|pr[ée]f[èée]r\w+)[- ](?:tu|vous)|(?:tu|vous) (?:veux|voulez|voudrais|souhait\w+|"
+    r"pr[ée]f[èée]r\w+)|pr[ée]ciser|d[ée]j[àa] (?:essay|[ée]tudi|vu|envisag)|sembl\w+ (?:le|la|les) plus|revoir|commencer par|"
+    r"would you (?:like|prefer)|do you (?:want|prefer)|want to|have you (?:tried|already)|"
+    r"quieres|te gustar[ií]a|prefieres|has (?:intentado|probado)|تريد|تفضل|جرّ?بت", re.IGNORECASE)
+
+
+_COURSE_WORDS = re.compile(r"\b(?:cours?|courses?|programme|syllabus|chapitres?|documents?|support|poly|curso|clases?|apuntes)\b|درس|دروس|مقرر",
+                           re.IGNORECASE)
+
+
+def speaks_of_the_course(message: str) -> bool:
+    """A message can only ask whether something is in the course if it speaks of it."""
+    return bool(_COURSE_WORDS.search(message))
+
+
+def without_offers(segments: list[dict]) -> list[dict]:
+    """After an explanation said again, "what would you like to see next?" only adds noise: left out."""
+    kept = [s for s in segments if s.get("kind") != "ask" or not _OFFER.search(s.get("text") or "")]
+    return kept or segments
+
+
+def short_topic(topic: Optional[str], most: int = 80) -> Optional[str]:
+    """A topic fit for a title and a search: the first sentence or line of a long message."""
+    if not topic or len(topic) <= most:
+        return topic
+    first = re.split(r"[.?!\n]", topic.strip(), maxsplit=1)[0].strip()
+    return first if 0 < len(first) <= most else first[:most].rsplit(" ", 1)[0]
+
+
 def asked_the_student(turn: Optional[dict]) -> bool:
-    """The last tutor answer waits for the student: an exercise in progress, or a question put to them."""
+    """The last tutor answer waits for an answer to check: an exercise in progress, or a question on the course."""
     if not turn:
         return False
     state = turn.get("state") or {}
-    return bool(state.get("awaiting_answer")) or any(s.get("kind") == "ask" for s in turn.get("segments") or [])
+    if state.get("awaiting_answer") and (state.get("exercise_id") or not turn.get("segments")):
+        return True
+    return any(s.get("kind") == "ask" and not _OFFER.search(s.get("text") or "") for s in turn.get("segments") or [])
+
+
+def asks_for_material(message: str) -> bool:
+    """"les questions QCM qui se répètent": something to look for, not an answer."""
+    return bool(_MATERIAL.match(_plain(message)))
 
 
 def reads_as_answer(message: str) -> bool:
@@ -462,7 +551,7 @@ def reads_as_answer(message: str) -> bool:
     """
     text = _plain(message)
     return (bool(text) and len(text.split()) <= ANSWER_MAX_WORDS and not any(c in text for c in "?؟¿")
-            and not _REQUEST_START.match(text) and not _YES_NO.match(text))
+            and not _REQUEST_START.match(text) and not asks_for_material(message) and not _YES_NO.match(text))
 
 
 def after_check(state: TutorState, result: Optional[str]) -> TutorState:
@@ -487,9 +576,91 @@ def read_result(raw: str, streaming: bool = False) -> tuple[str, Optional[str]]:
     return raw, None
 
 
+_EXPECTED_RE = re.compile(r"^\s*[*_`]*EXPECTED\s*[:=]\s*[*_`]*\s*([^\n]*?)[*_`\s]*(?:\n|$)", re.IGNORECASE)
+_PIECE_RE = re.compile(r"[^.!?\n]+[.!?]*[ \t]*|[.!?]+|\n")
+_WELL_DONE = {"fr": "Oui, c'est la bonne réponse.", "en": "Yes, that is the right answer.", "ar": "نعم، هذه هي الإجابة الصحيحة.",
+              "es": "Sí, es la respuesta correcta."}
+_NOT_YET = {
+    "fr": "Ce n'est pas encore ça. Reprends ton calcul étape par étape et compare chaque étape avec l'énoncé : à quel endroit "
+          "hésites-tu ?",
+    "en": "Not quite yet. Go through your answer step by step and compare each step with the exercise: where do you hesitate?",
+    "es": "Todavía no. Repasa tu respuesta paso a paso y compara cada paso con el enunciado: ¿dónde dudas?",
+    "ar": "ليس بعد. راجع إجابتك خطوة بخطوة وقارن كل خطوة بنص التمرين: أين تتردد؟",
+}
+
+
+def read_expected(text: str, streaming: bool = False) -> tuple[str, Optional[str]]:
+    """(the text without its EXPECTED line, the right answer it gave); "" while that line is being written."""
+    match = _EXPECTED_RE.match(text)
+    if match and not (streaming and "\n" not in text):
+        return text[match.end():], match.group(1).strip() or None
+    if streaming and "\n" not in text.lstrip():
+        return "", None
+    return text, None
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def same_answer(expected: Optional[str], given: str) -> bool:
+    return bool(expected) and _words(expected) == _words(given) != []
+
+
+def contradicts_itself(raw: str, given: str) -> bool:
+    """"not_yet", while the right answer it gives is the one the student wrote (seen 2 times of 9)."""
+    body, result = read_result(raw)
+    expected, said = _words(read_expected(body)[1] or ""), _words(given)
+    return (result == "not_yet" and bool(expected) and len(said) <= len(expected) + 6
+            and any(said[i:i + len(expected)] == expected for i in range(len(said))))
+
+
+def hide_answer(text: str, expected: Optional[str], known: str = "") -> str:
+    """
+    The correction of a wrong answer without the sentences that hold the right
+    one: told not to give it, the model did, 2 times of 3. known: what the
+    student has already read or written (an answer that is in it gives nothing away).
+    """
+    if not expected or not 1 <= len(expected) <= 60:
+        return text
+    holds = re.compile(rf"(?<![^\W_]){re.escape(expected)}(?![^\W_])", re.IGNORECASE)
+    if holds.search(known):
+        return text
+    # A letter or a digit alone is in many sentences: only where it is given as the result
+    if len(expected) < 2:
+        holds = re.compile(rf"(?:=|:|→|\best|\bdonne|\bis|\bgives|\bes\b|\bda\b)\s*[*`]*{re.escape(expected)}(?![^\W_])", re.IGNORECASE)
+    return "".join(piece for piece in _PIECE_RE.findall(text) if not holds.search(piece))
+
+
+def well_done(language: Optional[str]) -> str:
+    return _WELL_DONE.get((language or "fr")[:2], _WELL_DONE["fr"])
+
+
+def not_yet(language: Optional[str]) -> str:
+    return _NOT_YET.get((language or "fr")[:2], _NOT_YET["fr"])
+
+
+def _threes(text: str) -> set:
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i:i + 3]) for i in range(len(words) - 2)}
+
+
+def copies(now: str, before: str) -> bool:
+    """An example that is the previous answer word for word."""
+    new = _threes(now)
+    return bool(new) and len(new & _threes(before)) / len(new) > 0.5
+
+
+def says_it_again(now: str, before: str) -> bool:
+    """"Simpler" that is not: much of the previous answer word for word, or hardly any shorter."""
+    new, old = _threes(now), _threes(before)
+    return bool(new) and (len(new & old) / len(new) > 0.3 or len(now.split()) > max(0.9 * len(before.split()), 90))
+
+
 _RUNGS = {
     1: ("Help the student start, without giving any step of the solution: say in one sentence what the exercise "
-        "asks, then ask what they have already tried or what they know about it. No method, no step, no result."),
+        "asks, then ask what they have already tried or what they know about it. No method, no step, no result. "
+        "Write nothing else: no definition, and never say what a course or an abbreviation means."),
     2: ("Give a hint about the notion the exercise needs: what the course says about it, cited. Do not say how to "
         "apply it to the exercise; no step, no result."),
     3: "Give the first step of the method only, applied to the exercise. Do not go further and do not give the result.",
@@ -503,13 +674,29 @@ _LOCKED = ("The student asks for the solution but has not tried yet. Do not give
            "example.")
 _CHECK = ("The student answers the exercise below, or the question you asked them in the conversation. Check their "
           "answer against the excerpts and the exercise. The first line of your reply is exactly RESULT: correct "
-          "or RESULT: not_yet. If it is correct, confirm and say in one or two sentences why. If not, say what is "
-          "right in it, point to the first mistake without giving the correct result, and ask them to try again.")
+          "or RESULT: not_yet. The second line is exactly EXPECTED: followed by the right answer alone, as short as "
+          "possible: the student does not see these two lines. If it is correct, confirm and say in one or two sentences why. If not, say what is "
+          "right in it, then where the first mistake is (which step, which letter or term), and ask them to try again. "
+          "Never write the correct answer, even in part, nor the value that should be there.")
 _REPHRASE = {
-    "simpler": ("Explain your previous answer again, more simply: shorter sentences, everyday words, one idea at a "
-                "time, an analogy if it helps. What comes from the course stays cited."),
-    "example": "Give one concrete example of your previous answer, step by step. What comes from the course stays cited.",
+    "simpler": ("The student did not understand your previous answer. Do not say it again with other words: change the way. "
+                "Keep only the one idea that matters most and leave the rest out; at most half the length of your "
+                "previous answer. Everyday words, short sentences. What comes from the course stays cited."),
+    "example": ("Work through one concrete example of your previous answer, with actual values (names, numbers, a small "
+                "graph A, B, C… with its links): state them first, then what happens at each step, with the state after it, "
+                "to the final result. Do not restate the general method. What comes from the course stays cited: an excerpt id is "
+                "written between brackets only, never as the name of a thing."),
 }
+# Asked again: a different way each time, the same one had not worked
+_AGAIN = {
+    2: ("They already asked once and still do not understand. No list and no technical word this time: compare the idea "
+        "with one scene of everyday life, in at most 80 words, then say in one sentence what each thing of the scene "
+        "stands for."),
+    3: ("They have asked several times: more text will not help. In one sentence, say the idea as to a child. Then, in the "
+        "ask block, offer three short choices naming the precise points where they may be stuck."),
+}
+_NO_OFFER = (" Leave the ask block out, unless you can ask one precise question that checks this very explanation: never ask "
+             "what they want to see next.")
 
 MOVE_SYSTEM_PROMPT = """You are OStudy's tutor. You help a student learn from their own course by guiding them, not by doing the work for them.
 
@@ -535,6 +722,7 @@ One short question to the student (at most 30 words): what they should do or tel
 <style>
 - Reply in {answer_language}. Keep a technical term in the document's language, in parentheses, when translating it would lose precision.
 - Be warm and brief. Simple words, one idea per sentence.
+- Speak to the student informally and always the same way: "tu" in French, "tú" in Spanish.
 {format_rules}
 </style>
 
@@ -546,7 +734,9 @@ def move_task(policy: str, state: TutorState, move: Optional[str] = None, locked
     if policy == CHECK:
         return _CHECK
     if policy == REPHRASE:
-        return _REPHRASE.get(move or "simpler", _REPHRASE["simpler"])
+        if move != "example" and state.rephrased > 1:
+            return _AGAIN[min(state.rephrased, max(_AGAIN))]
+        return _REPHRASE.get(move or "simpler", _REPHRASE["simpler"]) + _NO_OFFER
     if locked:
         return _LOCKED
     return _RUNGS[min(max(state.rung, FIRST_RUNG), SOLUTION_RUNG)]
@@ -562,8 +752,10 @@ def build_move_messages(policy: str, state: TutorState, question: str, chunks: l
     exercise = (f"<exercise>{state.exercise}</exercise>\n\n" if policy in (HINT, CHECK) and state.exercise
                 else "<exercise>See the conversation: the last question you asked the student.</exercise>\n\n"
                 if policy == CHECK else "")
+    # Said again at the very end: a small model follows the last thing it reads, and the previous answer is just before
+    reminder = f"\n\n<your_task_now>{task}</your_task_now>" if policy == REPHRASE else ""
     return ([SystemMessage(content=system), *clean_history(history),
-             HumanMessage(content=f"<documents>\n{context}\n</documents>\n\n{exercise}<student>{question}</student>")],
+             HumanMessage(content=f"<documents>\n{context}\n</documents>\n\n{exercise}<student>{question}</student>{reminder}")],
             id_to_chunk)
 
 

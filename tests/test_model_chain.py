@@ -136,7 +136,7 @@ def test_a_provider_that_stops_while_writing_is_replaced_from_the_start(fake_llm
 def test_the_answer_says_why_another_provider_answered(fake_llm, keys):
     fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, "tokens per minute (TPM): Limit 8000"))
     fake_llm.reply("Bonjour !")
-    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct"}).json()
+    body = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"}).json()
     assert body["notice"] == ("Groq is at its per-minute limit: this answer comes from Google Gemini "
                               "(gemini-flash-latest).")
 

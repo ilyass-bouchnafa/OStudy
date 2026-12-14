@@ -109,7 +109,7 @@ def test_evaluation_and_judge_never_switch(fake_llm, keys):
 
 def test_the_answer_says_which_provider_replied(fake_llm, keys):
     fake_llm.reply_for("groq", _error(openai.RateLimitError, 429, TPD)).reply("Bonjour !")
-    body = TestClient(main.app).post("/chat", json={"message": "Salut", "mode": "direct"}).json()
+    body = TestClient(main.app).post("/chat", json={"message": "Combien font deux et deux ?", "mode": "direct"}).json()
     assert body["answer"] == "Bonjour !" and body["model"] == "openrouter:openai/gpt-oss-20b"
     assert body["notice"] == ("Groq has used up its daily quota: this answer comes from OpenRouter "
                               "(openai/gpt-oss-20b).")

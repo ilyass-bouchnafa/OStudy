@@ -60,6 +60,8 @@ def test_help_typed_after_an_explanation_explains_it_again_instead_of_starting_a
     assert policy == REPHRASE and state.topic == "Le filtre médian" and not state.exercise_id
     # Nothing explained before: help on what the student brings, as an exercise
     assert plan_move(None, intent="help", question="Je bloque sur : code OUI avec d=10.")[0] == HINT
+    # A whole course to understand is not an exercise (a student was asked what they had tried)
+    assert plan_move(None, intent="help", question="Aide-moi à comprendre le cours de ROP")[0] is None
 
 
 def test_a_new_exercise_starts_again_at_the_first_rung():
@@ -217,22 +219,96 @@ def test_passages_gone_or_out_of_the_scope_are_searched_again(course, fake_llm):
     course["stored"].clear()                                             # the file was removed then re-indexed
     searches = len(course["searched"])
     say(fake_llm, {"standalone_question": "C'est quoi César ?", "language": "fr"},
-                   "<course>Plus simple : on décale [C1].</course>")
-    result = asyncio.run(llm_chain.ask_async("Plus simple", "t", mode="tutor", move="simpler"))
+                   "<course>Par exemple, A devient D [C1].</course>")
+    result = asyncio.run(llm_chain.ask_async("Un exemple", "t", mode="tutor", move="example"))
     assert result["policy"] == "rephrase" and len(course["searched"]) > searches
     assert result["segments"][0]["kind"] == "course"
 
 
-def test_help_typed_after_an_answer_rephrases_it_from_its_passages(course, fake_llm):
+def test_help_typed_after_an_answer_says_it_again_without_the_passages(course, fake_llm):
     say(fake_llm, _plan("question"), "<course>César décale [C1].</course>")
     asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode="tutor"))
     say(fake_llm, {"standalone_question": "Je n'ai pas compris César", "language": "fr", "intent": "help"},
-        "<course>On décale chaque lettre [C1].</course>")
+        "<general>Imagine une roue de lettres que tu tournes.</general><ask>Aimerais-tu voir un exemple ?</ask>")
     result = asyncio.run(llm_chain.ask_async("J'ai pas compris", "t", mode="tutor"))
 
     assert result["policy"] == "rephrase" and result["verdict"] is None
-    assert not result["tutor_state"]["exercise_id"] and result["sources"][0]["page"] == 12
-    assert "Explain your previous answer again, more simply" in _move_requests(fake_llm)[-1]["messages"][0]["content"]
+    assert not result["tutor_state"]["exercise_id"] and result["answer"] == "Imagine une roue de lettres que tu tournes."
+    sent = _move_requests(fake_llm)[-1]["messages"]
+    assert "(no excerpt)" in sent[-1]["content"]                # with them at hand, the model copied them again
+
+
+def test_simpler_is_written_again_when_it_repeats_the_explanation(course, fake_llm):
+    long = "César décale chaque lettre du texte clair de trois places vers la droite dans l'alphabet latin"
+    say(fake_llm, _plan("question"), f"<course>{long} [C1].</course>")
+    asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode="tutor"))
+    say(fake_llm, f"<general>{long}.</general>", "<general>Une roue de lettres qu'on tourne.</general>")
+    result = asyncio.run(llm_chain.ask_async("Plus simple", "t", mode="tutor", move="simpler"))
+    assert result["answer"] == "Une roue de lettres qu'on tourne." and result["tutor_state"]["rephrased"] == 1
+
+
+def test_a_wrong_answer_never_shows_the_right_one(course, fake_llm):
+    say(fake_llm, _plan("exercise"), "<ask>Qu'as-tu essayé ?</ask>")
+    asyncio.run(llm_chain.ask_async("Code le mot OUI avec d=10.", "t", mode="tutor"))
+    say(fake_llm, {**_plan("answer"), "standalone_question": "YEX"},
+        "RESULT: not_yet\nEXPECTED: YES\n<general>O devient Y, c'est juste. Le mot codé est **YES**. Reprends le I.</general>")
+    result = asyncio.run(llm_chain.ask_async("YEX", "t", mode="tutor"))
+    assert "YES" not in result["answer"] and "Reprends le I." in result["answer"] and "EXPECTED" not in result["answer"]
+
+
+WRONG_LINE = "RESULT: not_yet\nEXPECTED: YES\n<general>Tu as bien décalé chaque lettre.</general>"
+
+
+@pytest.mark.parametrize("second, solved, answer", [
+    ("RESULT: correct\nEXPECTED: YES\n<general>Bravo, YES.</general>", True, "Bravo, YES."),
+    (WRONG_LINE, True, "Oui, c'est la bonne réponse."),
+    ("RESULT: not_yet\nEXPECTED: YEP\n<general>Regarde bien la dernière lettre du mot.</general>", False,
+     "Regarde bien la dernière lettre du mot.")])
+def test_a_right_answer_is_never_refused_by_a_reply_that_contradicts_itself(course, fake_llm, second, solved, answer):
+    """A real reply: "not_yet", with the student's own answer given as the right one."""
+    say(fake_llm, _plan("exercise"), "<ask>Qu'as-tu essayé ?</ask>")
+    asyncio.run(llm_chain.ask_async("Code le mot OUI avec d=10.", "t", mode="tutor"))
+    say(fake_llm, {**_plan("answer"), "standalone_question": "YES"}, WRONG_LINE, second)
+    result = asyncio.run(llm_chain.ask_async("YES", "t", mode="tutor"))
+    assert (result["tutor_state"]["solved"], result["answer"]) == (solved, answer)
+
+
+@pytest.mark.parametrize("expected, given, same", [("HQVD", "hqvd.", True), ("HQVD", "je trouve HQVD", True), ("HQVD", "HQVE", False),
+                                                    ("2", "12", False), ("", "HQVD", False)])
+def test_what_counts_as_a_contradiction(expected, given, same):
+    assert tutor.contradicts_itself(f"RESULT: not_yet\nEXPECTED: {expected}\nTexte.", given) is same
+
+
+def test_a_check_without_its_result_is_asked_again(course, fake_llm):
+    say(fake_llm, _plan("exercise"), "<ask>Qu'as-tu essayé ?</ask>")
+    asyncio.run(llm_chain.ask_async("Code le mot OUI avec d=10.", "t", mode="tutor"))
+    say(fake_llm, {**_plan("answer"), "standalone_question": "YES"}, "<general>C'est YES.</general>",
+        "RESULT: correct\nEXPECTED: YES\n<general>Bravo, YES.</general>")
+    result = asyncio.run(llm_chain.ask_async("YES", "t", mode="tutor"))
+    assert result["tutor_state"]["solved"] and result["answer"] == "Bravo, YES."
+
+
+def test_an_example_asked_in_words_is_the_example_button(course, fake_llm):
+    say(fake_llm, _plan("question"), "<course>César décale [C1].</course>")
+    asyncio.run(llm_chain.ask_async("C'est quoi César ?", "t", mode="tutor"))
+    say(fake_llm, {"standalone_question": "Donne un exemple", "language": "fr", "intent": "help"}, "<course>A devient D [C1].</course>")
+    result = asyncio.run(llm_chain.ask_async("j'aime que tu me donnes des exemples, réessaye", "t", mode="tutor"))
+    assert result["policy"] == "rephrase" and "(no excerpt)" not in _move_requests(fake_llm)[-1]["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("text, expected, known, shown", [
+    ("Presque. C'est 42.", "42", "", "Presque. "),
+    ("Tu as écrit 42 au début.", "42", "J'ai trouvé 42 puis 43", "Tu as écrit 42 au début."),       # already said
+    ("Le a est juste. La réponse : a", "a", "", "Le a est juste. "),
+    ("Revois la formule.", None, "", "Revois la formule."),
+])
+def test_the_sentences_that_hold_the_answer_are_left_out(text, expected, known, shown):
+    assert tutor.hide_answer(text, expected, known) == shown
+
+
+def test_tags_of_the_instructions_never_reach_the_screen():
+    blocks = tutor.split_blocks("<title>ROP</title><course><what_the_course_covers>Les graphes et vector<int></course>")
+    assert blocks == [("loose", "ROP"), ("course", "Les graphes et vector<int>")]
 
 
 def test_the_solution_waits_for_an_attempt_then_comes_after_one(course, fake_llm):

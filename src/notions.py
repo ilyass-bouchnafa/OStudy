@@ -49,6 +49,8 @@ def notion_of_source(source: dict) -> str:
 
 _PAGE_HEADER = re.compile(r"^\s*(?:page|p\.?)\s*\d+\s*(?:sur|of|/|de)\s*\d+\s*", re.IGNORECASE)
 _SCHOOL_YEAR = re.compile(r"\b(?:19|20)\d{2}\s*[-–/]\s*(?:19|20)?\d{2}\b")
+# An animated slide: its title, then the labels of the drawing ("…en profondeur12345671Pile4")
+_GLUED_LABELS = re.compile(r"(?<=[a-zà-ÿ])\s*\d{3,}\w*$")
 _TRAILING_NUMBER = re.compile(r"\s+\d{1,3}\s*$")
 # Slide titles that name no notion
 _NOT_A_NOTION = re.compile(
@@ -56,6 +58,37 @@ _NOT_A_NOTION = re.compile(
     r"merci(?: de votre attention)?|thank you|questions\s*\??|références?|references|bibliograph(?:ie|y)|"
     r"chapitre|chapter|partie|part|section|annexe|appendix|exercices?|exercises?|td|tp|r[ée]sum[ée]|summary|"
     r"[ée]cole nationale.*|universit[ée].*|facult[ée].*|ensa.*)\s*[:.]?\s*[\divxlc]*\s*$", re.IGNORECASE)
+
+
+# Letters, digits and the punctuation of a title; formulas and broken fonts bring many others ("𝜆஺𝜆஻𝜆")
+_TITLE_CHARS = re.compile(r"[A-Za-zÀ-ɏ\u0600-\u06ff0-9 '’\-–—:,./()&+*#°«»\"!?]")
+TITLE_WORDS = 10
+
+
+def _reads_as_title(text: str) -> bool:
+    """Not a formula, a figure's labels nor the start of a sentence cut by the page."""
+    if len(text.split()) > TITLE_WORDS or len(_TITLE_CHARS.findall(text)) < 0.9 * len(text):
+        return False
+    if text.count("(") != text.count(")") or re.match(r"(?:où|ou|et|si|donc|car|avec|on|nous|il|elle|this|where|and|if|we)\s", text, re.IGNORECASE):
+        return False
+    letters = sum(c.isalpha() for c in text)
+    return letters >= 0.6 * len(text.replace(" ", ""))
+
+
+def vocabulary(chunks: list[dict]) -> set[str]:
+    """The words a document uses, to find the space a PDF lost ("Quelquesapplications")."""
+    return {w for c in chunks for w in re.findall(r"[a-zà-ÿ]{3,}", (c.get("text") or "").lower()) if len(w) <= 16}
+
+
+def spaced(title: str, words: set[str]) -> str:
+    """Two words of the document glued in a title, separated again; a word it uses whole is left alone."""
+    def split(match: re.Match) -> str:
+        token = match.group(0)
+        for i in range(len(token) - 4, 3, -1):
+            if token[:i].lower() in words and token[i:].lower() in words:
+                return f"{token[:i]} {token[i:]}"
+        return token
+    return re.sub(r"[A-Za-zÀ-ÿ]{13,}", split, title)
 
 
 def _stem(metadata: dict) -> str:
@@ -67,10 +100,10 @@ def heading(text: str, metadata: dict) -> Optional[str]:
     found = notion_of(text, metadata)
     if not found or found.strip() == _stem(metadata):
         return None
-    found = _SCHOOL_YEAR.sub(" ", _PAGE_HEADER.sub("", found))
+    found = _GLUED_LABELS.sub("", _SCHOOL_YEAR.sub(" ", _PAGE_HEADER.sub("", found)))
     found = _TRAILING_NUMBER.sub("", " ".join(found.split())).strip(" -–—:|·•,.")
-    if (len(found) < 3 or not re.search(r"[^\W\d_]{3}", found) or found == _stem(metadata)
-            or _NOT_A_NOTION.match(found)):
+    if (len(found) < 4 or not re.search(r"[^\W\d_]{3}", found) or found == _stem(metadata)
+            or _NOT_A_NOTION.match(found) or not _reads_as_title(found)):
         return None
     return found
 
@@ -78,8 +111,10 @@ def heading(text: str, metadata: dict) -> Optional[str]:
 def outline(chunks: list[dict]) -> list[tuple[int, str]]:
     """(page, heading) of a document in reading order, each heading once, at its first page."""
     seen, lines = set(), []
+    words = vocabulary(chunks)
     for chunk in sorted(chunks, key=lambda c: (c["metadata"].get("page") or 0, c["metadata"].get("chunk_index") or 0)):
         found = heading(chunk.get("text") or "", chunk["metadata"])
+        found = spaced(found, words) if found else None
         key = found.lower() if found else None
         if found and key not in seen:
             seen.add(key)
