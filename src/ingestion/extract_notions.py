@@ -8,19 +8,23 @@ others once, from the index (no download, no OCR).
     python -m src.ingestion.extract_notions            # every document not named by a model yet
     python -m src.ingestion.extract_notions --limit 20
 
-One model call per document. It stops at the first document the model could
-not name (quota used up, no key): running it again goes on from there.
+One model call per document. When the model cannot be reached (the limit per
+minute), it waits a minute and tries the same document again, WAITS times; then
+it stops (quota of the day used up, no key): running it again goes on from there.
 """
 
 import argparse
 import logging
 import sys
+import time
 
 from src import learner_store
 from src.ingestion import file_registry
 from src.retrieval import qdrant_store
 
 logger = logging.getLogger(__name__)
+
+WAITS, WAIT_SECONDS = 3, 60
 
 
 def pending() -> list[dict]:
@@ -37,10 +41,16 @@ def extract(limit: int | None = None) -> tuple[int, int]:
         chunks = qdrant_store.get_file_chunks([file["drive_id"]])
         if not chunks:
             continue
-        method = learner_store.record_notions(chunks, use_model=True).get(file["drive_id"])
+        for wait in range(WAITS + 1):
+            method = learner_store.record_notions(chunks, use_model=True).get(file["drive_id"])
+            if method != "headings" or wait == WAITS:
+                break
+            logger.warning("the model did not answer for %s: trying again in %d s (%d of %d)",
+                           file["name"], WAIT_SECONDS, wait + 1, WAITS)
+            time.sleep(WAIT_SECONDS)
         if method == "headings":
-            logger.warning("stopped at %s: the model could not name its notions (quota, key); run again later",
-                           file["name"])
+            logger.warning("stopped at %s: the model could not name its notions (quota of the day, key); "
+                           "run again later", file["name"])
             break
         named += 1
         logger.info("%s: %s", file["name"], ", ".join(learner_store.notions_of(file["drive_id"])))

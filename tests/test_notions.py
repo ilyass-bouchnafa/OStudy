@@ -96,8 +96,11 @@ def test_the_catch_up_names_the_documents_and_stops_when_the_model_cannot(monkey
     monkeypatch.setattr(qdrant_store, "get_file_chunks",
                         lambda ids: [page(f"{ids[0]}_c", 1, "Le chiffre de César\nx", source=f"{ids[0]}.pdf", drive_id=ids[0])])
     monkeypatch.setattr(notions, "WITH_MODEL", True)
+    waited = []
+    monkeypatch.setattr(extract_notions.time, "sleep", waited.append)
     fake_llm.reply({"notions": [{"name": "Chiffre de César", "page": 1}]}, "not json")
     assert extract_notions.extract() == (1, 1)                    # the second one stopped: run again later
+    assert waited == [extract_notions.WAIT_SECONDS] * extract_notions.WAITS
     assert learner_store.notions_of("d1") == ["Chiffre de César"]
     fake_llm.reply({"notions": [{"name": "Chiffre de César", "page": 1}]})
     assert extract_notions.extract() == (1, 0)
@@ -130,3 +133,16 @@ def test_a_reply_in_words_where_json_was_asked_is_an_answer_not_an_outage(fake_l
     fake_llm.reply(Exception("Error code: 400 - {'error': {'code': 'json_validate_failed'}}"))
     found, method = notions.document_notions("SGF.pdf", [page("b", 2, "Le concept de fichier\nx")])
     assert method == "empty" and found == [{"name": "SGF", "page": 2}]
+
+
+def test_the_catch_up_waits_a_minute_when_the_model_is_busy(monkeypatch, fake_llm):
+    from src.ingestion import extract_notions, file_registry
+    from src.retrieval import qdrant_store
+    file_registry.record({"id": "d1", "name": "d1.pdf", "path": "Cours/d1.pdf", "format": "pdf", "modifiedTime": "t"}, n_chunks=1)
+    monkeypatch.setattr(qdrant_store, "get_file_chunks",
+                        lambda ids: [page("d1_c", 1, "Le chiffre de César\nx", source="d1.pdf", drive_id="d1")])
+    monkeypatch.setattr(notions, "WITH_MODEL", True)
+    waited = []
+    monkeypatch.setattr(extract_notions.time, "sleep", waited.append)
+    fake_llm.reply("not json", {"notions": [{"name": "Chiffre de César", "page": 1}]})
+    assert extract_notions.extract() == (1, 0) and waited == [extract_notions.WAIT_SECONDS]
