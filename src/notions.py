@@ -14,6 +14,11 @@ At indexing, a model reads the outline of the document (one line per page) and
 names 1 to 20 notions, each with the page where it starts; every passage then
 belongs to the notion its page falls in. Without a model (no key, quota used
 up, tests), the cleaned headings are used, at most 20 per document.
+
+How they were found ("method"): "model"; "empty" when there was nothing a model
+could name (no heading, e.g. a handwritten correction, or the model found no
+notion): final too, the file's name stands in; "headings" when
+the model could not be asked (to do again).
 """
 
 import logging
@@ -52,12 +57,17 @@ _SCHOOL_YEAR = re.compile(r"\b(?:19|20)\d{2}\s*[-–/]\s*(?:19|20)?\d{2}\b")
 # An animated slide: its title, then the labels of the drawing ("…en profondeur12345671Pile4")
 _GLUED_LABELS = re.compile(r"(?<=[a-zà-ÿ])\s*\d{3,}\w*$")
 _TRAILING_NUMBER = re.compile(r"\s+\d{1,3}\s*$")
+# The mark a note-taking or scanning app prints on every page
+_APP_MARK = re.compile(r"\b(?:made with goodnotes|goodnotes|camscanner|scanned (?:with|by)\b.*|notability)\b", re.IGNORECASE)
+# A name the model gives that is only an exercise's number ("Exercice 4.Practice")
+_EXERCISE_ONLY = re.compile(r"^(?:exercices?|exercises?|questions?|probl[eè]mes?|problems?)\s*\d+\s*[.:\-–]?\s*"
+                            r"(?:pratique|practice|th[ée]orique|theory|corrig[ée]e?|solution)?\s*$", re.IGNORECASE)
 # Slide titles that name no notion
 _NOT_A_NOTION = re.compile(
     r"^(?:plan|sommaire|table des mati[eè]res|outline|contents?|agenda|introduction|intro|conclusions?|"
     r"merci(?: de votre attention)?|thank you|questions\s*\??|références?|references|bibliograph(?:ie|y)|"
     r"chapitre|chapter|partie|part|section|annexe|appendix|exercices?|exercises?|td|tp|r[ée]sum[ée]|summary|"
-    r"[ée]cole nationale.*|universit[ée].*|facult[ée].*|ensa.*)\s*[:.]?\s*[\divxlc]*\s*$", re.IGNORECASE)
+    r"[ée]cole\b.*|imt\b.*|institut\b.*|universit[ée].*|facult[ée].*|ensa.*)\s*[:.]?\s*[\divxlc]*\s*$", re.IGNORECASE)
 
 
 # Letters, digits and the punctuation of a title; formulas and broken fonts bring many others ("𝜆஺𝜆஻𝜆")
@@ -69,7 +79,7 @@ def _reads_as_title(text: str) -> bool:
     """Not a formula, a figure's labels nor the start of a sentence cut by the page."""
     if len(text.split()) > TITLE_WORDS or len(_TITLE_CHARS.findall(text)) < 0.9 * len(text):
         return False
-    if text.count("(") != text.count(")") or re.match(r"(?:où|ou|et|si|donc|car|avec|on|nous|il|elle|this|where|and|if|we)\s", text, re.IGNORECASE):
+    if "=" in text or text.count("(") != text.count(")") or re.match(r"(?:où|ou|et|si|donc|car|avec|on|nous|il|elle|this|where|and|if|we)\s", text, re.IGNORECASE):
         return False
     letters = sum(c.isalpha() for c in text)
     return letters >= 0.6 * len(text.replace(" ", ""))
@@ -98,7 +108,7 @@ def _stem(metadata: dict) -> str:
 def heading(text: str, metadata: dict) -> Optional[str]:
     """A passage's heading, without page headers, school years nor the file's name; None when nothing is left."""
     found = notion_of(text, metadata)
-    if not found or found.strip() == _stem(metadata):
+    if not found or found.strip() == _stem(metadata) or _APP_MARK.search(found):
         return None
     found = _GLUED_LABELS.sub("", _SCHOOL_YEAR.sub(" ", _PAGE_HEADER.sub("", found)))
     found = _TRAILING_NUMBER.sub("", " ".join(found.split())).strip(" -–—:|·•,.")
@@ -136,11 +146,18 @@ _SYSTEM = (
 
 
 def _from_model(name: str, lines: list[tuple[int, str]], pages: set) -> Optional[list[dict]]:
+    """None: no usable reply (try again later); []: the model answered that nothing here is a notion."""
     from src.llm import client as llm
     shown = "\n".join(f"p{page}: {text[:OUTLINE_LINE_CHARS]}" for page, text in lines[:OUTLINE_LINES])
-    completion = llm.chat_sync("planner", [{"role": "system", "content": _SYSTEM},
-                                          {"role": "user", "content": f"Document: {name}\n\n{shown}"}],
-                               json_mode=True, temperature=0, reasoning_effort="low", max_retries=4)
+    try:
+        completion = llm.chat_sync("planner", [{"role": "system", "content": _SYSTEM},
+                                              {"role": "user", "content": f"Document: {name}\n\n{shown}"}],
+                                   json_mode=True, temperature=0, reasoning_effort="low", max_retries=4)
+    except Exception as e:
+        # Groq, in JSON mode, refuses a reply in words ("not enough information about the document"): an answer, not an outage
+        if "json_validate_failed" in str(e):
+            return []
+        raise
     raw = llm.parse_json_object(completion.content).get("notions")
     if not isinstance(raw, list):
         return None
@@ -150,11 +167,12 @@ def _from_model(name: str, lines: list[tuple[int, str]], pages: set) -> Optional
             continue
         label = " ".join(item["name"].split()).strip(" -–:.")
         page = item.get("page") if isinstance(item.get("page"), int) else first_page
-        if 2 <= len(label) <= 80 and label.lower() not in seen:
+        if (2 <= len(label) <= 80 and label.lower() not in seen and not _NOT_A_NOTION.match(label) and _reads_as_title(label)
+                and not _EXERCISE_ONLY.match(label) and _SCHOOL_YEAR.sub("", label).strip(" -–:.")):
             seen.add(label.lower())
             notions.append({"name": label, "page": min(max(page, first_page), max(pages))})
     notions.sort(key=lambda n: n["page"])
-    return notions[:MAX_NOTIONS] or None
+    return notions[:MAX_NOTIONS]
 
 
 def _from_headings(lines: list[tuple[int, str]], chunks: list[dict]) -> list[dict]:
@@ -176,19 +194,22 @@ def _start_of(page: int, starts: list[int]) -> int:
 
 
 def document_notions(name: str, chunks: list[dict], use_model: bool = True) -> tuple[list[dict], str]:
-    """The notions of one document ({"name", "page"} in reading order) and how they were found: "model" or "headings"."""
+    """The notions of one document ({"name", "page"} in reading order) and how they were found (see the top)."""
     pages = {c["metadata"].get("page") or 1 for c in chunks} or {1}
     lines = outline(chunks)
-    if use_model and WITH_MODEL and lines:
+    named_after_it = [{"name": name.rsplit(".", 1)[0], "page": min(pages)}]
+    if not lines:
+        return named_after_it, "empty"
+    if use_model and WITH_MODEL:
         try:
             notions = _from_model(name, lines, pages)
             if notions:
                 return notions, "model"
+            if notions == []:          # its headings are not notions either ("Exercice6-OFouxOVrai⑤Vrai")
+                return named_after_it, "empty"
         except Exception as e:  # no key, quota used up: the headings
             logger.info("notions of %s from the headings (%s)", name, type(e).__name__)
-    if lines:
-        return _from_headings(lines, chunks), "headings"
-    return [{"name": name.rsplit(".", 1)[0], "page": min(pages)}], "headings"
+    return _from_headings(lines, chunks), "headings"
 
 
 def assign(chunks: list[dict], notions: list[dict]) -> dict[str, str]:

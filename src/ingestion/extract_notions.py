@@ -16,7 +16,7 @@ import argparse
 import logging
 import sys
 
-from src import learner_store, notions
+from src import learner_store
 from src.ingestion import file_registry
 from src.retrieval import qdrant_store
 
@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 def pending() -> list[dict]:
     """Indexed documents whose notions were not named by a model, in the order of their path."""
-    done = learner_store.documents_with_notions("model")
+    done = learner_store.documents_with_notions("model") | learner_store.documents_with_notions("empty")
     return [f for f in file_registry.list_files() if f["status"] == "indexed" and f["drive_id"] not in done]
 
 
@@ -38,7 +38,7 @@ def extract(limit: int | None = None) -> tuple[int, int]:
         if not chunks:
             continue
         method = learner_store.record_notions(chunks, use_model=True).get(file["drive_id"])
-        if method != "model" and notions.outline(chunks):
+        if method == "headings":
             logger.warning("stopped at %s: the model could not name its notions (quota, key); run again later",
                            file["name"])
             break

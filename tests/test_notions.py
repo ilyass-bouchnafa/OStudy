@@ -20,6 +20,8 @@ def page(uid, number, text, source="SGF.pdf", drive_id="sgf", **meta):
     ("Plan\n1. Intro", None), ("Merci de votre attention", None), ("Sommaire", None), ("CHAPITRE 2", None),
     ("ECOLE NATIONALE DES SCIENCES APPLIQUEES", None),
     ("le texte commence en minuscules", None),                    # not a title: the file's name, dropped
+    ("Made with Goodnotes", None), ("Scanned with CamScanner", None), ("IMT Mines Alès", None),
+    ("École des Mines d’Alès", None), ("③ascoque-estnumériqueasfoceVy=0Ratx=ofaceOUX=0Roty=0", None),
 ])
 def test_a_heading_without_page_headers_years_or_empty_titles(text, expected):
     assert notions.heading(text, {"source": "SGF.pdf"}) == expected
@@ -66,7 +68,7 @@ def test_a_model_that_fails_leaves_the_headings(fake_llm, monkeypatch):
 
 def test_a_document_without_any_heading_is_one_notion_named_after_it():
     found, method = notions.document_notions("Notes.pdf", [page("a", 1, "du texte sans titre")], use_model=False)
-    assert found == [{"name": "Notes", "page": 1}]
+    assert (found, method) == ([{"name": "Notes", "page": 1}], "empty")      # nothing to name: final, no model asked
 
 
 def test_recorded_notions_keep_the_documents_order_and_move_the_students_answers():
@@ -99,3 +101,32 @@ def test_the_catch_up_names_the_documents_and_stops_when_the_model_cannot(monkey
     assert learner_store.notions_of("d1") == ["Chiffre de César"]
     fake_llm.reply({"notions": [{"name": "Chiffre de César", "page": 1}]})
     assert extract_notions.extract() == (1, 0)
+
+
+def test_a_document_with_nothing_to_name_does_not_stop_the_catch_up(monkeypatch, fake_llm):
+    """Seen on 2026-12-19: a handwritten correction ("Made with Goodnotes" on its only page) stopped it for good."""
+    from src.ingestion import extract_notions, file_registry
+    from src.retrieval import qdrant_store
+    texts = {"corr": "Made with Goodnotes\nx", "exam": "Exercice 4. Pratique\nx", "cours": "Le chiffre de César\nx"}
+    for drive_id in texts:
+        file_registry.record({"id": drive_id, "name": f"{drive_id}.pdf", "path": f"Cours/{drive_id}.pdf", "format": "pdf",
+                              "modifiedTime": "t"}, n_chunks=1)
+    monkeypatch.setattr(qdrant_store, "get_file_chunks",
+                        lambda ids: [page(f"{ids[0]}_c", 1, texts[ids[0]], source=f"{ids[0]}.pdf", drive_id=ids[0])])
+    monkeypatch.setattr(notions, "WITH_MODEL", True)
+    fake_llm.reply({"notions": [{"name": "Chiffre de César", "page": 1}]},
+                   {"notions": [{"name": "Exercice 4.Practice", "page": 1}, {"name": "2021-2022", "page": 1},
+                                {"name": "IMT Mines Alès", "page": 1}, {"name": "Vy=0 Ratx=0", "page": 1}]})
+    assert extract_notions.extract() == (3, 0)
+    assert len(fake_llm.requests) == 2                            # the correction has no heading: no call
+    assert learner_store.notions_of("corr") == ["corr"] and learner_store.notions_of("cours") == ["Chiffre de César"]
+    assert learner_store.documents_with_notions("empty") == {"corr", "exam"}
+    assert extract_notions.extract() == (0, 0)
+
+
+def test_a_reply_in_words_where_json_was_asked_is_an_answer_not_an_outage(fake_llm, monkeypatch):
+    """Groq's 400 json_validate_failed: the model said it could not name anything; asking again gives the same."""
+    monkeypatch.setattr(notions, "WITH_MODEL", True)
+    fake_llm.reply(Exception("Error code: 400 - {'error': {'code': 'json_validate_failed'}}"))
+    found, method = notions.document_notions("SGF.pdf", [page("b", 2, "Le concept de fichier\nx")])
+    assert method == "empty" and found == [{"name": "SGF", "page": 2}]
