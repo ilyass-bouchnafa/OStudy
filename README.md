@@ -16,7 +16,6 @@
   <img src="https://img.shields.io/badge/FastAPI-API-0b7c84" alt="FastAPI">
   <img src="https://img.shields.io/badge/React-18-0b7c84" alt="React 18">
   <img src="https://img.shields.io/badge/Qdrant-1.20-0b7c84" alt="Qdrant 1.20">
-  <img src="https://img.shields.io/badge/Status-Beta-e8a33d" alt="Status: beta">
   <img src="https://img.shields.io/badge/License-MIT-101c2e" alt="MIT License">
 </p>
 
@@ -30,8 +29,6 @@
 </p>
 
 ![A question answered from the course: the cited page is open beside the conversation, with the passage highlighted](site/assets/guide/source.webp)
-
-> **OStudy is in beta.** It works end to end and is tested on real courses, but it is still under active development: features, interface and results may change between versions. Feedback and bug reports are very welcome.
 
 **أستاذي** (*ustādhī*) means "my teacher" in Arabic. OStudy runs on your computer, with the AI provider you choose or a local model. The interface speaks English, French, Arabic and Spanish.
 
