@@ -24,7 +24,8 @@
   <a href="#measured-results">Results</a> ·
   <a href="#how-an-answer-is-made">How it works</a> ·
   <a href="#getting-started">Getting started</a> ·
-  <a href="#limits">Limits</a>
+  <a href="#limits">Limits</a> ·
+  <a href="#contact">Contact</a>
 </p>
 
 ![A question answered from the course: the cited page is open beside the conversation, with the passage highlighted](site/assets/guide/source.webp)
@@ -243,3 +244,7 @@ The index, the conversations and the settings stay on your computer. To write an
 ## License
 
 [MIT](LICENSE). Built by [Ilyass Bouchnafa](https://github.com/ilyass-bouchnafa).
+
+## Contact
+
+Questions, ideas or a bug: [ilyass.bouchnafa33@gmail.com](mailto:ilyass.bouchnafa33@gmail.com) · [LinkedIn](https://www.linkedin.com/in/ilyass-b-394949364/) · or open an issue.

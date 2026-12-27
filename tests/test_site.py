@@ -107,12 +107,15 @@ def test_the_404_page_follows_the_path_the_site_is_served_under(tmp_path):
         build_site.build(tmp_path / "other", base="ostudy")
 
 
-def test_contact_details_are_empty_until_given_and_shown_with_their_placeholder():
+def test_contact_details_not_given_yet_are_empty_and_shown_with_their_placeholder():
     script = (Path(build_site.SITE) / "site.js").read_text(encoding="utf-8")
     config = re.search(r"const SITE = \{(.*?)\};", script, re.DOTALL).group(1)
     values = dict(re.findall(r'(\w+): "([^"]*)"', config))
     assert set(values) == {"email", "linkedin", "repo", "photo", "x", "facebook", "instagram", "app"}
-    assert all(value == "" for value in values.values())
+    assert values["email"].count("@") == 1
+    assert values["linkedin"].startswith("https://www.linkedin.com/in/")
+    assert values["repo"].startswith("https://github.com/")
+    assert all(values[key] == "" for key in ("photo", "x", "facebook", "instagram", "app"))
     contact = (Path(build_site.SITE) / "contact.html").read_text(encoding="utf-8")
     assert ">[YOUR EMAIL]</a>" in contact and 'id="form-missing"' in contact
     assert '<button class="zel-btn" type="submit">' in contact          # the form stays, as in the mockup
